@@ -70,6 +70,37 @@ const IDENTITY_BY_PROFILE = {
   },
 };
 
+/**
+ * Meta (Facebook) SDK — install attribution + App Events for Meta Ads Manager.
+ *
+ * Added only when BOTH values are set (the `production` profile sets them in
+ * eas.json), so local `expo start`, dev-client and preview builds are
+ * untouched and nothing fails for want of a Meta app. The plugin writes the App
+ * ID / Client Token into Info.plist and AndroidManifest at prebuild.
+ *
+ * Advertiser-ID collection is OFF and no iOS tracking prompt is added: the app
+ * declares NSPrivacyTracking=false, and turning either on is a store-review
+ * and privacy-disclosure change that is a separate decision. Install
+ * attribution still works without it, with less detail on iOS.
+ */
+const metaAppId = process.env.FACEBOOK_APP_ID;
+const metaClientToken = process.env.FACEBOOK_CLIENT_TOKEN;
+if (metaAppId && metaClientToken) {
+  config.expo.plugins.push([
+    'react-native-fbsdk-next',
+    {
+      appID: metaAppId,
+      clientToken: metaClientToken,
+      displayName: 'Influnet',
+      scheme: `fb${metaAppId}`,
+      isAutoInitEnabled: true,
+      autoLogAppEventsEnabled: true,
+      advertiserIDCollectionEnabled: false,
+      iosUserTrackingPermission: false,
+    },
+  ]);
+}
+
 const identity = IDENTITY_BY_PROFILE[profile];
 if (identity) {
   config.expo.name = identity.name;

@@ -20,6 +20,7 @@
  */
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { forwardToMeta } from './meta';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
 
@@ -106,6 +107,9 @@ export function resetIdentity(): void {
 
 /** Record an event. No-op without a key, or before the user is known. */
 export function track(event: AnalyticsEvent, props?: AnalyticsProps): void {
+  // Meta first, and before the PostHog guard below: it needs no signed-in user
+  // (signup completes before identify() runs) and is a no-op without the SDK.
+  forwardToMeta(event, props);
   if (!POSTHOG_KEY || !distinctId) return;
   void post(`${POSTHOG_HOST}/capture/`, {
     api_key: POSTHOG_KEY,
