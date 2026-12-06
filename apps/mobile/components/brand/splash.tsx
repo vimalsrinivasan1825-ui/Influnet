@@ -50,6 +50,7 @@ import { Image } from 'expo-image';
 import { Txt } from '@/components/ui';
 import { LOGO_SOURCE } from './logo';
 import { Wordmark, WORDMARK_EM } from './wordmark';
+import { TecstellarCredit } from './tecstellar-credit';
 
 // Design system v2.
 const LOGO_PINK = '#FF0B8D';
@@ -309,6 +310,14 @@ export function BrandSplash({
         </Animated.View>
       ) : null}
 
+      {/* Owner credit. Shares the bar's fade so it arrives with the lockup and
+          leaves before the exit dive. Text inside, so only once the font is in. */}
+      {fontsReady ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, chromeStyle]}>
+          <TecstellarCredit />
+        </Animated.View>
+      ) : null}
+
       {/* Exit: grows out of the big node until the screen is pink, then
           collapses back into it with the first screen revealed around it. */}
       <Animated.View
@@ -382,6 +391,7 @@ export function BootScreen({ status }: { status: string }) {
         </View>
         <Txt style={{ fontSize: 13.5, lineHeight: 18, fontWeight: '500', color: MUTED, letterSpacing: 0.1 }}>{status}</Txt>
       </View>
+      <TecstellarCredit />
     </View>
   );
 }
