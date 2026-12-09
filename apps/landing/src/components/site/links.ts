@@ -47,8 +47,8 @@ export const SOCIALS: { instagram: string | null; linkedin: string | null; youtu
 // Store listings for the mobile app. Null until the app is published: every
 // badge, the /app smart link and the arrival card switch from "coming soon"
 // to live download buttons the moment these are filled in.
-export const APP_STORE_URL: string | null = null;
-export const PLAY_STORE_URL: string | null = null;
+export const APP_STORE_URL: string | null = 'https://apps.apple.com/in/app/influnet/id6793490788';
+export const PLAY_STORE_URL: string | null = 'https://play.google.com/store/apps/details?id=com.influnet.app';
 export const APP_LIVE = Boolean(APP_STORE_URL || PLAY_STORE_URL);
 
 /** The one link to share for the app: sends phones to the right store. */

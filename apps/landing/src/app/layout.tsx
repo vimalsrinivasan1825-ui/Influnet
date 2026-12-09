@@ -1,25 +1,16 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import Script from "next/script";
 import { BOOT_SCRIPT } from "@/lib/role";
 import GoogleAnalytics from "@/components/analytics/google-analytics";
 import "./globals.css";
 
 
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const instrument = Instrument_Sans({
-  variable: "--font-instrument",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const splineMono = Spline_Sans_Mono({
-  variable: "--font-spline-mono",
+// Apple's own typeface (SF Pro) is what Apple.com uses and it cannot be shipped
+// as a webfont, so Apple devices get it from the system stack (see globals.css).
+// Everyone else falls back to Inter, its closest open match.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
@@ -51,7 +42,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${bricolage.variable} ${instrument.variable} ${splineMono.variable} antialiased`}
+      className={`${inter.variable} antialiased`}
     >
       <body>
         {/* Before hydration: returning-visitor redirect and the intro flag. */}
