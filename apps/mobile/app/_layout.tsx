@@ -21,7 +21,7 @@ import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
-import { initMeta } from '@/lib/meta';
+import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
 // Hold the native splash so the OS screen hands straight over to the animated
 // one. Without this the app flashes its first route between the two.
@@ -35,6 +35,7 @@ installGlobalErrorHandler();
 // Start the Meta SDK (install / app-open attribution for Ads Manager). Inert on
 // binaries built without the native module. See lib/meta.ts.
 initMeta();
+requestTrackingConsent();
 
 export default function RootLayout() {
   const router = useRouter();

@@ -17,10 +17,15 @@
  * Privacy: only an allow-list of non-identifying params is ever forwarded. No
  * email, phone, name, user id or free text goes to Meta.
  */
+import { AppState, Platform } from 'react-native';
 import type { AnalyticsEvent, AnalyticsProps } from './analytics';
 
 type FbSdk = {
-  Settings: { initializeSDK: () => void };
+  Settings: {
+    initializeSDK: () => void;
+    setAdvertiserTrackingEnabled?: (enabled: boolean) => Promise<boolean> | void;
+    setAdvertiserIDCollectionEnabled?: (enabled: boolean) => void;
+  };
   AppEventsLogger: {
     logEvent: (name: string, params?: Record<string, string | number>) => void;
   };
@@ -50,6 +55,47 @@ export function initMeta(): void {
   } catch {
     sdk = null;
   }
+}
+
+/**
+ * iOS 14+ App Tracking Transparency. Meta only counts iOS app events once the
+ * user has allowed tracking, so we ask once (iOS remembers the answer and never
+ * shows the prompt twice) and pass the answer to the Meta SDK. Declined or
+ * unavailable means tracking stays off, exactly as before this existed.
+ *
+ * The prompt only appears while the app is active, so it waits for that, then a
+ * beat so it does not land on top of the splash screen. Old binaries without
+ * the native module throw inside the try and do nothing.
+ */
+export function requestTrackingConsent(): void {
+  if (Platform.OS !== 'ios') return;
+  const run = async () => {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const att = require('expo-tracking-transparency') as {
+        requestTrackingPermissionsAsync: () => Promise<{ status: string }>;
+      };
+      const { status } = await att.requestTrackingPermissionsAsync();
+      const granted = status === 'granted';
+      const s = load();
+      if (!s) return;
+      s.Settings.setAdvertiserIDCollectionEnabled?.(granted);
+      await s.Settings.setAdvertiserTrackingEnabled?.(granted);
+    } catch {
+      // No native module on this binary, or the prompt failed: leave tracking off.
+    }
+  };
+  const go = () => setTimeout(run, 1500);
+  if (AppState.currentState === 'active') {
+    go();
+    return;
+  }
+  const sub = AppState.addEventListener('change', (st) => {
+    if (st === 'active') {
+      sub.remove();
+      go();
+    }
+  });
 }
 
 /** Params we are willing to send, per Meta's own parameter names. */

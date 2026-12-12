@@ -78,10 +78,12 @@ const IDENTITY_BY_PROFILE = {
  * untouched and nothing fails for want of a Meta app. The plugin writes the App
  * ID / Client Token into Info.plist and AndroidManifest at prebuild.
  *
- * Advertiser-ID collection is OFF and no iOS tracking prompt is added: the app
- * declares NSPrivacyTracking=false, and turning either on is a store-review
- * and privacy-disclosure change that is a separate decision. Install
- * attribution still works without it, with less detail on iOS.
+ * iOS 14+ tracking: from 1.0.2 the app asks for App Tracking Transparency
+ * consent (expo-tracking-transparency) and only then tells Meta tracking is
+ * allowed (lib/meta.ts). Declined = nothing is collected, as before. Meta asked
+ * for this on 2026-12 ("Turn on AdvertiserTrackingEnabled") because without it
+ * iOS 14+ app events are not counted. NSPrivacyTracking is true in app.json and
+ * App Store Connect's App Privacy answers must say data is used to track.
  */
 const metaAppId = process.env.FACEBOOK_APP_ID;
 const metaClientToken = process.env.FACEBOOK_CLIENT_TOKEN;
@@ -95,7 +97,11 @@ if (metaAppId && metaClientToken) {
       scheme: `fb${metaAppId}`,
       isAutoInitEnabled: true,
       autoLogAppEventsEnabled: true,
-      advertiserIDCollectionEnabled: false,
+      // Both are inert until the user taps Allow on the iOS tracking prompt:
+      // lib/meta.ts only calls setAdvertiserTrackingEnabled(true) after consent.
+      // The prompt text itself comes from the expo-tracking-transparency plugin
+      // in app.json, so this plugin must not write a second copy of the key.
+      advertiserIDCollectionEnabled: true,
       iosUserTrackingPermission: false,
     },
   ]);
