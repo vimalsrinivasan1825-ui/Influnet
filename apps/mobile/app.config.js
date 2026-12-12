@@ -70,6 +70,43 @@ const IDENTITY_BY_PROFILE = {
   },
 };
 
+/**
+ * Meta (Facebook) SDK — install attribution + App Events for Meta Ads Manager.
+ *
+ * Added only when BOTH values are set (the `production` profile sets them in
+ * eas.json), so local `expo start`, dev-client and preview builds are
+ * untouched and nothing fails for want of a Meta app. The plugin writes the App
+ * ID / Client Token into Info.plist and AndroidManifest at prebuild.
+ *
+ * iOS 14+ tracking: from 1.0.2 the app asks for App Tracking Transparency
+ * consent (expo-tracking-transparency) and only then tells Meta tracking is
+ * allowed (lib/meta.ts). Declined = nothing is collected, as before. Meta asked
+ * for this on 2026-12 ("Turn on AdvertiserTrackingEnabled") because without it
+ * iOS 14+ app events are not counted. NSPrivacyTracking is true in app.json and
+ * App Store Connect's App Privacy answers must say data is used to track.
+ */
+const metaAppId = process.env.FACEBOOK_APP_ID;
+const metaClientToken = process.env.FACEBOOK_CLIENT_TOKEN;
+if (metaAppId && metaClientToken) {
+  config.expo.plugins.push([
+    'react-native-fbsdk-next',
+    {
+      appID: metaAppId,
+      clientToken: metaClientToken,
+      displayName: 'Influnet',
+      scheme: `fb${metaAppId}`,
+      isAutoInitEnabled: true,
+      autoLogAppEventsEnabled: true,
+      // Both are inert until the user taps Allow on the iOS tracking prompt:
+      // lib/meta.ts only calls setAdvertiserTrackingEnabled(true) after consent.
+      // The prompt text itself comes from the expo-tracking-transparency plugin
+      // in app.json, so this plugin must not write a second copy of the key.
+      advertiserIDCollectionEnabled: true,
+      iosUserTrackingPermission: false,
+    },
+  ]);
+}
+
 const identity = IDENTITY_BY_PROFILE[profile];
 if (identity) {
   config.expo.name = identity.name;
