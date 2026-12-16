@@ -116,6 +116,7 @@ function classify(src, apiPath, sections) {
     return { kind: 'admin', section: sections.get(seg) ?? null };
   }
   if (/withSuperAdmin\s*\(/.test(src)) return { kind: 'superAdmin' };
+  if (/withTccKey\s*\(/.test(src)) return { kind: 'apiKey' };
   if (/cronAuthorized\s*\(|CRON_SECRET/.test(src)) return { kind: 'cron' };
   if (/verifyWebhookSignature|x-razorpay-signature/.test(src)) return { kind: 'webhook', provider: 'Razorpay', header: 'x-razorpay-signature' };
   if (/verifyAndParseWebhook/.test(src)) return { kind: 'webhook', provider: 'Stream', header: 'x-signature' };
@@ -137,6 +138,7 @@ const ACCESS_TEXT = {
   cron: 'Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.',
   webhook: 'Server-to-server webhook; the body signature is verified.',
   sharedSecret: 'Operator-only: a shared secret is compared in constant time.',
+  apiKey: 'TCC server only: `Authorization: Bearer influnet_live_…`. User tokens are refused. 120 requests a minute per key; errors are `{ error: { code, message } }`.',
 };
 
 function securityFor(access) {
@@ -147,6 +149,8 @@ function securityFor(access) {
       return [{}, { bearerAuth: [] }];
     case 'cron':
       return [{ cronSecret: [] }];
+    case 'apiKey':
+      return [{ tccApiKey: [] }];
     case 'webhook':
     case 'sharedSecret':
       return [];
@@ -277,6 +281,7 @@ function build() {
       securitySchemes: {
         bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'Supabase JWT' },
         cronSecret: { type: 'http', scheme: 'bearer', description: 'The `CRON_SECRET` environment value.' },
+        tccApiKey: { type: 'http', scheme: 'bearer', description: 'A TCC API key (`scripts/tcc-create-key.mjs`).' },
       },
       schemas: {
         Error: {

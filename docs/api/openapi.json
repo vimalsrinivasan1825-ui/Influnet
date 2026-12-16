@@ -120,6 +120,9 @@
       "name": "support"
     },
     {
+      "name": "tcc"
+    },
+    {
       "name": "uploads"
     },
     {
@@ -6718,6 +6721,124 @@
         }
       }
     },
+    "/api/tcc/v1/customers/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "tcc"
+        ],
+        "operationId": "get_tcc_v1_customers_by_id",
+        "summary": "TCC: one customer by id.",
+        "description": "**Access:** TCC server only: `Authorization: Bearer influnet_live_…`. User tokens are refused. 120 requests a minute per key; errors are `{ error: { code, message } }`.\n\n**Source:** `apps/web/src/app/api/tcc/v1/customers/[id]/route.ts`",
+        "security": [
+          {
+            "tccApiKey": []
+          }
+        ],
+        "x-access": "apiKey",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/tcc/v1/customers/lookup": {
+      "post": {
+        "tags": [
+          "tcc"
+        ],
+        "operationId": "post_tcc_v1_customers_lookup",
+        "summary": "TCC: who is calling.",
+        "description": "**Access:** TCC server only: `Authorization: Bearer influnet_live_…`. User tokens are refused. 120 requests a minute per key; errors are `{ error: { code, message } }`.\n\n**Source:** `apps/web/src/app/api/tcc/v1/customers/lookup/route.ts`",
+        "security": [
+          {
+            "tccApiKey": []
+          }
+        ],
+        "x-access": "apiKey",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/tcc/v1/customers": {
+      "get": {
+        "tags": [
+          "tcc"
+        ],
+        "operationId": "get_tcc_v1_customers",
+        "summary": "TCC: customers changed since a time, oldest change first, keyset paged.",
+        "description": "**Access:** TCC server only: `Authorization: Bearer influnet_live_…`. User tokens are refused. 120 requests a minute per key; errors are `{ error: { code, message } }`.\n\n**Source:** `apps/web/src/app/api/tcc/v1/customers/route.ts`",
+        "security": [
+          {
+            "tccApiKey": []
+          }
+        ],
+        "x-access": "apiKey",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/tcc/v1/meta": {
+      "get": {
+        "tags": [
+          "tcc"
+        ],
+        "operationId": "get_tcc_v1_meta",
+        "summary": "TCC: what this app is, its onboarding stages and how many customers it has.",
+        "description": "**Access:** TCC server only: `Authorization: Bearer influnet_live_…`. User tokens are refused. 120 requests a minute per key; errors are `{ error: { code, message } }`.\n\n**Source:** `apps/web/src/app/api/tcc/v1/meta/route.ts`",
+        "security": [
+          {
+            "tccApiKey": []
+          }
+        ],
+        "x-access": "apiKey",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/uploads/sign": {
       "post": {
         "tags": [
@@ -7003,6 +7124,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The `CRON_SECRET` environment value."
+      },
+      "tccApiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A TCC API key (`scripts/tcc-create-key.mjs`)."
       }
     },
     "schemas": {
