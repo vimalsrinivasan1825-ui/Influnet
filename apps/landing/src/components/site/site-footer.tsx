@@ -1,5 +1,6 @@
 'use client';
 
+import StoreBadges from './store-badges';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Check } from 'lucide-react';
@@ -80,6 +81,7 @@ export default function SiteFooter({ role = 'creator' }: Props) {
               Creators, brands and agencies — tell us what you&apos;re working on and a real person from the Influnet
               team will get back to you.
             </p>
+            <StoreBadges size="sm" className="mt-7" />
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-[1fr_1fr_1.35fr]">

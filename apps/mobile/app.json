@@ -3,7 +3,7 @@
     "name": "Influnet",
     "slug": "influnet",
     "platforms": ["ios", "android"],
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "influnet",
@@ -16,7 +16,8 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
-        "NSPrivacyTracking": false,
+        "NSPrivacyTracking": true,
+        "NSPrivacyTrackingDomains": ["graph.facebook.com"],
         "NSPrivacyAccessedAPITypes": [
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
@@ -85,6 +86,12 @@
         {
           "icon": "./assets/icon.png",
           "color": "#ffffff"
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Allow Influnet to measure which ads brought you here, so we can improve how we reach creators and brands. We do not sell your data."
         }
       ]
     ],

@@ -7,6 +7,7 @@ import { isValidIndianPhone } from '@influnet/core';
 import { supabase } from './supabase';
 import { endpoints } from './api';
 import { useSession } from './session';
+import { track } from './analytics';
 
 type Availability = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error';
 
@@ -281,6 +282,10 @@ async function finishRegistration(payload: Record<string, unknown>, email: strin
     // server just confirmed — the profile is already written; app/index.tsx
     // picks it up on the next load regardless of whether this one succeeded.
   }
+  track('signup_completed', {
+    role: typeof payload.role === 'string' ? payload.role : undefined,
+    method: 'email',
+  });
   return { ok: true };
 }
 

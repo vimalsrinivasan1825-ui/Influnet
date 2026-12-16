@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import StoreBadges from '@/components/site/store-badges';
 import LogoMark from '@/components/brand/logo-mark';
 import { gsap, SplitText, useGSAP, prefersReducedMotion } from '@/components/motion/gsap';
 import { ROLE_PATH, saveRole, type Role } from '@/lib/role';
@@ -257,6 +258,7 @@ export default function Gateway() {
                   <p data-gate-foot className="text-center text-[15px] font-medium text-ink">
                     We&apos;ll remember your choice on this device. Switch anytime from the top bar.
                   </p>
+                  <StoreBadges size="sm" className="justify-center" />
                 </div>
               </div>
             </div>
