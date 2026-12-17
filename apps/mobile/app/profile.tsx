@@ -38,9 +38,9 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { publicProfileUrl } from '@/lib/site';
 import { useTheme } from '@/lib/theme';
 import { useSession, useSignOutAction } from '@/lib/session';
-import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import { formatCount } from '@/lib/format';
@@ -218,9 +218,7 @@ export default function ProfileScreen() {
   const username = pp.username ?? profile?.username ?? null;
   const verified = profile?.verified_badge || data?.profile.verified || data?.profile.verification_status === 'verified';
 
-  const publicUrl = username
-    ? `${API_BASE_URL}/${isCreator ? 'c' : 'b'}/${username}`
-    : null;
+  const publicUrl = username ? publicProfileUrl(username) : null;
 
   const posts = data?.social?.posts ?? [];
   const videos = data?.youtube?.videos ?? [];

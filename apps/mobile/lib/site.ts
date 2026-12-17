@@ -4,6 +4,7 @@
  * origin" for a public profile link IS API_BASE_URL — the same rule
  * lib/api.ts already applies to every other request.
  */
+import { profileOrigin } from '@influnet/core';
 import { API_BASE_URL } from './supabase';
 
 /**
@@ -13,7 +14,7 @@ import { API_BASE_URL } from './supabase';
  * apps/web/src/lib/site.ts. Keep the two in step.
  */
 export function publicProfileUrl(username: string): string {
-  return `${API_BASE_URL.replace(/\/$/, '')}/${username}`;
+  return `${profileOrigin(API_BASE_URL)}/${username}`;
 }
 
 /** Display-only form for hint text, e.g. "influnet.io/username" — whatever host API_BASE_URL is. */

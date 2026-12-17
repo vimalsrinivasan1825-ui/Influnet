@@ -19,7 +19,8 @@ import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
 import { applyProfileDesignParam } from '@influnet/core';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
-import { publicOrigin } from '@/lib/site';
+import { originFromHeaders } from '@/lib/site';
+import { profileOrigin } from '@influnet/core';
 import { canSee, subscriptionsEnabled } from '@/lib/entitlements';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { captureServer } from '@/lib/analytics-server';
@@ -179,9 +180,7 @@ export async function CreatorProfile({
   // request host so it works across preview/prod domains, falling back to the
   // configured public app URL.
   const hdrs = await headers();
-  const host = hdrs.get('x-forwarded-host') ?? hdrs.get('host');
-  const proto = hdrs.get('x-forwarded-proto') ?? 'https';
-  const origin = host ? `${proto}://${host}` : publicOrigin();
+  const origin = profileOrigin(originFromHeaders(hdrs));
 
   // Brand names from real completed collaborations in-app — merged into the
   // profile's past-collaborations wall so they can't be faked.
