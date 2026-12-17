@@ -735,12 +735,6 @@
       }
     }
   },
-  "POST /api/early-access": {
-    "summary": "Join the early-access waitlist from the landing site."
-  },
-  "OPTIONS /api/early-access": {
-    "summary": "CORS preflight."
-  },
   "OPTIONS /api/event-pass": {
     "summary": "CORS preflight."
   },
