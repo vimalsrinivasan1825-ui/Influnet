@@ -63,9 +63,6 @@
       "name": "discover"
     },
     {
-      "name": "early-access"
-    },
-    {
       "name": "email"
     },
     {
@@ -4216,64 +4213,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
-          }
-        }
-      }
-    },
-    "/api/early-access": {
-      "post": {
-        "tags": [
-          "early-access"
-        ],
-        "operationId": "post_early_access",
-        "summary": "Join the early-access waitlist from the landing site.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `early-access:submit` 20/60s. Exceeding one answers 429.\n\n**CORS:** `Access-Control-Allow-Origin: *` (called from the landing site).\n\n**Source:** `apps/web/src/app/api/early-access/route.ts`",
-        "security": [],
-        "x-access": "public",
-        "x-rate-limits": [
-          {
-            "bucket": "early-access:submit",
-            "limit": 20,
-            "windowSeconds": 60
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body shape is route-specific — read the source before consuming it."
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
-          }
-        }
-      },
-      "options": {
-        "tags": [
-          "early-access"
-        ],
-        "operationId": "options_early_access",
-        "summary": "CORS preflight.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `early-access:submit` 20/60s. Exceeding one answers 429.\n\n**CORS:** `Access-Control-Allow-Origin: *` (called from the landing site).\n\n**Source:** `apps/web/src/app/api/early-access/route.ts`",
-        "security": [],
-        "x-access": "public",
-        "x-rate-limits": [
-          {
-            "bucket": "early-access:submit",
-            "limit": 20,
-            "windowSeconds": 60
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body shape is route-specific — read the source before consuming it."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
