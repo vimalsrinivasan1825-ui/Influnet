@@ -51,6 +51,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    // The early-access (Founder Pass) page was taken down; old links land home.
+    return [{ source: "/early-access", destination: "/", permanent: false }];
+  },
   async rewrites() {
     return [
       // Discover is disabled for V1 (see the destination page's comment for

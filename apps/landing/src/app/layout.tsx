@@ -16,7 +16,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  // Without this, relative Open Graph images (e.g. /join's event card) are
+  // Without this, relative Open Graph images are
   // resolved against http://localhost:3000 and link previews show no image.
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://influnet.io"),
   title: "Influnet — Run creator collaborations like a business",

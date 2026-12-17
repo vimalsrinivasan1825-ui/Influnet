@@ -46,10 +46,6 @@ jobs:
           # Every Log in / Get started / Sign up link. Real users belong on
           # staging; pointing this at dev sent real signups to the dev database.
           NEXT_PUBLIC_APP_URL: "https://staging.influnet.io"
-          # Only the /join event form. It stays on dev until the current event
-          # ends, so its registrations and entry passes stay in one database.
-          # See apps/landing/src/components/site/links.ts.
-          NEXT_PUBLIC_EVENT_API_URL: "https://dev.influnet.io"
           # Google Analytics 4 (G-XXXXXXX). A repository *variable*, not a
           # secret — it ships in the page source anyway. Unset = GA is off.
           # Update the privacy policy BEFORE setting it:
