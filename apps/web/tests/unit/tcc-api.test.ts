@@ -21,8 +21,8 @@ vi.mock('@/lib/service-client', () => ({
 }));
 
 import { hashKey, tccJson, withTccKey } from '@/lib/tcc/auth';
-import { decodeCursor, encodeCursor, parseListParams } from '@/lib/tcc/query';
-import { paymentDue, toCustomer, type CustomerFacts } from '@/lib/tcc/serialize';
+import { decodeCursor, encodeCursor, mergeByStamp, parseListParams, parseStatsParams } from '@/lib/tcc/query';
+import { SUPPORTED_FIELDS, paymentDue, toCustomer, toDeletedStub, type CustomerFacts } from '@/lib/tcc/serialize';
 
 const KEY = `influnet_live_${'a'.repeat(64)}`;
 
@@ -90,7 +90,8 @@ describe('list parameters', () => {
   const parse = (q: string) => parseListParams(new URLSearchParams(q));
 
   it('defaults to 200 from the beginning', () => {
-    expect(parse('')).toEqual({ updatedSince: null, cursor: null, limit: 200 });
+    expect(parse('')).toEqual({ updatedSince: null, cursor: null, limit: 200, includeDeleted: false });
+    expect(parse('include_deleted=true')).toMatchObject({ includeDeleted: true });
   });
 
   it.each(['updated_since=yesterday', 'updated_since=2026-01-01', 'limit=0', 'limit=501', 'limit=abc', 'cursor=zzz', 'include_deleted=maybe'])(
@@ -203,5 +204,71 @@ describe('payment due', () => {
   it('is nothing when the creator cancelled', () => {
     expect(due({ cancel_at_period_end: true })).toBeNull();
     expect(due({ status: 'cancelled' })).toBeNull();
+  });
+});
+
+describe('1.1: plan dates', () => {
+  it('sends when the current Pro run started, and no cancelled date while Pro', () => {
+    const c = toCustomer({ ...facts, plan_started_at: '2026-10-02T05:00:00+00:00' });
+    expect(c.plan).toMatchObject({ is_paid: true, started_at: '2026-10-02T05:00:00.000Z', cancelled_at: null });
+  });
+
+  it('sends when Pro ran out for someone now on Free', () => {
+    const c = toCustomer({ ...facts, is_pro: false, plan_cancelled_at: '2026-11-01T05:00:00+00:00' });
+    expect(c.plan).toMatchObject({ name: 'Free', is_paid: false, started_at: null, cancelled_at: '2026-11-01T05:00:00.000Z' });
+  });
+
+  it('picks the first language TCC can route by', () => {
+    expect(toCustomer({ ...facts, languages: ['Marathi', 'Hindi'] }).preferred_language).toBe('Hindi');
+  });
+});
+
+describe('1.1: deleted accounts', () => {
+  const stub = toDeletedStub({
+    id: '99999999-2222-3333-4444-555555555555',
+    role: 'influencer',
+    updated_at: '2026-12-10T09:14:00+00:00',
+    deleted_at: '2026-12-10T09:14:00+00:00',
+    registered_at: '2026-03-02T11:00:00+00:00',
+    last_active_at: null,
+    city: 'Madurai',
+  });
+
+  it('is a stub with dates only and the same keys as a live record', () => {
+    expect(stub).toMatchObject({ account_status: 'deleted', name: null, phone: null, email: null, deleted_at: '2026-12-10T09:14:00.000Z' });
+    expect(Object.keys(stub).sort()).toEqual(Object.keys(toCustomer(facts)).sort());
+  });
+
+  it('shares one order with live customers', () => {
+    const a = [{ id: 'b', updated_at: '2026-12-01T00:00:00Z' }, { id: 'a', updated_at: '2026-12-03T00:00:00Z' }];
+    const b = [{ id: 'c', updated_at: '2026-12-02T00:00:00Z' }, { id: 'a0', updated_at: '2026-12-03T00:00:00Z' }];
+    expect(mergeByStamp(a, b).map((r) => r.id)).toEqual(['b', 'c', 'a', 'a0']);
+  });
+});
+
+describe('1.1: stats/daily parameters', () => {
+  const now = new Date('2026-12-17T03:00:00Z');
+  const parse = (q: string) => parseStatsParams(new URLSearchParams(q), now);
+
+  it('defaults to to = today in India', () => {
+    expect(parse('from=2026-12-01')).toEqual({ from: '2026-12-01', to: '2026-12-17' });
+  });
+
+  it.each(['', 'from=2026-13-01', 'from=2026-02-30', 'from=17-12-2026', 'from=2026-12-10&to=2026-12-01', 'from=2025-01-01&to=2026-12-01'])(
+    'refuses %s',
+    (q) => expect(parse(q)).toHaveProperty('error'),
+  );
+
+  it('allows exactly 400 days', () => {
+    expect(parse('from=2025-11-13&to=2026-12-17')).toEqual({ from: '2025-11-13', to: '2026-12-17' });
+  });
+});
+
+describe('1.1: meta field list', () => {
+  it('lists only fields the record has, and not pincode or acquisition source', () => {
+    const c = toCustomer(facts) as Record<string, unknown>;
+    for (const f of SUPPORTED_FIELDS) expect(f.split('.')[0] in c).toBe(true);
+    expect(SUPPORTED_FIELDS).not.toContain('pincode');
+    expect(SUPPORTED_FIELDS).not.toContain('acquisition_source');
   });
 });

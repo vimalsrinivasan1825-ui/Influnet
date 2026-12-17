@@ -4,7 +4,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CustomerFacts } from './serialize';
+import type { CustomerFacts, DeletedFacts } from './serialize';
 
 export const DEFAULT_LIMIT = 200;
 export const MAX_LIMIT = 500;
@@ -36,6 +36,8 @@ export interface ListParams {
   updatedSince: string | null;
   cursor: Cursor | null;
   limit: number;
+  /** Deleted accounts come back as stubs (id and dates only). */
+  includeDeleted: boolean;
 }
 
 /** `{ error }` carries the message for a 400. */
@@ -51,8 +53,8 @@ export function parseListParams(params: URLSearchParams): ListParams | { error: 
     return { error: `limit must be a whole number from 1 to ${MAX_LIMIT}.` };
   }
 
-  // Accepted for the contract. Deleted accounts leave no record to return: the
-  // profile row is removed and the tombstone holds no name or phone.
+  // Deleted accounts come back as stubs from deleted_accounts (migration 153):
+  // id and dates only, since no name or phone is kept for them.
   const includeDeleted = params.get('include_deleted');
   if (includeDeleted !== null && includeDeleted !== 'true' && includeDeleted !== 'false') {
     return { error: 'include_deleted must be true or false.' };
@@ -62,7 +64,7 @@ export function parseListParams(params: URLSearchParams): ListParams | { error: 
   const cursor = rawCursor === null ? null : decodeCursor(rawCursor);
   if (rawCursor !== null && !cursor) return { error: 'cursor is not one this API issued.' };
 
-  return { updatedSince: since, cursor, limit };
+  return { updatedSince: since, cursor, limit, includeDeleted: includeDeleted === 'true' };
 }
 
 export async function fetchFacts(
@@ -91,4 +93,100 @@ export async function countCustomers(db: SupabaseClient): Promise<number> {
   const { data, error } = await db.rpc('tcc_customer_count');
   if (error) throw error;
   return data as number;
+}
+
+export async function fetchDeleted(
+  db: SupabaseClient,
+  args: { id?: string; updatedSince?: string | null; cursor?: Cursor | null; limit?: number },
+): Promise<DeletedFacts[]> {
+  const { data, error } = await db.rpc('tcc_deleted_facts', {
+    p_id: args.id ?? null,
+    p_updated_since: args.updatedSince ?? null,
+    p_after_updated_at: args.cursor?.u ?? null,
+    p_after_id: args.cursor?.i ?? null,
+    p_limit: args.limit ?? DEFAULT_LIMIT,
+  });
+  if (error) throw error;
+  return (data ?? []) as DeletedFacts[];
+}
+
+/** When each Pro customer's current run started, and when a past one ended (migration 203). */
+export async function fetchPlanDates(
+  db: SupabaseClient,
+  ids: string[],
+): Promise<Map<string, { started_at: string | null; cancelled_at: string | null }>> {
+  const out = new Map<string, { started_at: string | null; cancelled_at: string | null }>();
+  if (!ids.length) return out;
+  const { data, error } = await db.rpc('tcc_plan_dates', { p_ids: ids });
+  if (error) throw error;
+  for (const r of (data ?? []) as { user_id: string; started_at: string | null; cancelled_at: string | null }[]) {
+    out.set(r.user_id, { started_at: r.started_at, cancelled_at: r.cancelled_at });
+  }
+  return out;
+}
+
+/** Customers with their plan dates filled in. */
+export async function withPlanDates(db: SupabaseClient, rows: CustomerFacts[]): Promise<CustomerFacts[]> {
+  const dates = await fetchPlanDates(db, rows.map((r) => r.id));
+  return rows.map((r) => ({
+    ...r,
+    plan_started_at: dates.get(r.id)?.started_at ?? null,
+    plan_cancelled_at: dates.get(r.id)?.cancelled_at ?? null,
+  }));
+}
+
+/** Live customers and deleted stubs as one stream in (updated_at, id) order. */
+export function mergeByStamp<A extends { updated_at: string; id: string }, B extends { updated_at: string; id: string }>(
+  a: A[],
+  b: B[],
+): (A | B)[] {
+  const key = (r: { updated_at: string; id: string }) => [Date.parse(r.updated_at), r.id] as const;
+  return [...a, ...b].sort((x, y) => {
+    const [tx, ix] = key(x);
+    const [ty, iy] = key(y);
+    return tx - ty || (ix < iy ? -1 : ix > iy ? 1 : 0);
+  });
+}
+
+export const MAX_STATS_DAYS = 400;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** YYYY-MM-DD today in India. */
+export const istToday = (now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+
+/** `from`, `to` for stats/daily. `{ error }` carries the message for a 400. */
+export function parseStatsParams(params: URLSearchParams, now = new Date()): { from: string; to: string } | { error: string } {
+  const valid = (v: string) => DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
+  const from = params.get('from');
+  const to = params.get('to') ?? istToday(now);
+  if (!from) return { error: 'from is required (YYYY-MM-DD).' };
+  if (!valid(from) || !valid(to)) return { error: 'from and to must be dates as YYYY-MM-DD.' };
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
+  if (days < 1) return { error: 'from must not be after to.' };
+  if (days > MAX_STATS_DAYS) return { error: `At most ${MAX_STATS_DAYS} days per call.` };
+  return { from, to };
+}
+
+export interface DailyRow {
+  day: string;
+  signups: number;
+  deletions: number;
+  active_users: number;
+  premium_started: number;
+  premium_cancelled: number;
+  renewals: number;
+  revenue_paise: number | string;
+}
+
+export async function fetchDailyStats(db: SupabaseClient, from: string, to: string): Promise<DailyRow[]> {
+  const { data, error } = await db.rpc('tcc_daily_stats', { p_from: from, p_to: to });
+  if (error) throw error;
+  return (data ?? []) as DailyRow[];
+}
+
+export async function fetchStatsSince(db: SupabaseClient): Promise<string | null> {
+  const { data, error } = await db.rpc('tcc_stats_since');
+  if (error) throw error;
+  return (data as string | null) ?? null;
 }

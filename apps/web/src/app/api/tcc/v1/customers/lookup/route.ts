@@ -5,7 +5,7 @@
 
 import { phoneKey } from '@influnet/core';
 import { tccError, tccJson, withTccKey } from '@/lib/tcc/auth';
-import { fetchFacts } from '@/lib/tcc/query';
+import { fetchFacts, withPlanDates } from '@/lib/tcc/query';
 import { toCustomer } from '@/lib/tcc/serialize';
 
 export async function POST(req: Request) {
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     const key = phoneKey(phone);
-    const rows = key.length === 10 ? await fetchFacts(db, { phoneKey: key, limit: 50 }) : [];
+    const rows = key.length === 10 ? await withPlanDates(db, await fetchFacts(db, { phoneKey: key, limit: 50 })) : [];
     return tccJson({ data: rows.map(toCustomer) });
   });
 }
