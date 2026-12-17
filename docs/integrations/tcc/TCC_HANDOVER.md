@@ -46,3 +46,13 @@ Admins and staff, anyone without a valid Indian mobile number, and test accounts
 ## Before connecting
 
 Check the privacy policy covers sharing customer contact details with the calling partner (DPDP Act, 2023).
+
+## 1.1 (2026-12-17, migration 203)
+
+- `GET /api/tcc/v1/stats/daily?from=&to=`: counts per India day (sign-ups including since-deleted accounts, deletions, active users from `user_daily_activity`, Pro started / lapsed / renewed, rupees from paid `pro_orders`). Up to 400 days a call; every day present.
+- Deleted accounts come back as stubs (`account_status: "deleted"`, id and dates, no name/phone/email) with `include_deleted=true`, merged into the same cursor; `customers/{id}` returns the stub too.
+- `plan.started_at`: first paid order of the current Pro run. A run is a chain of 30-day passes each bought before the last ran out. `plan.cancelled_at`: when the last run ran out, for someone now on Free.
+- `/meta`: `api_version` 1.1, `endpoints`, `fields`, `stats_since`. Not listed because Influnet doesn't record them: `pincode`, `acquisition_source`.
+- `preferred_language`: the first of the customer's languages TCC supports (was: only the first one).
+- Not available: refunds (`pro_orders` keeps no refund state, so revenue is paid orders); admin suspension (no such state, so `account_status` is `active` or `deleted`).
+- Tests: `tests/unit/tcc-api.test.ts` (35), `tests/integration/tcc-api.test.ts` (14, on a local Supabase). A local Supabase from CLI 2.109 doesn't grant tables to `service_role`; run `grant all on all tables in schema public to service_role` on the local database first.
