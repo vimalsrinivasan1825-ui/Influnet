@@ -10,6 +10,8 @@ export const LIVE_APP_HOST = 'staging.influnet.io';
 export const PROFILE_SITE_ORIGIN = 'https://influnet.io';
 
 export function profileOrigin(appOrigin: string): string {
-  const origin = appOrigin.replace(/\/+$/, '');
+  // A loop, not /\/+$/, which CodeQL flags as slow on a long run of slashes.
+  let origin = appOrigin;
+  while (origin.endsWith('/')) origin = origin.slice(0, -1);
   return origin.toLowerCase() === `https://${LIVE_APP_HOST}` ? PROFILE_SITE_ORIGIN : origin;
 }
