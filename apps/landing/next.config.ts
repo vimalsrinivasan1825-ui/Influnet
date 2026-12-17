@@ -10,6 +10,10 @@ import type { NextConfig } from "next";
 // appear, the Static Web Apps host is serving the page without going through
 // Next; the fallback is `globalHeaders` in a `staticwebapp.config.json`.
 const nextConfig: NextConfig = {
+  // The Silicon Nexus S2 event pages were removed; old ad and QR links land home.
+  async redirects() {
+    return [{ source: "/join/:path*", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       {
