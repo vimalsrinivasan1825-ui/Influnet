@@ -8,5 +8,4 @@ export const links = {
   signup: `${APP_URL}/signup`,
   signupBusiness: `${APP_URL}/signup/business`,
   signupInfluencer: `${APP_URL}/signup/influencer`,
-  earlyAccess: `${APP_URL}/early-access`,
 };
