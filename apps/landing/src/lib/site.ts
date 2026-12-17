@@ -1,5 +1,5 @@
 // One source of truth for the app's address — see components/site/links.ts
-// for why it is staging and why the /join form has its own setting.
+// for why it is staging.
 export { APP_URL } from "@/components/site/links";
 import { APP_URL } from "@/components/site/links";
 

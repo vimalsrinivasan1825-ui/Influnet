@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // The Silicon Nexus S2 event pages were removed; old ad and QR links land home.
+      { source: "/join/:path*", destination: "/", permanent: false },
       ...APP_PATHS.map((path) => ({
         source: `/${path}/:rest*`,
         destination: `${APP_URL}/${path}/:rest*`,
