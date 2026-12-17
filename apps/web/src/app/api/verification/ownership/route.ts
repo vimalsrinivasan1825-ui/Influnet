@@ -5,6 +5,7 @@ import { captureServer } from '@/lib/analytics-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { fetchInstagramProfile, normalizeHandle, InstagramProviderError } from '@/lib/instagram';
 import { originFromHeaders } from '@/lib/site';
+import { profileOrigin } from '@influnet/core';
 import { deliverEmail } from '@/lib/email/policy';
 import { profileNames, nameOf } from '@/lib/email/context';
 import {
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
         'Set your Influnet username first — your public profile link is what we look for on your Instagram.',
       );
     }
-    const origin = originFromHeaders(req.headers);
+    const origin = profileOrigin(originFromHeaders(req.headers));
     const marker = profileMarker(origin, username);
 
     // ── INITIATE ────────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { movedProfileRedirect } from '@/lib/moved-profiles';
 import { safeNextPath } from '@/lib/safe-next';
+import { profileSiteRedirect } from '@/lib/profile-redirect';
 
 // Next.js 16: the `middleware` file convention was renamed to `proxy`,
 // and the file must sit at the same level as `app` (inside src/). There must
@@ -49,6 +50,20 @@ export async function proxy(request: NextRequest) {
   }, request.headers.get('x-forwarded-host') ?? request.headers.get('host'));
   if (moved) {
     const res = NextResponse.redirect(moved, 308);
+    res.headers.set('x-request-id', requestId);
+    return res;
+  }
+
+  // Old staging profile links move to influnet.io (see lib/profile-redirect).
+  const shared = profileSiteRedirect({
+    url: new URL(request.url),
+    method: request.method,
+    host: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    cookieNames: request.cookies.getAll().map((c) => c.name),
+    isRsc: request.headers.has('rsc'),
+  });
+  if (shared) {
+    const res = NextResponse.redirect(shared, 307);
     res.headers.set('x-request-id', requestId);
     return res;
   }

@@ -23,6 +23,7 @@ import { useRouter } from "expo-router";
 import { ArrowLeft, Share2 } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 import { API_BASE_URL } from "@/lib/supabase";
+import { publicProfileUrl } from "@/lib/site";
 import { Button, Card, PressableScale, Screen, Txt } from "@/components/ui";
 
 // Guarded — see the header. `WebViewComponent` is undefined on a build whose
@@ -72,7 +73,7 @@ type ProfileWebViewProps = {
 
 export function ProfileWebView(props: ProfileWebViewProps) {
   const origin = API_BASE_URL.replace(/\/$/, "");
-  const publicUrl = `${origin}/${encodeURIComponent(props.username)}`;
+  const publicUrl = publicProfileUrl(props.username);
   const title = props.title ?? `@${props.username}`;
 
   // Decided before any hooks run — HAS_WEBVIEW is a module constant.
@@ -101,7 +102,7 @@ function NativeProfileWebView({
 
   const origin = API_BASE_URL.replace(/\/$/, "");
   const startUrl = `${origin}/${encodeURIComponent(username)}?app=1${query ? `&${query}` : ""}`;
-  const publicUrl = `${origin}/${encodeURIComponent(username)}`;
+  const publicUrl = publicProfileUrl(username);
   const profilePath = `/${username}`.toLowerCase();
 
   function allowNavigation(req: { url: string }): boolean {
