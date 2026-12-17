@@ -44,8 +44,8 @@ const nextConfig: NextConfig = {
       // `fallback` runs only when this site has no page or file of its own, so
       // the marketing pages and their scripts always win.
       fallback: [
-        { source: `/:username(${USERNAME})`, destination: `${APP_URL}/:username` },
-        { source: `/:username(${USERNAME})/media-kit`, destination: `${APP_URL}/:username/media-kit` },
+        { source: `/:username(${USERNAME})`, destination: `${APP_URL}/:username?_via=site` },
+        { source: `/:username(${USERNAME})/media-kit`, destination: `${APP_URL}/:username/media-kit?_via=site` },
         // What the profile page loads: scripts and styles, data, pictures.
         { source: "/_next/static/:path*", destination: `${APP_URL}/_next/static/:path*` },
         { source: "/favicon.ico", destination: `${APP_URL}/favicon.ico` },

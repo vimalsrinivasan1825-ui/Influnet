@@ -5,6 +5,8 @@
 // NEXT_PUBLIC_APP_URL is validated in env.ts; read directly here so this stays
 // usable from client components without pulling in the server-only env module.
 
+import { profileOrigin } from '@influnet/core';
+
 const DEFAULT_ORIGIN = 'http://localhost:3000';
 
 /** Full origin, e.g. "https://influnet.app". No trailing slash. */
@@ -105,10 +107,10 @@ const TRUSTED_HOST_SUFFIXES = [
  * app/[username]/page.tsx instead. The old paths still redirect here.
  */
 export function publicProfileUrl(username: string): string {
-  return `${publicOrigin()}/${username}`;
+  return `${profileOrigin(publicOrigin())}/${username}`;
 }
 
 /** Display-only form for hint text: "influnet.app/username". */
 export function publicProfileUrlDisplay(username: string): string {
-  return `${publicOriginDisplay()}/${username}`;
+  return publicProfileUrl(username).replace(/^https?:\/\//, '');
 }

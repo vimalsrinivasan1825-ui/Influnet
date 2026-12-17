@@ -8,7 +8,8 @@ import MediaKitViewComponent from '@/components/public-profile/media-kit-view';
 import { buildMediaKitView, type MediaKitReview } from '@/lib/public-profile/media-kit';
 import type { RawPublicProfile } from '@/lib/public-profile/creator-profile';
 import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapshot';
-import { publicOrigin } from '@/lib/site';
+import { originFromHeaders } from '@/lib/site';
+import { profileOrigin } from '@influnet/core';
 
 // Anon client for public reads (profile RPC + public reviews).
 const supabaseAnon = createClient(
@@ -92,9 +93,7 @@ export default async function MediaKitPage({
   // Canonical origin from the real request host (works across preview/prod
   // domains), so the shareable URL + QR always point at the right place.
   const hdrs = await headers();
-  const host = hdrs.get('x-forwarded-host') ?? hdrs.get('host');
-  const proto = hdrs.get('x-forwarded-proto') ?? 'https';
-  const origin = host ? `${proto}://${host}` : publicOrigin();
+  const origin = profileOrigin(originFromHeaders(hdrs));
 
   const view = buildMediaKitView(profile, instagram, reviews, { origin });
 
