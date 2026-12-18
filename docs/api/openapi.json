@@ -4019,6 +4019,54 @@
         }
       }
     },
+    "/api/creators/{username}/visit": {
+      "parameters": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "creators"
+        ],
+        "operationId": "post_creators_by_username_visit",
+        "summary": "\"Someone opened this creator's profile.\" Sent once by the public page after it loads; see lib/profile-visits.ts for who counts as a visitor and why this cannot flood the table.",
+        "description": "**Access:** Public; a Supabase access token is read when present.\n\n**Rate limits:** `profile:visit` 600/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creators/[username]/visit/route.ts`",
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "optionalBearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:visit",
+            "limit": 600,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/cron/broadcasts": {
       "post": {
         "tags": [

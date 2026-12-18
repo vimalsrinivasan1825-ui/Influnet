@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
 import type { Metadata } from 'next';
 import { ReportButton } from '@/components/safety/report-dialog';
+import { ProfileVisitBeacon } from '@/components/public-profile/visit-beacon';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
 import {
   buildCreatorProfileView,
@@ -287,6 +288,9 @@ export async function CreatorProfile({
         collaborationStats={collaborationStats}
         embedded={embedded}
       />
+      {/* Profile views (migration 205). Not the owner, and not the mobile app's
+          own embed, which is how a creator previews their page. */}
+      {!isOwner && !embedded && <ProfileVisitBeacon username={username} />}
       {/* Report or block: only for a signed-in viewer who is not the owner. The
           app's WebView (embedded) has a native header action for this instead. */}
       {user && !isOwner && !embedded && (

@@ -74,7 +74,7 @@ export async function GET(
         .select('id, status')
         .eq('from_user_id', user.id)
         .eq('to_user_id', profile.userId)
-        .in('status', ['pending', 'accepted'])
+        .in('status', ['pending', 'on_hold', 'accepted'])
         .maybeSingle(),
       supabase
         .from('campaign_projects')
@@ -93,7 +93,7 @@ export async function GET(
       ctaLabel = 'View project';
       ctaAction = 'view_project';
       ctaProjectId = existingProject.id;
-    } else if (existingCollab?.status === 'pending') {
+    } else if (existingCollab?.status === 'pending' || existingCollab?.status === 'on_hold') {
       ctaHref = '/dashboard/requests';
       ctaLabel = 'Request sent';
       ctaAction = 'request_sent';

@@ -103,6 +103,7 @@ interface CollabRow {
 
 const STATE_TONE: Record<string, 'ok' | 'warn' | 'brand' | 'neutral' | 'danger'> = {
   pending: 'warn',
+  on_hold: 'neutral',
   in_progress: 'brand',
   in_discussion: 'brand',
   completed: 'ok',
@@ -113,6 +114,7 @@ const STATE_TONE: Record<string, 'ok' | 'warn' | 'brand' | 'neutral' | 'danger'>
 
 const STATE_LABEL: Record<string, string> = {
   pending: 'Awaiting reply',
+  on_hold: 'On hold',
   in_progress: 'In progress',
   in_discussion: 'In discussion',
   completed: 'Completed',
@@ -124,7 +126,7 @@ const STATE_LABEL: Record<string, string> = {
 type FilterKey = 'all' | 'pending' | 'active' | 'closed';
 
 function isActionRequired(state: string) {
-  return state === 'pending' || state === 'in_discussion';
+  return state === 'pending' || state === 'on_hold' || state === 'in_discussion';
 }
 
 function isActive(state: string) {

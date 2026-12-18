@@ -50,6 +50,7 @@ export type AnalyticsEvent =
   | 'collab_request_sent'
   | 'collab_request_accepted'
   | 'collab_request_declined'
+  | 'collab_request_on_hold'
   // Delivery
   | 'deal_proposed'
   | 'deal_agreed'

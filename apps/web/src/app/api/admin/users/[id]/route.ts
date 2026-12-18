@@ -46,10 +46,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     if (profile.role === 'business_owner') {
       const { data: biz } = await supabase
         .from('business_profiles')
-        .select('company_name, industry, approval_status, website')
+        .select('company_name, industry, approval_status, website, username')
         .eq('user_id', id)
         .single();
-      if (biz) Object.assign(enriched, { company_name: biz.company_name, business_industry: biz.industry, approval_status: biz.approval_status, website: biz.website });
+      if (biz) Object.assign(enriched, { company_name: biz.company_name, business_industry: biz.industry, approval_status: biz.approval_status, website: biz.website, username: biz.username ?? undefined });
     } else if (profile.role === 'influencer') {
       const { data: inf } = await supabase
         .from('influencer_profiles')
@@ -86,6 +86,11 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         .order('created_at', { ascending: false }),
       callerClient(req).rpc('admin_get_user_activity', { p_user_id: id, p_limit: 100, p_offset: 0 }),
     ]);
+
+    // Statistics (migration 205). Optional: a caller without the Users section
+    // or a database without 205 simply gets no card.
+    const statsRes = await callerClient(req).rpc('admin_user_stats', { p_user_id: id });
+    const stats = statsRes.error ? null : statsRes.data;
 
     if (activityRes.error) {
       // Read-only enrichment — a broken RPC call shouldn't blank the whole page.
@@ -270,6 +275,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     return adminJson(req, {
       user: enriched,
+      stats,
       lifecycle,
       projects: projects || [],
       requests: requests || [],

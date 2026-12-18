@@ -64,7 +64,8 @@ export default function RequestDetail() {
   const otherName = other?.name ?? null;
   // The embedded sender/receiver carry no id; the request's own columns do.
   const otherId = collab ? (isIncoming ? collab.from_user_id : collab.to_user_id) : null;
-  const canAct = isIncoming && collab?.status === 'pending';
+  const canAct = isIncoming && (collab?.status === 'pending' || collab?.status === 'on_hold');
+  const isHeld = collab?.status === 'on_hold';
   // The one path back for a creator who declined and changed their mind —
   // Discover is business-only, so this is the only way to re-initiate.
   const canReopen = isIncoming && collab?.status === 'declined';
@@ -73,7 +74,7 @@ export default function RequestDetail() {
   const unverifiedSender =
     isIncoming && collab?.sender_business_approval_status && collab.sender_business_approval_status !== 'approved';
 
-  async function setStatus(status: 'accepted' | 'declined' | 'pending') {
+  async function setStatus(status: 'accepted' | 'declined' | 'pending' | 'on_hold' | 'cancelled') {
     setBusy(true);
     setActionError(null);
 
@@ -127,6 +128,7 @@ export default function RequestDetail() {
                   <Badge label={`Budget ${formatCurrency(collab.budget)}`} tone="brand" />
                 ) : null}
                 {unverifiedSender ? <Badge label="Not yet verified by Influnet" tone="warn" /> : null}
+                {isHeld ? <Badge label="On hold" tone="neutral" /> : null}
               </View>
             </Card>
 
@@ -160,6 +162,11 @@ export default function RequestDetail() {
         <StickyFooter>
           <Button label="Accept and start talking" onPress={() => acceptSheet.current?.expand()} />
           <Button label="Decline" variant="ghost" onPress={() => declineSheet.current?.expand()} />
+          {isHeld ? (
+            <Button label="Take off hold" variant="ghost" onPress={() => setStatus('pending')} loading={busy} />
+          ) : (
+            <Button label="Put on hold" variant="ghost" onPress={() => setStatus('on_hold')} loading={busy} />
+          )}
         </StickyFooter>
       ) : canReopen ? (
         <StickyFooter>

@@ -149,8 +149,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       last_declined: lastDeclined,
       legacy_pending: legacyPending,
       viewer: {
-        can_respond_to_request: !!latest && latest.status === 'pending' && isReceiver,
-        can_cancel_request: !!latest && latest.status === 'pending' && !isReceiver,
+        can_respond_to_request: !!latest && (latest.status === 'pending' || latest.status === 'on_hold') && isReceiver,
+        can_cancel_request: !!latest && (latest.status === 'pending' || latest.status === 'on_hold') && !isReceiver,
         // New terms can go out once the pair have agreed to talk, provided
         // nothing is already pending and no project is still running.
         can_propose: accepted && !openProject && !proposal && !legacyPending,

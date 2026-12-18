@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, History, Inbox, MessageSquare, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, History, Inbox, MessageSquare, PauseCircle, RotateCcw, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
@@ -41,6 +41,7 @@ interface CollabRequest {
 // waiting on you.
 const DEAL_LABEL: Record<string, { label: string; variant: "success" | "brand" | "warning" | "neutral" | "danger" }> = {
   pending: { label: "Awaiting reply", variant: "warning" },
+  on_hold: { label: "On hold", variant: "neutral" },
   declined: { label: "Declined", variant: "danger" },
   cancelled: { label: "Cancelled", variant: "neutral" },
   in_discussion: { label: "In discussion", variant: "brand" },
@@ -169,8 +170,11 @@ export default function RequestsPage() {
           router.push(`/dashboard/messages?conv=${convId}`);
           return;
         }
+      } else if (status === "on_hold") {
+        toast.success("On hold. Accept or decline it whenever you're ready.");
       } else if (status === "pending") {
-        toast.success("Reopened — they've been notified.");
+        const wasHeld = requests.find((r) => r.id === requestId)?.status === "on_hold";
+        toast.success(wasHeld ? "Taken off hold." : "Reopened — they've been notified.");
       }
       await refreshRequests();
     } catch (e) {
@@ -240,10 +244,11 @@ export default function RequestsPage() {
   // A request only belongs in the requests list while someone still has to act
   // on it. Once it is accepted, declined or cancelled the decision is made —
   // it becomes history, whatever later happened to the project it produced.
-  const open = userId ? requests.filter((r) => r.status === "pending" && !decliningIds.has(r.id)) : [];
+  const isOpen = (r: CollabRequest) => r.status === "pending" || r.status === "on_hold";
+  const open = userId ? requests.filter((r) => isOpen(r) && !decliningIds.has(r.id)) : [];
   const sent = open.filter((r) => r.from_user_id === userId);
   const received = open.filter((r) => r.to_user_id === userId);
-  const history = userId ? requests.filter((r) => r.status !== "pending") : [];
+  const history = userId ? requests.filter((r) => !isOpen(r)) : [];
 
   if (errorMsg) {
     return (
@@ -465,7 +470,7 @@ function RequestCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-          {isSender && r.status === "pending" && (
+          {isSender && (r.status === "pending" || r.status === "on_hold") && (
             <Button
               variant="surface"
               size="sm"
@@ -476,7 +481,7 @@ function RequestCard({
             </Button>
           )}
 
-          {!isSender && r.status === "pending" && (
+          {!isSender && (r.status === "pending" || r.status === "on_hold") && (
             <>
               <Button
                 variant="brand"
@@ -498,6 +503,27 @@ function RequestCard({
               >
                 Decline
               </Button>
+              {/* Not ready to decide: park it. It stays here, and the sender
+                  sees "On hold" rather than silence. */}
+              {r.status === "pending" ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={acting}
+                  onClick={() => onAction(r.id, "on_hold", otherUserId)}
+                >
+                  <PauseCircle /> Hold
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={acting}
+                  onClick={() => onAction(r.id, "pending", otherUserId)}
+                >
+                  <RotateCcw /> Resume
+                </Button>
+              )}
             </>
           )}
 
