@@ -14,8 +14,11 @@ import { z } from 'zod';
 // PATCH Collab Schema (since it only exists here for now)
 const PatchCollabSchema = z.object({
   id: z.string().uuid(),
-  status: z.enum(['pending', 'accepted', 'declined', 'cancelled'])
+  status: z.enum(['pending', 'accepted', 'declined', 'cancelled', 'on_hold'])
 });
+
+// A request that is still waiting on the recipient: unanswered, or parked on hold.
+const OPEN_STATUSES = new Set(['pending', 'on_hold']);
 
 // GET all collaboration requests for the authenticated user
 export async function GET(req: Request) {
@@ -378,7 +381,22 @@ export async function PATCH(req: Request) {
     const isSender = collab.from_user_id === user.id;
     const isReceiver = collab.to_user_id === user.id;
 
-    if (status === 'pending') {
+    if (status === 'on_hold') {
+      // Parking: the recipient is interested but not ready to answer. Only
+      // from pending; a held request can still be accepted, declined, resumed
+      // (back to pending) by the recipient, or cancelled by the sender.
+      if (!isReceiver) {
+        return jsonError(403, 'Only the recipient can put a request on hold.');
+      }
+      if (collab.status !== 'pending') {
+        return jsonError(409, `This request is already ${collab.status} and can no longer be put on hold.`);
+      }
+    } else if (status === 'pending' && collab.status === 'on_hold') {
+      // Resuming a held request.
+      if (!isReceiver) {
+        return jsonError(403, 'Only the recipient can take a request off hold.');
+      }
+    } else if (status === 'pending') {
       // Reopening: the one path back for a creator who declined a request and
       // changed their mind. A brand can already reach a creator again with a
       // brand-new request — creators can't initiate contact at all (Discover
@@ -392,7 +410,7 @@ export async function PATCH(req: Request) {
         return jsonError(403, 'Only the recipient can reopen a request they declined.');
       }
     } else if (status !== 'accepted') {
-      if (collab.status !== 'pending') {
+      if (!OPEN_STATUSES.has(collab.status)) {
         return jsonError(409, `This request is already ${collab.status} and can no longer be changed.`);
       }
       if (status === 'declined' && !isReceiver) {
@@ -508,7 +526,11 @@ export async function PATCH(req: Request) {
         });
       }
 
-      if (status === 'pending') {
+      if (status === 'on_hold') captureServer('collab_request_on_hold', user.id, { request_id: id }, req);
+
+      // Resuming a held request is not a reopen: the sender was never told it
+      // was declined, so there is nothing to tell them now.
+      if (status === 'pending' && collab.status !== 'on_hold') {
         await notifyUser({
           userId: collab.from_user_id,
           type: 'collab_request',

@@ -1,6 +1,6 @@
-// NOTE 2026-11-10: the public half of this script no longer passes. /api/event-survey
-// answers 410 for silicon-nexus-s2 (apps/web/src/lib/public-events.ts); the admin
-// half is unchanged. Update the slug when the next event opens.
+// NOTE 2026-12-18: the public half of this script no longer runs. /api/event-survey was removed
+// (it answered 410 after the event). Only the admin half is valid; rewrite the public
+// half against a new endpoint if another event opens.
 //
 // Pre-event survey (migrations 174–175): influnet.io/join/survey → admin.
 //

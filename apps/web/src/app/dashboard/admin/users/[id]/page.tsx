@@ -26,6 +26,7 @@ import {
   BadgeCheck,
   Calendar,
   BellRing,
+  ExternalLink,
   History,
   IndianRupee,
   LifeBuoy,
@@ -50,6 +51,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { JourneyPanel, LifecycleCard } from "@/components/dashboard/admin/user-journey";
 import type { Lifecycle } from "@/lib/admin-user-lifecycle";
+import { publicProfileUrl } from "@/lib/site";
 
 interface PartyRef {
   id: string;
@@ -209,8 +211,28 @@ interface UserDetail {
   niche?: string[];
 }
 
+/** admin_user_stats (migration 205). */
+interface UserStats {
+  social_handles: number;
+  followers: number;
+  portfolio_items: number;
+  profile_views: number;
+  profile_views_30d: number;
+  invoices: number;
+  tax_invoices: number;
+  requests_received: number;
+  requests_sent: number;
+  requests_accepted: number;
+  requests_declined: number;
+  requests_on_hold: number;
+  requests_pending: number;
+  profile_views_since: string | null;
+}
+
 interface UserPageData {
   user: UserDetail;
+  /** Null when the caller lacks the Users section or migration 205 is not applied. */
+  stats?: UserStats | null;
   /** Absent from an API older than this page — the card simply doesn't render. */
   lifecycle?: Lifecycle;
   projects: ProjectConnection[];
@@ -399,8 +421,19 @@ export default function AdminUserDetailPage() {
                 )}
                 {pending && <Badge variant="warning" size="sm">Pending approval</Badge>}
               </div>
-              <div className="mt-0.5 text-sm text-content-soft">
-                {user.company_name || (user.username ? `@${user.username}` : "—")}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-content-soft">
+                <span>{user.company_name || (user.username ? `@${user.username}` : "—")}</span>
+                {user.username && (
+                  <a
+                    href={publicProfileUrl(user.username)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                  >
+                    {publicProfileUrl(user.username).replace(/^https?:\/\//, "")}
+                    <ExternalLink className="size-3" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -424,6 +457,8 @@ export default function AdminUserDetailPage() {
         </div>
       </Card>
 
+      {data.stats && <StatsCard stats={data.stats} role={user.role} />}
+
       {data.lifecycle && <LifecycleCard lifecycle={data.lifecycle} />}
 
       {/* Six tabs overflow a phone; scroll them rather than wrap. */}
@@ -438,6 +473,55 @@ export default function AdminUserDetailPage() {
       {tab === "safety" && <SafetyTab data={data} />}
       {tab === "devices" && <DevicesTab data={data} />}
     </div>
+  );
+}
+
+/** The numbers Customer tracking shows in its Statistics view, for one person. */
+function StatsCard({ stats, role }: { stats: UserStats; role: string }) {
+  const creator = role === "influencer";
+  const n = (v: number | null | undefined) => (Number(v) || 0).toLocaleString("en-IN");
+  const tiles: { label: string; value: string; hint?: string }[] = [
+    ...(creator
+      ? [
+          { label: "Social handles", value: n(stats.social_handles) },
+          { label: "Total followers", value: n(stats.followers) },
+          { label: "Portfolio items", value: n(stats.portfolio_items) },
+          {
+            label: "Profile views",
+            value: n(stats.profile_views),
+            hint: `${n(stats.profile_views_30d)} in 30 days`,
+          },
+        ]
+      : []),
+    { label: creator ? "Requests received" : "Requests sent", value: n(creator ? stats.requests_received : stats.requests_sent) },
+    { label: "Accepted", value: n(stats.requests_accepted) },
+    { label: "Rejected", value: n(stats.requests_declined) },
+    { label: "On hold", value: n(stats.requests_on_hold) },
+    { label: "Awaiting reply", value: n(stats.requests_pending) },
+    { label: "Invoices generated", value: n(stats.invoices), hint: `${n(stats.tax_invoices)} tax invoices` },
+  ];
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <div className="text-xs font-semibold uppercase tracking-wide text-content-muted">Statistics</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-lg border border-hairline px-3 py-2">
+            <div className="text-[11px] text-content-muted">{t.label}</div>
+            <div className="text-sm font-bold tabular-nums text-content">{t.value}</div>
+            {t.hint && <div className="text-[11px] text-content-muted">{t.hint}</div>}
+          </div>
+        ))}
+      </div>
+      {creator && (
+        <div className="text-[11px] text-content-muted">
+          Profile views count one per visitor per day
+          {stats.profile_views_since
+            ? `, recorded since ${new Date(stats.profile_views_since).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+            : ", recorded from this release on"}
+          .
+        </div>
+      )}
+    </Card>
   );
 }
 

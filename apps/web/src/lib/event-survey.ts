@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Pre-event survey (influnet.io/join/survey). Questions live in
 // event_survey_forms (migration 175), answers in event_survey_responses (174).
-// Used by /api/event-survey (public) and /api/admin/event-survey.
+// Used by /api/admin/event-survey. The public survey endpoint was removed 2026-12-18.
 
 export const SURVEY_EVENTS = new Set(['silicon-nexus-s2']);
 export const SURVEY_ROLES = ['creator', 'business'] as const;
