@@ -15,7 +15,7 @@
  * takes the embed path.
  */
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Share, View } from "react-native";
+import { ActivityIndicator, Platform, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -126,7 +126,8 @@ function NativeProfileWebView({
 
   async function share() {
     try {
-      await Share.share({ url: publicUrl, message: publicUrl });
+      // iOS appends `url` after `message`: sending both put the link in twice.
+      await Share.share(Platform.OS === "ios" ? { url: publicUrl } : { message: publicUrl });
     } catch {
       /* dismissed */
     }
