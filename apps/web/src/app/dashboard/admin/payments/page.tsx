@@ -96,12 +96,12 @@ export default function PaymentsPage() {
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, order id…" className="h-8 w-44 text-xs" />
               <Button type="submit" variant="surface" size="sm"><Search /></Button>
             </form>
-            <select value={flow} onChange={(e) => { setFlow(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft">
+            <select value={flow} onChange={(e) => { setFlow(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft">
               <option value="">Both kinds</option>
               <option value="project">Creator payments</option>
               <option value="pro">Pro subscriptions</option>
             </select>
-            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft">
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft">
               <option value="">Any status</option>
               <option value="paid">Paid</option>
               <option value="failed">Failed</option>

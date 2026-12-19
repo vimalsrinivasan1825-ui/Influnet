@@ -132,13 +132,13 @@ export default function CustomerTrackingPage() {
         }
       >
         <SegmentedTabs
-          className="mx-5 mb-3"
+          className="mx-5 mb-3 sm:mx-6"
           tabs={[{ value: "overview", label: "Overview" }, { value: "stats", label: "Statistics" }]}
           value={view}
           onValueChange={setView}
         />
         {view === "stats" && (
-          <p className="px-5 pb-3 text-xs text-content-muted">
+          <p className="px-5 pb-3 text-xs text-content-muted sm:px-6">
             Requests are those received (creators) or sent (businesses). Profile views count one per visitor per day
             {viewsSince ? `, recorded since ${dateOnly(viewsSince)}` : ", recorded from this release on"}.
           </p>
@@ -184,7 +184,7 @@ function Select({ value, onChange, options }: { value: string; onChange: (v: str
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft"
+      className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft"
     >
       {options.map(([v, label]) => (
         <option key={v} value={v}>{label}</option>

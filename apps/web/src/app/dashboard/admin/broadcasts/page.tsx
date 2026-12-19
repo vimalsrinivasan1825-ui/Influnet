@@ -235,7 +235,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
             <select
               value={form.kind}
               onChange={(e) => setForm({ ...form, kind: e.target.value })}
-              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
             >
               <option value="announcement">Announcement</option>
               <option value="promo">Promotion</option>
@@ -297,7 +297,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
               <select
                 value={form.in_app_style}
                 onChange={(e) => setForm({ ...form, in_app_style: e.target.value })}
-                className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
               >
                 <option value="toast">Small card (slides in)</option>
                 <option value="banner">Banner (stays until dismissed)</option>
@@ -310,7 +310,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
             <select
               value={form.preset}
               onChange={(e) => setForm({ ...form, preset: e.target.value })}
-              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
             >
               {AUDIENCE_PRESETS.map((p) => (
                 <option key={p.key} value={p.key}>{p.label}</option>
@@ -336,7 +336,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
             <select
               value={form.frequency}
               onChange={(e) => setForm({ ...form, frequency: e.target.value })}
-              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
             >
               <option value="once">Once</option>
               <option value="daily">Every day</option>
@@ -359,7 +359,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
                   <select
                     value={form.by_weekday[0]}
                     onChange={(e) => setForm({ ...form, by_weekday: [Number(e.target.value)] })}
-                    className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm"
+                    className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
                   >
                     {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => (
                       <option key={d} value={i + 1}>{d}</option>
