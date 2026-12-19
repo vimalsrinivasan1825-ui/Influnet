@@ -6,7 +6,7 @@
 // not-yet-available analytics with mock data, controlled by a flag. Flip the flag
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
-import { PRICE_TIERS, creatorLevel as getCreatorLevel, profilePostKey } from '@influnet/core';
+import { PRICE_TIERS, creatorLevel as getCreatorLevel, profileOrigin, profilePostKey } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
 import type { PublicPortfolioItem } from './get-portfolio';
@@ -898,7 +898,8 @@ export function buildCreatorProfileView(
     // brand would make a spending decision on.
     reviews: opts.reviews && opts.reviews.count > 0 ? opts.reviews : null,
     usingMock: useMock,
-    profileUrl: `${origin}/${username}`,
+    // The shared address: influnet.io on the live app (see profileOrigin).
+    profileUrl: `${profileOrigin(origin)}/${username}`,
     snapshotAge: relativeAge(ig?.fetchedAt ?? null),
     instagramHandle: cleanHandle(profile.instagramHandle ?? null),
     youtubeHandle: cleanHandle(profile.youtubeHandle ?? (yt as any)?.handle ?? null),

@@ -201,7 +201,7 @@ export default function BroadcastDetailPage() {
           <select
             value={filter}
             onChange={(e) => { setFilter(e.target.value); setPage(0); }}
-            className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft"
+            className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft"
           >
             <option value="">All</option>
             <option value="delivered">Delivered</option>

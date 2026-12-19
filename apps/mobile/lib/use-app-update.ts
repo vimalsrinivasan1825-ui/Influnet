@@ -20,7 +20,7 @@ export type AppUpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'e
 
 /** How long a downloaded-but-unapplied update is allowed to sit before the
  *  banner escalates to a full-screen, undismissable restart prompt. */
-const FORCE_RESTART_AFTER_MS = 5 * 60_000;
+const FORCE_RESTART_AFTER_MS = 2 * 60_000;
 
 export function useAppUpdate(enabled: boolean) {
   const [state, setState] = useState<AppUpdateState>('idle');
@@ -30,18 +30,6 @@ export function useAppUpdate(enabled: boolean) {
   // already sitting on a ready-to-apply update).
   const stateRef = useRef(state);
   stateRef.current = state;
-
-  const check = useCallback(async () => {
-    if (!enabled || !Updates.isEnabled) return;
-    try {
-      const result = await Updates.checkForUpdateAsync();
-      if (result.isAvailable) setState((s) => (s === 'idle' ? 'available' : s));
-    } catch (err) {
-      // A failed check is not an error state worth surfacing — it just means
-      // try again next time (next cold start, or next foreground).
-      logger.debug('[app-update] check failed', { err });
-    }
-  }, [enabled]);
 
   const download = useCallback(async () => {
     setState('downloading');
@@ -60,6 +48,21 @@ export function useAppUpdate(enabled: boolean) {
     }
   }, []);
 
+  const check = useCallback(async () => {
+    if (!enabled || !Updates.isEnabled) return;
+    try {
+      const result = await Updates.checkForUpdateAsync();
+      // Download straight away rather than waiting for a tap: an update the
+      // tester never taps is a fix they never get. The banner then asks for
+      // the restart, and insists after FORCE_RESTART_AFTER_MS.
+      if (result.isAvailable && (stateRef.current === 'idle' || stateRef.current === 'error')) void download();
+    } catch (err) {
+      // A failed check is not an error state worth surfacing — it just means
+      // try again next time (next cold start, or next foreground).
+      logger.debug('[app-update] check failed', { err });
+    }
+  }, [enabled, download]);
+
   const restart = useCallback(() => {
     void Updates.reloadAsync();
   }, []);
@@ -77,7 +80,7 @@ export function useAppUpdate(enabled: boolean) {
     if (!enabled) return;
     void check();
     const sub = AppState.addEventListener('change', (status: AppStateStatus) => {
-      if (status === 'active' && stateRef.current === 'idle') void check();
+      if (status === 'active' && (stateRef.current === 'idle' || stateRef.current === 'error')) void check();
     });
     return () => sub.remove();
   }, [enabled, check]);

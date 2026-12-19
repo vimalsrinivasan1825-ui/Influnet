@@ -89,7 +89,7 @@ export default function ProductAnalyticsPage() {
       </SectionCard>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard eyebrow="Pipeline" title="Where active projects are sitting">
+        <SectionCard eyebrow="Pipeline" title="Where active projects are sitting" bodyClassName="px-0 sm:px-0">
           <DataTable
             loading={loading}
             rows={data?.stage_distribution ?? []}
@@ -106,6 +106,7 @@ export default function ProductAnalyticsPage() {
           eyebrow="Drop-off"
           title="Of projects that entered a stage, how many left it"
           action={<TrendingDown className="size-4 text-content-muted" />}
+          bodyClassName="px-0 sm:px-0"
         >
           <DataTable
             loading={loading}

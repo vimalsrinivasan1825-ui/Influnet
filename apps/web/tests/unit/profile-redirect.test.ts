@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { profileOrigin } from '@influnet/core';
-import { profileSiteRedirect } from '@/lib/profile-redirect';
+import { profileSiteRedirect, signedInProfileRedirect } from '@/lib/profile-redirect';
 
 const go = (path: string, over: Partial<Parameters<typeof profileSiteRedirect>[0]> = {}) =>
   profileSiteRedirect({
@@ -41,5 +41,27 @@ describe('profileSiteRedirect', () => {
       expect(go(p)).toBeNull();
     }
     expect(go('/priya', { method: 'POST' })).toBeNull();
+  });
+});
+
+describe('signedInProfileRedirect', () => {
+  const at = (over: Partial<Parameters<typeof signedInProfileRedirect>[0]> = {}) =>
+    signedInProfileRedirect({ username: 'Priya', host: 'staging.influnet.io', referer: null, params: {}, ...over });
+
+  it('moves a link opened from outside the app', () => {
+    expect(at()).toBe('https://influnet.io/priya');
+    expect(at({ referer: 'https://web.whatsapp.com/' })).toBe('https://influnet.io/priya');
+  });
+  it('keeps a visitor who came from inside the app', () => {
+    expect(at({ referer: 'https://staging.influnet.io/dashboard/requests' })).toBeNull();
+  });
+  it('keeps the mobile embed, the design editor and the site fetch', () => {
+    for (const k of ['app', 'design', 'customize', 'mock', '_via']) {
+      expect(at({ params: { [k]: '1' } })).toBeNull();
+    }
+  });
+  it('never moves dev or localhost', () => {
+    expect(at({ host: 'dev.influnet.io' })).toBeNull();
+    expect(at({ host: 'localhost:3000' })).toBeNull();
   });
 });

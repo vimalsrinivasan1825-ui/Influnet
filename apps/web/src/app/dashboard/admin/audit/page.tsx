@@ -171,7 +171,7 @@ function AuditView() {
           <select
             value={actorFilter}
             onChange={(e) => setActorFilter(e.target.value)}
-            className="h-9 w-full rounded-lg border border-hairline bg-surface px-2 text-sm text-content sm:w-56"
+            className="h-9 w-full rounded-lg border border-hairline bg-surface py-0 pl-2.5 pr-8 text-sm text-content sm:w-56"
             aria-label="Filter by admin"
           >
             <option value="">All admins</option>

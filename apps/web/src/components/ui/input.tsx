@@ -11,7 +11,7 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
     <input
       data-slot="input"
       className={cn(
-        "h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3.5 text-sm text-content shadow-none transition-colors",
+        "h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3.5 py-0 text-sm text-content shadow-none transition-colors",
         "placeholder:text-content-muted",
         "focus:border-brand focus:outline-none focus:ring-2 focus:ring-[var(--brand-ring)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
@@ -69,7 +69,7 @@ function Select({ className, ...props }: React.ComponentProps<"select">) {
     <select
       data-slot="select"
       className={cn(
-        "h-10 w-full appearance-none rounded-xl border border-hairline-strong bg-surface-card bg-[length:1.25rem] bg-[right_0.75rem_center] bg-no-repeat px-3.5 pr-9 text-sm text-content transition-colors",
+        "h-10 w-full appearance-none rounded-xl border border-hairline-strong bg-surface-card bg-[length:1.25rem] bg-[right_0.75rem_center] bg-no-repeat px-3.5 py-0 pr-9 text-sm text-content transition-colors",
         "focus:border-brand focus:outline-none focus:ring-2 focus:ring-[var(--brand-ring)]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         className,

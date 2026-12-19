@@ -13,6 +13,7 @@ import {
   type InstagramSnapshotView,
   type RawPublicProfile,
 } from './creator-profile';
+import { profileOrigin } from '@influnet/core';
 import { publicOrigin } from '@/lib/site';
 
 export interface MediaKitStat {
@@ -279,7 +280,8 @@ export function buildMediaKitView(
     languages: (profile.languages ?? []).slice(0, 4),
     niches: (profile.niche ?? []).slice(0, 8),
     topAudience: topAudienceOf(age),
-    profileUrl: `${opts.origin ?? publicOrigin()}/${username}`,
+    // The shared address (and the QR code): influnet.io on the live app.
+    profileUrl: `${profileOrigin(opts.origin ?? publicOrigin())}/${username}`,
     snapshotAge: relativeAge(instagram?.fetchedAt ?? null),
   };
 }

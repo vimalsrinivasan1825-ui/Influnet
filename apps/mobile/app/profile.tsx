@@ -15,7 +15,7 @@
  * the public profile as the creator's own view of it. The account controls stay,
  * below the content, where they belong.
  */
-import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
@@ -349,10 +349,13 @@ export default function ProfileScreen() {
 
   async function share() {
     if (!publicUrl) return;
-    await Share.share({
-      message: `${displayName} on Influnet — ${publicUrl}`,
-      url: publicUrl,
-    });
+    // iOS appends `url` after `message`, so sending the link in both put it
+    // in the chat twice. One field carries it on each platform.
+    await Share.share(
+      Platform.OS === 'ios'
+        ? { message: `${displayName} on Influnet`, url: publicUrl }
+        : { message: `${displayName} on Influnet — ${publicUrl}` },
+    );
   }
 
   /**

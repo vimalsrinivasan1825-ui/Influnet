@@ -206,20 +206,25 @@ body {
   border-color: var(--border);
 }
 
-input, textarea, select {
-  background-color: #fff;
-  border: 1px solid var(--hairline-strong);
-  color: var(--content);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  transition: border-color 0.15s;
-}
+/* In the base layer so a field's own classes win. Outside a layer these beat
+   every Tailwind utility: an `h-8 px-2` filter kept this 0.5rem padding and
+   its text was cut off at the bottom. */
+@layer base {
+  input, textarea, select {
+    background-color: #fff;
+    border: 1px solid var(--hairline-strong);
+    color: var(--content);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    transition: border-color 0.15s;
+  }
 
-input:focus, textarea:focus, select:focus {
-  outline: none;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-ring);
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
 }
 
 input::placeholder, textarea::placeholder {
