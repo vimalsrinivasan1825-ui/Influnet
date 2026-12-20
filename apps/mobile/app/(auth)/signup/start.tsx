@@ -1,0 +1,111 @@
+/**
+ * Sign-up options — mobile v3 (docs/design/mobile-v3: `auth`).
+ *
+ * The role's hero (creator steps out of the phone to take a gift, pink; brand
+ * owner sends a paper plane to the creator, purple) with the logo tile on the
+ * seam. One black primary (Create account), one soft secondary for returning
+ * users, and chips that set expectations: email + mobile, about 2 minutes.
+ * Apple / Google tiles come back here when they ship.
+ */
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowRight, Check, ChevronLeft, Mail, Phone } from 'lucide-react-native';
+import { SchemeThemeProvider } from '@/lib/theme';
+import { Button, Txt } from '@/components/ui';
+import { LOGO_SOURCE } from '@/components/brand/logo';
+import { BUSINESS_PURPLE, CREATOR_PINK, Hero, Rise, SeamTile, mix, useV3 } from '@/components/onboarding/v3-hero';
+
+const CREATOR_ART = require('../../../assets/onboarding/v3/illus-phone.png');
+const BUSINESS_ART = require('../../../assets/onboarding/v3/il-auth-b.png');
+
+function Chip({ icon, label, accent }: { icon: React.ReactNode; label: string; accent?: string }) {
+  const v = useV3();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        height: 32,
+        paddingHorizontal: 13,
+        borderRadius: 16,
+        backgroundColor: accent ? mix(accent, v.bg, v.dark ? 0.18 : 0.12) : v.surface,
+      }}
+    >
+      {icon}
+      <Txt style={{ fontSize: 13, fontWeight: '600', color: accent ?? v.ink2 }}>{label}</Txt>
+    </View>
+  );
+}
+
+function Start() {
+  const v = useV3();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const { role: param } = useLocalSearchParams<{ role?: string }>();
+  const business = param === 'business';
+  const accent = business ? BUSINESS_PURPLE : CREATOR_PINK;
+
+  const heroH = Math.round(Math.max(330, Math.min(440, height - insets.top - insets.bottom - 330)));
+  const artTop = insets.top + 54;
+  const artH = Math.min(236, heroH - artTop - 40);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: v.bg }}>
+      <StatusBar style={v.dark ? 'light' : 'dark'} />
+      <Hero accent={accent} height={heroH} art={business ? BUSINESS_ART : CREATOR_ART} artTop={artTop} artHeight={artH} artAspect={business ? 900 / 661 : 900 / 701} glowTop={Math.round(heroH * 0.3)} />
+
+      <View style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', zIndex: 5 }}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.card, borderWidth: 1, borderColor: v.line, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <ChevronLeft size={22} color={v.ink} />
+        </Pressable>
+        <Txt style={{ flex: 1, textAlign: 'center', fontSize: 12.5, color: v.ink3 }}>Step 2 of 2</Txt>
+        <View style={{ width: 42 }} />
+      </View>
+
+      <SeamTile top={heroH - 94}>
+        <Image source={LOGO_SOURCE} style={{ width: 58, height: 58 }} contentFit="contain" accessibilityLabel="Influnet" />
+      </SeamTile>
+
+      <Rise delay={0} dy={14} style={{ position: 'absolute', left: 0, right: 0, top: heroH + 16, paddingHorizontal: 20 }}>
+        <Txt style={{ fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, textAlign: 'center', color: v.ink }}>
+          {business ? 'Your next campaign\nstarts here' : 'Your next brand deal\nstarts here'}
+        </Txt>
+        <View style={{ marginTop: 20 }}>
+          <Button
+            label="Create account"
+            icon={<ArrowRight size={18} color={v.onInk} />}
+            iconPosition="right"
+            onPress={() => router.push(business ? '/signup/business' : '/signup/creator')}
+          />
+        </View>
+        <View style={{ marginTop: 12 }}>
+          <Button label="I already have an account" variant="secondary" style={{ borderWidth: 0, backgroundColor: v.surface }} onPress={() => router.push('/login')} />
+        </View>
+        <View style={{ marginTop: 16, flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Chip icon={<Mail size={14} color={v.ink2} />} label="Email" />
+          <Chip icon={<Phone size={14} color={v.ink2} />} label="Mobile" />
+          <Chip icon={<Check size={14} color={accent} strokeWidth={3} />} label="About 2 min" accent={accent} />
+        </View>
+        <Txt style={{ marginTop: 12, fontSize: 12.5, textAlign: 'center', color: v.ink3 }}>By continuing you accept the Terms & Privacy Policy</Txt>
+      </Rise>
+    </View>
+  );
+}
+
+export default function SignupStart() {
+  return (
+    <SchemeThemeProvider>
+      <Start />
+    </SchemeThemeProvider>
+  );
+}

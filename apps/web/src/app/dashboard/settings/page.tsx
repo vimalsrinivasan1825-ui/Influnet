@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, ExternalLink, Loader2, Plus, Save, X } from "lucide-react";
-import { sanitizePhoneInput } from "@influnet/core";
+import { sanitizePhoneInput, WORK_CATEGORIES } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
@@ -49,6 +49,7 @@ interface Profile {
   pricing_min?: number | null;
   pricing_max?: number | null;
   past_collaborations?: unknown[] | null;
+  work_categories?: string[] | null;
   audience_demographics?: AudienceDemographics | null;
   // Undefined = migration 088 not applied; {} = applied with everything on.
   profile_section_visibility?: Record<string, boolean> | null;
@@ -234,6 +235,7 @@ export default function SettingsPage() {
   const [pricingMin, setPricingMin] = useState("");
   const [pricingMax, setPricingMax] = useState("");
   const [pastCollabs, setPastCollabs] = useState("");
+  const [workCategories, setWorkCategories] = useState<string[]>([]);
   const [creatingSince, setCreatingSince] = useState<string>("");
   const [gstNumber, setGstNumber] = useState<string>("");
   const [locations, setLocations] = useState<SliceRow[]>([]);
@@ -266,6 +268,7 @@ export default function SettingsPage() {
         setPricingMin(p.pricing_min != null ? String(p.pricing_min) : "");
         setPricingMax(p.pricing_max != null ? String(p.pricing_max) : "");
         setPastCollabs(collabNames(p.past_collaborations).join("\n"));
+        setWorkCategories(Array.isArray(p.work_categories) ? p.work_categories : []);
         if ((p as any).creating_since) setCreatingSince(String((p as any).creating_since));
         if ((p as any).gst_number) setGstNumber(String((p as any).gst_number));
         const ad = (p.audience_demographics || {}) as AudienceDemographics;
@@ -318,6 +321,7 @@ export default function SettingsPage() {
         // Optional — most creators are not GST-registered, and the server
         // validates the format when one is provided (see GstNumberSchema).
         payload.gst_number = gstNumber.trim().toUpperCase();
+        payload.work_categories = workCategories;
         payload.past_collaborations = pastCollabs
           .split(/[\n,]/)
           .map((s) => s.trim())
@@ -595,6 +599,35 @@ export default function SettingsPage() {
                 />
               </Field>
             </div>
+
+            <Field
+              label="Areas of work"
+              hint="Pick everything you take on, so brands and productions know where you fit."
+            >
+              <div className="flex flex-wrap gap-2">
+                {WORK_CATEGORIES.map((c) => {
+                  const on = workCategories.includes(c);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setWorkCategories((prev) => (on ? prev.filter((x) => x !== c) : [...prev, c]))
+                      }
+                      className={
+                        "rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors " +
+                        (on
+                          ? "border-brand bg-brand-soft text-brand-strong"
+                          : "border-hairline-strong bg-surface-card text-content-soft hover:bg-surface-muted")
+                      }
+                    >
+                      {c}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
 
             <Field
               label="Past collaborations"

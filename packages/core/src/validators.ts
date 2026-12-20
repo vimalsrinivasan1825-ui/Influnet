@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidIndianPhone, toE164India } from './phone';
+import { WORK_CATEGORIES } from './constants';
 
 // Usernames become public URLs at the ROOT (/<username>) — block anything that
 // collides with app routes or impersonates the platform. This list matters more
@@ -268,6 +269,12 @@ export const ProfileUpdateSchema = z.object({
   nudges_opt_out: z.boolean().optional(),
   bio: z.string().max(2000).optional(),
   niche: z.array(z.string()).optional(),
+  /** Areas of work (migration 206). Closed list; a duplicate is dropped, not refused. */
+  work_categories: z
+    .array(z.enum(WORK_CATEGORIES))
+    .max(WORK_CATEGORIES.length)
+    .transform((v) => Array.from(new Set(v)))
+    .optional(),
   username: UsernameSchema.optional(),
   gender: z.string().optional(),
   city: z.string().optional(),

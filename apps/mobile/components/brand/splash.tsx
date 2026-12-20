@@ -80,7 +80,7 @@ const HOLD_UNTIL = 1000;
 /** Hand over regardless. The entry gate then shows the same lockup. */
 const MAX_HOLD = 14000;
 
-export function BrandSplash({
+function LegacyBrandSplash({
   canExit,
   fontsReady,
   progress,
@@ -414,3 +414,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
 });
+
+/** The v3 launch animation (docs/design/mobile-v3). The first splash is kept above for reference. */
+export { BrandSplash } from './splash-v3';
+export const _legacyBrandSplash = LegacyBrandSplash;

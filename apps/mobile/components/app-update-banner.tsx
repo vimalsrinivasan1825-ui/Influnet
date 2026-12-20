@@ -1,218 +1,129 @@
 /**
  * The visible half of lib/use-app-update.ts.
  *
- * Three states of interruption, matching how the hook progresses:
- *  - `available`, before the user has touched it: a big card near the top of
- *    the screen — deliberately in the way, so a fix that is ready is not
- *    easy to miss. The only state with a close (X) — dismissing it is what
- *    demotes everything below to the quiet form.
- *  - `available` (skipped) / `downloading` / `ready`: a slim bar attached to
- *    the top edge of the bottom tab bar. Never blocks the content above it,
- *    and deliberately has NO close — once the user has been told once, the
- *    reminder stays until the update is actually applied rather than
- *    disappearing and being forgotten.
- *  - `ready`, left too long: escalates to the existing full-screen restart
- *    prompt (unchanged, already correct).
+ * One card in the middle of the screen, over a blurred background, for the whole
+ * update: "New update available" with an Update button, then a progress bar
+ * with the percentage while it downloads, then "Update ready" with a Restart
+ * button. It does not move and has no close: the app behind it is blurred and
+ * out of reach until the restart, so the update cannot be missed or left
+ * half-applied. If a download fails, the card says so and offers Try again.
+ *
+ * This replaces the slim bar that used to sit above the tab bar, which jumped
+ * as the tab bar and the keyboard moved.
+ *
+ * Blur: iOS and Android binaries that carry expo-blur get a real blur on iOS; an
+ * Android binary or an older one gets a darker scrim, which reads the same way.
  */
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Download, RefreshCw, X } from 'lucide-react-native';
+import { useEffect } from 'react';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import * as Updates from 'expo-updates';
+import { requireOptionalNativeModule } from 'expo';
+import { BlurView } from 'expo-blur';
+import { Download, RefreshCw } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useAppUpdate } from '@/lib/use-app-update';
 import { Button, Txt } from './ui';
 
-/**
- * React Navigation's default bottom-tab height (excludes the safe-area inset,
- * which is added separately below) — this app does not override it in
- * (tabs)/_layout.tsx. Approximate rather than measured: this banner is
- * rendered at the root, above the tab navigator, so the actual rendered
- * height is not available via context here. On the handful of screens with
- * no tab bar at all there is nothing to attach to anyway, so the same offset
- * just leaves a bit of harmless extra clearance above the bottom edge there.
- */
-const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 49 : 56;
+const HAS_BLUR = Platform.OS === 'ios' && requireOptionalNativeModule('ExpoBlur') != null;
+const BAR_W = 240;
+// On Android the in-place restart freezes while the old app instance shuts down
+// (confirmed on a Xiaomi phone, with the pre-v3 code too, so it is the build and
+// not the screens). A cold start applies the update fine, so there the card asks
+// for that instead of calling reloadAsync.
+const MANUAL_RESTART = Platform.OS === 'android';
+
+function ProgressBar({ progress }: { progress: number | undefined }) {
+  const t = useTheme();
+  const sweep = useSharedValue(0);
+  const known = typeof progress === 'number' && progress > 0;
+  useEffect(() => {
+    if (known) return;
+    sweep.value = 0;
+    sweep.value = withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }), -1);
+  }, [known, sweep]);
+  const fill = useAnimatedStyle(() => ({ width: BAR_W * Math.min(1, Math.max(0.04, progress ?? 0)) }));
+  const seg = useAnimatedStyle(() => ({ transform: [{ translateX: -90 + sweep.value * (BAR_W + 90) }] }));
+  return (
+    <View style={{ width: BAR_W, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.color.hairlineStrong }}>
+      {known ? (
+        <Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: t.color.brand }, fill]} />
+      ) : (
+        <Animated.View style={[{ width: 90, height: 8, borderRadius: 4, backgroundColor: t.color.brand }, seg]} />
+      )}
+    </View>
+  );
+}
 
 export function AppUpdateBanner({ enabled }: { enabled: boolean }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const { state, forceRestart, download, restart, dismiss } = useAppUpdate(enabled);
-  // Component-local, not part of the hook: whether the user has acted on the
-  // initial interrupting card at least once (skip or download). Once true,
-  // every remaining state renders as the quiet attached bar, permanently —
-  // there is no way back to the big card for this update.
-  const [interruptDismissed, setInterruptDismissed] = useState(false);
+  const { state, download, restart } = useAppUpdate(enabled);
+  const { downloadProgress } = Updates.useUpdates();
 
-  if (state === 'idle' || state === 'error') return null;
+  if (state === 'idle') return null;
 
-  if (forceRestart) {
-    return (
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: t.spacing.xl,
-        }}
-      >
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 360,
-            backgroundColor: t.color.surfaceCard,
-            borderRadius: t.radii.lg,
-            padding: t.spacing.xl,
-            gap: t.spacing.md,
-            alignItems: 'center',
-          }}
-        >
-          <RefreshCw size={28} color={t.color.brand} />
-          <Txt variant="title2" center>
-            Update ready
-          </Txt>
-          <Txt variant="body" tone="soft" center>
-            A fix has been downloaded and is waiting to apply. Restart to pick it up — it only
-            takes a second.
-          </Txt>
-          <Button label="Restart now" onPress={restart} style={{ marginTop: t.spacing.sm }} />
-        </View>
-      </View>
-    );
-  }
+  const pct = typeof downloadProgress === 'number' ? Math.round(Math.min(1, downloadProgress) * 100) : null;
+  const Icon = state === 'ready' ? RefreshCw : Download;
 
-  const showBigCard = state === 'available' && !interruptDismissed;
-
-  if (showBigCard) {
-    return (
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          // Dimmed scrim, not a true blur — expo-blur isn't a dependency yet,
-          // and adding one now would need a fresh native build before this
-          // could reach anyone over OTA (the exact trap the location-autofill
-          // feature hit earlier). This reads the same way: background pushed
-          // back, the card is the only thing in focus.
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: t.spacing.xl,
-        }}
-      >
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 420,
-            backgroundColor: t.color.surfaceCard,
-            borderRadius: t.radii.lg,
-            padding: t.spacing.lg,
-            gap: t.spacing.sm,
-            ...t.shadows.pop,
-          }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: t.radii.md,
-                backgroundColor: t.color.brandSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Download size={20} color={t.color.brand} />
-            </View>
-            <Pressable
-              onPress={() => setInterruptDismissed(true)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Not now"
-            >
-              <X size={20} color={t.color.contentSoft} />
-            </Pressable>
-          </View>
-
-          <Txt variant="title2">Update available</Txt>
-          <Txt variant="body" tone="soft">
-            A newer version is ready — download it to pick up the latest fixes.
-          </Txt>
-
-          <Button
-            label="Download now"
-            onPress={() => {
-              setInterruptDismissed(true);
-              void download();
-            }}
-            style={{ marginTop: t.spacing.sm }}
-          />
-        </View>
-      </View>
-    );
-  }
-
-  // Quiet, attached form: available-but-skipped / downloading / ready.
-  // Flush with the top edge of the tab bar, never overlapping it.
   return (
     <View
-      style={{
-        position: 'absolute',
-        left: t.spacing.md,
-        right: t.spacing.md,
-        bottom: insets.bottom + TAB_BAR_HEIGHT,
-      }}
+      style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: t.spacing.xl, zIndex: 1000, elevation: 1000 }]}
+      // Swallows every touch, so nothing behind the card can be used.
+      onStartShouldSetResponder={() => true}
+      accessibilityViewIsModal
     >
-      <Pressable
-        disabled={state !== 'available'}
-        onPress={() => void download()}
+      {HAS_BLUR ? (
+        <BlurView intensity={45} tint={t.scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: HAS_BLUR ? 'rgba(12,12,18,0.28)' : 'rgba(12,12,18,0.66)' }]} />
+
+      <View
         style={{
+          width: '100%',
+          maxWidth: 360,
           backgroundColor: t.color.surfaceCard,
-          borderTopLeftRadius: t.radii.md,
-          borderTopRightRadius: t.radii.md,
-          borderWidth: 1,
-          borderBottomWidth: 0,
-          borderColor: t.color.hairlineStrong,
-          padding: t.spacing.md,
-          flexDirection: 'row',
+          borderRadius: 28,
+          paddingHorizontal: 24,
+          paddingTop: 26,
+          paddingBottom: 22,
           alignItems: 'center',
-          gap: t.spacing.sm,
+          gap: 10,
+          ...t.shadows.pop,
         }}
       >
-        {state === 'downloading' ? (
-          <ActivityIndicator color={t.color.brand} />
-        ) : (
-          <RefreshCw size={18} color={t.color.brand} />
-        )}
-
-        <View style={{ flex: 1 }}>
-          <Txt variant="bodyStrong">
-            {state === 'downloading'
-              ? 'Downloading update…'
-              : state === 'ready'
-                ? 'Update ready'
-                : 'Update available'}
-          </Txt>
-          <Txt variant="footnote" tone="muted">
-            {state === 'downloading'
-              ? 'Runs in the background — keep using the app.'
-              : state === 'ready'
-                ? 'Restart to apply it.'
-                : 'Tap to download.'}
-          </Txt>
+        <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: t.color.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon size={26} color={t.color.brand} />
         </View>
 
-        {state === 'ready' ? (
-          <Button label="Restart" size="md" inline onPress={restart} haptic={false} />
-        ) : null}
-      </Pressable>
+        <Txt style={{ fontSize: 21, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' }}>
+          {state === 'ready' ? 'Update ready' : state === 'downloading' ? 'Downloading update' : state === 'error' ? "Couldn't download" : 'New update available'}
+        </Txt>
+        <Txt tone="muted" style={{ fontSize: 15, lineHeight: 22, textAlign: 'center' }}>
+          {state === 'ready'
+            ? MANUAL_RESTART
+              ? 'Close Influnet fully (swipe it away in recent apps) and open it again to use the new version.'
+              : 'Restart the app to start using the new version. It only takes a second.'
+            : state === 'downloading'
+              ? 'Keep the app open. This takes a few seconds.'
+              : state === 'error'
+                ? 'Check your connection and try again.'
+                : 'A newer version of Influnet is ready. Update to get the latest fixes.'}
+        </Txt>
+
+        {state === 'downloading' ? (
+          <View style={{ alignItems: 'center', gap: 10, marginTop: 10, marginBottom: 4 }}>
+            <ProgressBar progress={downloadProgress} />
+            <Txt style={{ fontSize: 13.5, fontWeight: '600', color: t.color.contentSoft }}>{pct !== null && pct > 0 ? `${pct}%` : 'Starting…'}</Txt>
+          </View>
+        ) : (
+          <View style={{ alignSelf: 'stretch', marginTop: 12 }}>
+            <Button
+              label={state === 'ready' ? (MANUAL_RESTART ? 'Close app' : 'Restart') : state === 'error' ? 'Try again' : 'Update now'}
+              onPress={state === 'ready' ? (MANUAL_RESTART ? () => BackHandler.exitApp() : restart) : () => void download()}
+            />
+          </View>
+        )}
+      </View>
     </View>
   );
 }

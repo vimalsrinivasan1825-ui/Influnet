@@ -49,6 +49,33 @@ const GENDERS = [
   { value: 'prefer-not-to-say', label: 'Prefer not to say' },
 ];
 
+const ART = {
+  name: { src: require('../../../assets/onboarding/v3/il-su1.png'), aspect: 799 / 800, height: 190 },
+  link: { src: require('../../../assets/onboarding/v3/il-su2.png'), aspect: 686 / 800, height: 176 },
+  login: { src: require('../../../assets/onboarding/v3/il-su3.png'), aspect: 800 / 754, height: 150 },
+  phone: { src: require('../../../assets/onboarding/v3/il-su4.png'), aspect: 800 / 743, height: 190 },
+  social: { src: require('../../../assets/onboarding/v3/il-soc.png'), aspect: 800 / 797, height: 170 },
+};
+/** Green "Available" / amber "Taken" pill shown inside a field, as in the prototype. */
+function StatusPill({ ok, label }: { ok?: boolean; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: ok ? '#E3F8EC' : '#FDE8E8' }}>
+      {ok ? <Check size={13} color="#108A4B" strokeWidth={3} /> : null}
+      <Txt style={{ fontSize: 12, fontWeight: '700', color: ok ? '#108A4B' : '#C23030' }}>{label}</Txt>
+    </View>
+  );
+}
+
+function artFor(title: string) {
+  if (title.startsWith('First')) return ART.name;
+  if (title.startsWith('Claim')) return ART.link;
+  if (title.startsWith('Create')) return ART.login;
+  if (title.startsWith('Connect') || title.startsWith('Confirm')) return ART.social;
+  if (title.startsWith('What')) return ART.name;
+  if (title.startsWith('Your rate')) return ART.login;
+  return ART.phone;
+}
+
 export default function CreatorSignup() {
   const t = useTheme();
   const router = useRouter();
@@ -62,6 +89,7 @@ export default function CreatorSignup() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [instagram, setInstagram] = useState('');
   const [youtube, setYoutube] = useState('');
   const [twitter, setTwitter] = useState('');
@@ -226,40 +254,48 @@ export default function CreatorSignup() {
     setStep((s) => s + 1);
   }, []);
 
+  // Verified: let the green state sit for a moment, then move on by itself.
+  useEffect(() => {
+    if (step !== 3 || !otp.token || !otpRequired) return;
+    const timer = setTimeout(() => setStep((x) => (x === 3 ? 4 : x)), 2500);
+    return () => clearTimeout(timer);
+  }, [step, otp.token, otpRequired]);
+
   const steps = [
     {
       title: 'First, what should',
-      accent: 'brands call you?',
+      accent: 'we call you?',
       subtitle: 'Use the name your audience already knows.',
-      preview: <CreatorPreview name={name} />,
       valid: name.trim().length > 1,
       body: (
-        <Field
-          label="Full name"
-          value={name}
-          onChangeText={setName}
-          placeholder="Priya Sharma"
-          autoFocus
-          autoComplete="name"
-        />
+        <View>
+          <Field
+            label="Display name"
+            value={name}
+            onChangeText={setName}
+            placeholder="Your name"
+            autoComplete="name"
+            autoFocus
+          />
+          <Txt style={{ marginTop: 12, textAlign: 'center', fontSize: 12.5, color: '#9C9CB0' }}>Shown on your profile and to brands.</Txt>
+        </View>
       ),
     },
     {
       title: 'Claim your',
-      accent: 'profile link.',
+      accent: 'influnet link.',
       subtitle: "It's the link you'll put in your bio.",
-      preview: <CreatorPreview name={name} username={availability === 'available' ? username : undefined} />,
       valid: usernameOk,
       body: (
         <View style={{ gap: t.spacing.lg }}>
         <Field
-          label="Username"
+          autoFocus
+          left={<Txt style={{ fontSize: 15, color: '#9C9CB0', fontWeight: '500' }}>influnet.io/</Txt>}
           value={username}
           onChangeText={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_.]/g, ''))}
-          placeholder="priyasharma"
+          placeholder="yourname"
           autoCapitalize="none"
           autoCorrect={false}
-          hint="Letters, numbers, dots and underscores. 3–30 characters."
           error={
             availability === 'taken'
               ? 'That handle is taken. Try another.'
@@ -273,8 +309,10 @@ export default function CreatorSignup() {
             availability === 'checking' ? (
               <ActivityIndicator size="small" color={t.color.contentMuted} />
             ) : availability === 'available' ? (
-              <Check size={19} color={t.color.ok} />
-            ) : availability === 'taken' || availability === 'error' ? (
+              <StatusPill ok label="Available" />
+            ) : availability === 'taken' ? (
+              <StatusPill label="Taken" />
+            ) : availability === 'error' ? (
               <X size={19} color={t.color.danger} />
             ) : null
           }
@@ -296,11 +334,16 @@ export default function CreatorSignup() {
     title: 'Create your',
     accent: 'login.',
     subtitle: "You'll use these to sign in on any device.",
-    valid: /\S+@\S+\.\S+/.test(email) && isStrongEnoughPassword(password) && emailOk,
+    valid:
+      /\S+@\S+\.\S+/.test(email) &&
+      emailOk &&
+      isStrongEnoughPassword(password) &&
+      confirmPassword === password,
     body: (
-      <View style={{ gap: t.spacing.lg }}>
+      <View style={{ gap: t.spacing.md }}>
         <Field
           label="Email"
+          autoFocus
           value={email}
           onChangeText={setEmail}
           // See the note on the sign-in email field: keyboardType
@@ -340,6 +383,17 @@ export default function CreatorSignup() {
             }
             hint="At least 8 characters, mixing in a number or a symbol."
             placeholder="Create a password"
+          />
+          <Field
+            label="Confirm password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            placeholder="Repeat your password"
+            error={confirmPassword.length > 0 && confirmPassword !== password && confirmPassword.length >= password.length ? "Passwords don't match." : null}
+            right={confirmPassword.length > 0 && confirmPassword === password ? <Check size={19} color={t.color.ok} /> : null}
           />
         </View>
       ),
@@ -460,8 +514,8 @@ export default function CreatorSignup() {
       ? [
           {
             key: 'bio-verify' as const,
-            title: "Prove it's",
-            accent: 'really you.',
+            title: 'Confirm your',
+            accent: 'Instagram.',
             subtitle:
               'Put your Influnet link in your Instagram links so brands know the handle really belongs to you.',
             valid: bioVerify.status === 'verified',
@@ -622,6 +676,7 @@ export default function CreatorSignup() {
       nextDisabled={!current.valid || busy}
       busy={busy}
       error={error}
+      art={artFor(current.title)}
     >
       {current.body}
     </WizardStep>

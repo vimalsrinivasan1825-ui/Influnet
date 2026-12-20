@@ -75,6 +75,9 @@ export interface Entitlements {
   /** Razorpay's own status string, passed through unmapped. */
   status: string;
   currentPeriodEnd: string | null;
+  /** True for an admin-granted plan (migration 208) — it has a real start date. */
+  manual?: boolean;
+  startsAt?: string | null;
   graceUntil: string | null;
   cancelAtPeriodEnd: boolean;
   limits: {

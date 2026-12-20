@@ -20,13 +20,15 @@ function SectionCard({
   action?: React.ReactNode;
   bodyClassName?: string;
 } & React.ComponentProps<typeof Card>) {
+  // The header wraps instead of squeezing: a long row of filters used to crush
+  // the title onto two lines and run past the card's right edge.
   return (
-    <Card className={cn("flex flex-col", className)} {...props}>
+    <Card className={cn("flex min-w-0 flex-col", className)} {...props}>
       {(title || action) && (
-        <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4 sm:px-6">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-hairline px-5 py-4 sm:px-6">
+          <div className="min-w-0 max-w-full shrink-0">
             {eyebrow && (
-              <p className="text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-content-muted">
+              <p className="whitespace-nowrap text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-content-muted">
                 {eyebrow}
               </p>
             )}
@@ -36,7 +38,7 @@ function SectionCard({
               </h3>
             )}
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {action && <div className="flex min-w-0 max-w-full flex-1 justify-end">{action}</div>}
         </div>
       )}
       <div className={cn("flex-1 px-5 py-5 sm:px-6", bodyClassName)}>{children}</div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { profileOrigin } from "@influnet/core";
 import {
   AlertTriangle,
   ArrowRight,
@@ -204,7 +205,8 @@ export default function HomePage() {
 
   const copyLink = () => {
     if (!data?.public_path) return;
-    navigator.clipboard.writeText(`${window.location.origin}${data.public_path}`);
+    // influnet.io on the live app, never staging.influnet.io (see profileOrigin).
+    navigator.clipboard.writeText(`${profileOrigin(window.location.origin)}${data.public_path}`);
     setCopied(true);
     toast.success("Public link copied.");
     setTimeout(() => setCopied(false), 2000);

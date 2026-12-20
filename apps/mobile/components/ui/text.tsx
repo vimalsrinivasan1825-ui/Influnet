@@ -9,6 +9,9 @@ import { withFont } from '@/lib/fonts';
 type Variant = keyof ReturnType<typeof useTheme>['typography'];
 type Tone = 'default' | 'soft' | 'muted' | 'brand' | 'ok' | 'warn' | 'danger' | 'inverse';
 
+/** Cap on the OS font-size setting. Accessibility still works up to this. */
+export const MAX_FONT_SCALE = 1.15;
+
 export interface TxtProps extends RNTextProps {
   variant?: Variant;
   tone?: Tone;
@@ -46,7 +49,10 @@ export function Txt({
     ]) as TextStyle,
   );
 
-  return <RNText style={resolved} {...rest} />;
+  // The phone's own "font size" setting scales every Txt; uncapped, the same
+  // screen reads very differently from phone to phone (and overflows on large
+  // settings). 1.15x keeps text readable and the layout consistent.
+  return <RNText maxFontSizeMultiplier={MAX_FONT_SCALE} style={resolved} {...rest} />;
 }
 
 /**

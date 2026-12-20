@@ -50,7 +50,7 @@ Then delete the GitHub workflow so it doesn't double-fire.
 ## Tuning
 
 - Cadence: `nudge_candidates(p_soft_days, p_hard_days, p_limit)` — defaults
-  3 / 7 / 500. The route calls it with no args.
-- The 72 h no-repeat window and the 45-day "stop nagging" cutoff are in the
+  2 / 5 / 500 since migration 207 (was 3 / 7). The route calls it with no args.
+- The 48 h no-repeat window and the 60-day "stop nagging" cutoff (migration 207; were 72 h and 45 days) are in the
   function body.
 - Copy lives in the `COPY` map in the route.

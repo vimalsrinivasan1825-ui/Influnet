@@ -20,7 +20,7 @@ import { Image } from 'expo-image';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 // No brand glyphs: this version of lucide dropped them, and the rest of the app
 // already depicts platforms with generic marks (see content-grid.tsx).
-import { BadgeCheck, Camera, Link2, Play, Trash2, Video } from 'lucide-react-native';
+import { BadgeCheck, Camera, Eye, Link2, Play, Trash2, Video } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { formatCount } from '@/lib/format';
 import { CoverArt, Txt } from '@/components/ui';
@@ -241,7 +241,10 @@ export function PortfolioGrid({
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
       {items.map((item) => {
-        const metric = item.views ?? item.likes;
+        // Views and likes are different numbers: this used to fall back to
+        // likes and print them as "views".
+        const views = item.views;
+        const likes = item.likes;
         const date = item.happened_at
           ? new Date(item.happened_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
           : null;
@@ -266,7 +269,31 @@ export function PortfolioGrid({
               gap: 6,
             })}
           >
-            <Thumb item={item} height={104} />
+            <View>
+              <Thumb item={item} height={104} />
+              {views != null ? (
+                <View
+                  accessibilityLabel={`${formatCount(views)} views`}
+                  style={{
+                    position: 'absolute',
+                    left: 8,
+                    bottom: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(0,0,0,0.62)',
+                  }}
+                >
+                  <Eye size={12} color={t.color.white} />
+                  <Txt variant="caption" style={{ color: t.color.white, fontWeight: '700' }}>
+                    {formatCount(views)}
+                  </Txt>
+                </View>
+              ) : null}
+            </View>
 
             <View style={{ gap: 2 }}>
               <Txt variant="footnote" style={{ fontWeight: '600' }} numberOfLines={2}>
@@ -280,9 +307,9 @@ export function PortfolioGrid({
 
               <ProvenanceLine item={item} />
 
-              {metric != null || date ? (
+              {likes != null || date ? (
                 <Txt variant="caption" tone="muted" numberOfLines={1}>
-                  {[metric != null ? `${formatCount(metric)} views` : null, date]
+                  {[likes != null ? `${formatCount(likes)} likes` : null, date]
                     .filter(Boolean)
                     .join(' · ')}
                 </Txt>

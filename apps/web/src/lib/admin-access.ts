@@ -65,7 +65,7 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'payments', label: 'Payments', group: 'Payments', description: 'The payments ledger.',
     pages: ['/dashboard/admin/payments'], api: [], insights: ['payments'] },
   { key: 'subscribers', label: 'Pro subscribers', group: 'Payments', description: 'Pro subscriptions and renewals.',
-    pages: ['/dashboard/admin/subscribers'], api: [], insights: ['subscribers'] },
+    pages: ['/dashboard/admin/subscribers'], api: ['subscriptions'], insights: ['subscribers'] },
   // ── Engagement ───────────────────────────────────────────────────────────
   { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users.',
     pages: ['/dashboard/admin/broadcasts'], api: ['broadcasts'], insights: ['push_devices'] },

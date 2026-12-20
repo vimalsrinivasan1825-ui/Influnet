@@ -79,7 +79,7 @@ export default function LeadsPage() {
             <Button variant={due ? "brand" : "surface"} size="sm" onClick={() => { setDue((v) => !v); setPage(0); }}>
               Due now
             </Button>
-            <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft">
+            <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(0); }} className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft">
               <option value="">All stages</option>
               {STAGES.map((st) => <option key={st} value={st}>{STAGE_LABEL[st]}</option>)}
             </select>
@@ -167,7 +167,7 @@ function AddLead({ onDone }: { onDone: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">Type</span>
-          <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="h-10 rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm">
+          <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="h-10 rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm">
             <option value="business">Business</option>
             <option value="creator">Creator</option>
           </select>
@@ -180,7 +180,7 @@ function AddLead({ onDone }: { onDone: () => void }) {
         ))}
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">Source</span>
-          <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="h-10 rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm">
+          <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="h-10 rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm">
             {["event", "referral", "instagram", "cold_call", "inbound", "other"].map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
           </select>
         </label>

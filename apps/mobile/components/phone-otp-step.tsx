@@ -6,7 +6,7 @@
  */
 import { useRef } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
-import { fontFor } from '@/lib/fonts';
+import { fontStyle } from '@/lib/fonts';
 import { ShieldCheck } from 'lucide-react-native';
 import { isValidIndianPhone, sanitizePhoneInput } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
@@ -97,7 +97,7 @@ function OtpBoxes({
             backgroundColor: t.color.surfaceCard,
             textAlign: 'center',
             fontSize: t.typography.body.fontSize + 6,
-            fontFamily: fontFor('700'),
+            ...fontStyle('700'),
             color: t.color.content,
           }}
         />

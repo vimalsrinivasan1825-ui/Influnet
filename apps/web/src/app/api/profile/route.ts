@@ -106,6 +106,7 @@ export async function GET(req: Request) {
           bio: inf.bio,
           headline: inf.headline,
           niche: inf.niche,
+          work_categories: inf.work_categories ?? [],
           gender: inf.gender,
           city: inf.city,
           state: inf.state,

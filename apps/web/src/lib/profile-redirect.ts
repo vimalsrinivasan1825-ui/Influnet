@@ -41,3 +41,34 @@ export function profileSiteRedirect(req: {
   target.search = req.url.search;
   return target;
 }
+
+/**
+ * The same move for a SIGNED-IN visitor to a creator profile, decided by the
+ * page (it knows the profile is a creator's; business profiles need a session
+ * and would loop through /login, so they never call this).
+ *
+ * Only a link opened from outside the app moves: WhatsApp, a bookmark, the
+ * address bar. A visitor who got here from inside the app (the Referer is the
+ * live app) stays signed in, so a brand keeps Send request and the creator's
+ * "who viewed you" still records them. The mobile embed and the design editor
+ * stay too.
+ */
+export function signedInProfileRedirect(req: {
+  username: string;
+  host: string | null;
+  referer: string | null;
+  params: Record<string, string | string[] | undefined>;
+}): string | null {
+  if (req.host?.trim().toLowerCase().replace(/:443$/, '') !== LIVE_APP_HOST) return null;
+  for (const k of ['_via', 'app', 'design', 'customize', 'mock']) {
+    if (req.params[k] !== undefined) return null;
+  }
+  if (req.referer) {
+    try {
+      if (new URL(req.referer).hostname.toLowerCase() === LIVE_APP_HOST) return null;
+    } catch {
+      /* unreadable referer: treat as outside */
+    }
+  }
+  return `${PROFILE_SITE_ORIGIN}/${req.username.toLowerCase()}`;
+}

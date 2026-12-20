@@ -20,7 +20,7 @@ export type AppUpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'e
 
 /** How long a downloaded-but-unapplied update is allowed to sit before the
  *  banner escalates to a full-screen, undismissable restart prompt. */
-const FORCE_RESTART_AFTER_MS = 5 * 60_000;
+const FORCE_RESTART_AFTER_MS = 2 * 60_000;
 
 export function useAppUpdate(enabled: boolean) {
   const [state, setState] = useState<AppUpdateState>('idle');
@@ -30,18 +30,6 @@ export function useAppUpdate(enabled: boolean) {
   // already sitting on a ready-to-apply update).
   const stateRef = useRef(state);
   stateRef.current = state;
-
-  const check = useCallback(async () => {
-    if (!enabled || !Updates.isEnabled) return;
-    try {
-      const result = await Updates.checkForUpdateAsync();
-      if (result.isAvailable) setState((s) => (s === 'idle' ? 'available' : s));
-    } catch (err) {
-      // A failed check is not an error state worth surfacing — it just means
-      // try again next time (next cold start, or next foreground).
-      logger.debug('[app-update] check failed', { err });
-    }
-  }, [enabled]);
 
   const download = useCallback(async () => {
     setState('downloading');
@@ -60,8 +48,30 @@ export function useAppUpdate(enabled: boolean) {
     }
   }, []);
 
+  const check = useCallback(async () => {
+    if (!enabled || !Updates.isEnabled) return;
+    try {
+      const result = await Updates.checkForUpdateAsync();
+      // Show the "update available" card; the download starts when the user taps
+      // Update. The card blocks the screen until the update is applied, so it
+      // cannot be missed or forgotten.
+      if (result.isAvailable && (stateRef.current === 'idle' || stateRef.current === 'error')) setState('available');
+    } catch (err) {
+      // A failed check is not an error state worth surfacing — it just means
+      // try again next time (next cold start, or next foreground).
+      logger.debug('[app-update] check failed', { err });
+    }
+  }, [enabled, download]);
+
   const restart = useCallback(() => {
-    void Updates.reloadAsync();
+    // expo-updates covers the screen with a native overlay while it relaunches, and
+    // removes it when the new bundle reports it has loaded. On some Android phones
+    // that report never arrives and the overlay stayed up for minutes. Made fully
+    // transparent with no spinner, a stuck overlay is invisible (and does not take
+    // touches), so the app underneath is simply there.
+    void Updates.reloadAsync({
+      reloadScreenOptions: { backgroundColor: '#00000000', fade: false, spinner: { enabled: false } },
+    }).catch((err) => logger.warn('[app-update] reload failed', { err }));
   }, []);
 
   const dismiss = useCallback(() => {
@@ -77,7 +87,7 @@ export function useAppUpdate(enabled: boolean) {
     if (!enabled) return;
     void check();
     const sub = AppState.addEventListener('change', (status: AppStateStatus) => {
-      if (status === 'active' && stateRef.current === 'idle') void check();
+      if (status === 'active' && (stateRef.current === 'idle' || stateRef.current === 'error')) void check();
     });
     return () => sub.remove();
   }, [enabled, check]);

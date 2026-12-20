@@ -430,7 +430,9 @@ export function DataTable<T extends Record<string, any>>({
 
   return (
     <div className="flex flex-col gap-3">
-      <Table>
+      {/* Edge columns line up with the card's own padding (px-5 / sm:px-6):
+          almost every table sits in an edge-to-edge card body. */}
+      <Table className="[&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th:first-child]:pl-5 [&_th:last-child]:pr-5 sm:[&_td:first-child]:pl-6 sm:[&_td:last-child]:pr-6 sm:[&_th:first-child]:pl-6 sm:[&_th:last-child]:pr-6">
         <THead>
           <tr>
             {columns.map((c) => (
@@ -454,7 +456,7 @@ export function DataTable<T extends Record<string, any>>({
       </Table>
 
       {total != null && pages > 1 && onPage && (
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-5 sm:px-6">
           <span className="text-xs font-medium text-content-muted">
             {nf.format(total)} rows · page {current} of {nf.format(pages)}
           </span>

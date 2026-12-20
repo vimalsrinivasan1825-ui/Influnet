@@ -11,7 +11,7 @@
  * than no door.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, AppState, Linking, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -28,6 +28,7 @@ import { formatPrice, type Entitlements } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
+import { API_BASE_URL } from '@/lib/supabase';
 import {
   Button,
   Card,
@@ -203,7 +204,9 @@ function ProCard({ ent }: { ent: Entitlements }) {
   // The subscription row carries no period-start, and one payment buys a fixed
   // 30 days (PRO_PERIOD_DAYS in lib/payments/subscription.ts) — so the start is
   // arithmetic from the end.
-  const start = end ? end - 30 * 86_400_000 : null;
+  const start = ent.manual && ent.startsAt
+    ? new Date(ent.startsAt).getTime()
+    : end ? end - 30 * 86_400_000 : null;
   const daysLeft = end ? Math.max(0, Math.ceil((end - now) / 86_400_000)) : null;
   const inGrace = !!ent.graceUntil && new Date(ent.graceUntil).getTime() > now && (!end || end <= now);
 
@@ -236,7 +239,7 @@ function ProCard({ ent }: { ent: Entitlements }) {
 
       <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: 'rgba(224,201,155,0.6)', paddingTop: 10 }}>
         {start && end && (
-          <Row label="This billing period" value={`${fmtDate(new Date(start).toISOString())} → ${fmtDate(new Date(end).toISOString())}`} />
+          <Row label={ent.manual ? 'Your plan runs' : 'This billing period'} value={`${fmtDate(new Date(start).toISOString())} → ${fmtDate(new Date(end).toISOString())}`} />
         )}
         {daysLeft !== null && (
           <Row
@@ -281,6 +284,24 @@ export default function BillingScreen() {
       refresh();
     }, [refresh]),
   );
+
+  // Pick the plan up the moment the user comes back from paying on the web.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
+
+  // Sign in on the website (it asks for a login if there is none) and pay from
+  // the billing page there. Nothing is granted here: the plan arrives through
+  // the same entitlements call once the web payment is confirmed.
+  function onSubscribeOnWeb() {
+    const next = encodeURIComponent('/dashboard/billing');
+    Linking.openURL(`${API_BASE_URL}/login?next=${next}`).catch(() =>
+      Alert.alert('Could not open the website', 'Please open influnet.io in your browser and sign in.'),
+    );
+  }
 
   async function onUpgrade() {
     const outcome = await upgrade();
@@ -377,6 +398,20 @@ export default function BillingScreen() {
           loading={busy}
           icon={<Sparkles size={18} color={t.color.white} />}
         />
+      )}
+
+      {!isPro && (
+        <Button
+          label="Subscribe on the website"
+          variant={HIDE_PRO_PURCHASE ? 'primary' : 'secondary'}
+          onPress={onSubscribeOnWeb}
+          icon={<Sparkles size={18} color={HIDE_PRO_PURCHASE ? t.color.white : t.color.brand} />}
+        />
+      )}
+      {!isPro && (
+        <Txt variant="caption" tone="muted" center>
+          Opens influnet.io. Sign in, pay there, then come back — your plan updates by itself.
+        </Txt>
       )}
 
       {/* What Free includes */}

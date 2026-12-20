@@ -6,9 +6,10 @@
  * Source: /api/admin/insights/customers.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Search, Users } from "lucide-react";
 import { publicProfileUrl } from "@/lib/site";
+import { SegmentedTabs } from "@/components/ui/tabs";
 import {
   AdminPage, Badge, Button, DataTable, ExportButton, Input, KpiRow, SectionCard,
   ago, buildQuery, dateOnly, nf, rupees, useInsight,
@@ -66,7 +67,19 @@ export default function CustomerTrackingPage() {
   const [tier, setTier] = useState("");
   const [sort, setSort] = useState("recent");
   const [page, setPage] = useState(0);
-  const [view, setView] = useState<"overview" | "stats">("overview");
+  const [view, setViewState] = useState<"overview" | "stats">("overview");
+  // ?view=stats opens the Statistics tab directly, and the tab stays in the
+  // address so a reload or a shared link keeps it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "stats") setViewState("stats");
+  }, []);
+  const setView = (v: "overview" | "stats") => {
+    setViewState(v);
+    const url = new URL(window.location.href);
+    if (v === "stats") url.searchParams.set("view", "stats");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+  };
 
   const params = { search: query, role, stage, tier, sort, limit: 50, offset: page * 50 };
   const { data, loading, error, reload } = useInsight<any>("customers", null, params);
@@ -114,13 +127,18 @@ export default function CustomerTrackingPage() {
             <Select value={role} onChange={(v) => { setRole(v); setStage(""); setPage(0); }} options={[["", "All roles"], ["influencer", "Creators"], ["business_owner", "Businesses"]]} />
             <Select value={stage} onChange={(v) => { setStage(v); setPage(0); }} options={[["", "All stages"], ...stages.map((s) => [s, STAGE_LABEL[s] ?? s] as [string, string])]} />
             <Select value={tier} onChange={(v) => { setTier(v); setPage(0); }} options={[["", "All plans"], ["free", "Free"], ["pro", "Pro"]]} />
-            <Select value={view} onChange={(v) => setView(v as "overview" | "stats")} options={[["overview", "Overview"], ["stats", "Statistics"]]} />
             <Select value={sort} onChange={(v) => { setSort(v); setPage(0); }} options={[["recent", "Recently active"], ["gmv", "Highest value"], ["projects", "Most projects"], ["followers", "Most followers"], ["views", "Most profile views"], ["requests", "Most requests"], ["oldest", "Oldest first"]]} />
           </div>
         }
       >
+        <SegmentedTabs
+          className="mx-5 mb-3 sm:mx-6"
+          tabs={[{ value: "overview", label: "Overview" }, { value: "stats", label: "Statistics" }]}
+          value={view}
+          onValueChange={setView}
+        />
         {view === "stats" && (
-          <p className="px-5 pb-3 text-xs text-content-muted">
+          <p className="px-5 pb-3 text-xs text-content-muted sm:px-6">
             Requests are those received (creators) or sent (businesses). Profile views count one per visitor per day
             {viewsSince ? `, recorded since ${dateOnly(viewsSince)}` : ", recorded from this release on"}.
           </p>
@@ -166,7 +184,7 @@ function Select({ value, onChange, options }: { value: string; onChange: (v: str
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 rounded-lg border border-hairline-strong bg-surface-card px-2 text-xs font-semibold text-content-soft"
+      className="h-8 rounded-lg border border-hairline-strong bg-surface-card py-0 pl-2.5 pr-7 text-xs font-semibold text-content-soft"
     >
       {options.map(([v, label]) => (
         <option key={v} value={v}>{label}</option>

@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
@@ -21,6 +21,7 @@ import { applyProfileDesignParam } from '@influnet/core';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
 import { originFromHeaders } from '@/lib/site';
+import { signedInProfileRedirect } from '@/lib/profile-redirect';
 import { profileOrigin } from '@influnet/core';
 import { canSee, subscriptionsEnabled } from '@/lib/entitlements';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
@@ -102,6 +103,19 @@ export async function CreatorProfile({
     : { data: null };
   const viewerRole = (viewerRes.data as { role: string } | null)?.role;
   const isOwner = !!user && user.id === profile.userId;
+
+  // A shared link opened by a signed-in visitor still shows influnet.io/<username>
+  // (signed-out visitors are moved by proxy.ts). Login and the dashboard stay on the app.
+  if (user) {
+    const h = await headers();
+    const to = signedInProfileRedirect({
+      username,
+      host: h.get('x-forwarded-host') ?? h.get('host'),
+      referer: h.get('referer'),
+      params: sp as Record<string, string | undefined>,
+    });
+    if (to) redirect(to);
+  }
 
   // Record the view (fire-and-forget). The RPC is authenticated-only and
   // records the CALLER's own auth.uid(), so this must run on `rsc` (carries
