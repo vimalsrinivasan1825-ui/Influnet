@@ -52,10 +52,10 @@ export function useAppUpdate(enabled: boolean) {
     if (!enabled || !Updates.isEnabled) return;
     try {
       const result = await Updates.checkForUpdateAsync();
-      // Download straight away rather than waiting for a tap: an update the
-      // tester never taps is a fix they never get. The banner then asks for
-      // the restart, and insists after FORCE_RESTART_AFTER_MS.
-      if (result.isAvailable && (stateRef.current === 'idle' || stateRef.current === 'error')) void download();
+      // Show the "update available" card; the download starts when the user taps
+      // Update. The card blocks the screen until the update is applied, so it
+      // cannot be missed or forgotten.
+      if (result.isAvailable && (stateRef.current === 'idle' || stateRef.current === 'error')) setState('available');
     } catch (err) {
       // A failed check is not an error state worth surfacing — it just means
       // try again next time (next cold start, or next foreground).
@@ -64,7 +64,14 @@ export function useAppUpdate(enabled: boolean) {
   }, [enabled, download]);
 
   const restart = useCallback(() => {
-    void Updates.reloadAsync();
+    // expo-updates covers the screen with a native overlay while it relaunches, and
+    // removes it when the new bundle reports it has loaded. On some Android phones
+    // that report never arrives and the overlay stayed up for minutes. Made fully
+    // transparent with no spinner, a stuck overlay is invisible (and does not take
+    // touches), so the app underneath is simply there.
+    void Updates.reloadAsync({
+      reloadScreenOptions: { backgroundColor: '#00000000', fade: false, spinner: { enabled: false } },
+    }).catch((err) => logger.warn('[app-update] reload failed', { err }));
   }, []);
 
   const dismiss = useCallback(() => {

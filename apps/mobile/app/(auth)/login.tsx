@@ -3,15 +3,13 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { Pressable } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
 import { SchemeThemeProvider, useTheme } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { LogoLockup } from '@/components/brand/logo-lockup';
-import { SoftGlow } from '@/components/onboarding/glow';
-import { Button, Field, KeyboardAvoider, ScreenScroll, Txt } from '@/components/ui';
+import { Field, Txt } from '@/components/ui';
+import { V3Screen } from '@/components/onboarding/v3-step';
+import { CREATOR_PINK, useV3 } from '@/components/onboarding/v3-hero';
+
 
 export default function Login() {
   return (
@@ -23,8 +21,7 @@ export default function Login() {
 
 function LoginScreen() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const ground = t.scheme === 'dark' ? t.color.surface : t.color.surfaceCard;
+  const v = useV3();
   const router = useRouter();
   const { add } = useLocalSearchParams<{ add?: string }>();
   const adding = add === '1';
@@ -96,105 +93,62 @@ function LoginScreen() {
   const canSubmit = email.trim().length > 0 && password.length > 0 && !busy;
 
   return (
-    <View style={{ flex: 1, backgroundColor: ground }}>
-    <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-    <SoftGlow height={380} />
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: t.spacing.screen - 6, height: insets.top + 52, justifyContent: 'center' }}>
-      {router.canGoBack() ? (
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, justifyContent: 'center' }}>
-          <ChevronLeft size={26} color={t.color.content} />
+    <V3Screen
+      art={require('../../assets/onboarding/v3/il-su5.png')}
+      artAspect={800 / 733}
+      artHeight={200}
+      title={adding ? 'Add an\naccount' : 'Welcome back'}
+      sub={adding ? 'Sign in to another account. You can switch between them any time.' : 'Sign in with your email to pick up where you left off.'}
+      error={error}
+      hideBack={!router.canGoBack()}
+      cta={{ label: 'Sign in', onPress: signIn, loading: busy, disabled: !canSubmit }}
+      below={
+        <Pressable onPress={() => (adding ? router.push('/signup') : router.replace('/signup'))} hitSlop={8} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 6 }}>
+          <Txt style={{ fontSize: 15.5, color: v.ink2 }}>
+            New here? <Txt style={{ fontSize: 16.5, fontWeight: '600', color: CREATOR_PINK }}>Create account</Txt>
+          </Txt>
         </Pressable>
-      ) : null}
-    </View>
-    <KeyboardAvoider>
-      <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.xl, gap: t.spacing.lg }}>
-        <View style={{ alignItems: 'center', marginBottom: t.spacing.lg }}>
-          <LogoLockup size={44} />
-        </View>
-
-        <View style={{ gap: 8, marginBottom: t.spacing.xs }}>
-          <Txt style={{ fontSize: 31, lineHeight: 35, fontWeight: '800', letterSpacing: -1 }}>
-            {adding ? 'Add an account' : 'Welcome back'}
-          </Txt>
-          <Txt tone="muted" style={{ fontSize: 15.5, lineHeight: 23 }}>
-            {adding
-              ? 'Sign in to another account — you can switch between them any time.'
-              : 'Log in to pick up where you left off.'}
-          </Txt>
-        </View>
-
-        <Field
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          // No keyboardType. "email-address" was the only thing that made this
-          // field differ from the password field below — same component, same
-          // everything else — and it was the one where the caret went missing
-          // and text could not be repositioned. Android maps it to
-          // TYPE_TEXT_VARIATION_EMAIL_ADDRESS, which third-party keyboards
-          // handle inconsistently. The cost is the dedicated "@" key; autofill
-          // and lower-casing still work via autoComplete/autoCapitalize.
-          placeholder="you@company.com"
-          textContentType="emailAddress"
-        />
-
-        <Field
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry={!show}
-          autoCapitalize="none"
-          autoComplete="current-password"
-          textContentType="password"
-          placeholder="Your password"
-          onSubmitEditing={() => canSubmit && void signIn()}
-          returnKeyType="go"
-          right={
-            <Pressable
-              onPress={() => setShow((v) => !v)}
-              hitSlop={10}
-              accessibilityLabel={show ? 'Hide password' : 'Show password'}
-            >
-              {show ? (
-                <EyeOff size={19} color={t.color.contentMuted} />
-              ) : (
-                <Eye size={19} color={t.color.contentMuted} />
-              )}
-            </Pressable>
-          }
-        />
-
-        {error ? (
-          <View
-            style={{
-              backgroundColor: t.color.dangerSoft,
-              borderRadius: t.radii.md,
-              padding: t.spacing.md,
-            }}
-          >
-            <Txt variant="footnote" tone="danger">
-              {error}
-            </Txt>
-          </View>
-        ) : null}
-
-        <Button label="Log in" onPress={signIn} loading={busy} disabled={!canSubmit} />
-
-        <Button
-          label="Forgot password?"
-          variant="ghost"
-          onPress={() => router.push('/forgot-password')}
-        />
-
-        <Button
-          label="Create an account"
-          variant="ghost"
-          onPress={() => (adding ? router.push('/signup') : router.replace('/signup'))}
-        />
-      </ScreenScroll>
-    </KeyboardAvoider>
-    </View>
+      }
+    >
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={(x) => {
+          setEmail(x);
+          if (error) setError(null);
+        }}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        // No keyboardType: "email-address" broke caret placement on some Android keyboards.
+        placeholder="you@email.com"
+        textContentType="emailAddress"
+        returnKeyType="next"
+      />
+      <View style={{ height: 12 }} />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={(x) => {
+          setPassword(x);
+          if (error) setError(null);
+        }}
+        secureTextEntry={!show}
+        autoCapitalize="none"
+        autoComplete="current-password"
+        textContentType="password"
+        placeholder="Password"
+        onSubmitEditing={() => canSubmit && void signIn()}
+        returnKeyType="go"
+        right={
+          <Pressable onPress={() => setShow((x) => !x)} hitSlop={10} accessibilityLabel={show ? 'Hide password' : 'Show password'}>
+            {show ? <EyeOff size={20} color={v.ink3} /> : <Eye size={20} color={v.ink3} />}
+          </Pressable>
+        }
+      />
+      <Pressable onPress={() => router.push('/forgot-password')} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end', marginTop: 12, paddingVertical: 4 }}>
+        <Txt style={{ fontSize: 13.5, color: v.ink2, fontWeight: '500' }}>Forgot password?</Txt>
+      </Pressable>
+    </V3Screen>
   );
 }

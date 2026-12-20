@@ -63,6 +63,13 @@ const IDENTITY_BY_PROFILE = {
     bundleIdentifier: 'com.influnet.app.staging',
     package: 'com.influnet.app.staging',
   },
+  // Diagnostic Android build: identical to preview, but debuggable so a frozen
+  // restart can be inspected from a computer (see ANDROID_DIAG below).
+  'preview-diag': {
+    name: 'Influnet Preview',
+    bundleIdentifier: 'com.influnet.app.staging',
+    package: 'com.influnet.app.staging',
+  },
   'preview-device': {
     name: 'Influnet Preview',
     bundleIdentifier: 'com.influnet.app.staging',
@@ -112,6 +119,25 @@ if (identity) {
   config.expo.name = identity.name;
   config.expo.ios.bundleIdentifier = identity.bundleIdentifier;
   config.expo.android.package = identity.package;
+}
+
+/**
+ * Diagnostic only (profile `preview-diag`): marks the Android app debuggable so
+ * `debuggerd` / `run-as` can read thread stacks while an update restart is frozen.
+ * Never set for store or normal preview builds.
+ */
+if (process.env.ANDROID_DIAG === '1') {
+  const { withAndroidManifest } = require('@expo/config-plugins');
+  config.expo.plugins.push([
+    (c) =>
+      withAndroidManifest(c, (m) => {
+        // Lint refuses a hardcoded debuggable flag in a release build unless told it is intended.
+        m.modResults.manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
+        m.modResults.manifest.application[0].$['android:debuggable'] = 'true';
+        m.modResults.manifest.application[0].$['tools:ignore'] = 'HardcodedDebugMode';
+        return m;
+      }),
+  ]);
 }
 
 module.exports = config;

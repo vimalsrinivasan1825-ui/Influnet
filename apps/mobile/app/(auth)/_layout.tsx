@@ -6,6 +6,7 @@ export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
+        animation: 'slide_from_right',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: palette.surface },
         headerTintColor: palette.content,
@@ -21,8 +22,9 @@ export default function AuthLayout() {
       {/* Welcome, the role choice and log in draw their own back chevron and
           follow light/dark themselves, so no native bar over them. */}
       <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="forgot-password" options={{ title: '' }} />
+      <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       <Stack.Screen name="signup/index" options={{ headerShown: false }} />
+      <Stack.Screen name="signup/start" options={{ headerShown: false }} />
       <Stack.Screen name="signup/creator" options={{ title: '' }} />
       <Stack.Screen name="signup/business" options={{ title: '' }} />
       <Stack.Screen name="pending" options={{ headerShown: false }} />

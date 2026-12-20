@@ -1,142 +1,138 @@
 /**
- * Creator or business. The one place onboarding uses photographs: each side is
- * a real person doing that side's work — a creator filming, a brand owner in
- * his office — so the choice reads at a glance, before any copy.
+ * Creator or business — mobile v3 (docs/design/mobile-v3: `role`).
  *
- * Tapping a card selects it; the button names the choice ("Continue as a
- * creator") so nobody lands in the wrong wizard by a stray tap.
+ * Exactly two large choices. Each card is a flat illustration on its role's
+ * tint, fading into a white caption: pink creator filming on a ring light,
+ * purple brand owner at his shop counter. The pink/purple meaning is learned
+ * here once and carried through the rest of sign-up.
+ *
+ * Tapping a card goes on to the sign-up options screen (./start) for that role.
  */
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronLeft } from 'lucide-react-native';
-import { SchemeThemeProvider, useTheme } from '@/lib/theme';
-import { Button, Txt } from '@/components/ui';
-import { SoftGlow } from '@/components/onboarding/glow';
+import { ArrowRight, ChevronLeft } from 'lucide-react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { SchemeThemeProvider } from '@/lib/theme';
+import { Txt } from '@/components/ui';
+import { LOGO_SOURCE } from '@/components/brand/logo';
 import { BuildStrip } from '@/components/build-strip';
-
-const CREATOR = require('../../../assets/onboarding/creator.jpg');
-const BUSINESS = require('../../../assets/onboarding/business.jpg');
+import { BUSINESS_PURPLE, CREATOR_PINK, Rise, mix, useV3 } from '@/components/onboarding/v3-hero';
 
 type Role = 'creator' | 'business';
 
-const OPTIONS: { role: Role; title: string; body: string; photo: number; alt: string }[] = [
+const OPTIONS: { role: Role; title: string; sub: string; art: number; aspect: number; color: string }[] = [
   {
     role: 'creator',
     title: "I'm a creator",
-    body: 'Get brand deals and get paid, stage by stage.',
-    photo: CREATOR,
-    alt: 'A creator filming herself on a phone',
+    sub: 'Get brand deals, get paid',
+    art: require('../../../assets/onboarding/v3/il-role-c.png'),
+    aspect: 900 / 660,
+    color: '#FF068E',
   },
   {
     role: 'business',
     title: "I'm a business",
-    body: 'Find creators and run every collab in one place.',
-    photo: BUSINESS,
-    alt: 'A brand owner in his office',
+    sub: 'Find creators, run campaigns',
+    art: require('../../../assets/onboarding/v3/il-role-b.png'),
+    aspect: 900 / 660,
+    color: BUSINESS_PURPLE,
   },
 ];
 
 function RoleChoice() {
-  const t = useTheme();
+  const v = useV3();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [role, setRole] = useState<Role>('creator');
-  const ground = t.scheme === 'dark' ? t.color.surface : t.color.surfaceCard;
 
   return (
-    <View style={{ flex: 1, backgroundColor: ground }}>
-      <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-      <SoftGlow height={420} />
-
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: t.spacing.screen - 6, height: insets.top + 52, justifyContent: 'center' }}>
-        {router.canGoBack() ? (
-          <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, height: 44, justifyContent: 'center' }}>
-            <ChevronLeft size={26} color={t.color.content} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      <View style={{ paddingHorizontal: t.spacing.screen + 2, gap: 8, marginTop: t.spacing.sm }}>
-        <Txt style={{ fontSize: 33, lineHeight: 37, fontWeight: '800', letterSpacing: -1.1 }}>
-          How will you
-          <Txt style={{ fontSize: 33, lineHeight: 37, fontWeight: '800', letterSpacing: -1.1, color: t.color.brand }}>{'\nuse influnet?'}</Txt>
-        </Txt>
-        <Txt tone="muted" style={{ fontSize: 15.5, lineHeight: 23 }}>
-          Each side gets its own tools. Pick the one you're on.
-        </Txt>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: t.spacing.screen, marginTop: t.spacing['2xl'], flex: 1, maxHeight: 360 }}>
-        {OPTIONS.map((o) => {
-          const on = role === o.role;
-          return (
+    <View style={{ flex: 1, backgroundColor: v.bg }}>
+      <StatusBar style={v.dark ? 'light' : 'dark'} />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 }}>
+          {router.canGoBack() ? (
             <Pressable
-              key={o.role}
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.surface, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <ChevronLeft size={22} color={v.ink} />
+            </Pressable>
+          ) : (
+            <View style={{ width: 42 }} />
+          )}
+          <Image source={LOGO_SOURCE} style={{ width: 30, height: 30 }} contentFit="contain" accessibilityLabel="Influnet" />
+          <View style={{ width: 42 }} />
+        </View>
+
+        <Rise delay={0} dy={12}>
+          <Txt style={{ marginTop: 16, fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: v.ink }}>{'Who are you\nhere as?'}</Txt>
+          <Txt style={{ marginTop: 8, fontSize: 14.5, lineHeight: 22, color: v.ink2 }}>You can add the other side later.</Txt>
+        </Rise>
+
+        {OPTIONS.map((o, i) => (
+          <Rise key={o.role} delay={120 + i * 90} dy={14}>
+            <Pressable
               onPress={() => {
                 void Haptics.selectionAsync();
-                setRole(o.role);
+                router.push({ pathname: '/signup/start', params: { role: o.role } });
               }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`${o.title}. ${o.body}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${o.title}. ${o.sub}`}
               style={({ pressed }) => ({
-                flex: 1,
-                borderRadius: 24,
+                marginTop: i ? 14 : 22,
+                borderRadius: 30,
                 overflow: 'hidden',
-                borderWidth: 2.5,
-                borderColor: on ? t.color.brand : 'transparent',
+                backgroundColor: v.card,
+                borderWidth: 1,
+                borderColor: v.line,
+                shadowColor: '#10101C',
+                shadowOpacity: v.dark ? 0.5 : 0.1,
+                shadowRadius: 14,
+                shadowOffset: { width: 0, height: 8 },
+                elevation: 3,
                 transform: [{ scale: pressed ? 0.98 : 1 }],
               })}
             >
-              <Image source={o.photo} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" accessibilityLabel={o.alt} />
-              {/* A dark band behind the copy so it reads on any photo. */}
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', backgroundColor: 'rgba(10,10,12,0.55)' }} />
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: '55%', height: 60, backgroundColor: 'rgba(10,10,12,0.25)' }} />
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 12,
-                  right: 12,
-                  width: 26,
-                  height: 26,
-                  borderRadius: 13,
-                  borderWidth: on ? 0 : 2,
-                  borderColor: 'rgba(255,255,255,0.85)',
-                  backgroundColor: on ? t.color.brand : 'rgba(0,0,0,0.2)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {on ? <Check size={15} color="#fff" strokeWidth={3.2} /> : null}
+              <View style={{ height: 208, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+                  <Svg width="100%" height="100%">
+                    <Defs>
+                      <LinearGradient id={`rc${i}`} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={mix(o.color, v.card, 0.24)} />
+                        <Stop offset="0.7" stopColor={mix(o.color, v.card, 0.1)} />
+                        <Stop offset="1" stopColor={v.card} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect x={0} y={0} width="100%" height="100%" fill={`url(#rc${i})`} />
+                  </Svg>
+                </View>
+                <Image source={o.art} style={{ height: 190, width: 190 * o.aspect, marginTop: 12 }} contentFit="contain" />
               </View>
-              <View style={{ position: 'absolute', left: 14, right: 14, bottom: 14, gap: 4 }}>
-                <Txt style={{ color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3 }}>{o.title}</Txt>
-                <Txt style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12.5, lineHeight: 17 }}>{o.body}</Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 6, paddingBottom: 18 }}>
+                <View>
+                  <Txt style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.3, color: v.ink }}>{o.title}</Txt>
+                  <Txt style={{ marginTop: 4, fontSize: 13, color: v.ink3 }}>{o.sub}</Txt>
+                </View>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: o.color, alignItems: 'center', justifyContent: 'center' }}>
+                  <ArrowRight size={20} color="#fff" />
+                </View>
               </View>
             </Pressable>
-          );
-        })}
-      </View>
+          </Rise>
+        ))}
 
-      <View style={{ flex: 1 }} />
-
-      <View style={{ paddingHorizontal: t.spacing.screen, paddingBottom: insets.bottom + t.spacing.md, gap: t.spacing.md }}>
-        <Button
-          label={role === 'creator' ? 'Continue as a creator' : 'Continue as a business'}
-          onPress={() => router.push(`/signup/${role}`)}
-        />
-        <Pressable onPress={() => router.push('/login')} hitSlop={8} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 4 }}>
-          <Txt tone="muted" style={{ fontSize: 14.5 }}>
-            Already have an account? <Txt style={{ fontSize: 14.5, fontWeight: '700' }}>Log in</Txt>
+        <Pressable onPress={() => router.push('/login')} hitSlop={8} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 16 }}>
+          <Txt style={{ fontSize: 14, color: v.ink2 }}>
+            Already have an account? <Txt style={{ fontSize: 14, fontWeight: '600', color: v.ink }}>Log in</Txt>
           </Txt>
         </Pressable>
         <BuildStrip />
-      </View>
+      </ScrollView>
     </View>
   );
 }

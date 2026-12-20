@@ -5,12 +5,13 @@
  * signup, so the same fields become one question per screen with a progress
  * rail, a sticky primary action, and no way to advance until the step is valid.
  */
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Button, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
+import { V3Screen } from '@/components/onboarding/v3-step';
 
 /** Segmented progress rail — filled segments, not a percentage. */
 export function WizardProgress({ step, total }: { step: number; total: number }) {
@@ -64,6 +65,7 @@ export function WizardStep({
   busy,
   error,
   footer,
+  art,
 }: {
   step: number;
   total: number;
@@ -88,6 +90,8 @@ export function WizardStep({
   busy?: boolean;
   error?: string | null;
   footer?: ReactNode;
+  /** Mobile v3 layout (docs/design/mobile-v3). Omit for the older layout. */
+  art?: { src: number; aspect: number; height?: number };
 }) {
   const t = useTheme();
   const navigation = useNavigation();
@@ -114,6 +118,11 @@ export function WizardStep({
   // answer. Saying it outright removes that button entirely, so the only
   // chevron on the screen is the one that steps back a question.
   useLayoutEffect(() => {
+    if (art) {
+      // v3 draws its own back button and progress bar.
+      navigation.setOptions({ headerShown: false });
+      return;
+    }
     navigation.setOptions({
       // Kept on the first step, where there is no onBack and leaving the
       // wizard really is what "back" should do.
@@ -146,7 +155,38 @@ export function WizardStep({
           </Pressable>
         ),
     });
-  }, [navigation, onBack, onNext, nextDisabled, busy, isLastStep, t.color.brand, t.color.content]);
+  }, [navigation, art, onBack, onNext, nextDisabled, busy, isLastStep, t.color.brand, t.color.content]);
+
+  // Direction changes only when the step does. Recomputed on every render it flipped
+  // back to "forward" on the render after a step change, mid-slide.
+  const prevStep = useRef(step);
+  const dirRef = useRef<1 | -1>(1);
+  if (step !== prevStep.current) {
+    dirRef.current = step > prevStep.current ? 1 : -1;
+    prevStep.current = step;
+  }
+  const dir = dirRef.current;
+
+  if (art) {
+    return (
+      <V3Screen
+        art={art.src}
+        artAspect={art.aspect}
+        artHeight={art.height}
+        title={accent ? `${title}\n${accent}` : title}
+        sub={subtitle}
+        progress={{ step, total }}
+        onBack={onBack}
+        error={error}
+        cta={{ label: nextLabel, onPress: onNext, disabled: nextDisabled, loading: busy }}
+        below={footer}
+        stepKey={step}
+        dir={dir}
+      >
+        {children}
+      </V3Screen>
+    );
+  }
 
   return (
     <KeyboardAvoider>
