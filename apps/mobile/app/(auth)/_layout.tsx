@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { palette } from '@influnet/tokens';
-import { fontFor } from '@/lib/fonts';
+import { fontStyle } from '@/lib/fonts';
 
 export default function AuthLayout() {
   return (
@@ -9,7 +9,7 @@ export default function AuthLayout() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: palette.surface },
         headerTintColor: palette.content,
-        headerTitleStyle: { fontSize: 17, fontFamily: fontFor('700'), color: palette.content },
+        headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: palette.surface },
       }}

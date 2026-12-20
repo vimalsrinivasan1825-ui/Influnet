@@ -3,7 +3,8 @@ import { TextInput, View, Pressable, type TextInputProps, type ViewStyle } from 
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useInSheet } from './sheet';
 import { useTheme } from '@/lib/theme';
-import { fontFor } from '@/lib/fonts';
+import { fontStyle } from '@/lib/fonts';
+import { MAX_FONT_SCALE } from './text';
 import { Txt } from './text';
 import { useRevealFocusedInput } from './keyboard-avoider';
 
@@ -68,6 +69,7 @@ export function Field({
         {left ? <View style={{ marginRight: t.spacing.sm }}>{left}</View> : null}
         <Input
           ref={inputRef}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={[
             {
               flex: 1,
@@ -75,7 +77,7 @@ export function Field({
               paddingVertical: multiline ? t.spacing.md : 0,
               color: t.color.content,
               fontSize: 16.5,
-              fontFamily: fontFor('600'),
+              ...fontStyle('600'),
             },
             style,
           ]}
