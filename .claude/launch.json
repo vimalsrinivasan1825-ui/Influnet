@@ -64,6 +64,20 @@
       ],
       "port": 3100,
       "autoPort": true
+    },
+    {
+      "name": "mobile-v3-prototype",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4600",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/design/mobile-v3"
+      ],
+      "port": 4600
     }
   ]
 }
