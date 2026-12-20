@@ -230,8 +230,28 @@ export async function resolveEntitlements(
     // nothing. Both clients already hide every price and upgrade path on that
     // signal, so businesses needed no client-side role check anywhere.
     const raw = data as Entitlements;
+
+    // Manual grants (migration 208) have a real start date; a Razorpay period
+    // does not carry one. Best effort: a failed read just leaves the app to
+    // work the start out from the end, as it always did.
+    let manual: { manual: boolean; starts_at: string | null } | null = null;
+    if (raw.tier === 'pro' && raw.billingApplies !== false) {
+      try {
+        const { data: sub } = await (supabase as any)
+          .from('subscriptions')
+          .select('manual, starts_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+        manual = sub ?? null;
+      } catch {
+        // Cosmetic extra; never let it downgrade a paying user to Free.
+      }
+    }
+
     const value: Entitlements = {
       ...raw,
+      manual: manual?.manual ?? false,
+      startsAt: manual?.manual ? manual.starts_at : null,
       subscriptionsEnabled: raw.billingApplies !== false,
     };
     cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });

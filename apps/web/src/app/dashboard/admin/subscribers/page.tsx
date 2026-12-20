@@ -8,7 +8,7 @@
  * the expiring list and its reminders matter to revenue.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BellRing, Crown } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { BarChart, CHART_COLORS } from "@/components/ui/chart";
@@ -31,6 +31,46 @@ export default function SubscribersPage() {
   const [note, setNote] = useState("");
   const params = { state, limit: 50, offset: page * 50 };
   const { data, loading, error, reload } = useInsight<any>("subscribers", null, params);
+  const [grants, setGrants] = useState<any[]>([]);
+  const [grantEmail, setGrantEmail] = useState("");
+  const [grantStart, setGrantStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [grantEnd, setGrantEnd] = useState("");
+  const [grantNote, setGrantNote] = useState("");
+  const [grantMsg, setGrantMsg] = useState("");
+
+  const loadGrants = async () => {
+    const r = await apiFetch<{ grants: any[] }>("/api/admin/subscriptions");
+    if (r.ok && r.data) setGrants(r.data.grants);
+  };
+  useEffect(() => { void loadGrants(); }, []);
+
+  // Dates are picked as calendar days in India time: the plan starts at the
+  // first moment of the start day and runs to the last moment of the end day.
+  const grant = async () => {
+    setGrantMsg("");
+    if (!grantEmail.trim() || !grantStart || !grantEnd) {
+      setGrantMsg("Email, start date and end date are all required.");
+      return;
+    }
+    const r = await apiFetch("/api/admin/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({
+        email: grantEmail.trim(),
+        starts_at: `${grantStart}T00:00:00+05:30`,
+        ends_at: `${grantEnd}T23:59:59+05:30`,
+        note: grantNote.trim() || undefined,
+      }),
+    });
+    setGrantMsg(r.ok ? "Pro granted. The app picks it up on its own." : r.error || "Could not grant.");
+    if (r.ok) { setGrantEmail(""); setGrantNote(""); void loadGrants(); reload(); }
+  };
+
+  const endGrant = async (userId: string, name: string) => {
+    if (!window.confirm(`End ${name}'s manual Pro plan now?`)) return;
+    const r = await apiFetch("/api/admin/subscriptions", { method: "DELETE", body: JSON.stringify({ user_id: userId }) });
+    setGrantMsg(r.ok ? "Manual plan ended." : r.error || "Could not end it.");
+    void loadGrants(); reload();
+  };
   const s = data?.summary ?? {};
 
   const monthly = (data?.monthly ?? []).map((m: any) => ({
@@ -92,6 +132,36 @@ export default function SubscribersPage() {
       />
 
       {note && <p className="text-sm font-semibold text-brand-strong">{note}</p>}
+
+      <SectionCard eyebrow="No payment needed" title="Grant Pro manually">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <input value={grantEmail} onChange={(e) => setGrantEmail(e.target.value)} placeholder="Creator's email" className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-3 text-sm sm:col-span-2" />
+          <label className="text-xs font-semibold text-content-soft">Starts
+            <input type="date" value={grantStart} onChange={(e) => setGrantStart(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-hairline-strong bg-surface-card px-2 text-sm" />
+          </label>
+          <label className="text-xs font-semibold text-content-soft">Ends
+            <input type="date" value={grantEnd} onChange={(e) => setGrantEnd(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-hairline-strong bg-surface-card px-2 text-sm" />
+          </label>
+          <input value={grantNote} onChange={(e) => setGrantNote(e.target.value)} placeholder="Note (why — optional)" className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-3 text-sm sm:col-span-3" />
+          <Button onClick={grant}>Grant Pro</Button>
+        </div>
+        {grantMsg && <p className="mt-3 text-sm font-semibold text-brand-strong">{grantMsg}</p>}
+        {grants.length > 0 && (
+          <ul className="mt-4 divide-y divide-hairline text-sm">
+            {grants.map((g) => (
+              <li key={g.user_id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-content">{g.name ?? g.email}</p>
+                  <p className="truncate text-xs text-content-muted">
+                    {dateOnly(g.starts_at)} → {dateOnly(g.current_period_end)}{g.grant_note ? ` · ${g.grant_note}` : ""}
+                  </p>
+                </div>
+                <Button variant="secondary" onClick={() => endGrant(g.user_id, g.name ?? g.email)}>End now</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
 
       <SectionCard eyebrow="History" title="New vs renewals per month">
         {monthly.length === 0 ? (

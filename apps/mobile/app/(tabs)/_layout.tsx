@@ -38,6 +38,8 @@ import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
 import { Easing } from 'react-native';
 import { startRealtime, stopRealtime } from '@/lib/realtime';
+import { endpoints } from '@/lib/api';
+import { syncShootReminders, type ShootReminder } from '@/lib/shoot-reminders';
 
 export default function TabsLayout() {
   const role = useSession((s) => s.profile?.role);
@@ -45,6 +47,16 @@ export default function TabsLayout() {
   const session = useSession((s) => s.session);
   const switching = useSession((s) => s.switching);
   const isCreator = role === 'influencer';
+
+  // Keep the phone's shoot alarms in step with the server list (a reminder made
+  // on another device, or after a reinstall). Creators only; silent if the
+  // notification permission was never granted.
+  useEffect(() => {
+    if (!isCreator || !session) return;
+    endpoints.listReminders<{ reminders: ShootReminder[] }>().then((res) => {
+      if (res.ok && res.data) void syncShootReminders(res.data.reminders);
+    });
+  }, [isCreator, session]);
   const signedOut = ready && !session && !switching;
   // Mid account-switch: bounce to the entry gate so this whole tree unmounts
   // and then remounts CLEAN on the new session — otherwise the tabs keep their

@@ -289,6 +289,21 @@ export function createEndpoints(api: ApiClient) {
       api.patch<T>('/api/notifications', { action: 'mark_read', conversationId }),
     notificationSummary: <T = unknown>() => api.get<T>('/api/notifications/summary'),
 
+    // ── Creator's own work: contacts, own projects, shoot reminders (208) ──
+    listContacts: <T = unknown>() => api.get<T>('/api/contacts'),
+    createContact: <T = unknown>(body: unknown) => api.post<T>('/api/contacts', body),
+    updateContact: <T = unknown>(id: string, body: unknown) => api.patch<T>(`/api/contacts/${id}`, body),
+    deleteContact: <T = unknown>(id: string) => api.del<T>(`/api/contacts/${id}`),
+    listPersonalProjects: <T = unknown>() => api.get<T>('/api/personal-projects'),
+    createPersonalProject: <T = unknown>(body: unknown) => api.post<T>('/api/personal-projects', body),
+    updatePersonalProject: <T = unknown>(id: string, body: unknown) =>
+      api.patch<T>(`/api/personal-projects/${id}`, body),
+    deletePersonalProject: <T = unknown>(id: string) => api.del<T>(`/api/personal-projects/${id}`),
+    listReminders: <T = unknown>() => api.get<T>('/api/reminders'),
+    createReminder: <T = unknown>(body: unknown) => api.post<T>('/api/reminders', body),
+    updateReminder: <T = unknown>(id: string, body: unknown) => api.patch<T>(`/api/reminders/${id}`, body),
+    deleteReminder: <T = unknown>(id: string) => api.del<T>(`/api/reminders/${id}`),
+
     // ── Trust & safety ─────────────────────────────────────────────
     listBlocks: <T = unknown>() => api.get<T>('/api/blocks'),
     createBlock: <T = unknown>(body: unknown) => api.post<T>('/api/blocks', body),

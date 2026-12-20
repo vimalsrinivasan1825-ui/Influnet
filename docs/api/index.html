@@ -65,6 +65,9 @@ const spec = {
       "name": "collabs"
     },
     {
+      "name": "contacts"
+    },
+    {
       "name": "conversations"
     },
     {
@@ -98,6 +101,9 @@ const spec = {
       "name": "payments"
     },
     {
+      "name": "personal-projects"
+    },
+    {
       "name": "phone-otp"
     },
     {
@@ -108,6 +114,9 @@ const spec = {
     },
     {
       "name": "projects"
+    },
+    {
+      "name": "reminders"
     },
     {
       "name": "reports"
@@ -1710,6 +1719,95 @@ const spec = {
         ],
         "x-access": "admin",
         "x-admin-section": "moderation",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/subscriptions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_subscriptions",
+        "summary": "Manual Pro subscriptions (migration 208).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_subscriptions",
+        "summary": "Manual Pro subscriptions (migration 208).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_subscriptions",
+        "summary": "Manual Pro subscriptions (migration 208).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -3541,6 +3639,92 @@ const spec = {
         }
       }
     },
+    "/api/contacts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "patch_contacts_by_id",
+        "summary": "PATCH /api/contacts/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/contacts/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "delete_contacts_by_id",
+        "summary": "DELETE /api/contacts/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/contacts/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/contacts": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "get_contacts",
+        "summary": "GET /api/contacts",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/contacts/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "post_contacts",
+        "summary": "POST /api/contacts",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/contacts/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/conversations/{id}/deal": {
       "parameters": [
         {
@@ -4615,6 +4799,92 @@ const spec = {
         "description": "**Access:** Server-to-server webhook; the body signature is verified. Provider: Razorpay, header `x-razorpay-signature`.\n\n**Source:** `apps/web/src/app/api/payments/webhook/route.ts`",
         "security": [],
         "x-access": "webhook",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/personal-projects/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "patch_personal_projects_by_id",
+        "summary": "PATCH /api/personal-projects/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "delete_personal_projects_by_id",
+        "summary": "DELETE /api/personal-projects/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/personal-projects": {
+      "get": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "get_personal_projects",
+        "summary": "GET /api/personal-projects",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "post_personal_projects",
+        "summary": "POST /api/personal-projects",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/route.ts`",
+        "security": [],
+        "x-access": "public",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -6079,6 +6349,92 @@ const spec = {
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/reminders/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "reminders"
+        ],
+        "operationId": "patch_reminders_by_id",
+        "summary": "PATCH /api/reminders/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/reminders/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "reminders"
+        ],
+        "operationId": "delete_reminders_by_id",
+        "summary": "DELETE /api/reminders/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/reminders/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/reminders": {
+      "get": {
+        "tags": [
+          "reminders"
+        ],
+        "operationId": "get_reminders",
+        "summary": "GET /api/reminders",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/reminders/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reminders"
+        ],
+        "operationId": "post_reminders",
+        "summary": "POST /api/reminders",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/reminders/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
