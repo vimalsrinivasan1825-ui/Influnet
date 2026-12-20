@@ -1,3 +1,22 @@
+/**
+ * The kinds of work a creator takes on. Closed list: mirrored by a CHECK in
+ * migration 206, so change both together.
+ */
+export const WORK_CATEGORIES = [
+  'Brands',
+  'Movies',
+  'TV Serials',
+  'Short Films',
+  'Web Series',
+  'Music & Albums',
+  'Advertisements',
+  'YouTube',
+  'Social Media',
+  'Events',
+] as const;
+
+export type WorkCategory = (typeof WORK_CATEGORIES)[number];
+
 export const NICHES = [
   'Fashion & Beauty',
   'Tech & Gadgets',
