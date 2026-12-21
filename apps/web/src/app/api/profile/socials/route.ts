@@ -56,7 +56,7 @@ async function creatorAuth(req: Request) {
 async function answer(admin: any, userId: string, extra: Record<string, unknown> = {}) {
   const { data, error } = await admin.rpc('get_creator_socials', { p_user_id: userId });
   if (error) return jsonError(500, 'Could not load your social accounts', error);
-  const socials = (data ?? []) as CreatorSocial[];
+  const socials = ((data ?? []) as CreatorSocial[]).filter((s) => socialNetwork(s.platform));
   return NextResponse.json({ socials, total: totalFollowers(socials), ...extra });
 }
 

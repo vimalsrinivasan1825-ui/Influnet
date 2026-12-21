@@ -24,7 +24,7 @@ export interface SocialNetworkInfo {
   hosts: string[];
 }
 
-export const SOCIAL_NETWORKS: SocialNetworkInfo[] = [
+const ALL_NETWORKS: SocialNetworkInfo[] = [
   { key: 'instagram', label: 'Instagram', unit: 'followers', placeholder: '@username', counted: true, column: 'instagram_handle', countColumn: 'instagram_followers', hosts: ['instagram.com'] },
   { key: 'youtube', label: 'YouTube', unit: 'subscribers', placeholder: '@channel or link', counted: true, column: 'youtube_handle', countColumn: 'youtube_subscribers', hosts: ['youtube.com'] },
   { key: 'facebook', label: 'Facebook', unit: 'followers', placeholder: 'Page name or link', counted: true, column: 'facebook_handle', countColumn: 'facebook_followers', hosts: ['facebook.com', 'fb.com'] },
@@ -38,6 +38,17 @@ export const SOCIAL_NETWORKS: SocialNetworkInfo[] = [
   { key: 'twitch', label: 'Twitch', unit: 'followers', placeholder: 'username', counted: false, column: 'twitch_handle', hosts: ['twitch.tv'] },
 ];
 
+/**
+ * Switched off (founder, 2026-12-21): nothing on our side connects to these.
+ * They cannot be added and are not shown; a name saved earlier stays in the
+ * database. Take one out of this set to bring it back.
+ */
+const SWITCHED_OFF = new Set<SocialNetwork>(['tiktok', 'snapchat', 'threads', 'pinterest', 'telegram', 'twitch']);
+
+/** The networks a creator can add, in the order we show them. */
+export const SOCIAL_NETWORKS = ALL_NETWORKS.filter((n) => !SWITCHED_OFF.has(n.key));
+
+/** Undefined for a network that is unknown or switched off. */
 export function socialNetwork(key: string): SocialNetworkInfo | undefined {
   return SOCIAL_NETWORKS.find((n) => n.key === key);
 }
@@ -51,7 +62,7 @@ export function socialNetwork(key: string): SocialNetworkInfo | undefined {
 export function normalizeSocialHandle(key: SocialNetwork, raw: string | null | undefined): string | null {
   let v = (raw ?? '').trim();
   if (!v) return null;
-  const net = socialNetwork(key)!;
+  const net = ALL_NETWORKS.find((n) => n.key === key)!;
 
   const looksLikeLink = /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+\//.test(v);
   if (looksLikeLink) {

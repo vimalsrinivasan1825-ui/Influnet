@@ -1,4 +1,4 @@
-import type { CreatorSocial } from '@influnet/core';
+import { socialNetwork, type CreatorSocial } from '@influnet/core';
 
 /**
  * A creator's connected networks with counts (migration 209), for public pages.
@@ -7,7 +7,7 @@ import type { CreatorSocial } from '@influnet/core';
 export async function getCreatorSocials(client: any, userId: string): Promise<CreatorSocial[]> {
   try {
     const { data, error } = await client.rpc('get_creator_socials', { p_user_id: userId });
-    return error || !Array.isArray(data) ? [] : (data as CreatorSocial[]);
+    return error || !Array.isArray(data) ? [] : (data as CreatorSocial[]).filter((r) => socialNetwork(r.platform));
   } catch {
     return [];
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SOCIAL_NETWORKS, countsAsUpdate, inboxBucket, inboxTotal, normalizeSocialHandle, parseCount, shortCount, socialProfileUrl, totalFollowers,
+  SOCIAL_NETWORKS, countsAsUpdate, inboxBucket, inboxTotal, normalizeSocialHandle, parseCount, shortCount, socialNetwork, socialProfileUrl, totalFollowers,
 } from '@influnet/core';
 import { deviceName, endedBody } from '@/lib/account-sessions';
 
@@ -20,6 +20,10 @@ describe('social accounts', () => {
       expect(url.protocol).toBe('https:');
       expect(n.hosts).toContain(url.hostname.replace(/^www\./, ''));
     }
+  });
+  it('offers only the networks that are switched on', () => {
+    expect(SOCIAL_NETWORKS.map((n) => n.key)).toEqual(['instagram', 'youtube', 'facebook', 'twitter', 'linkedin']);
+    expect(socialNetwork('tiktok')).toBeUndefined();
   });
   it('parses and prints counts', () => {
     expect(parseCount('12.5K')).toBe(12500);
