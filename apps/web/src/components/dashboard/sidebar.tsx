@@ -6,7 +6,6 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Home,
-  MessageSquare,
   Send,
   FolderKanban,
   Users,
@@ -54,6 +53,10 @@ import {
   ChevronDown,
   Search,
   UsersRound,
+  Phone,
+  BadgeIndianRupee,
+  HandCoins,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
@@ -85,8 +88,6 @@ const CREATOR_NAV: NavItem[] = [
   { label: "Home", href: "/dashboard/home", icon: Home },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Public profile", href: "/dashboard/profile", icon: UserRound },
-  { label: "Messages", href: "/dashboard/messages", icon: MessageSquare, badge: "unread" },
-  { label: "Requests", href: "/dashboard/requests", icon: Send, badge: "pending" },
   { label: "Projects", href: "/dashboard/projects", icon: FolderKanban },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: Sparkles },
   { label: "Connections", href: "/dashboard/connections", icon: Users },
@@ -100,8 +101,6 @@ const BUSINESS_NAV: NavItem[] = [
   // platform deliberately offers no roster to browse — see the page itself.
   { label: "Find creator", href: "/dashboard/find-creator", icon: Search },
   { label: "Public profile", href: "/dashboard/profile", icon: UserRound },
-  { label: "Messages", href: "/dashboard/messages", icon: MessageSquare, badge: "unread" },
-  { label: "Requests", href: "/dashboard/requests", icon: Send, badge: "pending" },
   { label: "Projects", href: "/dashboard/projects", icon: FolderKanban },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: Sparkles },
   { label: "Connections", href: "/dashboard/connections", icon: Users },
@@ -111,14 +110,24 @@ const BUSINESS_NAV: NavItem[] = [
 /** Business / Client Admin: strictly non-technical platform operations */
 const ADMIN_GROUPS: NavGroup[] = [
   {
-    label: "Workspace",
+    label: "Influnet dashboard",
     defaultOpen: true,
     items: [
       { label: "Overview", href: "/dashboard/admin", icon: Shield },
+      { label: "Call tracking", href: "/dashboard/admin/calls", icon: Phone },
+      { label: "Spent on ads", href: "/dashboard/admin/ads", icon: BadgeIndianRupee },
+      { label: "Daily metrics", href: "/dashboard/admin/metrics", icon: CalendarDays },
+      { label: "Manual payments", href: "/dashboard/admin/manual-payments", icon: HandCoins },
+      { label: "Payment history", href: "/dashboard/admin/payments", icon: CreditCard },
+      { label: "Premium subscribers", href: "/dashboard/admin/subscribers", icon: Crown },
+    ],
+  },
+  {
+    label: "Workspace",
+    items: [
       { label: "Founder dashboard", href: "/dashboard/admin/founder", icon: LineChart },
       { label: "Live activity", href: "/dashboard/admin/activity", icon: Activity },
       { label: "Analytics", href: "/dashboard/admin/analytics", icon: BarChart3 },
-      { label: "Daily metrics", href: "/dashboard/admin/metrics", icon: CalendarDays },
       { label: "Product analytics", href: "/dashboard/admin/product", icon: Activity },
       { label: "Customer tracking", href: "/dashboard/admin/customers", icon: Users },
       { label: "Incomplete signups", href: "/dashboard/admin/incomplete", icon: UserPlus },
@@ -138,13 +147,6 @@ const ADMIN_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Payments",
-    items: [
-      { label: "Payments", href: "/dashboard/admin/payments", icon: CreditCard },
-      { label: "Pro subscribers", href: "/dashboard/admin/subscribers", icon: Crown },
-    ],
-  },
-  {
     label: "Engagement",
     items: [
       { label: "Broadcasts", href: "/dashboard/admin/broadcasts", icon: Megaphone },
@@ -159,6 +161,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     items: [
       { label: "Approvals", href: "/dashboard/admin/approvals", icon: BadgeCheck, badge: "pending" },
       { label: "Users", href: "/dashboard/admin/users", icon: Users },
+      { label: "Login access", href: "/dashboard/admin/access", icon: KeyRound },
       { label: "Support", href: "/dashboard/admin/support", icon: Inbox },
       { label: "Reports", href: "/dashboard/admin/reports", icon: ShieldAlert },
       { label: "Feedback", href: "/dashboard/admin/feedback", icon: MessageSquareHeart },

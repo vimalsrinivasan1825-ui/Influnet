@@ -168,9 +168,47 @@ export const MODULES: Record<string, InsightModule> = {
     args: (q) => ({
       p_state: strParam(q, 'state', 20),
       p_expiring_days: intParam(q, 'expiring', 7, 1, 60),
+      p_pay_mode: strParam(q, 'pay_mode', 20),
       ...page(q),
     }),
     csv: (d) => d?.rows ?? [],
+  },
+  manual_payments: {
+    rpc: 'admin_manual_payments_report',
+    tier: 'admin',
+    args: (q, r) => ({
+      p_from: r.from, p_to: r.to,
+      p_method: strParam(q, 'method', 20),
+      p_purpose: strParam(q, 'purpose', 20),
+      p_search: strParam(q, 'search'),
+      ...page(q),
+    }),
+    csv: (d) => d?.rows ?? [],
+  },
+  ad_spend: {
+    rpc: 'admin_ad_spend_report',
+    tier: 'admin',
+    args: (q, r) => ({ p_from: r.from, p_to: r.to, p_platform: strParam(q, 'platform', 20), ...page(q) }),
+    csv: (d) => d?.rows ?? [],
+  },
+  calls: {
+    rpc: 'admin_calls_report',
+    tier: 'admin',
+    args: (q, r) => ({
+      p_from: r.from, p_to: r.to,
+      p_outcome: strParam(q, 'outcome', 20),
+      p_purpose: strParam(q, 'purpose', 20),
+      p_search: strParam(q, 'search'),
+      p_due: q.get('due') === '1',
+      ...page(q),
+    }),
+    csv: (d) => d?.rows ?? [],
+  },
+  // ── Access ───────────────────────────────────────────────────────────────
+  access: {
+    rpc: 'admin_account_access',
+    tier: 'admin',
+    args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 10), ...page(q) }),
   },
   // ── Comms ────────────────────────────────────────────────────────────────
   push_devices: {

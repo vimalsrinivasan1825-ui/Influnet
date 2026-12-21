@@ -23,14 +23,14 @@ function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between",
         className,
       )}
     >
       {/* No gradient icon tile: a coloured, glowing square beside every title
           was the loudest generated-UI tell on the page. The icon, when given,
           sits small and muted in the label line above the title. */}
-      <div className="min-w-0">
+      <div className="min-w-0 sm:flex-1 sm:basis-72">
         {(eyebrow || icon) && (
           <p className="mb-1 flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-content-muted [&_svg]:size-3.5">
             {icon}
@@ -45,7 +45,7 @@ function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>
       )}
     </div>
   );

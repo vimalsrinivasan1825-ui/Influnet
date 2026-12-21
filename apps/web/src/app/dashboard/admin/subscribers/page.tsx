@@ -24,12 +24,20 @@ const STATE_VARIANT: Record<string, any> = {
   active: "success", expiring: "warning", grace: "warning", halted: "danger", expired: "neutral",
 };
 
+const PAY_MODE: Record<string, { label: string; hint: string }> = {
+  autopay: { label: "Autopay", hint: "Renews by itself" },
+  online: { label: "Online, each time", hint: "Pays at checkout every period" },
+  offline: { label: "Manual payment", hint: "UPI, cash or bank transfer" },
+  granted: { label: "Free, given by us", hint: "No payment" },
+};
+
 export default function SubscribersPage() {
   const [state, setState] = useState("");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const params = { state, limit: 50, offset: page * 50 };
+  const [payMode, setPayMode] = useState("");
+  const params = { state, pay_mode: payMode, limit: 50, offset: page * 50 };
   const { data, loading, error, reload } = useInsight<any>("subscribers", null, params);
   const [grants, setGrants] = useState<any[]>([]);
   const [grantEmail, setGrantEmail] = useState("");
@@ -112,9 +120,9 @@ export default function SubscribersPage() {
 
   return (
     <AdminPage
-      eyebrow="Payments"
-      title="Pro subscribers"
-      subtitle="Who is paying, who is about to lapse, and what that is worth per month"
+      eyebrow="Influnet dashboard"
+      title="Premium subscribers"
+      subtitle="Who has Pro, how they pay for it, and whose plan is about to end"
       icon={<Crown />}
       error={error}
       actions={<ExportButton path={`/api/admin/insights/subscribers?${buildQuery(null, { ...params, limit: 500, format: "csv" })}`} filename="influnet-subscribers.csv" />}
@@ -130,6 +138,24 @@ export default function SubscribersPage() {
           { label: "Lifetime revenue", value: rupees(s.lifetime_revenue_paise, { compact: true }), tone: "info", hint: `${s.paying_customers_ever ?? 0} customers ever` },
         ]}
       />
+
+      <SectionCard eyebrow="Split" title="How they pay">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(data?.pay_modes ?? []).map((m: any) => (
+            <button
+              key={m.mode}
+              type="button"
+              aria-pressed={payMode === m.mode}
+              onClick={() => { setPayMode(payMode === m.mode ? "" : m.mode); setPage(0); }}
+              className={`rounded-2xl border border-hairline px-4 py-3 text-left transition-colors ${payMode === m.mode ? "bg-brand-soft" : "bg-surface-muted hover:bg-surface-card"}`}
+            >
+              <span className="block text-sm font-semibold text-content">{PAY_MODE[m.mode]?.label ?? m.mode}</span>
+              <span className="mt-1 block text-2xl font-bold tabular-nums text-content">{nf.format(m.active)}</span>
+              <span className="block text-xs text-content-muted">{m.expiring ? `${nf.format(m.expiring)} ending soon` : PAY_MODE[m.mode]?.hint}</span>
+            </button>
+          ))}
+        </div>
+      </SectionCard>
 
       {note && <p className="text-sm font-semibold text-brand-strong">{note}</p>}
 
@@ -209,6 +235,7 @@ export default function SubscribersPage() {
               </div>
             ) },
             { key: "state", label: "State", render: (r: any) => <Badge size="sm" variant={STATE_VARIANT[r.state] ?? "neutral"}>{STATE_LABEL[r.state] ?? r.state}</Badge> },
+            { key: "pay_mode", label: "Pays by", render: (r: any) => PAY_MODE[r.pay_mode]?.label ?? "—" },
             { key: "current_period_end", label: "Period ends", render: (r: any) => (
               <div className="min-w-0">
                 <p className="text-sm text-content">{dateOnly(r.current_period_end)}</p>

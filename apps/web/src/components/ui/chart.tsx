@@ -29,7 +29,7 @@ const gridStroke = "var(--hairline)";
 
 function fmtCompact(v: number) {
   if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
-  return `${v}`;
+  return `${Math.round(v * 100) / 100}`;
 }
 
 /**
@@ -97,7 +97,7 @@ function AreaChart({
   const gid = React.useId().replace(/:/g, "");
   return (
     <AutoResponsive height={height}>
-      <RechartsAreaChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+      <RechartsAreaChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
         <defs>
           {areas.map((a, i) => {
             const color = a.color ?? config[a.dataKey]?.color ?? (areas.length === 1 ? CHART_SINGLE : CHART_COLORS[i % CHART_COLORS.length]);
@@ -153,7 +153,7 @@ function BarChart({
 }) {
   return (
     <AutoResponsive height={height}>
-      <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barCategoryGap="28%">
+      <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }} barCategoryGap="28%">
         <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
         <XAxis dataKey={xKey} tick={axisTick} tickLine={false} axisLine={false} dy={4} />
         <YAxis tick={axisTick} tickLine={false} axisLine={false} width={38} tickFormatter={fmtCompact} />
