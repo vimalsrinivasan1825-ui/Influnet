@@ -490,6 +490,8 @@ export interface NotificationSummary {
    * had no count to render.
    */
   unread_notifications_count: number;
+  /** Unread rows other than messages and requests, which have their own counts. */
+  unread_updates_count?: number;
   unread_messages_count: number;
   pending_requests_count: number;
 }

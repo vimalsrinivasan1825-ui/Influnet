@@ -2010,3 +2010,34 @@
 .status_paused {
   color: var(--muted);
 }
+
+/* ── Networks strip ──────────────────────────────────────────────────── */
+.socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding-block: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.social {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.social b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.social small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.social:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

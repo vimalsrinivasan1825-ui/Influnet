@@ -11,13 +11,15 @@
  * lib/notification-link.ts for the verification case that used to land on
  * Settings).
  *
- * Creators also get a standing card at the top: how many people viewed their
- * profile this week, one tap from the list.
+ * Two tabs (packages/core/src/inbox.ts): Primary is people, and it opens with
+ * the way into Messages and Requests; Secondary is what Influnet itself says,
+ * and for creators it opens with who viewed their profile.
  */
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Eye } from 'lucide-react-native';
+import { Bell, ChevronRight, Eye, MessageSquare, Send, type LucideIcon } from 'lucide-react-native';
+import { countsAsUpdate, inboxBucket, type InboxBucket } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
@@ -26,7 +28,7 @@ import { notificationHref } from '@/lib/notification-link';
 import { notificationKind } from '@/lib/notification-kind';
 import { useNotificationSummary } from '@/lib/notification-summary';
 import { useSession } from '@/lib/session';
-import { EmptyState, ErrorState, ScreenScroll, SkeletonCard, Txt } from '@/components/ui';
+import { EmptyState, ErrorState, ScreenScroll, SegmentedControl, SkeletonCard, Txt } from '@/components/ui';
 import type { ApiResult } from '@influnet/api';
 
 /** Businesses have no viewers list; skip the request rather than collect a 403. */
@@ -68,11 +70,14 @@ export default function NotificationsScreen() {
     { cacheKey: isCreator ? 'profile-viewers' : undefined },
   );
 
-  // Opening the screen is the read receipt — no separate "mark all" chore.
+  const [tab, setTab] = useState<InboxBucket>('primary');
+  const summary = useNotificationSummary((s) => s.summary);
+
+  // Seeing a tab is the read receipt — no separate "mark all" chore.
   // Rows keep their unread look until the next refresh, so what was new when
   // you opened the screen still reads as new while you're on it.
   useEffect(() => {
-    const unread = notifications.filter((n) => !n.read_at).map((n) => n.id);
+    const unread = notifications.filter((n) => !n.read_at && inboxBucket(n.type) === tab).map((n) => n.id);
     if (!unread.length) return;
     // The route's schema is { action, notificationIds } and `action` is
     // required — the old `{ ids }` body failed validation with a 400 every
@@ -80,10 +85,16 @@ export default function NotificationsScreen() {
     void endpoints
       .markNotificationsRead({ action: 'mark_read', notificationIds: unread })
       .then(() => useNotificationSummary.getState().refresh());
-  }, [notifications]);
+  }, [notifications, tab]);
 
-  const fresh = notifications.filter((n) => !n.read_at);
-  const earlier = notifications.filter((n) => n.read_at);
+  // Chats have their own row above the list, so their notices are not repeated.
+  const shown = notifications.filter((n) => n.type !== 'message' && inboxBucket(n.type) === tab);
+  const fresh = shown.filter((n) => !n.read_at);
+  const earlier = shown.filter((n) => n.read_at);
+  const unreadIn = (b: InboxBucket) =>
+    notifications.filter((n) => !n.read_at && countsAsUpdate(n.type) && inboxBucket(n.type) === b).length;
+  const messages = summary?.unread_messages_count ?? 0;
+  const requests = summary?.pending_requests_count ?? 0;
   const viewerTotal = viewers.data?.total ?? 0;
   const viewerWeek = viewers.data?.thisWeek;
 
@@ -145,6 +156,37 @@ export default function NotificationsScreen() {
     );
   };
 
+  const door = (Icon: LucideIcon, title: string, body: string, count: number, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${body}`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.spacing.md,
+        paddingVertical: 14,
+        paddingHorizontal: t.spacing.lg,
+        borderRadius: 20,
+        backgroundColor: pressed ? t.color.surfaceMuted : t.color.surfaceCard,
+      })}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brandSoft }}>
+        <Icon size={20} color={t.color.brand} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Txt style={{ fontSize: 15, lineHeight: 20, fontWeight: '700' }}>{title}</Txt>
+        <Txt variant="footnote" tone="muted" numberOfLines={1}>{body}</Txt>
+      </View>
+      {count > 0 ? (
+        <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand2 }}>
+          <Txt style={{ fontSize: 11.5, lineHeight: 14, fontWeight: '800', color: t.color.white }}>{count > 99 ? '99+' : count}</Txt>
+        </View>
+      ) : null}
+      <ChevronRight size={18} color={t.color.contentMuted} />
+    </Pressable>
+  );
+
   const section = (label: string, rows: Notification[]) =>
     rows.length ? (
       <View style={{ gap: 6 }}>
@@ -164,7 +206,25 @@ export default function NotificationsScreen() {
       }}
       contentContainerStyle={{ gap: t.spacing.lg }}
     >
-      {isCreator && viewerTotal > 0 ? (
+      <SegmentedControl<InboxBucket>
+        segments={[
+          { value: 'primary', label: 'Primary', count: unreadIn('primary') + messages + (isCreator ? requests : 0) },
+          { value: 'secondary', label: 'Secondary', count: unreadIn('secondary') },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      {tab === 'primary' ? (
+        <View style={{ gap: 6 }}>
+          {door(MessageSquare, 'Messages', messages ? `${messages} unread` : 'Your chats', messages, () => router.push('/messages'))}
+          {isCreator
+            ? door(Send, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.push('/requests'))
+            : door(Send, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.push('/requests'))}
+        </View>
+      ) : null}
+
+      {tab === 'secondary' && isCreator && viewerTotal > 0 ? (
         <Pressable
           onPress={() => router.push('/profile-viewers')}
           accessibilityRole="button"
@@ -209,11 +269,11 @@ export default function NotificationsScreen() {
         </>
       ) : error ? (
         <ErrorState message={error} onRetry={refresh} />
-      ) : notifications.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
           icon={<Bell size={24} color={t.color.brand} />}
           title="Nothing new"
-          body="Requests, profile views, approvals and project updates land here."
+          body={tab === 'primary' ? 'Answers to your requests and project updates land here.' : 'Profile views, reminders and news from Influnet land here.'}
         />
       ) : (
         <>

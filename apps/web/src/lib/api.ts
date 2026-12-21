@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Database, UserRole } from '@/types';
 import { logger } from './logger';
 import { captureException } from './observability';
+import { claimSession, endedBody, endedReason } from './account-sessions';
 import {
   ADMIN_MODULES,
   ADMIN_MODULE_KEYS,
@@ -405,8 +406,13 @@ export async function withAuth(
 
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
-      return { ok: false, res: jsonError(401, 'Unauthorized', userError) };
+      return { ok: false, res: NextResponse.json(endedBody(await endedReason(req)), { status: 401 }) };
     }
+
+    // One phone and one browser per account, unless allowed more (migration 210).
+    const client = parseClientHeader(req);
+    const ended = await claimSession(supabase, req, client);
+    if (ended) return { ok: false, res: NextResponse.json(endedBody(ended), { status: 401 }) };
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
@@ -430,7 +436,7 @@ export async function withAuth(
     // nudge job (migration 142). Fire-and-forget and throttled in-process to
     // once/hour/user, so an active session doesn't write on every request; the
     // RPC itself also no-ops if the column was touched in the last 30 min.
-    touchLastActive(supabase, user.id, parseClientHeader(req));
+    touchLastActive(supabase, user.id, client);
 
     return { ok: true, supabase, user, role: userRole };
   } catch (error) {

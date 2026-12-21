@@ -241,7 +241,7 @@ export default function ProjectsScreen() {
   return (
     <Screen padded={false}>
       <ScreenScroll
-        header={<AppHeader title="Projects" showBell={false} />}
+        header={<AppHeader title="Projects" />}
         refreshing={refreshing}
         onRefresh={refresh}
         centerShort={isEmpty && !(isCreator && source === 'other')}

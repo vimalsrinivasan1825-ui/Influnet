@@ -118,7 +118,8 @@ export function AccountMenu({
   async function handleLogout() {
     setBusy("__logout");
     try {
-      await createClient().auth.signOut();
+      // This browser only: the default would also sign the person's phone out.
+      await createClient().auth.signOut({ scope: 'local' });
     } catch {
       /* clear local state regardless */
     }

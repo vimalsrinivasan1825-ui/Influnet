@@ -281,6 +281,18 @@ export function createEndpoints(api: ApiClient) {
     createReview: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/reviews`, body),
 
+    // ── Social accounts and devices (209, 210) ─────────────────────
+    listSocials: <T = unknown>() => api.get<T>('/api/profile/socials'),
+    saveSocial: <T = unknown>(body: { platform: string; handle: string; followers?: number | null }) =>
+      api.put<T>('/api/profile/socials', body),
+    /** Reads the count from the network. Can outlast the client's 15s limit (status 0). */
+    countSocial: <T = unknown>(platform: string) => api.post<T>('/api/profile/socials', { platform }),
+    removeSocial: <T = unknown>(platform: string) => api.del<T>('/api/profile/socials', { platform }),
+    getAccess: <T = unknown>() => api.get<T>('/api/access'),
+    renameDevice: <T = unknown>(sessionId: string, label: string) =>
+      api.patch<T>('/api/access', { session_id: sessionId, label }),
+    signOutDevice: <T = unknown>(sessionId: string) => api.del<T>('/api/access', { session_id: sessionId }),
+
     // ── Notifications ──────────────────────────────────────────────
     listNotifications: <T = unknown>() => api.get<T>('/api/notifications'),
     markNotificationsRead: <T = unknown>(body: unknown) => api.patch<T>('/api/notifications', body),

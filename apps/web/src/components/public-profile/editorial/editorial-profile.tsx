@@ -15,6 +15,7 @@ import {
   CloserSection,
   HeroSection,
   RatesSection,
+  SocialsStrip,
   StatsSection,
   TestimonialsSection,
   WorkSection,
@@ -230,6 +231,7 @@ export default function EditorialProfile({
       <div ref={heroRef}>
         <HeroSection ctx={ctx} variant={v.hero} />
       </div>
+      <SocialsStrip ctx={ctx} />
       <StatsSection ctx={ctx} variant={v.stats} />
       <WorkSection ctx={ctx} variant={v.work} />
       <BrandsSection ctx={ctx} variant={v.brands} />

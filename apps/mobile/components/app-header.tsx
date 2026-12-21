@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useIsCreator } from '@/lib/session';
+import { useInboxCount } from '@/lib/use-inbox-count';
 import { Txt } from '@/components/ui';
 import { Logo } from '@/components/brand/logo';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
@@ -18,9 +19,8 @@ export function AppHeader({
   // v2: the big title carries the screen; a mark beside it was a second
   // headline. Kept as an option for screens that have no other identity.
   showLogo = false,
-  showAvatar = true,
+  showAvatar = false,
   showBack = false,
-  unread,
 }: {
   title: string;
   subtitle?: string | null;
@@ -35,9 +35,9 @@ export function AppHeader({
   /** The mark on the left. On by default — it's how the app signs its screens. */
   showLogo?: boolean;
   /**
-   * The profile avatar on the right. On by default — since the Profile tab was
-   * removed, this is how every tab root reaches Profile (tap) and the account
-   * switcher (long-press). Off on Profile itself.
+   * The profile avatar on the right. Off by default: Profile is a tab again
+   * (2026-12-21), and the bell took its place as the way to Messages and
+   * Requests.
    */
   showAvatar?: boolean;
   /**
@@ -45,12 +45,12 @@ export function AppHeader({
    * their header instead of the native Stack bar (Profile).
    */
   showBack?: boolean;
-  unread?: number;
 }) {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isCreator = useIsCreator();
+  const unread = useInboxCount();
 
   return (
     <View
@@ -126,14 +126,14 @@ export function AppHeader({
           onPress={() => router.push('/notifications')}
           hitSlop={10}
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
           style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }}
         >
           <Bell size={20} color={t.color.content} />
           {/* A number, not a 9px dot. The dot was easy to miss entirely next to
               the numbered tab-bar badges, and "how many" is the thing you want
               to know before deciding whether to tap. */}
-          {unread && unread > 0 ? (
+          {unread > 0 ? (
             <View
               style={{
                 position: 'absolute',

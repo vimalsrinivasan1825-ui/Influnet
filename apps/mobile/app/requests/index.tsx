@@ -300,7 +300,7 @@ export default function RequestsScreen() {
       <ScreenScroll
         header={
           <>
-            <AppHeader title={isCreator ? 'Requests' : 'Sent requests'} showBell={false} />
+            <AppHeader title={isCreator ? 'Requests' : 'Sent requests'} showBell={false} showBack />
             <ApprovalBanner />
           </>
         }

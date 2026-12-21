@@ -16,6 +16,7 @@ import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapsho
 import { getYouTubeSnapshot } from '@/lib/public-profile/get-youtube-snapshot';
 import { getPublicReviews } from '@/lib/public-profile/get-reviews';
 import { getCreatorPortfolio } from '@/lib/public-profile/get-portfolio';
+import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
 import { applyProfileDesignParam } from '@influnet/core';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
@@ -206,13 +207,14 @@ export async function CreatorProfile({
 
   // Instagram, YouTube and ratings are independent reads — one being empty (or
   // its migration unapplied) must never hold up or break the others.
-  const [instagram, youtube, reviews, portfolio, visibility, layout, collabStats] = await Promise.all([
+  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabStats] = await Promise.all([
     getInstagramSnapshot(profile.userId),
     getYouTubeSnapshot(profile.userId),
     getPublicReviews(profile.userId),
     getCreatorPortfolio(supabaseAnon, profile.userId),
     getProfileVisibility(supabaseAnon, profile.userId),
     getProfileLayout(supabaseAnon, profile.userId),
+    getCreatorSocials(supabaseAnon, profile.userId),
     // Migration 113 — counts only, no partner identities. Same independent-read
     // rule as the others above: an unapplied migration must not break the page.
     (supabaseAnon.rpc as any)('get_collaboration_stats', { p_user_id: profile.userId }),
@@ -235,6 +237,7 @@ export async function CreatorProfile({
     origin,
     autoCollaborations,
     portfolio,
+    socials,
   });
 
   /**

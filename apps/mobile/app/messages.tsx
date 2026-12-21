@@ -193,6 +193,7 @@ export default function MessagesScreen() {
                 : 'Stay in touch with creators'
           }
           showBell={false}
+          showBack
         />
 
         {hasAnything ? (
@@ -366,7 +367,7 @@ export default function MessagesScreen() {
                 a conversation starts from a brand's request, and now it goes
                 there instead of to a lookup screen they cannot use. */}
             <PressableScale
-              onPress={() => router.push(isCreator ? '/(tabs)/requests' : '/search')}
+              onPress={() => router.push(isCreator ? '/requests' : '/search')}
               accessibilityRole="button"
               accessibilityLabel="Start a new conversation"
             >

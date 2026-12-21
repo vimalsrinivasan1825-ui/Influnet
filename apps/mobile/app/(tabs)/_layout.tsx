@@ -1,17 +1,9 @@
 /**
  * Bottom tabs, resolved by role.
  *
- * Five destinations, the mobile ceiling: Home, Campaigns, Requests, Messages,
- * Projects. Profile is no longer a tab — it is reached from the avatar
- * top-right on every tab root (tap → Profile, long-press → account switcher),
- * which freed the fifth slot for Campaigns. The maintenance surfaces
- * (connections, activity, settings, verification) stay under Profile as pushed
- * screens.
- *
- * Both roles get the same five: a collaboration request is one object seen from
- * two ends — creators read the inbox, brands read the outbox — and the campaign
- * board is live on web now too, so surfacing it here no longer puts mobile
- * ahead of web.
+ * Home, Campaigns, Projects, Profile. Messages and Requests live behind the bell
+ * (app/notifications.tsx, Primary tab) and are pushed screens; Profile has the
+ * bar slot they left (2026-12-21). Long-press Profile for the account switcher.
  *
  * The bar itself is components/floating-tab-bar.tsx: a detached glass pill,
  * not a full-width strip. On Android its blur can only see content wrapped in a
@@ -28,11 +20,11 @@ import {
   FolderKanban,
   Home,
   Megaphone,
-  MessageSquare,
-  Send,
+  UserRound,
 } from 'lucide-react-native';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
+import { useAccountSheet } from '@/lib/use-account-sheet';
 import { AccountSwitcher } from '@/components/account-switcher';
 import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
@@ -64,10 +56,9 @@ export default function TabsLayout() {
   const midSwitch = switching;
 
   // Badge counts, polled on a slow cadence by the shared store so the header
-  // bell on Home reads the same numbers these tabs do. Not started (and torn
+  // bell on Home reads one number everywhere. Not started (and torn
   // down immediately) once there is no session — a poll without a token is a
   // request nobody can answer.
-  const summary = useNotificationSummary((s) => s.summary);
   const start = useNotificationSummary((s) => s.start);
   useEffect(() => {
     if (signedOut) return;
@@ -95,14 +86,12 @@ export default function TabsLayout() {
 
   /**
    * The tab tree must not survive its session. Sign-out from a screen that is
-   * itself a tab would otherwise leave all five mounted behind the new route,
+   * itself a tab would otherwise leave all of them mounted behind the new route,
    * each one revalidating on focus with no token. Unmounting the whole group
    * the moment the session goes is what makes "no stray requests after
    * sign-out" structural rather than a matter of getting every screen right.
    */
   if (signedOut || midSwitch) return <Redirect href="/" />;
-
-  const badge = (n?: number) => (n && n > 0 ? (n > 99 ? '99+' : String(n)) : undefined);
 
   return (
     <>
@@ -148,36 +137,30 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen
-          name="requests"
-          options={{
-            title: isCreator ? 'Requests' : 'Sent',
-            // The badge stays creator-only — it counts requests awaiting *your*
-            // reply, and a brand's own outgoing requests never wait on them.
-            tabBarBadge: isCreator ? badge(summary?.pending_requests_count) : undefined,
-            tabBarIcon: ({ color, size }) => <Send color={color} size={size} />,
-          }}
-        />
-
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: 'Messages',
-            tabBarBadge: badge(summary?.unread_messages_count),
-            tabBarIcon: ({ color, size }) => <MessageSquare color={color} size={size} />,
-          }}
-        />
-
-        <Tabs.Screen
           name="projects"
           options={{
             title: 'Projects',
             tabBarIcon: ({ color, size }) => <FolderKanban color={color} size={size} />,
           }}
         />
+
+        <Tabs.Screen
+          name="profile"
+          listeners={{
+            tabLongPress: () => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              useAccountSheet.getState().open();
+            },
+          }}
+          options={{
+            title: 'Profile',
+            tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
+          }}
+        />
       </Tabs>
 
       {/* Mounted once, driven by useAccountSheet — opened from the long-press on
-          the avatar (components/profile-avatar-button.tsx) and from the "Switch
+          the Profile tab, Home's avatar (components/profile-avatar-button.tsx) and from the "Switch
           account" row in Profile. */}
       <AccountSwitcher />
     </>

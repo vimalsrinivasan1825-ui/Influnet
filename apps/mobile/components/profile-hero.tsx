@@ -11,7 +11,7 @@ import { Alert, Linking, Pressable, View, useWindowDimensions } from 'react-nati
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Camera, ChevronLeft, EyeOff, Play, Share } from 'lucide-react-native';
+import { Camera, Bell, EyeOff, Play, Share } from 'lucide-react-native';
 import { PlatformMark } from '@/components/platform-mark';
 import { useTheme } from '@/lib/theme';
 import { Txt, VerifiedBadge } from '@/components/ui';
@@ -53,7 +53,9 @@ export interface ProfileHeroProps {
   instagram: { handle: string | null; followers: string | null };
   youtube: { handle: string | null; subscribers: string | null };
   avatarBusy: boolean;
-  onBack: () => void;
+  onNotifications: () => void;
+  /** Inbox count on the bell. */
+  unread: number;
   onShare: (() => void) | null;
   onChangePhoto: () => void;
   onEdit: () => void;
@@ -147,10 +149,10 @@ export function ProfileHero(p: ProfileHeroProps) {
             gap: 10,
           }}
         >
-          <CircleButton onPress={p.onBack} label="Back">
-            <ChevronLeft size={22} color={t.color.content} />
-          </CircleButton>
           <View style={{ flex: 1 }} />
+          <CircleButton onPress={p.onNotifications} label={p.unread ? `Notifications, ${p.unread} new` : 'Notifications'}>
+            <Bell size={19} color={p.unread ? t.color.brand : t.color.content} />
+          </CircleButton>
           <CircleButton onPress={p.onChangePhoto} label="Change profile picture">
             <Camera size={19} color={p.avatarBusy ? t.color.contentMuted : t.color.content} />
           </CircleButton>

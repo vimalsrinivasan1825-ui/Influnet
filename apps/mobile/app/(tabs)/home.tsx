@@ -97,6 +97,7 @@ import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useNotificationSummary } from '@/lib/notification-summary';
+import { useInboxCount } from '@/lib/use-inbox-count';
 import { useFetch } from '@/lib/use-fetch';
 import { HOME_CACHE_KEY, loadHomeData } from '@/lib/home-data';
 import {
@@ -376,9 +377,7 @@ export default function HomeScreen() {
   const userId = useSession((s) => s.session?.user.id);
   // Drives the count on the header bell. Without this the bell was decorative —
   // HomeHeader accepts `unread`, and nothing ever gave it a number.
-  const unreadNotifications = useNotificationSummary(
-    (s) => s.summary?.unread_notifications_count ?? 0,
-  );
+  const unreadNotifications = useInboxCount();
   const unreadMessages = useNotificationSummary((s) => s.summary?.unread_messages_count ?? 0);
 
 

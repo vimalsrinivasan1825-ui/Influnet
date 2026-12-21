@@ -313,6 +313,20 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     };
   }, [user?.id, token, setSummary, setUnreadMessages, addNotification]);
 
+  // Coming back to a tab whose login was ended elsewhere: any API call answers
+  // that, and apiFetch then signs this browser out with the reason.
+  useEffect(() => {
+    if (!token) return;
+    let last = Date.now();
+    const check = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void apiFetch("/api/access").catch(() => {});
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [token]);
+
   const themeClass = role ? THEME_CLASS[role] : "theme-brand";
 
   // Soft verification banner for unapproved businesses. Dismissible, per status.

@@ -1,0 +1,189 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import {
+  normalizeSocialHandle,
+  socialNetwork,
+  totalFollowers,
+  type CreatorSocial,
+  type SocialNetwork,
+} from '@influnet/core';
+import { withAuth, jsonError } from '@/lib/api';
+import { captureServer } from '@/lib/analytics-server';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { serviceRoleClient } from '@/lib/supabase/service';
+import { getSocialHandler } from '@/lib/social';
+import { captureInstagramSnapshot, captureSocialSnapshot } from '@/lib/social-snapshot';
+import { refreshYouTubeSnapshot } from '@/lib/youtube';
+import { fetchInstagramProfile } from '@/lib/instagram';
+import { logger } from '@/lib/logger';
+
+/**
+ * A creator's social accounts and their audience counts (migration 209).
+ *
+ * GET                                  → { socials, total }
+ * PUT    { platform, handle, followers? } → add or change one; same envelope
+ * POST   { platform }                  → read the count from the network now;
+ *                                        same envelope plus { counted: boolean }
+ * DELETE { platform }                  → remove one
+ *
+ * `followers` is the creator's own number. It is stored apart from the counts
+ * we read ourselves and is only used where we have none.
+ *
+ * Writes go through the service role: `authenticated` may not write counts at
+ * all, and clearing a stale count has to happen with the handle change.
+ */
+export const maxDuration = 60;
+
+const Platform = z.string().refine((p) => !!socialNetwork(p), 'Unknown network');
+const PutSchema = z.object({
+  platform: Platform,
+  handle: z.string().min(1).max(300),
+  followers: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
+});
+const OneSchema = z.object({ platform: Platform });
+
+async function creatorAuth(req: Request) {
+  const auth = await withAuth(req);
+  if (!auth.ok) return auth;
+  if (auth.role !== 'influencer') {
+    return { ok: false as const, res: jsonError(403, 'Social accounts belong to creator profiles') };
+  }
+  const admin = serviceRoleClient();
+  if (!admin) return { ok: false as const, res: jsonError(500, 'Server misconfigured: missing service role key') };
+  return { ...auth, admin: admin as any };
+}
+
+async function answer(admin: any, userId: string, extra: Record<string, unknown> = {}) {
+  const { data, error } = await admin.rpc('get_creator_socials', { p_user_id: userId });
+  if (error) return jsonError(500, 'Could not load your social accounts', error);
+  const socials = (data ?? []) as CreatorSocial[];
+  return NextResponse.json({ socials, total: totalFollowers(socials), ...extra });
+}
+
+export async function GET(req: Request) {
+  try {
+    const auth = await creatorAuth(req);
+    if (!auth.ok) return auth.res;
+    return await answer(auth.admin, auth.user.id);
+  } catch (error) {
+    return jsonError(500, 'Internal server error', error);
+  }
+}
+
+export async function PUT(req: Request) {
+  try {
+    const auth = await creatorAuth(req);
+    if (!auth.ok) return auth.res;
+    const { admin, user } = auth;
+    const limited = await enforceRateLimit(req, { bucket: 'profile:socials', limit: 30, windowMs: 60_000, key: user.id });
+    if (limited) return limited;
+
+    const parsed = PutSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? 'Validation failed');
+    const net = socialNetwork(parsed.data.platform)!;
+    const handle = normalizeSocialHandle(net.key, parsed.data.handle);
+    if (!handle) return jsonError(400, `That doesn't look like a ${net.label} name or link`);
+
+    const { data: row, error: readErr } = await admin
+      .from('influencer_profiles').select(net.column).eq('user_id', user.id).maybeSingle();
+    if (readErr) return jsonError(500, 'Could not load your profile', readErr);
+    if (!row) return jsonError(404, 'No creator profile found');
+
+    const before = normalizeSocialHandle(net.key, row[net.column]);
+    const changed = before?.toLowerCase() !== handle.toLowerCase();
+    const updates: Record<string, unknown> = { [net.column]: handle, updated_at: new Date().toISOString() };
+    // A different account's audience must not carry over to this one.
+    if (changed && net.countColumn) updates[net.countColumn] = 0;
+    const { error } = await admin.from('influencer_profiles').update(updates).eq('user_id', user.id);
+    if (error) return jsonError(500, 'Could not save that account', error);
+
+    if (changed && before) {
+      // The old account's captured posts and numbers leave the public page too.
+      await admin.from('social_snapshots').delete().eq('user_id', user.id).eq('platform', net.key);
+    }
+
+    if (parsed.data.followers != null) {
+      const { error: countErr } = await admin.from('creator_social_counts').upsert({
+        user_id: user.id, platform: net.key, handle, followers: parsed.data.followers,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id,platform' });
+      if (countErr) return jsonError(500, 'Saved the account, but not the count. Please try again.', countErr);
+    } else if (changed || parsed.data.followers === null) {
+      await admin.from('creator_social_counts').delete().eq('user_id', user.id).eq('platform', net.key);
+    }
+
+    if (changed) captureServer('social_handle_added', user.id, { platform: net.key }, req);
+    return await answer(admin, user.id);
+  } catch (error) {
+    return jsonError(500, 'Internal server error', error);
+  }
+}
+
+/** Read one network's count now. False when the network could not be read. */
+async function measure(userId: string, platform: SocialNetwork, handle: string): Promise<boolean> {
+  try {
+    if (platform === 'youtube') return !!(await refreshYouTubeSnapshot(userId, handle));
+    const handler = getSocialHandler(platform);
+    if (!handler?.supported || !handler.isConfigured()) return false;
+    if (platform === 'instagram') {
+      const ig = await fetchInstagramProfile(handle);
+      return ig ? await captureInstagramSnapshot(userId, ig) : false;
+    }
+    const profile = await handler.fetchProfile(handle);
+    return profile && profile.followerCount != null ? await captureSocialSnapshot(userId, profile) : false;
+  } catch (err) {
+    logger.warn('socials: count lookup failed', { userId, platform, error: String(err) });
+    return false;
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const auth = await creatorAuth(req);
+    if (!auth.ok) return auth.res;
+    const { admin, user } = auth;
+    const parsed = OneSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? 'Validation failed');
+    const net = socialNetwork(parsed.data.platform)!;
+    if (!net.counted) return jsonError(400, `${net.label} does not publish a count we can read. Add yours by hand.`);
+
+    const { data: row } = await admin
+      .from('influencer_profiles').select(net.column).eq('user_id', user.id).maybeSingle();
+    const handle = normalizeSocialHandle(net.key, row?.[net.column]);
+    if (!handle) return jsonError(400, `Add your ${net.label} account first`);
+
+    // Every lookup but YouTube's is billed, so it is counted per account and network.
+    const limited = await enforceRateLimit(req, {
+      bucket: `profile:socials:count:${net.key}`, limit: net.key === 'youtube' ? 6 : 2,
+      windowMs: 5 * 60 * 60_000, key: user.id,
+    });
+    if (limited) return jsonError(429, `You've refreshed ${net.label} a few times already. Try again in a few hours.`);
+
+    const counted = await measure(user.id, net.key, handle);
+    return await answer(admin, user.id, { counted });
+  } catch (error) {
+    return jsonError(500, 'Internal server error', error);
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const auth = await creatorAuth(req);
+    if (!auth.ok) return auth.res;
+    const { admin, user } = auth;
+    const parsed = OneSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? 'Validation failed');
+    const net = socialNetwork(parsed.data.platform)!;
+
+    const updates: Record<string, unknown> = { [net.column]: null, updated_at: new Date().toISOString() };
+    if (net.countColumn) updates[net.countColumn] = 0;
+    const { error } = await admin.from('influencer_profiles').update(updates).eq('user_id', user.id);
+    if (error) return jsonError(500, 'Could not remove that account', error);
+    await admin.from('creator_social_counts').delete().eq('user_id', user.id).eq('platform', net.key);
+    // The captured numbers go with it, or the public page keeps showing them.
+    await admin.from('social_snapshots').delete().eq('user_id', user.id).eq('platform', net.key);
+    return await answer(admin, user.id);
+  } catch (error) {
+    return jsonError(500, 'Internal server error', error);
+  }
+}

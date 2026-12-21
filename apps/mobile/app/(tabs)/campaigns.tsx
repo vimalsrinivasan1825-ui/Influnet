@@ -147,7 +147,7 @@ export default function CampaignsScreen() {
 
   const header = (
     <>
-      <AppHeader title="Campaigns" showBell={false} />
+      <AppHeader title="Campaigns" />
 
       <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.xs }}>
         {/* The header runs full-bleed (ScreenScroll cancels its gutter for it),

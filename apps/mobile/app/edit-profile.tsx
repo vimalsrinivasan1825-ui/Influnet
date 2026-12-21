@@ -18,6 +18,7 @@ import { uploadImage } from '@/lib/upload';
 import { invalidateFetchCache } from '@/lib/use-fetch';
 import { Avatar, Button, Card, Chip, ChipWrap, ErrorState, Field, ScreenScroll, SectionLabel, SkeletonCard, Txt } from '@/components/ui';
 import { CityField } from '@/components/city-field';
+import { SocialAccountSheet, SocialAccountsList, useSocialAccounts } from '@/components/social-accounts';
 
 interface ProfileResponse {
   role: string;
@@ -35,12 +36,6 @@ interface ProfileResponse {
   contact_email?: string | null;
   bio?: string | null;
   headline?: string | null;
-  instagram_handle?: string | null;
-  youtube_handle?: string | null;
-  twitter_handle?: string | null;
-  tiktok_handle?: string | null;
-  facebook_handle?: string | null;
-  linkedin_handle?: string | null;
   work_categories?: string[] | null;
   creating_since?: number | null;
   gst_number?: string | null;
@@ -74,12 +69,6 @@ export default function EditProfileScreen() {
   // creator
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
-  const [instagram, setInstagram] = useState('');
-  const [youtube, setYoutube] = useState('');
-  const [twitter, setTwitter] = useState('');
-  const [tiktok, setTiktok] = useState('');
-  const [facebook, setFacebook] = useState('');
-  const [linkedin, setLinkedin] = useState('');
   const [workCategories, setWorkCategories] = useState<string[]>([]);
   const [creatingSince, setCreatingSince] = useState('');
   const [gstNumber, setGstNumber] = useState('');
@@ -112,12 +101,6 @@ export default function EditProfileScreen() {
       setCity(p.city ?? '');
       setHeadline(p.headline ?? '');
       setBio(p.bio ?? '');
-      setInstagram(p.instagram_handle ?? '');
-      setYoutube(p.youtube_handle ?? '');
-      setTwitter(p.twitter_handle ?? '');
-      setTiktok(p.tiktok_handle ?? '');
-      setFacebook(p.facebook_handle ?? '');
-      setLinkedin(p.linkedin_handle ?? '');
       setWorkCategories(Array.isArray(p.work_categories) ? p.work_categories : []);
       setCreatingSince(p.creating_since != null ? String(p.creating_since) : '');
       setGstNumber(p.gst_number ?? '');
@@ -127,6 +110,7 @@ export default function EditProfileScreen() {
 
   const isBusiness = role === 'business_owner';
   const isCreator = role === 'influencer';
+  const socials = useSocialAccounts(isCreator);
 
   async function changeAvatar() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -176,12 +160,6 @@ export default function EditProfileScreen() {
     } else if (isCreator) {
       payload.headline = headline.trim() || undefined;
       payload.bio = bio.trim() || undefined;
-      payload.instagram_handle = instagram.trim() || undefined;
-      payload.youtube_handle = youtube.trim() || undefined;
-      payload.twitter_handle = twitter.trim() || undefined;
-      payload.tiktok_handle = tiktok.trim() || undefined;
-      payload.facebook_handle = facebook.trim() || undefined;
-      payload.linkedin_handle = linkedin.trim() || undefined;
       payload.work_categories = workCategories;
       // Same range web's settings page validates — not before creators
       // realistically existed on the platform, not in the future.
@@ -229,6 +207,7 @@ export default function EditProfileScreen() {
   }
 
   return (
+    <>
     <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}>
       <SectionLabel>Profile information</SectionLabel>
       <Card style={{ gap: t.spacing.lg, alignItems: 'center' }}>
@@ -327,6 +306,8 @@ export default function EditProfileScreen() {
               ))}
             </ChipWrap>
           </Card>
+          <SectionLabel>Social accounts</SectionLabel>
+          <SocialAccountsList state={socials} />
           <SectionLabel>Creator profile</SectionLabel>
           <Card style={{ gap: t.spacing.md }}>
             <Field
@@ -339,12 +320,6 @@ export default function EditProfileScreen() {
             />
             <Field label="Headline" value={headline} onChangeText={setHeadline} placeholder="e.g. Fitness creator · 50K followers" />
             <Field label="Bio" value={bio} onChangeText={setBio} placeholder="Tell brands about yourself…" multiline />
-            <Field label="Instagram handle" value={instagram} onChangeText={setInstagram} placeholder="@username" autoCapitalize="none" />
-            <Field label="YouTube channel" value={youtube} onChangeText={setYoutube} placeholder="@channel" autoCapitalize="none" />
-            <Field label="X (Twitter) handle" value={twitter} onChangeText={setTwitter} placeholder="@username" autoCapitalize="none" />
-            <Field label="TikTok handle" value={tiktok} onChangeText={setTiktok} placeholder="@username" autoCapitalize="none" />
-            <Field label="Facebook page" value={facebook} onChangeText={setFacebook} placeholder="page name or link" autoCapitalize="none" />
-            <Field label="LinkedIn" value={linkedin} onChangeText={setLinkedin} placeholder="profile name or link" autoCapitalize="none" />
             <Field
               label="Creating since (year)"
               value={creatingSince}
@@ -368,5 +343,7 @@ export default function EditProfileScreen() {
         Email can&apos;t be changed here.
       </Txt>
     </ScreenScroll>
+    {isCreator ? <SocialAccountSheet state={socials} /> : null}
+    </>
   );
 }

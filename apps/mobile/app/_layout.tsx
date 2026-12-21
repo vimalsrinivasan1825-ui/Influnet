@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -144,7 +145,7 @@ export default function RootLayout() {
    */
   const handlingUnauthorized = useRef(false);
   useEffect(() => {
-    setUnauthorizedHandler((token: string) => {
+    setUnauthorizedHandler((token, reason) => {
       if (handlingUnauthorized.current) return;
       const session = useSession.getState().session;
       if (!session) return;
@@ -159,6 +160,11 @@ export default function RootLayout() {
         } finally {
           router.replace('/');
           handlingUnauthorized.current = false;
+          // Signed out on purpose (another phone, or the device list): say so,
+          // or it looks like the app lost the login.
+          if (reason?.code === 'session_replaced' || reason?.code === 'session_removed') {
+            Alert.alert('Signed out', reason.error);
+          }
         }
       })();
     });
@@ -190,14 +196,16 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* Pushed over the tabs from the avatar top-right — owns its own
-                  header (AppHeader with a back chevron), so no native bar. */}
-              <Stack.Screen name="profile" options={{ headerShown: false }} />
+              {/* Opened from the bell. They own their header (AppHeader with a
+                  back chevron), so no native bar. */}
+              <Stack.Screen name="messages" options={{ headerShown: false }} />
+              <Stack.Screen name="requests/index" options={{ headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
               <Stack.Screen name="connections" options={{ title: 'Connections' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
               <Stack.Screen name="blocked-accounts" options={{ title: 'Blocked accounts' }} />
+              <Stack.Screen name="devices" options={{ title: 'Devices and access' }} />
               <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
               <Stack.Screen name="contact" options={{ title: 'Contact' }} />
               <Stack.Screen name="reminders" options={{ title: 'Shooting reminders' }} />

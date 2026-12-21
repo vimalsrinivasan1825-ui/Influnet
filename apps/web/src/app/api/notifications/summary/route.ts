@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { COUNTED_ELSEWHERE } from '@influnet/core';
 import { withAuth, jsonError } from '@/lib/api';
 
 export async function GET(req: Request) {
@@ -15,6 +16,15 @@ export async function GET(req: Request) {
       .is('read_at', null);
 
     if (notifError) throw notifError;
+
+    // The same, without the types the inbox counts separately.
+    const { count: updatesCount, error: updatesError } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .is('read_at', null)
+      .not('type', 'in', `(${COUNTED_ELSEWHERE.join(',')})`);
+    if (updatesError) throw updatesError;
 
     /**
      * 2. Unread Stream Chat messages.
@@ -88,6 +98,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       unread_notifications_count: unreadCount || 0,
+      unread_updates_count: updatesCount || 0,
       unread_messages_count: unreadMessages,
       pending_requests_count: pendingRequests
     });

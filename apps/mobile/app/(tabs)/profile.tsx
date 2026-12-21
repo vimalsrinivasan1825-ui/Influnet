@@ -41,6 +41,7 @@ import { StatusBar } from 'expo-status-bar';
 import { publicProfileUrl } from '@/lib/site';
 import { useTheme } from '@/lib/theme';
 import { useSession, useSignOutAction } from '@/lib/session';
+import { useInboxCount } from '@/lib/use-inbox-count';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import { formatCount } from '@/lib/format';
@@ -195,6 +196,7 @@ export default function ProfileScreen() {
   const [savingSection, setSavingSection] = useState<string | null>(null);
 
   /** "Who viewed your profile" — creators only; businesses would get a 403. */
+  const inboxCount = useInboxCount();
   const isCreatorRole = (profile?.role ?? null) === 'influencer';
   const { data: viewerSummary } = useFetch<{ total: number; thisWeek?: number }>(
     useCallback(
@@ -423,7 +425,7 @@ export default function ProfileScreen() {
       {isCreator ? (
         <StatusBar style="light" />
       ) : (
-        <AppHeader title="Profile" showBell={false} showAvatar={false} showBack />
+        <AppHeader title="Profile" />
       )}
 
       <ScreenScroll padded={false} refreshing={refreshing} onRefresh={refresh}>
@@ -448,7 +450,8 @@ export default function ProfileScreen() {
               subscribers: known(formatCount(data?.youtube?.subscribers ?? pp.youtube_subscribers ?? null)),
             }}
             avatarBusy={avatarBusy}
-            onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+            onNotifications={() => router.push('/notifications')}
+            unread={inboxCount}
             onShare={publicUrl ? share : null}
             onChangePhoto={changeAvatar}
             onEdit={() => router.push('/edit-profile')}

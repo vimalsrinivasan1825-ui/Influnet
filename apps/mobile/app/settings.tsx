@@ -19,6 +19,7 @@ import {
   PlayCircle,
   RotateCcw,
   ShieldOff,
+  Smartphone,
   Sparkles,
   Trash2,
 } from 'lucide-react-native';
@@ -348,8 +349,14 @@ export default function SettingsScreen() {
           Messages, project updates and payment alerts always come through — those are the product working.
         </Txt>
 
-        <SectionLabel>Privacy</SectionLabel>
+        <SectionLabel>Privacy and access</SectionLabel>
         <ListGroup>
+          <ListRow
+            title="Devices"
+            subtitle="Phones and browsers signed in to your account"
+            left={<Smartphone size={19} color={t.color.contentSoft} />}
+            onPress={() => router.push('/devices')}
+          />
           <ListRow
             title="Blocked accounts"
             subtitle="People who can’t contact you"

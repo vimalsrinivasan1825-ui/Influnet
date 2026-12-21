@@ -11,6 +11,7 @@ import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapsho
 import { getYouTubeSnapshot } from '@/lib/public-profile/get-youtube-snapshot';
 import { getPublicReviews } from '@/lib/public-profile/get-reviews';
 import { getCreatorPortfolio } from '@/lib/public-profile/get-portfolio';
+import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
@@ -148,6 +149,7 @@ export async function GET(
     // from a portfolio, and settleAll yields null when the fetch threw. Both
     // mean "do not render a portfolio", so they collapse to the same thing.
     portfolio: portfolio ?? undefined,
+    socials: await getCreatorSocials(supabase, profile.userId),
   });
 
   // Same gating as /c/[username] (the canonical page) — this route feeds the
