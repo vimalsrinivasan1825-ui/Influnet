@@ -455,7 +455,7 @@ export default function ProfileScreen() {
             onShare={publicUrl ? share : null}
             onChangePhoto={changeAvatar}
             onEdit={() => router.push('/edit-profile')}
-            onLinkAccounts={() => router.push('/settings')}
+            onLinkAccounts={() => router.push('/social-accounts')}
           />
         ) : null}
 

@@ -36,8 +36,7 @@ export function AppHeader({
   showLogo?: boolean;
   /**
    * The profile avatar on the right. Off by default: Profile is a tab again
-   * (2026-12-21), and the bell took its place as the way to Messages and
-   * Requests.
+   * (2026-12-21), and the bell is the way to Requests.
    */
   showAvatar?: boolean;
   /**

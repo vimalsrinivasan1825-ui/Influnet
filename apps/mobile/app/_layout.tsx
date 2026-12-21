@@ -196,9 +196,8 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* Opened from the bell. They own their header (AppHeader with a
-                  back chevron), so no native bar. */}
-              <Stack.Screen name="messages" options={{ headerShown: false }} />
+              {/* Opened from the bell. Owns its header (AppHeader with a back
+                  chevron), so no native bar. */}
               <Stack.Screen name="requests/index" options={{ headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
@@ -233,6 +232,7 @@ export default function RootLayout() {
               <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline' }} />
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted Projects' }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
+              <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="profile-design" options={{ title: 'Customize profile' }} />
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same

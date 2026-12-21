@@ -2,11 +2,11 @@
  * A creator's social accounts: every network, with its audience count.
  *
  * Counts we read from the network are plain numbers; a number the creator typed
- * says "added by you", here and on the public profile. Saves on its own, apart
- * from the edit-profile form around it.
+ * says "added by you", here and on the public profile. The full list is its own
+ * screen (app/social-accounts.tsx); the Profile tab shows the short one.
  */
 import { useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import {
   SOCIAL_NETWORKS,
@@ -29,19 +29,19 @@ interface Socials {
   counted?: boolean;
 }
 
-/** One hook for the list, so the sheet can live outside the scroller. */
-export function useSocialAccounts(enabled: boolean) {
+/**
+ * One hook for the list, so the sheet can live outside the scroller. Mount it
+ * only for creators: useFetch asks once per mount, so a "not yet" switch in here
+ * leaves the list loading forever (it did, on Edit profile).
+ */
+export function useSocialAccounts() {
   const sheet = useRef<SheetRef>(null);
   const [network, setNetwork] = useState<SocialNetwork | null>(null);
-  const [edited, setEdited] = useState<Socials | null>(null);
-  const fetched = useFetch<Socials>(
-    () => (enabled ? endpoints.listSocials<Socials>() : Promise.resolve({ ok: true, status: 204, data: null, error: null })),
-    { cacheKey: enabled ? 'socials' : undefined },
-  );
+  const fetched = useFetch<Socials>(() => endpoints.listSocials<Socials>(), { cacheKey: 'socials' });
   return {
     sheet,
     network,
-    list: edited ?? fetched.data ?? null,
+    list: fetched.data,
     error: fetched.error,
     refresh: fetched.refresh,
     open: (key: SocialNetwork) => {
@@ -49,8 +49,7 @@ export function useSocialAccounts(enabled: boolean) {
       sheet.current?.expand();
     },
     saved: (next: Socials) => {
-      setEdited(next);
-      invalidateFetchCache('socials');
+      fetched.setData(next);
       invalidateFetchCache('profile-public');
       invalidateFetchCache('profile-full');
     },
@@ -94,6 +93,98 @@ export function SocialAccountsList({ state }: { state: State }) {
           );
         })}
       </ListGroup>
+    </View>
+  );
+}
+
+/** Always on the Profile tab, linked or not. Anything else shows once added. */
+const HEADLINE: SocialNetwork[] = ['instagram', 'youtube', 'facebook'];
+
+/**
+ * The short list on the creator's own Profile. `known` is what the profile
+ * payload already carries, so the rows are right before (and without) our fetch.
+ */
+export function ProfileSocials({
+  known,
+  verified,
+  onManage,
+}: {
+  known: Partial<Record<SocialNetwork, { handle: string | null; count: string | null }>>;
+  verified: boolean;
+  onManage: () => void;
+}) {
+  const t = useTheme();
+  const { data } = useFetch<Socials>(() => endpoints.listSocials<Socials>(), { cacheKey: 'socials' });
+  const linked = data?.socials ?? [];
+  const keys = [...HEADLINE, ...linked.map((s) => s.platform).filter((k) => !HEADLINE.includes(k))];
+
+  return (
+    <View style={{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }}>
+      {keys.map((key) => {
+        const net = socialNetwork(key);
+        if (!net) return null;
+        const row = linked.find((s) => s.platform === key);
+        const handle = data ? row?.handle ?? null : known[key]?.handle ?? null;
+        const count = row?.followers != null ? shortCount(row.followers) : handle ? known[key]?.count ?? null : null;
+        return (
+          <Pressable
+            key={key}
+            onPress={onManage}
+            accessibilityRole="button"
+            accessibilityLabel={handle ? `${net.label}, ${handle}` : `Link ${net.label}`}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              borderBottomWidth: 1,
+              borderBottomColor: t.color.hairline,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
+              <NetworkIcon network={key} size={HEADLINE.includes(key) ? 42 : 34} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Txt style={{ fontSize: 15.5, lineHeight: 20, fontWeight: '700' }} numberOfLines={1}>
+                {handle ? (key === 'instagram' || key === 'youtube' ? `@${handle.replace(/^@/, '')}` : handle) : net.label}
+              </Txt>
+              <Txt variant="footnote" tone="muted" numberOfLines={1}>
+                {handle
+                  ? count
+                    ? `${count} ${net.unit}${row?.source === 'self' ? ', added by you' : ''}`
+                    : 'Linked, no count yet'
+                  : 'Not linked yet'}
+              </Txt>
+            </View>
+            {!handle ? (
+              <View style={{ height: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: t.color.hairline, justifyContent: 'center' }}>
+                <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '700' }}>Link</Txt>
+              </View>
+            ) : key === 'instagram' && verified ? (
+              <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.color.verifiedSoft, justifyContent: 'center' }}>
+                <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.color.verified }}>Owner verified</Txt>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+      <Pressable
+        onPress={onManage}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          height: 52,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Plus size={18} color={t.color.brand} />
+        <Txt style={{ fontSize: 15, lineHeight: 20, fontWeight: '700', color: t.color.brand }}>Add more socials</Txt>
+      </Pressable>
     </View>
   );
 }

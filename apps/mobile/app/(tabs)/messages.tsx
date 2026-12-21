@@ -192,8 +192,6 @@ export default function MessagesScreen() {
                 ? 'Stay in touch with brands'
                 : 'Stay in touch with creators'
           }
-          showBell={false}
-          showBack
         />
 
         {hasAnything ? (

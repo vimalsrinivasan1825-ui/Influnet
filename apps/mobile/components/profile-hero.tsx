@@ -4,15 +4,16 @@
  * three numbers a brand judges on in a card that overlaps the photo, then bio,
  * niches, the two primary actions, linked accounts, and the Work grid.
  *
- * Pure presentation — every number and action comes from app/profile.tsx, which
- * already reads them from /api/home and /api/portfolio. Nothing here fetches.
+ * Presentation: every number and action comes from app/profile.tsx, which
+ * already reads them from /api/home and /api/portfolio. Only the linked accounts
+ * (ProfileSocials) read their own list.
  */
 import { Alert, Linking, Pressable, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Camera, Bell, EyeOff, Play, Share } from 'lucide-react-native';
-import { PlatformMark } from '@/components/platform-mark';
+import { ProfileSocials } from '@/components/social-accounts';
 import { useTheme } from '@/lib/theme';
 import { Txt, VerifiedBadge } from '@/components/ui';
 import type { PortfolioItem } from '@/components/portfolio-grid';
@@ -270,75 +271,16 @@ export function ProfileHero(p: ProfileHeroProps) {
           ) : null}
         </View>
 
-        <View style={{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }}>
-          <AccountRow
-            icon={<PlatformMark platform="instagram" size={42} />}
-            title={p.instagram.handle ? `@${p.instagram.handle}` : 'Instagram'}
-            subtitle={p.instagram.handle ? (p.instagram.followers ? `${p.instagram.followers} followers` : 'Linked') : 'Not linked yet'}
-            right={
-              p.instagram.handle && p.verified ? (
-                <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.color.verifiedSoft, justifyContent: 'center' }}>
-                  <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.color.verified }}>Owner verified</Txt>
-                </View>
-              ) : p.instagram.handle ? null : (
-                <SmallButton label="Link" onPress={p.onLinkAccounts} />
-              )
-            }
-          />
-          <View style={{ height: 1, backgroundColor: t.color.hairline, marginHorizontal: 16 }} />
-          <AccountRow
-            icon={<PlatformMark platform="youtube" size={42} />}
-            title={p.youtube.handle ? `@${p.youtube.handle.replace(/^@/, '')}` : 'YouTube'}
-            subtitle={p.youtube.handle ? (p.youtube.subscribers ? `${p.youtube.subscribers} subscribers` : 'Linked') : 'Not linked yet'}
-            right={p.youtube.handle ? null : <SmallButton label="Link" onPress={p.onLinkAccounts} />}
-          />
-        </View>
+        <ProfileSocials
+          verified={p.verified}
+          onManage={p.onLinkAccounts}
+          known={{
+            instagram: { handle: p.instagram.handle, count: p.instagram.followers },
+            youtube: { handle: p.youtube.handle, count: p.youtube.subscribers },
+          }}
+        />
       </View>
     </View>
-  );
-}
-
-function AccountRow({
-  icon,
-  title,
-  subtitle,
-  right,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  right: React.ReactNode;
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
-      <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Txt style={{ fontSize: 15.5, lineHeight: 20, fontWeight: '700' }} numberOfLines={1}>{title}</Txt>
-        <Txt variant="footnote" tone="muted" numberOfLines={1}>{subtitle}</Txt>
-      </View>
-      {right}
-    </View>
-  );
-}
-
-function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        height: 36,
-        paddingHorizontal: 16,
-        borderRadius: 999,
-        borderWidth: 1.5,
-        borderColor: t.color.hairline,
-        justifyContent: 'center',
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '700' }}>{label}</Txt>
-    </Pressable>
   );
 }
 

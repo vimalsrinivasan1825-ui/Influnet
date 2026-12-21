@@ -1,9 +1,9 @@
 /**
  * Bottom tabs, resolved by role.
  *
- * Home, Campaigns, Projects, Profile. Messages and Requests live behind the bell
- * (app/notifications.tsx, Primary tab) and are pushed screens; Profile has the
- * bar slot they left (2026-12-21). Long-press Profile for the account switcher.
+ * Home, Campaigns, Messages, Projects, Profile. Requests live behind the bell
+ * (app/notifications.tsx, Primary tab) as a pushed screen, and Profile has the
+ * slot they left. Long-press Profile for the account switcher.
  *
  * The bar itself is components/floating-tab-bar.tsx: a detached glass pill,
  * not a full-width strip. On Android its blur can only see content wrapped in a
@@ -20,6 +20,7 @@ import {
   FolderKanban,
   Home,
   Megaphone,
+  MessageSquare,
   UserRound,
 } from 'lucide-react-native';
 import { useSession } from '@/lib/session';
@@ -59,6 +60,7 @@ export default function TabsLayout() {
   // bell on Home reads one number everywhere. Not started (and torn
   // down immediately) once there is no session — a poll without a token is a
   // request nobody can answer.
+  const unreadMessages = useNotificationSummary((s) => s.summary?.unread_messages_count ?? 0);
   const start = useNotificationSummary((s) => s.start);
   useEffect(() => {
     if (signedOut) return;
@@ -133,6 +135,15 @@ export default function TabsLayout() {
           options={{
             title: 'Campaigns',
             tabBarIcon: ({ color, size }) => <Megaphone color={color} size={size} />,
+          }}
+        />
+
+        <Tabs.Screen
+          name="messages"
+          options={{
+            title: 'Messages',
+            tabBarBadge: unreadMessages > 0 ? (unreadMessages > 99 ? '99+' : String(unreadMessages)) : undefined,
+            tabBarIcon: ({ color, size }) => <MessageSquare color={color} size={size} />,
           }}
         />
 

@@ -12,13 +12,13 @@
  * Settings).
  *
  * Two tabs (packages/core/src/inbox.ts): Primary is people, and it opens with
- * the way into Messages and Requests; Secondary is what Influnet itself says,
+ * the way into Requests (chats have their own tab); Secondary is what Influnet itself says,
  * and for creators it opens with who viewed their profile.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Eye, MessageSquare, Send, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, Eye, Send, type LucideIcon } from 'lucide-react-native';
 import { countsAsUpdate, inboxBucket, type InboxBucket } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
@@ -87,13 +87,12 @@ export default function NotificationsScreen() {
       .then(() => useNotificationSummary.getState().refresh());
   }, [notifications, tab]);
 
-  // Chats have their own row above the list, so their notices are not repeated.
+  // Chats have their own tab, so their notices are not repeated here.
   const shown = notifications.filter((n) => n.type !== 'message' && inboxBucket(n.type) === tab);
   const fresh = shown.filter((n) => !n.read_at);
   const earlier = shown.filter((n) => n.read_at);
   const unreadIn = (b: InboxBucket) =>
     notifications.filter((n) => !n.read_at && countsAsUpdate(n.type) && inboxBucket(n.type) === b).length;
-  const messages = summary?.unread_messages_count ?? 0;
   const requests = summary?.pending_requests_count ?? 0;
   const viewerTotal = viewers.data?.total ?? 0;
   const viewerWeek = viewers.data?.thisWeek;
@@ -208,7 +207,7 @@ export default function NotificationsScreen() {
     >
       <SegmentedControl<InboxBucket>
         segments={[
-          { value: 'primary', label: 'Primary', count: unreadIn('primary') + messages + (isCreator ? requests : 0) },
+          { value: 'primary', label: 'Primary', count: unreadIn('primary') + (isCreator ? requests : 0) },
           { value: 'secondary', label: 'Secondary', count: unreadIn('secondary') },
         ]}
         value={tab}
@@ -217,7 +216,6 @@ export default function NotificationsScreen() {
 
       {tab === 'primary' ? (
         <View style={{ gap: 6 }}>
-          {door(MessageSquare, 'Messages', messages ? `${messages} unread` : 'Your chats', messages, () => router.push('/messages'))}
           {isCreator
             ? door(Send, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.push('/requests'))
             : door(Send, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.push('/requests'))}

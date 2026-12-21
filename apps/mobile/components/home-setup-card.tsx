@@ -111,7 +111,7 @@ export function buildSetupSteps({
         label: 'Connect a channel',
         payoff: 'Your real reach, pulled in automatically.',
         done: hasSocial,
-        href: '/edit-profile',
+        href: '/social-accounts',
       },
       {
         key: 'verify',

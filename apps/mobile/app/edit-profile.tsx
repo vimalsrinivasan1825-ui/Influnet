@@ -9,16 +9,15 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera } from 'lucide-react-native';
+import { Camera, Share2 } from 'lucide-react-native';
 import { sanitizePhoneInput, WORK_CATEGORIES } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { uploadImage } from '@/lib/upload';
 import { invalidateFetchCache } from '@/lib/use-fetch';
-import { Avatar, Button, Card, Chip, ChipWrap, ErrorState, Field, ScreenScroll, SectionLabel, SkeletonCard, Txt } from '@/components/ui';
+import { Avatar, Button, Card, Chip, ChipWrap, ErrorState, Field, ListGroup, ListRow, ScreenScroll, SectionLabel, SkeletonCard, Txt } from '@/components/ui';
 import { CityField } from '@/components/city-field';
-import { SocialAccountSheet, SocialAccountsList, useSocialAccounts } from '@/components/social-accounts';
 
 interface ProfileResponse {
   role: string;
@@ -110,7 +109,6 @@ export default function EditProfileScreen() {
 
   const isBusiness = role === 'business_owner';
   const isCreator = role === 'influencer';
-  const socials = useSocialAccounts(isCreator);
 
   async function changeAvatar() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -207,7 +205,6 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <>
     <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}>
       <SectionLabel>Profile information</SectionLabel>
       <Card style={{ gap: t.spacing.lg, alignItems: 'center' }}>
@@ -307,7 +304,14 @@ export default function EditProfileScreen() {
             </ChipWrap>
           </Card>
           <SectionLabel>Social accounts</SectionLabel>
-          <SocialAccountsList state={socials} />
+          <ListGroup>
+            <ListRow
+              title="Social accounts"
+              subtitle="Add or change your networks and follower counts"
+              left={<Share2 size={19} color={t.color.brand} />}
+              onPress={() => router.push('/social-accounts')}
+            />
+          </ListGroup>
           <SectionLabel>Creator profile</SectionLabel>
           <Card style={{ gap: t.spacing.md }}>
             <Field
@@ -343,7 +347,5 @@ export default function EditProfileScreen() {
         Email can&apos;t be changed here.
       </Txt>
     </ScreenScroll>
-    {isCreator ? <SocialAccountSheet state={socials} /> : null}
-    </>
   );
 }
