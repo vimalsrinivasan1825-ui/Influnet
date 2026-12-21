@@ -8,9 +8,17 @@ A single-file HTML prototype of the next mobile UI. **It is a design reference, 
 |---|---|
 | Creator sign-up (splash → intro → role → sign-up → verify phone → connect → verify Instagram → niches → rate → setup → "You're in") | **Finished. Ready to port.** |
 | Sign in, forgot password | Finished |
-| Business sign-up, first-run homes, tabs, deal flow, campaigns, profile, utility | **Sketches only.** Layout ideas, not signed off. Do not port yet. |
+| The five tabs (Home creator + business, Campaigns, Requests, Messages, Projects) | **Restyled 2026-12-20** to the onboarding language: tinted hero band, floating 3D object, 22px gutters, 28px cards, ink buttons/bars/badges, one accent button per screen. Filters, Received/Sent, save, decline+undo and chat search really work. The floating nav lives outside the scroll view and hides on scroll down. Pending sign-off. |
+| Deal flow, campaign detail, profile, utility (notifications, settings, search, billing) | **Restyled 2026-12-20** with the same shared `.app` rules as the tabs (ink bars/tags/ticks, 28px cards, one accent button). Notifications, settings and search rows now link to real screens; the push toggle works. Pending sign-off. |
+| Business sign-up, first-run homes | **Sketches only.** Layout ideas, not signed off. Do not port yet. |
 
 Scope rule while designing: work one flow at a time, finish it, then move on.
+
+## Shared link (dev only)
+
+**https://dev.influnet.io/v3/index.html** — published by `deploy-dev.yml`, which copies this folder into the dev image. Staging has no such step, so it never appears there. Add `#home`, `#campaigns` or any other screen id to link straight to a screen.
+
+On a phone it fills the screen like the real app: no frame, no fake status bar, and the phone's own keyboard. The phone's back gesture steps back a screen. The small tab on the right edge opens the screen list plus Creator/Business and Light/Dark. Use Add to Home Screen to lose the browser bars too.
 
 ## Run it
 

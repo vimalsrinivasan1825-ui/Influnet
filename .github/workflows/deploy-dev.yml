@@ -10,6 +10,8 @@ on:
       # A migration-only change is still a deploy: without this the schema
       # job below would never fire for a PR that only adds SQL.
       - 'supabase/migrations/**'
+      # The mobile v3 prototype is published with the dev site (see below).
+      - 'docs/design/mobile-v3/**'
       - '.github/workflows/deploy-dev.yml'
       - 'package.json'
       - 'package-lock.json'
@@ -151,6 +153,17 @@ jobs:
           esac
           [ "$fail" = "0" ] && echo "Dev Supabase credentials present."
           exit $fail
+
+      # The mobile v3 design prototype, at https://dev.influnet.io/v3/index.html.
+      # Copied in here, not committed under apps/web/public, so it exists on dev
+      # ONLY: the staging and production workflows have no such step, so merging
+      # dev -> staging never publishes it. Must run before both docker builds.
+      - name: Add the mobile v3 prototype (dev only)
+        run: |
+          mkdir -p apps/web/public/v3
+          cp -R docs/design/mobile-v3/index.html docs/design/mobile-v3/manifest.webmanifest \
+            docs/design/mobile-v3/img docs/design/mobile-v3/lib apps/web/public/v3/
+          rm -rf apps/web/public/v3/img/src
 
       # Build-time: NEXT_PUBLIC_* vars are baked into the frontend JS
       # The builder stage, on its own, so the source maps can be lifted out of
