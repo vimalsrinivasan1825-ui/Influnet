@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hiddenFromViewer } from '@/lib/test-accounts';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolveEntitlements } from '@/lib/entitlements';
@@ -132,7 +133,9 @@ export async function GET(req: Request) {
       if (seen) seen.days += 1;
       else byViewer.set(r.viewer_user_id, { last: r.viewed_at, days: 1 });
     }
-    const ordered = [...byViewer.entries()];
+    // Test accounts (migration 212) are not shown to a real user as viewers.
+    const hiddenTest = await hiddenFromViewer(user.id, byViewer.keys());
+    const ordered = [...byViewer.entries()].filter(([id]) => !hiddenTest.has(id));
     const total = ordered.length;
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const thisWeek = ordered.filter(([, v]) => new Date(v.last).getTime() >= weekAgo).length;

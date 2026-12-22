@@ -166,6 +166,14 @@ export function createEndpoints(api: ApiClient) {
      * when the signed webhook confirms the capture.
      */
     startProCheckout: <T = unknown>() => api.post<T>('/api/billing/checkout'),
+    /** Android: confirm a Google Play subscription purchase (migration 212). */
+    verifyPlayPurchase: <T = unknown>(body: { purchaseToken: string; productId: string }) =>
+      api.post<T>('/api/billing/google-play/verify', body),
+    /** Manual subscription request: `{ request }` (null when there is none). */
+    getSubscriptionRequest: <T = unknown>() => api.get<T>('/api/billing/requests'),
+    createSubscriptionRequest: <T = unknown>(body: { months?: number; contactPhone?: string; note?: string }) =>
+      api.post<T>('/api/billing/requests', body),
+    cancelSubscriptionRequest: <T = unknown>() => api.del<T>('/api/billing/requests'),
 
     // ── Saved items (favourites) ──────────────────────────────────
     listSavedItems: <T = unknown>() => api.get<T>('/api/saved-items'),

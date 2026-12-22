@@ -32,6 +32,7 @@
  * still takes effect within a minute.
  */
 import { privileged } from '@/lib/service-client';
+import { googlePlayConfigured, playProProductId } from '@/lib/payments/google-play';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -234,12 +235,17 @@ export async function resolveEntitlements(
     // Manual grants (migration 208) have a real start date; a Razorpay period
     // does not carry one. Best effort: a failed read just leaves the app to
     // work the start out from the end, as it always did.
-    let manual: { manual: boolean; starts_at: string | null } | null = null;
+    let manual: {
+      manual: boolean;
+      starts_at: string | null;
+      provider: 'razorpay' | 'google_play' | 'manual' | null;
+      auto_renewing: boolean | null;
+    } | null = null;
     if (raw.tier === 'pro' && raw.billingApplies !== false) {
       try {
         const { data: sub } = await (supabase as any)
           .from('subscriptions')
-          .select('manual, starts_at')
+          .select('manual, starts_at, provider, auto_renewing')
           .eq('user_id', userId)
           .maybeSingle();
         manual = sub ?? null;
@@ -252,6 +258,9 @@ export async function resolveEntitlements(
       ...raw,
       manual: manual?.manual ?? false,
       startsAt: manual?.manual ? manual.starts_at : null,
+      provider: raw.tier === 'pro' ? (manual?.provider ?? (manual?.manual ? 'manual' : null)) : null,
+      autoRenewing: raw.tier === 'pro' ? (manual?.auto_renewing ?? null) : null,
+      playProductId: raw.billingApplies !== false && googlePlayConfigured() ? playProProductId() : null,
       subscriptionsEnabled: raw.billingApplies !== false,
     };
     cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });

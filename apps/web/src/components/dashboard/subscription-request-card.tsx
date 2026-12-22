@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Loader2, PhoneCall } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+
+interface SubRequest {
+  id: string;
+  months: number;
+  status: "pending" | "contacted" | "approved" | "declined" | "cancelled";
+  created_at: string;
+}
+
+/**
+ * "Pay the team directly" (migration 212). The creator asks; the team calls
+ * them, takes the money, and switches Pro on from the console. Shown under the
+ * upgrade card for anyone on Free.
+ */
+export function SubscriptionRequestCard() {
+  const [request, setRequest] = useState<SubRequest | null | undefined>(undefined);
+  const [months, setMonths] = useState(1);
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const r = await apiFetch<{ request: SubRequest | null }>("/api/billing/requests");
+    setRequest(r.ok && r.data ? r.data.request : null);
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function send() {
+    setBusy(true);
+    const r = await apiFetch("/api/billing/requests", {
+      method: "POST",
+      body: JSON.stringify({ months, contactPhone: phone.trim() || undefined, note: note.trim() || undefined }),
+    });
+    setBusy(false);
+    if (!r.ok) {
+      toast.error(r.error || "Could not send your request.");
+      return;
+    }
+    toast.success("Request sent. The team will reach out to you.");
+    await load();
+  }
+
+  async function withdraw() {
+    setBusy(true);
+    const r = await apiFetch("/api/billing/requests", { method: "DELETE" });
+    setBusy(false);
+    if (!r.ok) {
+      toast.error(r.error || "Could not withdraw your request.");
+      return;
+    }
+    await load();
+  }
+
+  if (request === undefined) return null;
+  const open = request && (request.status === "pending" || request.status === "contacted");
+
+  return (
+    <Card className="max-w-xl p-5">
+      <div className="flex items-center gap-2">
+        <PhoneCall className="size-4 text-content-muted" aria-hidden />
+        <h3 className="text-base font-semibold">Prefer to pay us directly?</h3>
+      </div>
+      {open ? (
+        <>
+          <p className="mt-2 text-sm text-content-soft">
+            {request.status === "contacted"
+              ? "The team has been in touch about your request. Pro switches on as soon as your payment is confirmed."
+              : `Request sent on ${new Date(request.created_at).toLocaleDateString()} for ${request.months} month${request.months === 1 ? "" : "s"}. The team will call or message you to arrange payment.`}
+          </p>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={withdraw} disabled={busy}>
+            Withdraw request
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-content-soft">
+            Send a request and the team will reach out to arrange payment by UPI or bank transfer. Pro switches on once it is confirmed.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
+              How long
+              <select
+                value={months}
+                onChange={(e) => setMonths(Number(e.target.value))}
+                className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-2 text-sm text-content"
+              >
+                {[1, 3, 6, 12].map((m) => (
+                  <option key={m} value={m}>{m === 12 ? "1 year" : `${m} month${m === 1 ? "" : "s"}`}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
+              Phone (optional)
+              <input
+                value={phone}
+                maxLength={40}
+                onChange={(e) => setPhone(e.target.value)}
+                className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-3 text-sm text-content"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
+              Note (optional)
+              <input
+                value={note}
+                maxLength={1000}
+                onChange={(e) => setNote(e.target.value)}
+                className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-3 text-sm text-content"
+              />
+            </label>
+          </div>
+          <Button size="sm" className="mt-3" onClick={send} disabled={busy}>
+            {busy && <Loader2 className="size-4 animate-spin" />}
+            Request a subscription
+          </Button>
+          {request?.status === "declined" && (
+            <p className="mt-2 text-xs text-content-muted">Your last request was closed. You can send a new one.</p>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

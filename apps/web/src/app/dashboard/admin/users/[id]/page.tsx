@@ -27,6 +27,7 @@ import {
   Calendar,
   BellRing,
   ExternalLink,
+  FlaskConical,
   History,
   IndianRupee,
   LifeBuoy,
@@ -105,6 +106,11 @@ interface Subscription {
   current_period_end: string | null;
   grace_until: string | null;
   cancel_at_period_end: boolean;
+  manual?: boolean;
+  provider?: "razorpay" | "google_play" | "manual" | null;
+  starts_at?: string | null;
+  auto_renewing?: boolean | null;
+  grant_note?: string | null;
 }
 
 interface SupportTicket {
@@ -209,6 +215,8 @@ interface UserDetail {
   approval_status?: string;
   username?: string;
   niche?: string[];
+  /** Migration 212. */
+  is_test_user?: boolean;
 }
 
 /** admin_user_stats (migration 205). */
@@ -350,19 +358,41 @@ export default function AdminUserDetailPage() {
     router.push("/dashboard/admin/users");
   }
 
+  async function load() {
+    try {
+      const res = await apiFetch<UserPageData>(`/api/admin/users/${id}`);
+      if (!res.ok || !res.data) throw new Error(res.error || "Failed to load user");
+      setData(res.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load user");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch<UserPageData>(`/api/admin/users/${id}`);
-        if (!res.ok || !res.data) throw new Error(res.error || "Failed to load user");
-        setData(res.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load user");
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const [flagging, setFlagging] = useState(false);
+  /** Test account flag (migration 212): hidden from real users, out of every count. */
+  async function toggleTest() {
+    if (!data) return;
+    const next = !data.user.is_test_user;
+    setFlagging(true);
+    const res = await apiFetch(`/api/admin/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_test_user: next }),
+    });
+    setFlagging(false);
+    if (!res.ok) {
+      toast.error(res.error || "Could not change this account.");
+      return;
+    }
+    setData({ ...data, user: { ...data.user, is_test_user: next } });
+    toast.success(next ? "Marked as a test account" : "Marked as a real user");
+  }
 
   if (loading) {
     return (
@@ -420,6 +450,11 @@ export default function AdminUserDetailPage() {
                   </Badge>
                 )}
                 {pending && <Badge variant="warning" size="sm">Pending approval</Badge>}
+                {user.is_test_user && (
+                  <Badge variant="warning" size="sm">
+                    <FlaskConical className="size-3" /> Test account
+                  </Badge>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-content-soft">
                 <span>{user.company_name || (user.username ? `@${user.username}` : "—")}</span>
@@ -438,10 +473,16 @@ export default function AdminUserDetailPage() {
             </div>
           </div>
           {user.role !== "admin" && (
+            <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={toggleTest} disabled={flagging}>
+              {flagging ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
+              {user.is_test_user ? "Mark as real user" : "Mark as test account"}
+            </Button>
             <Button variant="destructive" size="sm" onClick={deleteUser} disabled={deleting}>
               {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               Delete user
             </Button>
+            </div>
           )}
         </div>
 
@@ -468,7 +509,7 @@ export default function AdminUserDetailPage() {
 
       {tab === "journey" && <JourneyPanel userId={id} fallback={data.activity} />}
       {tab === "signins" && <OverviewTab data={data} />}
-      {tab === "money" && <MoneyTab data={data} />}
+      {tab === "money" && <MoneyTab data={data} onChanged={load} />}
       {tab === "connections" && <ConnectionsTab data={data} selfId={id} />}
       {tab === "safety" && <SafetyTab data={data} />}
       {tab === "devices" && <DevicesTab data={data} />}
@@ -547,32 +588,10 @@ function OverviewTab({ data }: { data: UserPageData }) {
   );
 }
 
-function MoneyTab({ data }: { data: UserPageData }) {
+function MoneyTab({ data, onChanged }: { data: UserPageData; onChanged: () => Promise<void> | void }) {
   return (
     <>
-      {data.subscription !== null && (
-        <Card className="flex flex-col gap-3 p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-content"><IndianRupee className="size-4" /> Pro subscription</h2>
-          {data.subscription ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge variant={data.subscription.status === "active" ? "info" : "neutral"} size="sm">
-                {data.subscription.tier} · {data.subscription.status}
-              </Badge>
-              {data.subscription.current_period_end && (
-                <span className="text-content-soft">
-                  Renews {new Date(data.subscription.current_period_end).toLocaleDateString()}
-                </span>
-              )}
-              {data.subscription.cancel_at_period_end && <Badge variant="warning" size="sm">Cancels at period end</Badge>}
-              {data.subscription.grace_until && (
-                <span className="text-content-soft">Grace until {new Date(data.subscription.grace_until).toLocaleDateString()}</span>
-              )}
-            </div>
-          ) : (
-            <EmptyState icon={<IndianRupee />} title="Free tier" description="No Pro subscription on this account." />
-          )}
-        </Card>
-      )}
+      <SubscriptionPanel data={data} onChanged={onChanged} />
 
       <Section
         title="Payments"
@@ -876,5 +895,211 @@ function DevicesTab({ data }: { data: UserPageData }) {
         </div>
       </Section>
     </>
+  );
+}
+
+const PROVIDER_LABEL: Record<string, string> = {
+  google_play: "Autopay · Google Play",
+  razorpay: "Autopay · Razorpay",
+  manual: "Manual (given by the team)",
+};
+
+const DURATIONS = [1, 3, 6, 12] as const;
+
+function addMonths(d: Date, months: number): Date {
+  const out = new Date(d);
+  out.setMonth(out.getMonth() + months);
+  return out;
+}
+
+/**
+ * Pro on this account: how it is paid, until when, and the team's controls.
+ * Give Pro for a duration, extend a manual plan, or end it now. An autopay
+ * plan (Google Play or Razorpay) is shown but never overwritten from here:
+ * the store owns it.
+ */
+function SubscriptionPanel({ data, onChanged }: { data: UserPageData; onChanged: () => Promise<void> | void }) {
+  const sub = data.subscription;
+  const creator = data.user.role === "influencer";
+  const [now] = useState(() => Date.now());
+  const end = sub?.current_period_end ? new Date(sub.current_period_end) : null;
+  const live = !!sub && sub.tier === "pro" && ["active", "authenticated"].includes(sub.status) && !!end && end.getTime() > now;
+  const provider = sub?.provider ?? (sub?.manual ? "manual" : null);
+  const autopayLive = live && provider !== "manual" && !sub?.manual;
+
+  const [months, setMonths] = useState<number | "custom">(1);
+  const [startsOn, setStartsOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [endsOn, setEndsOn] = useState(() => addMonths(new Date(), 1).toISOString().slice(0, 10));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function grant(extend: boolean) {
+    let starts: Date;
+    let ends: Date;
+    if (extend && live && end) {
+      starts = sub?.starts_at ? new Date(sub.starts_at) : new Date();
+      ends = months === "custom" ? new Date(`${endsOn}T23:59:59`) : addMonths(end, months);
+    } else {
+      starts = new Date(`${startsOn}T00:00:00`);
+      ends = months === "custom" ? new Date(`${endsOn}T23:59:59`) : addMonths(starts, months);
+    }
+    if (ends.getTime() <= starts.getTime()) {
+      toast.error("The end date must be after the start date.");
+      return;
+    }
+    setBusy(true);
+    const res = await apiFetch("/api/admin/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({
+        user_id: data.user.id,
+        starts_at: starts.toISOString(),
+        ends_at: ends.toISOString(),
+        note: note.trim() || undefined,
+      }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error || "Could not give Pro.");
+      return;
+    }
+    toast.success(`Pro until ${ends.toLocaleDateString()}`);
+    setNote("");
+    await onChanged();
+  }
+
+  async function endNow() {
+    if (!window.confirm("End this Pro plan now? The account goes back to Free straight away.")) return;
+    setBusy(true);
+    const res = await apiFetch("/api/admin/subscriptions", {
+      method: "DELETE",
+      body: JSON.stringify({ user_id: data.user.id }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error || "Could not end the plan.");
+      return;
+    }
+    toast.success("Pro ended");
+    await onChanged();
+  }
+
+  if (!creator) {
+    return (
+      <Card className="flex flex-col gap-2 p-5">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-content"><IndianRupee className="size-4" /> Pro subscription</h2>
+        <p className="text-sm text-content-soft">Pro is for creator accounts. Businesses are not billed.</p>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="flex flex-col gap-4 p-5">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-content"><IndianRupee className="size-4" /> Pro subscription</h2>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {live ? (
+          <Badge variant="info" size="sm">Pro · active</Badge>
+        ) : (
+          <Badge variant="neutral" size="sm">{sub && sub.tier === "pro" ? `Pro · ${sub.status}` : "Free"}</Badge>
+        )}
+        {provider && <Badge variant="neutral" size="sm">{PROVIDER_LABEL[provider] ?? provider}</Badge>}
+        {end && (
+          <span className="text-content-soft">
+            {live ? (sub?.auto_renewing ? "Renews" : "Ends") : "Ended"} {end.toLocaleDateString()}
+            {live && ` · ${Math.max(0, Math.ceil((end.getTime() - now) / 86_400_000))} days left`}
+          </span>
+        )}
+        {sub?.starts_at && sub.manual && (
+          <span className="text-content-soft">from {new Date(sub.starts_at).toLocaleDateString()}</span>
+        )}
+        {live && sub?.cancel_at_period_end && provider !== "manual" && (
+          <Badge variant="warning" size="sm">Autopay turned off</Badge>
+        )}
+        {sub?.grace_until && <span className="text-content-soft">Grace until {new Date(sub.grace_until).toLocaleDateString()}</span>}
+      </div>
+      {sub?.grant_note && <p className="text-xs text-content-muted">Note: {sub.grant_note}</p>}
+
+      {autopayLive ? (
+        <p className="text-sm text-content-soft">
+          This account pays automatically through {provider === "google_play" ? "Google Play" : "Razorpay"}. The store
+          renews or cancels it; it cannot be changed here.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3 border-t border-hairline pt-4">
+          <div className="text-xs font-semibold uppercase tracking-wide text-content-muted">
+            {live ? "Extend or change" : "Give Pro"}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DURATIONS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMonths(m)}
+                className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  months === m ? "border-brand bg-brand/10 text-content" : "border-hairline text-content-soft hover:text-content"
+                }`}
+              >
+                {m === 12 ? "1 year" : `${m} month${m === 1 ? "" : "s"}`}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMonths("custom")}
+              className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                months === "custom" ? "border-brand bg-brand/10 text-content" : "border-hairline text-content-soft hover:text-content"
+              }`}
+            >
+              Pick dates
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {!live && (
+              <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
+                Starts
+                <input
+                  type="date"
+                  value={startsOn}
+                  onChange={(e) => setStartsOn(e.target.value)}
+                  className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-content"
+                />
+              </label>
+            )}
+            {months === "custom" && (
+              <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
+                Ends
+                <input
+                  type="date"
+                  value={endsOn}
+                  onChange={(e) => setEndsOn(e.target.value)}
+                  className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-content"
+                />
+              </label>
+            )}
+            <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft sm:col-span-1">
+              Note (optional)
+              <input
+                type="text"
+                value={note}
+                maxLength={500}
+                placeholder="e.g. Paid ₹999 by UPI"
+                onChange={(e) => setNote(e.target.value)}
+                className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-content"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => grant(live)} disabled={busy}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+              {live ? (months === "custom" ? "Change end date" : `Add ${months === 12 ? "1 year" : `${months} month${months === 1 ? "" : "s"}`}`) : "Give Pro"}
+            </Button>
+            {live && sub?.manual && (
+              <Button size="sm" variant="destructive" onClick={endNow} disabled={busy}>
+                End now
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }

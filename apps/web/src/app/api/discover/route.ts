@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
+import { hiddenFromViewer } from '@/lib/test-accounts';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolveLookupUsername } from '@/lib/search-query';
 import { z } from 'zod';
@@ -99,9 +100,12 @@ export async function GET(req: Request) {
     // the one whose username IS what was asked for is an answer. Without this
     // a lookup for "vimal" would also return every creator with "vimal" in
     // their bio, which is the roster this route no longer serves.
-    const results = username
+    const matched = username
       ? rows.filter((r) => String(r.username ?? '').toLowerCase() === username)
       : rows;
+    // Test accounts (migration 212) never appear to a real user.
+    const hidden = await hiddenFromViewer(user.id, matched.map((r) => r.user_id ?? r.id));
+    const results = matched.filter((r) => !hidden.has(r.user_id ?? r.id));
 
     /**
      * Match analytics (migration 160). The typed query is NEVER stored — it is

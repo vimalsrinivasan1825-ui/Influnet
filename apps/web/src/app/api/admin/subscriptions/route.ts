@@ -1,6 +1,7 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { z } from 'zod';
+import { invalidateEntitlements } from '@/lib/entitlements';
 
 /**
  * Manual Pro subscriptions (migration 208).
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
 
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('user_id, status, starts_at, current_period_end, grant_note, updated_at')
+      .select('user_id, status, starts_at, current_period_end, grant_note, granted_by, updated_at')
       .eq('manual', true)
       .order('updated_at', { ascending: false })
       .limit(200);
@@ -95,12 +96,18 @@ export async function POST(req: Request) {
     }
 
     // Never overwrite a live Razorpay-backed subscription.
+    // Never overwrite a live autopay subscription (Razorpay or Google Play).
     const { data: existing } = await supabase
       .from('subscriptions')
-      .select('manual, razorpay_subscription_id')
+      .select('manual, provider, razorpay_subscription_id, status, current_period_end')
       .eq('user_id', target.id)
       .maybeSingle();
-    if (existing && !existing.manual && existing.razorpay_subscription_id) {
+    const autopayLive =
+      existing && !existing.manual &&
+      (existing.razorpay_subscription_id ||
+        (existing.provider === 'google_play' && existing.status === 'active' &&
+          existing.current_period_end && new Date(existing.current_period_end) > new Date()));
+    if (autopayLive) {
       return jsonError(409, 'This account has a paid subscription; it cannot be replaced manually');
     }
 
@@ -110,6 +117,8 @@ export async function POST(req: Request) {
         tier: 'pro',
         status: 'active',
         manual: true,
+        provider: 'manual',
+        auto_renewing: false,
         starts_at: starts.toISOString(),
         current_period_end: ends.toISOString(),
         grace_until: null,
@@ -120,6 +129,7 @@ export async function POST(req: Request) {
       { onConflict: 'user_id' },
     );
     if (error) return jsonError(500, 'Could not save the subscription', error);
+    invalidateEntitlements(target.id);
 
     await auditAdmin({
       actorId: user.id,
@@ -154,6 +164,7 @@ export async function DELETE(req: Request) {
       .select('user_id');
     if (error) return jsonError(500, 'Could not end the subscription', error);
     if (!data || data.length === 0) return jsonError(404, 'No manual subscription for that account');
+    invalidateEntitlements(parsed.data.user_id);
 
     await auditAdmin({
       actorId: user.id,

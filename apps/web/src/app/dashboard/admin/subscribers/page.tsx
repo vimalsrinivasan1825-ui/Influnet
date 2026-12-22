@@ -139,6 +139,8 @@ export default function SubscribersPage() {
         ]}
       />
 
+      <SubscriptionRequests onApproved={reload} />
+
       <SectionCard eyebrow="Split" title="How they pay">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(data?.pay_modes ?? []).map((m: any) => (
@@ -235,7 +237,12 @@ export default function SubscribersPage() {
               </div>
             ) },
             { key: "state", label: "State", render: (r: any) => <Badge size="sm" variant={STATE_VARIANT[r.state] ?? "neutral"}>{STATE_LABEL[r.state] ?? r.state}</Badge> },
-            { key: "pay_mode", label: "Pays by", render: (r: any) => PAY_MODE[r.pay_mode]?.label ?? "—" },
+            { key: "pay_mode", label: "Pays by", render: (r: any) =>
+              r.pay_mode === "autopay" && r.provider === "google_play"
+                ? "Autopay · Google Play"
+                : r.pay_mode === "autopay" && r.provider !== "google_play"
+                  ? "Autopay · Razorpay"
+                  : PAY_MODE[r.pay_mode]?.label ?? "—" },
             { key: "current_period_end", label: "Period ends", render: (r: any) => (
               <div className="min-w-0">
                 <p className="text-sm text-content">{dateOnly(r.current_period_end)}</p>
@@ -266,5 +273,99 @@ export default function SubscribersPage() {
         </p>
       </SectionCard>
     </AdminPage>
+  );
+}
+
+interface SubRequest {
+  id: string;
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  months: number;
+  note: string | null;
+  status: "pending" | "contacted" | "approved" | "declined" | "cancelled";
+  created_at: string;
+  is_test_user: boolean;
+}
+
+/**
+ * Manual subscription requests (migration 212). A creator asks from the app;
+ * the team calls them, takes the money, and approves here, which gives Pro
+ * for the months they asked for.
+ */
+function SubscriptionRequests({ onApproved }: { onApproved: () => void }) {
+  const [rows, setRows] = useState<SubRequest[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+
+  async function load() {
+    const r = await apiFetch<{ requests: SubRequest[] }>("/api/admin/subscriptions/requests?status=open");
+    if (r.ok && r.data) setRows(r.data.requests);
+    else setErr(r.error || "Could not load requests");
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function act(req: SubRequest, action: "contacted" | "approve" | "decline") {
+    if (action === "approve" && !window.confirm(`Give ${req.name || req.email} Pro for ${req.months} month${req.months === 1 ? "" : "s"}, starting today? Only do this once they have paid.`)) return;
+    if (action === "decline" && !window.confirm(`Decline ${req.name || req.email}'s request?`)) return;
+    setBusy(req.id);
+    const r = await apiFetch("/api/admin/subscriptions/requests", {
+      method: "PATCH",
+      body: JSON.stringify({ id: req.id, action }),
+    });
+    setBusy(null);
+    if (!r.ok) {
+      setErr(r.error || "Could not update the request");
+      return;
+    }
+    setErr("");
+    await load();
+    if (action === "approve") onApproved();
+  }
+
+  return (
+    <SectionCard eyebrow="Manual payment" title={`Subscription requests${rows ? ` (${rows.length})` : ""}`}>
+      {err && <p className="mb-2 text-sm font-semibold text-danger">{err}</p>}
+      {rows === null ? (
+        <p className="text-sm text-content-muted">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-content-muted">No open requests. Creators ask from the Plan screen in the app or on the website.</p>
+      ) : (
+        <ul className="divide-y divide-hairline">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <a href={`/dashboard/admin/users/${r.user_id}`} className="text-sm font-semibold text-content hover:underline">
+                  {r.name || r.email || "Unnamed"}
+                </a>
+                {r.is_test_user && <span className="ml-2 rounded bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning">Test</span>}
+                <div className="text-xs text-content-muted">
+                  {r.phone || r.email || "—"} · {r.months} month{r.months === 1 ? "" : "s"} · asked{" "}
+                  {new Date(r.created_at).toLocaleDateString()}
+                  {r.status === "contacted" && " · contacted"}
+                </div>
+                {r.note && <div className="mt-1 text-xs text-content-soft">&ldquo;{r.note}&rdquo;</div>}
+              </div>
+              <div className="flex gap-2">
+                {r.status === "pending" && (
+                  <button type="button" disabled={busy === r.id} onClick={() => act(r, "contacted")} className="h-8 rounded-lg border border-hairline-strong px-3 text-xs font-semibold text-content-soft hover:text-content disabled:opacity-50">
+                    Mark contacted
+                  </button>
+                )}
+                <button type="button" disabled={busy === r.id} onClick={() => act(r, "approve")} className="h-8 rounded-lg bg-brand px-3 text-xs font-semibold text-white disabled:opacity-50">
+                  Paid · give Pro
+                </button>
+                <button type="button" disabled={busy === r.id} onClick={() => act(r, "decline")} className="h-8 rounded-lg px-3 text-xs font-semibold text-content-muted hover:text-danger disabled:opacity-50">
+                  Decline
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
   );
 }

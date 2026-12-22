@@ -1,4 +1,5 @@
 import { checkContent, contentProblemBody } from '@/lib/content-filter';
+import { crossesTestBoundary, TEST_BOUNDARY_MESSAGE } from '@/lib/test-accounts';
 import { privileged } from '@/lib/service-client';
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
@@ -216,6 +217,10 @@ export async function POST(req: Request) {
     });
     if (blocked) {
       return jsonError(403, 'You can no longer send requests to this account.');
+    }
+    // Migration 212 refuses requests across the test-account line regardless.
+    if (await crossesTestBoundary(user.id, to_user_id)) {
+      return jsonError(403, TEST_BOUNDARY_MESSAGE);
     }
 
     // The RECIPIENT must be a creator. Only the sender's role was ever checked

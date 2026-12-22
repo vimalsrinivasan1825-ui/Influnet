@@ -20,6 +20,7 @@
  * per day. Nothing is logged on success.
  */
 import { createHash } from 'node:crypto';
+import { crossesTestBoundary } from '@/lib/test-accounts';
 import { createClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 
@@ -51,6 +52,9 @@ export async function recordProfileVisit(opts: {
   visitorId: string | null;
 }): Promise<boolean> {
   if (opts.viewerUserId && opts.viewerUserId === opts.profileUserId) return false;
+  // A test account's visit is not counted on a real profile (migration 212),
+  // and a real visit to a test profile is not worth counting either.
+  if (opts.viewerUserId && (await crossesTestBoundary(opts.viewerUserId, opts.profileUserId))) return false;
   const key = opts.viewerUserId ?? (opts.visitorId ? anonKey(opts.visitorId) : null);
   if (!key) return false;
 

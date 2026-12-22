@@ -2187,6 +2187,66 @@ const spec = {
         }
       }
     },
+    "/api/admin/subscriptions/requests": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_subscriptions_requests",
+        "summary": "Manual subscription requests, console side (migration 212).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_subscriptions_requests",
+        "summary": "Manual subscription requests, console side (migration 212).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/subscriptions": {
       "get": {
         "tags": [
@@ -3312,6 +3372,150 @@ const spec = {
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/billing/google-play/verify": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "post_billing_google_play_verify",
+        "summary": "POST /api/billing/google-play/verify { purchaseToken, productId } → { ok, status, currentPeriodEnd, autoRenewing } Called by the Android app right after Google",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:play-verify` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/google-play/verify/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:play-verify",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/billing/requests": {
+      "get": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "get_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "post_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "delete_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -5228,6 +5432,29 @@ const spec = {
           }
         ],
         "x-access": "bearer",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/payments/google-play/rtdn": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "post_payments_google_play_rtdn",
+        "summary": "POST /api/payments/google-play/rtdn?secret=<GOOGLE_PLAY_RTDN_SECRET> Google Play real-time developer notifications, delivered by a Pub/Sub push subscription.",
+        "description": "**Access:** Operator-only: a shared secret is compared in constant time.\n\n**Source:** `apps/web/src/app/api/payments/google-play/rtdn/route.ts`",
+        "security": [],
+        "x-access": "sharedSecret",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."

@@ -77,7 +77,7 @@ export async function GET(req: Request) {
       fetchAllRows<any>((from, to) =>
         supabase
           .from('profiles')
-          .select('id, role, email, name, phone, location, created_at, updated_at')
+          .select('id, role, email, name, phone, location, created_at, updated_at, is_test_user')
           .order('created_at', { ascending: false })
           .order('id')
           .range(from, to),
@@ -154,7 +154,13 @@ export async function GET(req: Request) {
     return adminJson(req, {
       users: enrichedUsers,
       orphans,
-      counts: { profiled: enrichedUsers.length, orphaned: orphans.length },
+      counts: {
+        profiled: enrichedUsers.length,
+        orphaned: orphans.length,
+        // Migration 212: the console splits Real and Test accounts.
+        real: enrichedUsers.filter((u: any) => !u.is_test_user && u.role !== 'admin').length,
+        test: enrichedUsers.filter((u: any) => u.is_test_user).length,
+      },
     });
   } catch (error) {
     return jsonError(500, 'Could not load users', error);
