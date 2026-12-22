@@ -28,10 +28,14 @@ import { formatPrice, type Entitlements } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
+import { usePlayBilling } from '@/lib/use-play-billing';
+import { endpoints } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/supabase';
 import {
   Button,
   Card,
+  Field,
+  SegmentedControl,
   EmptyState,
   ScreenScroll,
   SectionLabel,
@@ -247,6 +251,18 @@ function ProCard({ ent }: { ent: Entitlements }) {
             value={daysLeft === 0 ? 'today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
           />
         )}
+        {ent.provider && (
+          <Row
+            label="Pays by"
+            value={
+              ent.provider === 'google_play'
+                ? ent.autoRenewing ? 'Google Play · autopay' : 'Google Play · autopay off'
+                : ent.provider === 'razorpay'
+                  ? 'Autopay'
+                  : 'Arranged with the team'
+            }
+          />
+        )}
         {inGrace && ent.graceUntil && (
           <Row label="Grace period until" value={fmtDate(ent.graceUntil) ?? '—'} />
         )}
@@ -277,6 +293,29 @@ export default function BillingScreen() {
   const t = useTheme();
   const { entitlements, loading, isPro, enabled, refresh } = useEntitlements();
   const { upgrade, busy } = useUpgrade();
+  // Android: Pro through Google Play's own purchase sheet (migration 212).
+  const play = usePlayBilling(entitlements?.playProductId ?? null);
+
+  async function onPlaySubscribe() {
+    const outcome = await play.subscribe();
+    if (outcome.status === 'active') {
+      Alert.alert('Welcome to Pro', 'Your subscription is active. Google Play renews it every month until you cancel.');
+      refresh();
+    } else if (outcome.status === 'pending') {
+      Alert.alert('Payment pending', 'Google Play is still confirming your payment. Pro switches on as soon as it does.');
+    } else if (outcome.status === 'failed') {
+      Alert.alert('Subscription not completed', outcome.message);
+    }
+  }
+
+  async function onPlayRestore() {
+    const outcome = await play.restore();
+    if (!outcome) Alert.alert('Nothing to restore', 'No Google Play subscription was found on this phone.');
+    else if (outcome.status === 'active') {
+      Alert.alert('Restored', 'Your Pro subscription is active again.');
+      refresh();
+    } else if (outcome.status === 'failed') Alert.alert('Could not restore', outcome.message);
+  }
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(
@@ -391,7 +430,21 @@ export default function BillingScreen() {
         </Card>
       )}
 
-      {!isPro && !HIDE_PRO_PURCHASE && (
+      {!isPro && play.available && play.ready && (
+        <Button
+          label={play.busy ? 'Opening Google Play…' : `Subscribe with Google Play${play.price ? ` — ${play.price}/mo` : ''}`}
+          onPress={onPlaySubscribe}
+          loading={play.busy}
+          icon={<Sparkles size={18} color={t.color.white} />}
+        />
+      )}
+      {!isPro && play.available && play.ready && (
+        <Txt variant="caption" tone="muted" center>
+          Pay with UPI, card or anything else on your Google Play account. Renews monthly; cancel any time in Play Store → Subscriptions.
+        </Txt>
+      )}
+
+      {!isPro && !HIDE_PRO_PURCHASE && !play.available && (
         <Button
           label={busy ? 'Opening checkout…' : `Upgrade to Pro — ${formatPrice(entitlements.price.paise, entitlements.price.currency)}/mo`}
           onPress={onUpgrade}
@@ -400,7 +453,7 @@ export default function BillingScreen() {
         />
       )}
 
-      {!isPro && (
+      {!isPro && !play.available && (
         <Button
           label="Subscribe on the website"
           variant={HIDE_PRO_PURCHASE ? 'primary' : 'secondary'}
@@ -408,10 +461,16 @@ export default function BillingScreen() {
           icon={<Sparkles size={18} color={HIDE_PRO_PURCHASE ? t.color.white : t.color.brand} />}
         />
       )}
-      {!isPro && (
+      {!isPro && !play.available && (
         <Txt variant="caption" tone="muted" center>
           Opens influnet.io. Sign in, pay there, then come back — your plan updates by itself.
         </Txt>
+      )}
+
+      {!isPro && <RequestSubscriptionCard />}
+
+      {play.available && (
+        <Button label="Restore Google Play purchase" variant="ghost" onPress={onPlayRestore} disabled={play.busy} />
       )}
 
       {/* What Free includes */}
@@ -446,5 +505,97 @@ export default function BillingScreen() {
         </Txt>
       )}
     </ScreenScroll>
+  );
+}
+
+interface SubRequest {
+  id: string;
+  months: number;
+  status: 'pending' | 'contacted' | 'approved' | 'declined' | 'cancelled';
+  created_at: string;
+}
+
+type MonthsKey = '1' | '3' | '6' | '12';
+
+/**
+ * "Pay the team directly" (migration 212): the creator asks, the team calls,
+ * takes the money, and switches Pro on from the console.
+ */
+function RequestSubscriptionCard() {
+  const t = useTheme();
+  const [request, setRequest] = useState<SubRequest | null | undefined>(undefined);
+  const [months, setMonths] = useState<MonthsKey>('1');
+  const [phone, setPhone] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await endpoints.getSubscriptionRequest<{ request: SubRequest | null }>();
+    setRequest(res.ok && res.data ? res.data.request : null);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function send() {
+    setBusy(true);
+    const res = await endpoints.createSubscriptionRequest({
+      months: Number(months),
+      contactPhone: phone.trim() || undefined,
+      note: note.trim() || undefined,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      Alert.alert('Request not sent', res.error || 'Please try again.');
+      return;
+    }
+    Alert.alert('Request sent', 'The team will call or message you to arrange payment.');
+    void load();
+  }
+
+  async function withdraw() {
+    setBusy(true);
+    const res = await endpoints.cancelSubscriptionRequest();
+    setBusy(false);
+    if (!res.ok) Alert.alert('Could not withdraw', res.error || 'Please try again.');
+    void load();
+  }
+
+  if (request === undefined) return null;
+  const open = !!request && (request.status === 'pending' || request.status === 'contacted');
+
+  return (
+    <Card style={{ gap: t.spacing.md }}>
+      <Txt variant="title3">Prefer to pay us directly?</Txt>
+      {open ? (
+        <>
+          <Txt tone="soft" variant="footnote">
+            {request!.status === 'contacted'
+              ? 'The team has been in touch. Pro switches on as soon as your payment is confirmed.'
+              : `Request sent for ${request!.months} month${request!.months === 1 ? '' : 's'}. The team will call or message you to arrange payment.`}
+          </Txt>
+          <Button label="Withdraw request" variant="secondary" onPress={withdraw} loading={busy} />
+        </>
+      ) : (
+        <>
+          <Txt tone="soft" variant="footnote">
+            Ask for Pro and the team will reach out to arrange payment by UPI or bank transfer.
+          </Txt>
+          <SegmentedControl<MonthsKey>
+            segments={[
+              { value: '1', label: '1 mo' },
+              { value: '3', label: '3 mo' },
+              { value: '6', label: '6 mo' },
+              { value: '12', label: '1 yr' },
+            ]}
+            value={months}
+            onChange={setMonths}
+          />
+          <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} />
+          <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={1000} />
+          <Button label="Request a subscription" variant="secondary" onPress={send} loading={busy} />
+        </>
+      )}
+    </Card>
   );
 }
