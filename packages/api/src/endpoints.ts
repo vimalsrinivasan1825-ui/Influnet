@@ -319,6 +319,14 @@ export function createEndpoints(api: ApiClient) {
     updatePersonalProject: <T = unknown>(id: string, body: unknown) =>
       api.patch<T>(`/api/personal-projects/${id}`, body),
     deletePersonalProject: <T = unknown>(id: string) => api.del<T>(`/api/personal-projects/${id}`),
+    /** One external project with its tasks, deliverables, payments and notes (migration 213). */
+    getPersonalProject: <T = unknown>(id: string) => api.get<T>(`/api/personal-projects/${id}`),
+    createProjectEntry: <T = unknown>(id: string, body: unknown) =>
+      api.post<T>(`/api/personal-projects/${id}/entries`, body),
+    updateProjectEntry: <T = unknown>(id: string, entryId: string, body: unknown) =>
+      api.patch<T>(`/api/personal-projects/${id}/entries/${entryId}`, body),
+    deleteProjectEntry: <T = unknown>(id: string, entryId: string) =>
+      api.del<T>(`/api/personal-projects/${id}/entries/${entryId}`),
     listReminders: <T = unknown>() => api.get<T>('/api/reminders'),
     createReminder: <T = unknown>(body: unknown) => api.post<T>('/api/reminders', body),
     updateReminder: <T = unknown>(id: string, body: unknown) => api.patch<T>(`/api/reminders/${id}`, body),

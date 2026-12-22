@@ -5474,6 +5474,92 @@
         }
       }
     },
+    "/api/personal-projects/{id}/entries/{entryId}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "entryId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "patch_personal_projects_by_id_entries_by_entryId",
+        "summary": "PATCH /api/personal-projects/[id]/entries/[entryId]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/[entryId]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "delete_personal_projects_by_id_entries_by_entryId",
+        "summary": "DELETE /api/personal-projects/[id]/entries/[entryId]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/[entryId]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/personal-projects/{id}/entries": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "post_personal_projects_by_id_entries",
+        "summary": "POST /api/personal-projects/[id]/entries",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/personal-projects/{id}": {
       "parameters": [
         {
@@ -5485,6 +5571,24 @@
           }
         }
       ],
+      "get": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "get_personal_projects_by_id",
+        "summary": "GET /api/personal-projects/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
       "patch": {
         "tags": [
           "personal-projects"

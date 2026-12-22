@@ -2,6 +2,7 @@
 import { toast } from "sonner";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Ban, Check, Clock, Eye, RotateCcw, Rocket, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -57,6 +58,7 @@ export default function ProjectsPage() {
   const [view, setView] = useState<"active" | "deleted">("active");
   const [projects, setProjects] = useState<Project[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
+  const [isCreator, setIsCreator] = useState(false);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -70,7 +72,11 @@ export default function ProjectsPage() {
           error: authErr,
         } = await sb.auth.getUser();
         if (authErr) throw authErr;
-        if (user) setUserId(user.id);
+        if (user) {
+          setUserId(user.id);
+          // External projects (migration 213) are a creator tool.
+          setIsCreator(user.user_metadata?.role === "influencer");
+        }
         await fetchProjects(view);
       } catch (e) {
         console.error(e);
@@ -220,6 +226,16 @@ export default function ProjectsPage() {
       <PageHeader
         title="Campaign projects"
         subtitle="Track deliverables and pipeline progress, stage by stage."
+        actions={
+          isCreator ? (
+            <Link
+              href="/dashboard/projects/external"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-hairline-strong px-4 text-sm font-semibold text-content hover:bg-surface-muted"
+            >
+              External projects
+            </Link>
+          ) : undefined
+        }
       />
 
       {/* Only renders when a free account is near or at its project cap, and

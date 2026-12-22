@@ -76,7 +76,7 @@ interface OtherProject {
   title: string;
   customer_name: string | null;
   budget: number | null;
-  status: 'active' | 'completed' | 'cancelled';
+  status: 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled';
   due_date: string | null;
 }
 
@@ -91,13 +91,13 @@ function OtherProjects() {
   );
   const all = data?.projects ?? [];
   const rows = all.filter((p) =>
-    filter === 'ongoing' ? p.status === 'active' : p.status === filter,
+    filter === 'ongoing' ? ['planning', 'active', 'on_hold'].includes(p.status) : p.status === filter,
   );
 
   return (
     <>
       <Button
-        label="New project for another customer"
+        label="New external project"
         icon={<Plus size={18} color={t.color.white} />}
         onPress={() => router.push('/personal-project')}
       />
@@ -114,16 +114,16 @@ function OtherProjects() {
         <EmptyState
           icon={<FolderKanban size={24} color={t.color.brand} />}
           title={all.length === 0 ? 'No projects of your own yet' : `No ${filter} projects`}
-          body={all.length === 0 ? 'Track work for customers who are not on Influnet: budget, dates and shoot reminders in one place.' : ''}
+          body={all.length === 0 ? 'Run work for customers outside Influnet: tasks, deliverables, payments received and notes in one place.' : ''}
         />
       ) : (
         <View style={{ gap: t.spacing.md }}>
           {rows.map((p) => (
-            <Pressable key={p.id} onPress={() => router.push({ pathname: '/personal-project', params: { id: p.id } })}>
+            <Pressable key={p.id} onPress={() => router.push({ pathname: '/external-project', params: { id: p.id } })}>
               <Card style={{ gap: 4 }}>
                 <Txt variant="callout" style={{ fontWeight: '700' }}>{p.title}</Txt>
                 <Txt variant="footnote" tone="soft">
-                  {[p.customer_name, p.budget != null ? formatCurrency(p.budget) : null].filter(Boolean).join(' · ') || 'Other customer'}
+                  {[p.customer_name, p.budget != null ? formatCurrency(p.budget) : null].filter(Boolean).join(' · ') || 'External customer'}
                 </Txt>
                 {p.due_date ? (
                   <Txt variant="caption" tone="muted">
@@ -250,7 +250,7 @@ export default function ProjectsScreen() {
           <SegmentedControl
             segments={[
               { value: 'influnet', label: 'Influnet customer' },
-              { value: 'other', label: 'Other customer' },
+              { value: 'other', label: 'External' },
             ]}
             value={source}
             onChange={setSource}

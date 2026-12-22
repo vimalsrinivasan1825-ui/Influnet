@@ -33,9 +33,10 @@ export const personalProjects = ownerCrud({
     contact_id: z.string().uuid().nullable().optional(),
     customer_name: optText(160),
     budget: z.number().min(0).nullable().optional(),
-    status: z.enum(['active', 'completed', 'cancelled']).optional(),
+    status: z.enum(['planning', 'active', 'on_hold', 'completed', 'cancelled']).optional(),
     start_date: day,
     due_date: day,
+    platforms: z.array(text(40).min(1)).max(12).optional(),
   }),
   // A contact must be the caller's own; RLS would hide another user's, but the
   // FK would still accept the id, so say no here rather than store a dangling link.

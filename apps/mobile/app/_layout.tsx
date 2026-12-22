@@ -209,7 +209,8 @@ export default function RootLayout() {
               <Stack.Screen name="contact" options={{ title: 'Contact' }} />
               <Stack.Screen name="reminders" options={{ title: 'Shooting reminders' }} />
               <Stack.Screen name="reminder" options={{ title: 'Reminder' }} />
-              <Stack.Screen name="personal-project" options={{ title: 'My project' }} />
+              <Stack.Screen name="personal-project" options={{ title: 'External project' }} />
+              <Stack.Screen name="external-project" options={{ title: 'External project' }} />
               <Stack.Screen name="email-preferences" options={{ title: 'Email' }} />
               <Stack.Screen name="verification" options={{ title: 'Verify Instagram' }} />
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
