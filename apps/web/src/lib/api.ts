@@ -58,7 +58,7 @@ export function jsonError(status: number, publicMessage: string, error?: any) {
   logger[level](publicMessage, { status, ...(error != null ? { err: error } : {}) });
   // Report server faults to Sentry (no-op unless a DSN is configured).
   if (status >= 500) {
-    captureException(error ?? new Error(publicMessage), { tags: { status } });
+    captureException(error ?? new Error(publicMessage), { tags: { status }, extra: { publicMessage } });
   }
   return NextResponse.json({ error: publicMessage }, { status });
 }

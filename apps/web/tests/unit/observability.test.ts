@@ -68,6 +68,31 @@ describe('observability', () => {
     expect(String(spy.mock.calls[0][1].body)).not.toContain('"release"');
   });
 
+  it('sends a database error object as readable text, not [object Object]', async () => {
+    process.env.SENTRY_DSN = 'https://abc123@o123.ingest.sentry.io/456';
+    const spy = vi.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = spy as any;
+    const { captureException } = await freshModule();
+
+    captureException({ message: 'function get_creator_socials does not exist', code: '42883' });
+
+    const body = String(spy.mock.calls[0][1].body);
+    expect(body).toContain('42883: function get_creator_socials does not exist');
+    expect(body).not.toContain('[object Object]');
+  });
+
+  it('sends nothing from next dev on a developer machine', async () => {
+    process.env.SENTRY_DSN = 'https://abc123@o123.ingest.sentry.io/456';
+    vi.stubEnv('NODE_ENV', 'development');
+    const spy = vi.fn();
+    globalThis.fetch = spy as any;
+    const { captureException } = await freshModule();
+
+    captureException(new Error('boom'));
+    expect(spy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
   it('never throws on a malformed DSN', async () => {
     process.env.SENTRY_DSN = 'not-a-url';
     const { captureException, isObservabilityEnabled } = await freshModule();
