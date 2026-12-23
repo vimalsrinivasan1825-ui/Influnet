@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { movedProfileRedirect } from '@/lib/moved-profiles';
 import { safeNextPath } from '@/lib/safe-next';
 import { profileSiteRedirect } from '@/lib/profile-redirect';
+import { SIGNED_OUT_PREFIX, signedOutProfilePath } from '@/lib/public-profile/signed-out-route';
 
 // Next.js 16: the `middleware` file convention was renamed to `proxy`,
 // and the file must sit at the same level as `app` (inside src/). There must
@@ -65,6 +66,33 @@ export async function proxy(request: NextRequest) {
   if (shared) {
     const res = NextResponse.redirect(shared, 307);
     res.headers.set('x-request-id', requestId);
+    return res;
+  }
+
+  // The prerendered copy has no address of its own.
+  if (request.nextUrl.pathname.startsWith(`${SIGNED_OUT_PREFIX}/`)) {
+    const url = request.nextUrl.clone();
+    url.pathname = url.pathname.slice(SIGNED_OUT_PREFIX.length);
+    return NextResponse.redirect(url, 308);
+  }
+
+  // A signed-out visitor to /<username> gets the prerendered page. No session
+  // refresh either: there is no session.
+  const prerendered = signedOutProfilePath({
+    url: new URL(request.url),
+    method: request.method,
+    cookieNames: request.cookies.getAll().map((c) => c.name),
+    isRsc: request.headers.has('rsc'),
+  });
+  if (prerendered) {
+    const url = request.nextUrl.clone();
+    url.pathname = prerendered;
+    url.search = '';
+    const res = NextResponse.rewrite(url, { request: { headers } });
+    res.headers.set('x-request-id', requestId);
+    // The same address shows a different page once you sign in, so nothing
+    // between us and the browser may keep a copy.
+    res.headers.set('cache-control', 'private, no-cache');
     return res;
   }
 

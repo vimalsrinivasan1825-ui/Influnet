@@ -7,10 +7,15 @@ import { ProfileVisitBeacon } from '@/components/public-profile/visit-beacon';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
 import {
   buildCreatorProfileView,
+  type RawPublicProfile,
   extractContact,
   resolveMockMode,
 } from '@/lib/public-profile/creator-profile';
-import { loadPublicCreator, loadPublicCreatorExtras } from '@/lib/public-profile/load-public-creator';
+import {
+  loadPublicCreator,
+  loadPublicCreatorExtras,
+  type PublicCreatorExtras,
+} from '@/lib/public-profile/load-public-creator';
 import { applyProfileDesignParam } from '@influnet/core';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
 import { originFromHeaders } from '@/lib/site';
@@ -28,8 +33,10 @@ export async function creatorMetadata({
 }): Promise<Metadata> {
   const { username } = await params;
   const profile = await loadPublicCreator(username);
-  if (!profile) return { title: 'Profile Not Found | Influnet' };
+  return profile ? metadataFor(profile) : { title: 'Profile Not Found | Influnet' };
+}
 
+export function metadataFor(profile: RawPublicProfile): Metadata {
   const title = `${profile.name} (@${profile.username}) | Influnet`;
 
   /**
@@ -56,6 +63,35 @@ export async function creatorMetadata({
     title,
     description,
     openGraph: { title, description, images: profile.avatarUrl ? [profile.avatarUrl] : [] },
+  };
+}
+
+/** The page's data before the plan gate, with the owner's hidden sections removed. */
+export function creatorView(
+  profile: RawPublicProfile,
+  extras: PublicCreatorExtras,
+  { origin, useMock }: { origin: string; useMock: boolean },
+) {
+  const { instagram, youtube, reviews, portfolio, visibility, socials, autoCollaborations } = extras;
+  const view = buildCreatorProfileView(profile, {
+    useMock, instagram, youtube, reviews, origin, autoCollaborations, portfolio, socials,
+  });
+  /**
+   * Gated here, not inside buildCreatorProfileView. The owner's toggle hides
+   * three CONTENT sections, not the numbers derived alongside them — follower
+   * count, engagement rate and audience split come off the same Instagram/
+   * YouTube snapshots and stay visible even with "Recent posts" switched off.
+   * Stripping the arrays after the view is built keeps that distinction
+   * without threading a visibility flag through every stat computation.
+   */
+  applySectionVisibility(view, visibility);
+  return view;
+}
+
+export function signedOutCta(creatorUserId: string) {
+  return {
+    ctaHref: `/signup?next=${encodeURIComponent(`/dashboard/requests/new?to=${creatorUserId}`)}`,
+    ctaLabel: 'Send a request',
   };
 }
 
@@ -124,8 +160,7 @@ export async function CreatorProfile({
   // already have an account and just needs to sign in.
   // Straight to the request form after signing up or logging in — not back to
   // this profile, where they would have to find the button a second time.
-  let ctaHref = `/signup?next=${encodeURIComponent(`/dashboard/requests/new?to=${profile.userId}`)}`;
-  let ctaLabel = 'Send a request';
+  let { ctaHref, ctaLabel } = signedOutCta(profile.userId);
   if (isOwner) {
     ctaHref = '/dashboard/settings';
     ctaLabel = 'Edit profile';
@@ -178,31 +213,10 @@ export async function CreatorProfile({
   const hdrs = await headers();
   const origin = profileOrigin(originFromHeaders(hdrs));
 
-  const {
-    instagram, youtube, reviews, portfolio, visibility, layout, socials,
-    collaborationStats, autoCollaborations, ownerIsPro,
-  } = await loadPublicCreatorExtras(profile.userId, embedded);
+  const extras = await loadPublicCreatorExtras(profile.userId, embedded);
+  const { layout, collaborationStats, ownerIsPro } = extras;
 
-  const view = buildCreatorProfileView(profile, {
-    useMock: resolveMockMode(sp.mock),
-    instagram,
-    youtube,
-    reviews,
-    origin,
-    autoCollaborations,
-    portfolio,
-    socials,
-  });
-
-  /**
-   * Gated here, not inside buildCreatorProfileView. The owner's toggle hides
-   * three CONTENT sections, not the numbers derived alongside them — follower
-   * count, engagement rate and audience split come off the same Instagram/
-   * YouTube snapshots and stay visible even with "Recent posts" switched off.
-   * Stripping the arrays after the view is built keeps that distinction
-   * without threading a visibility flag through every stat computation.
-   */
-  applySectionVisibility(view, visibility);
+  const view = creatorView(profile, extras, { origin, useMock: resolveMockMode(sp.mock) });
 
   /**
    * Plan gate. This page is PUBLIC and anonymous, which makes it the one that

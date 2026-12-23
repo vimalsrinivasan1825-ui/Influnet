@@ -23,6 +23,10 @@ import { getProfileLayout } from './get-layout';
  * A signed-in visitor, and the app's own embedded preview, always read live, so
  * a creator who has just edited their profile sees the change immediately.
  *
+ * The `shared*` readers are that shared copy. app/public-profile/[username], the
+ * prerendered page signed-out visitors get, uses them directly: it may not look
+ * at cookies at all, or Next stops caching it.
+ *
  * Only data the anonymous role may read belongs here. Nothing about the VIEWER
  * may ever enter it.
  */
@@ -42,37 +46,54 @@ const isSignedOut = cache(async () =>
   !(await cookies()).getAll().some((c) => /^sb-.+-auth-token/.test(c.name)),
 );
 
+async function readCreator(key: string): Promise<RawPublicProfile | null> {
+  const { data, error } = await supabaseAnon.rpc('get_public_influencer', { p_slug: key });
+  // Thrown, so a database hiccup is never remembered as "no such creator".
+  if (error) throw error;
+  return (data as RawPublicProfile | null) ?? null;
+}
+
+/** check_username_available is the signup availability RPC, open to anon. */
+async function readTaken(key: string): Promise<boolean> {
+  const { data, error } = await supabaseAnon.rpc('check_username_available', { p_username: key });
+  if (error) throw error;
+  return data === false;
+}
+
+/** These throw on a database error, so the caller decides what a failure means. */
+export const sharedPublicCreator = (username: string) => {
+  const key = username.toLowerCase();
+  return profileCache.get(key, () => readCreator(key));
+};
+export const sharedUsernameTaken = (username: string) => {
+  const key = username.toLowerCase();
+  return takenCache.get(key, () => readTaken(key));
+};
+export const sharedPublicCreatorExtras = (userId: string) =>
+  extrasCache.get(userId, () => readExtras(userId));
+
 /**
  * The creator behind a username, or null. `cache` makes the page, its metadata
  * and the creator-or-business check share one read per request.
  */
 export const loadPublicCreator = cache(
   async (username: string, live = false): Promise<RawPublicProfile | null> => {
-    const key = username.toLowerCase();
-    const load = async () => {
-      const { data, error } = await supabaseAnon.rpc('get_public_influencer', { p_slug: key });
-      // Thrown, so a database hiccup is never remembered as "no such creator".
-      if (error) throw error;
-      return (data as RawPublicProfile | null) ?? null;
-    };
     try {
-      return !live && (await isSignedOut()) ? await profileCache.get(key, load) : await load();
+      return !live && (await isSignedOut())
+        ? await sharedPublicCreator(username)
+        : await readCreator(username.toLowerCase());
     } catch {
       return null;
     }
   },
 );
 
-/** Does any account hold this username? check_username_available is open to anon. */
+/** Does any account hold this username? */
 export const usernameTaken = cache(async (username: string): Promise<boolean> => {
-  const key = username.toLowerCase();
-  const load = async () => {
-    const { data, error } = await supabaseAnon.rpc('check_username_available', { p_username: key });
-    if (error) throw error;
-    return data === false;
-  };
   try {
-    return (await isSignedOut()) ? await takenCache.get(key, load) : await load();
+    return (await isSignedOut())
+      ? await sharedUsernameTaken(username)
+      : await readTaken(username.toLowerCase());
   } catch {
     return false;
   }
@@ -132,6 +153,6 @@ export type PublicCreatorExtras = Awaited<ReturnType<typeof readExtras>>;
 
 export async function loadPublicCreatorExtras(userId: string, live = false): Promise<PublicCreatorExtras> {
   return !live && (await isSignedOut())
-    ? extrasCache.get(userId, () => readExtras(userId))
+    ? sharedPublicCreatorExtras(userId)
     : readExtras(userId);
 }

@@ -11,12 +11,7 @@
  * embedded page (`?app=1`).
  */
 import { LIVE_APP_HOST, PROFILE_SITE_ORIGIN } from '@influnet/core';
-
-// Single-segment addresses that are pages, not usernames.
-const PAGES = new Set([
-  'api', 'app', 'business', 'checkout', 'creators', 'dashboard', 'influnet', 'join',
-  'legal', 'login', 'privacy', 'refunds', 'signup', 'terms',
-]);
+import { NOT_USERNAMES } from './public-profile/signed-out-route';
 
 export function profileSiteRedirect(req: {
   url: URL;
@@ -35,7 +30,7 @@ export function profileSiteRedirect(req: {
 
   const match = /^\/(?:c\/)?([a-z0-9_]{3,30})\/?$/i.exec(req.url.pathname);
   const username = match?.[1]?.toLowerCase();
-  if (!username || PAGES.has(username)) return null;
+  if (!username || NOT_USERNAMES.has(username)) return null;
 
   const target = new URL(`/${username}`, PROFILE_SITE_ORIGIN);
   target.search = req.url.search;
