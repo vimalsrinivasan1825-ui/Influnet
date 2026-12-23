@@ -18,6 +18,7 @@
 import { NextResponse } from 'next/server';
 import { captureException } from './observability';
 import { jsonError } from './api';
+import { localHit as memHit } from './local-limit';
 import { recordRateLimitHit } from './rate-limit-log';
 
 export interface RateLimitResult {
@@ -36,29 +37,6 @@ const upstashToken = () => process.env.UPSTASH_REDIS_REST_TOKEN;
 /** True when a distributed backend is configured. */
 export function isDistributedRateLimit(): boolean {
   return Boolean(upstashUrl() && upstashToken());
-}
-
-// ── In-process fallback ──────────────────────────────────────────────────────
-// A fixed-window counter keyed by `${bucket}:${key}:${windowStart}`. Bounded by
-// opportunistic pruning so a long-lived instance can't leak memory.
-const memStore = new Map<string, { count: number; resetAt: number }>();
-
-function memHit(fullKey: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now();
-  const windowStart = Math.floor(now / windowMs) * windowMs;
-  const resetAt = windowStart + windowMs;
-  const storeKey = `${fullKey}:${windowStart}`;
-
-  const existing = memStore.get(storeKey);
-  const count = (existing?.count ?? 0) + 1;
-  memStore.set(storeKey, { count, resetAt });
-
-  // Opportunistic prune of expired windows (cheap; runs ~1/50 calls).
-  if (memStore.size > 500 && Math.random() < 0.02) {
-    for (const [k, v] of memStore) if (v.resetAt <= now) memStore.delete(k);
-  }
-
-  return { ok: count <= limit, remaining: Math.max(0, limit - count), limit, resetAt };
 }
 
 // ── Upstash (distributed) ────────────────────────────────────────────────────
@@ -148,9 +126,9 @@ export async function checkRateLimit(opts: {
     return memHit(fullKey, opts.limit, opts.windowMs);
   })();
 
-  // Fire-and-forget: admin visibility only, must never add latency or a new
-  // failure mode to the request this limiter is guarding.
-  void recordRateLimitHit({ bucket: opts.bucket, identity: opts.key, ok: result.ok, limit: opts.limit });
+  // Admin visibility only. Counted in memory and written in batches, so it adds
+  // neither latency nor a database write to the request being guarded.
+  recordRateLimitHit({ bucket: opts.bucket, identity: opts.key, ok: result.ok, limit: opts.limit });
 
   return result;
 }

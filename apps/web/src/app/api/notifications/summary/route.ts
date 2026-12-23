@@ -8,101 +8,61 @@ export async function GET(req: Request) {
   const { supabase, user } = auth;
 
   try {
-    // 1. Unread in-app notifications
-    const { count: unreadCount, error: notifError } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .is('read_at', null);
-
-    if (notifError) throw notifError;
-
-    // The same, without the types the inbox counts separately.
-    const { count: updatesCount, error: updatesError } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .is('read_at', null)
-      .not('type', 'in', `(${COUNTED_ELSEWHERE.join(',')})`);
-    if (updatesError) throw updatesError;
-
-    /**
-     * 2. Unread Stream Chat messages.
-     *
-     * This MUST use getUnreadCount(), not queryUsers(). `total_unread_count` is
-     * only populated for the *connected* user on a client-side connection — a
-     * server-side queryUsers() returns the field as 0 for everyone, always. So
-     * this reported "no unread messages" no matter how many were waiting, and
-     * the messages badge never appeared. getUnreadCount is the server-side API
-     * for exactly this and returns the real number.
-     */
-    let unreadMessages = 0;
-    let streamAnswered = false;
-    try {
-      if (process.env.NEXT_PUBLIC_STREAM_API_KEY && process.env.STREAM_API_SECRET) {
-        const { getStreamClient } = await import('@/lib/stream');
-        const streamClient = getStreamClient();
-        const counts = await streamClient.getUnreadCount(user.id);
-        unreadMessages = counts.total_unread_count ?? 0;
-        streamAnswered = true;
-      }
-    } catch (streamErr) {
-      // A Stream outage costs the badge, not the endpoint — but log it, because
-      // silence here previously looked identical to "you have no messages".
-      console.error('[notifications/summary] Stream unread lookup failed:', streamErr);
-    }
-
-    /**
-     * Fall back to notification rows ONLY when Stream could not answer.
-     *
-     * Keying this off `unreadMessages === 0` instead would misreport the common
-     * case: once someone reads a chat, Stream correctly returns 0 while their
-     * `type: 'message'` notification rows are still unread (they never opened
-     * the bell), so the messages badge would stay lit on an already-read
-     * conversation. Stream is the source of truth for chat; these rows are the
-     * standby for when it is unreachable.
-     */
-    if (!streamAnswered) {
-      const { count: msgNotifCount } = await supabase
-        .from('notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('type', 'message')
-        .is('read_at', null);
-      unreadMessages = msgNotifCount ?? 0;
-    }
-
-    // 3. Pending collab_requests count.
-    //    Real table: `collab_requests` with `from_user_id` / `to_user_id`.
-    //    (There is NO table called `collaboration_requests` — that was a bug.)
-    //    Business owner: count of requests THEY SENT that are still pending.
-    //    Influencer: count of requests THEY RECEIVED that are still pending.
-    let pendingRequests = 0;
-    if (auth.role === 'business_owner') {
-      const { count, error } = await supabase
-        .from('collab_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('from_user_id', user.id)
-        .eq('status', 'pending');
-      if (error) throw error;  // surface errors — don't silently return 0
-      pendingRequests = count ?? 0;
-    } else if (auth.role === 'influencer') {
-      const { count, error } = await supabase
-        .from('collab_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('to_user_id', user.id)
-        .eq('status', 'pending');
-      if (error) throw error;
-      pendingRequests = count ?? 0;
-    }
+    // Every open app asks for this each minute, so it is one database call
+    // (get_notification_counts, migration 214) alongside one Stream call.
+    const [countsRes, streamUnread] = await Promise.all([
+      (supabase.rpc as any)('get_notification_counts', { p_counted_elsewhere: [...COUNTED_ELSEWHERE] }),
+      streamUnreadCount(user.id),
+    ]);
+    if (countsRes.error) throw countsRes.error; // never a silent 0
+    const counts = countsRes.data as {
+      unread: number;
+      updates: number;
+      messages: number;
+      requests_received: number;
+      requests_sent: number;
+    };
 
     return NextResponse.json({
-      unread_notifications_count: unreadCount || 0,
-      unread_updates_count: updatesCount || 0,
-      unread_messages_count: unreadMessages,
-      pending_requests_count: pendingRequests
+      unread_notifications_count: counts.unread,
+      // The same, without the types the inbox counts separately.
+      unread_updates_count: counts.updates,
+      /**
+       * Fall back to notification rows ONLY when Stream could not answer (null),
+       * never when it answered 0: once someone reads a chat, Stream correctly
+       * says 0 while their `type: 'message'` rows are still unread, and the badge
+       * would stay lit on an already-read conversation.
+       */
+      unread_messages_count: streamUnread ?? counts.messages,
+      // Pending requests a business SENT, or a creator RECEIVED.
+      pending_requests_count:
+        auth.role === 'business_owner' ? counts.requests_sent
+        : auth.role === 'influencer' ? counts.requests_received
+        : 0,
     });
   } catch (error) {
     return jsonError(500, 'Failed to fetch summary', error);
+  }
+}
+
+/**
+ * Unread chat messages, or null when Stream could not answer.
+ *
+ * This MUST use getUnreadCount(), not queryUsers(). `total_unread_count` is only
+ * populated for the *connected* user on a client-side connection — a server-side
+ * queryUsers() returns the field as 0 for everyone, always, so the messages
+ * badge never appeared.
+ */
+async function streamUnreadCount(userId: string): Promise<number | null> {
+  if (!process.env.NEXT_PUBLIC_STREAM_API_KEY || !process.env.STREAM_API_SECRET) return null;
+  try {
+    const { getStreamClient } = await import('@/lib/stream');
+    const counts = await getStreamClient().getUnreadCount(userId);
+    return counts.total_unread_count ?? 0;
+  } catch (streamErr) {
+    // A Stream outage costs the badge, not the endpoint — but log it, because
+    // silence here previously looked identical to "you have no messages".
+    console.error('[notifications/summary] Stream unread lookup failed:', streamErr);
+    return null;
   }
 }

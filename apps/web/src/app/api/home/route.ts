@@ -17,6 +17,7 @@ import { getPublicReviews } from '@/lib/public-profile/get-reviews';
 import { parseAudience } from '@/lib/public-profile/creator-profile';
 import { hasVerifiedInstagramClaim } from '@/lib/verification-ownership';
 import { getProfileReach } from '@/lib/profile-reach';
+import { dailySeries, getHomeRollup } from '@/lib/home-rollup';
 import {
   AUTO_APPROVE_THRESHOLD,
   OWNERSHIP_KEY,
@@ -60,44 +61,6 @@ function daysAgo(n: number): string {
 }
 
 /**
- * Daily counts over the last `days` days, oldest first — the series behind each
- * counter tile's sparkline.
- *
- * Every caller below passes timestamps this endpoint had already fetched to
- * compute a total, so a sparkline costs no extra query. That is the whole
- * reason the shape is "hand me an array of ISO strings" rather than "run an
- * aggregate": Home's budget is round trips, and a `date_trunc` per tile would
- * have been four more.
- *
- * Bucketing is by LOCAL calendar day, not by 24-hour blocks back from now. A
- * rolling-24h bucket puts this morning and yesterday evening in the same column
- * and slides every column an hour each time you refresh, so the chart moves
- * when the data hasn't.
- */
-function dailySeries(timestamps: (string | null | undefined)[], days: number): number[] {
-  const buckets = new Array<number>(days).fill(0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startOfToday = today.getTime();
-
-  for (const ts of timestamps) {
-    if (!ts) continue;
-    const parsed = Date.parse(ts);
-    if (Number.isNaN(parsed)) continue;
-    const day = new Date(parsed);
-    day.setHours(0, 0, 0, 0);
-    // 0 = today, 1 = yesterday. Anything outside the window is dropped rather
-    // than clamped into the end bucket, which would spike the last column with
-    // the entire backlog.
-    const back = Math.round((startOfToday - day.getTime()) / 86_400_000);
-    if (back < 0 || back >= days) continue;
-    buckets[days - 1 - back] += 1;
-  }
-
-  return buckets;
-}
-
-/**
  * The funnel a collaboration actually travels, as one strip.
  *
  * Six steps rather than the twelve stages, and rather than the four phases the
@@ -126,11 +89,79 @@ export async function GET(req: Request) {
     });
     if (limited) return limited;
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('name, location, verification_status, verified_badge')
-      .eq('id', user.id)
-      .maybeSingle();
+    const isCreator = role === 'influencer';
+
+    // Everything that only needs the caller's id, asked for at once. These used
+    // to run one after another: about a dozen trips to the database in a row
+    // before Home could answer. Payments is the one read that has to wait,
+    // because it needs the project ids.
+    const [
+      [{ data: profile }, { data: lastCheck }, ownershipVerified, roleProfileRes, { data: projects }],
+      [ig, yt, revs, collabs, rollup, reach],
+    ] = await Promise.all([
+      Promise.all([
+        supabase
+          .from('profiles')
+          .select('name, location, verification_status, verified_badge')
+          .eq('id', user.id)
+          .maybeSingle(),
+        supabase
+          .from('verification_checks')
+          .select('status, ai_score, ai_signals, created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        hasVerifiedInstagramClaim(supabase, user.id, role as Role),
+        isCreator
+          ? supabase
+              .from('influencer_profiles')
+              .select('username, bio, niche, instagram_handle, youtube_handle, instagram_followers, youtube_subscribers, audience_demographics')
+              .eq('user_id', user.id)
+              .maybeSingle()
+          : role === 'business_owner'
+            ? // Through the RPC, never a direct select: `authenticated` has column
+              // grants on business_profiles for only four columns (migration 053),
+              // and naming username/logo_url here failed the whole query — every
+              // brand's Home card rendered empty.
+              supabase.rpc('get_own_business_profile')
+            : Promise.resolve({ data: null }),
+        // Work in flight. 'pending_acceptance' rows are un-agreed terms, never
+        // live work — see lib/project-status.ts.
+        supabase
+          .from('campaign_projects')
+          .select(`
+            id, title, status, current_stage, flow_key, budget, created_at, updated_at, stage_progress,
+            owner_user_id, counterparty_user_id,
+            owner:profiles!campaign_projects_owner_user_id_fkey(id, name),
+            counterparty:profiles!campaign_projects_counterparty_user_id_fkey(id, name)
+          `)
+          .or(`owner_user_id.eq.${user.id},counterparty_user_id.eq.${user.id}`)
+          .neq('status', 'pending_acceptance')
+          .order('updated_at', { ascending: false }),
+      ]),
+      // None of these is load-bearing: Home renders with any of them missing, so
+      // a throw in one must not cost the others. The first four are what a brand
+      // sees on the creator's public page, read from the same sources so the two
+      // never disagree.
+      settleAll(
+        [
+          isCreator ? getInstagramSnapshot(user.id) : Promise.resolve(null),
+          isCreator ? getYouTubeSnapshot(user.id) : Promise.resolve(null),
+          isCreator ? getPublicReviews(user.id) : Promise.resolve(null),
+          // Cast: the RPC (migration 067) is newer than the generated types.
+          isCreator
+            ? (supabase.rpc as any)('get_creator_collaborations', { p_user_id: user.id })
+            : Promise.resolve(null),
+          getHomeRollup(supabase),
+          isCreator ? getProfileReach(supabase) : Promise.resolve(null),
+        ],
+        {
+          route: '/api/home',
+          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach'],
+        },
+      ),
+    ]);
 
     // ── Verification, in enough detail for Home to say something useful ──────
     //
@@ -140,15 +171,6 @@ export async function GET(req: Request) {
     // job they had already done. The three states below are genuinely different
     // and deserve different words: nothing proven yet (real action), proven and
     // scoring (progress, no action), verified (a moment worth marking).
-    const { data: lastCheck } = await supabase
-      .from('verification_checks')
-      .select('status, ai_score, ai_signals, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const ownershipVerified = await hasVerifiedInstagramClaim(supabase, user.id, role as Role);
     const signals = (lastCheck?.ai_signals ?? null) as VerificationSignals | null;
     const checklist =
       signals && Object.keys(signals).length > 0
@@ -184,33 +206,10 @@ export async function GET(req: Request) {
     let pastCollaborations: string[] = [];
 
     if (role === 'influencer') {
-      const { data: infl } = await supabase
-        .from('influencer_profiles')
-        .select('username, bio, niche, instagram_handle, youtube_handle, instagram_followers, youtube_subscribers, audience_demographics')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const infl = roleProfileRes.data;
 
       publicPath = infl?.username ? `/${infl.username}` : null;
 
-      // Everything a brand sees on /c/[username], read from the same sources.
-      // A creator's own dashboard showing a different set of numbers than their
-      // public page is the fastest way to make both look untrustworthy.
-      // Four independent enrichments of the same profile. None of them is
-      // load-bearing: the Home screen renders perfectly with any of them
-      // missing, so a throw in one must not cost the other three.
-      const [ig, yt, revs, collabs] = await settleAll(
-        [
-          getInstagramSnapshot(user.id),
-          getYouTubeSnapshot(user.id),
-          getPublicReviews(user.id),
-          // Cast: the RPC (migration 067) is newer than the generated types.
-          (supabase.rpc as any)('get_creator_collaborations', { p_user_id: user.id }),
-        ],
-        {
-          route: '/api/home',
-          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations'],
-        },
-      );
       social = ig;
       youtube = yt;
       reviews = revs;
@@ -230,12 +229,7 @@ export async function GET(req: Request) {
         avatar_url: social?.profilePicUrl ?? null,
       };
     } else if (role === 'business_owner') {
-      // Through the RPC, never a direct select: `authenticated` has column
-      // grants on business_profiles for only four columns (migration 053), and
-      // naming username/logo_url here failed the whole query — every brand's
-      // Home card rendered empty.
-      const { data: bizJson } = await supabase.rpc('get_own_business_profile');
-      const biz = bizJson as {
+      const biz = roleProfileRes.data as {
         username?: string | null;
         company_name?: string | null;
         industry?: string | null;
@@ -255,24 +249,9 @@ export async function GET(req: Request) {
       };
     }
 
-    // Work in flight. 'pending_acceptance' rows are un-agreed terms, never
-    // live work — see lib/project-status.ts.
-    const { data: projects } = await supabase
-      .from('campaign_projects')
-      .select(`
-        id, title, status, current_stage, flow_key, budget, created_at, updated_at, stage_progress,
-        owner_user_id, counterparty_user_id,
-        owner:profiles!campaign_projects_owner_user_id_fkey(id, name),
-        counterparty:profiles!campaign_projects_counterparty_user_id_fkey(id, name)
-      `)
-      .or(`owner_user_id.eq.${user.id},counterparty_user_id.eq.${user.id}`)
-      .neq('status', 'pending_acceptance')
-      .order('updated_at', { ascending: false });
-
     const all = projects ?? [];
     const ongoing = all.filter((p: any) => p.status === 'active');
     const completed = all.filter((p: any) => p.status === 'completed');
-    const isCreator = role === 'influencer';
 
     // Which side of the deal the caller is on decides whose move it is: the
     // owner is always the paying brand, the counterparty the creator.
@@ -399,15 +378,8 @@ export async function GET(req: Request) {
       }));
 
     // The funnel, counted over every request this user has ever received.
-    const { data: allRequests } = await supabase
-      .from('collab_requests')
-      // `created_at` is here only for the requests sparkline. It rides along on
-      // the query the funnel already runs rather than costing a second one.
-      .select('id, status, created_at')
-      .eq('to_user_id', user.id);
-
-    const requestsReceived = (allRequests ?? []).length;
-    const requestsAccepted = (allRequests ?? []).filter((r: any) => r.status === 'accepted').length;
+    const requestsReceived = rollup?.requests_received ?? 0;
+    const requestsAccepted = rollup?.requests_accepted ?? 0;
 
     const rate = (num: number, denom: number) =>
       denom > 0 ? Math.round((num / denom) * 100) : null;
@@ -433,95 +405,34 @@ export async function GET(req: Request) {
       },
     };
 
-    // Terms waiting on somebody — the other half of "what needs me".
-    const { data: proposals } = await supabase
-      .from('project_proposals')
-      .select('id, title, budget, proposed_by, conversation_id, created_at, status')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false });
-
-    const { data: pendingRequests } = await supabase
-      .from('collab_requests')
-      .select('id, message, budget, from_user_id, to_user_id, created_at')
-      .eq('to_user_id', user.id)
-      .eq('status', 'pending');
-
-    // ── Attention, reach and money ──────────────────────────────────
-    //
-    // Three sets of numbers that existed in the database and were rendered
-    // NOWHERE. profile_views has been collecting rows since migration 012 and
-    // nothing has ever read it; profile_link_clicks was not even being written
-    // until migration 116; and project_payments was only ever consulted to draw
-    // a chart, never to answer "how much am I owed".
-    //
-    // One Promise.all, because this endpoint is the first thing the app asks
-    // for after launch and its budget is round trips, not queries.
+    // project_payments is the one read that needs the project ids first.
     const projectIds = all.map((p: any) => p.id);
-
-    // settleAll: these are four independent stat tiles. Reach failing should
-    // blank the reach tile, not the whole Home screen — which is the first
-    // thing the app asks for after launch.
-    const [viewsRes, businessViewersRes, reach, paymentsRes] = await settleAll([
-      // Rolling 60 days: the last 30 are the figure, the 30 before it are the
-      // baseline the delta is measured against.
-      isCreator
-        ? supabase
-            .from('profile_views')
-            .select('viewed_at')
-            .eq('influencer_user_id', user.id)
-            .gte('viewed_at', daysAgo(60))
-        : supabase
-            .from('business_profile_views')
-            .select('viewed_at')
-            .eq('business_user_id', user.id)
-            .gte('viewed_at', daysAgo(60)),
-
-      // Distinct brands who have ever looked — the number a creator actually
-      // wants ("who is noticing me"), not a page-hit count.
-      isCreator
-        ? supabase
-            .from('creator_profile_views')
-            .select('business_id', { count: 'exact', head: true })
-            .eq('creator_id', user.id)
-        : Promise.resolve({ count: null, error: null } as any),
-
-      isCreator ? getProfileReach(supabase) : Promise.resolve(null),
-
-      projectIds.length
-        ? supabase
-            .from('project_payments')
-            .select('amount, status, paid_at, created_at, project_id')
-            .in('project_id', projectIds)
-        : Promise.resolve({ data: [], error: null } as any),
-    ], {
-      route: '/api/home',
-      labels: ['profile_views', 'business_viewers', 'reach', 'payments'],
-    });
+    const [paymentsRes] = await settleAll(
+      [
+        projectIds.length
+          ? supabase
+              .from('project_payments')
+              .select('amount, status, paid_at, created_at, project_id')
+              .in('project_id', projectIds)
+          : Promise.resolve({ data: [], error: null } as any),
+      ],
+      { route: '/api/home', labels: ['payments'] },
+    );
 
     /**
-     * Views, split into the two windows. A missing table (an environment behind
-     * on migrations) yields null, which tells the UI to omit the card entirely
-     * — distinct from a real zero, which is worth showing.
+     * Profile views in the last 30 days against the 30 before. Null when they
+     * could not be read, which tells the UI to omit the card entirely —
+     * distinct from a real zero, which is worth showing.
      */
-    const viewRows = (viewsRes as any)?.data as { viewed_at: string }[] | null | undefined;
-    const attention = viewRows
-      ? (() => {
-          const cutoff = Date.parse(daysAgo(30));
-          let current = 0;
-          let prior = 0;
-          for (const v of viewRows) {
-            if (Date.parse(v.viewed_at) >= cutoff) current += 1;
-            else prior += 1;
-          }
-          return {
-            profile_views: current,
-            profile_views_prior: prior,
-            profile_views_delta_pct: deltaPct(current, prior),
-            /** Creator-only; null for a brand, which has no equivalent. */
-            business_viewers: (businessViewersRes as any)?.count ?? null,
-            window_days: 30,
-          };
-        })()
+    const attention = rollup
+      ? {
+          profile_views: rollup.views_current,
+          profile_views_prior: rollup.views_prior,
+          profile_views_delta_pct: deltaPct(rollup.views_current, rollup.views_prior),
+          /** Creator-only; null for a brand, which has no equivalent. */
+          business_viewers: isCreator ? rollup.business_viewers : null,
+          window_days: 30,
+        }
       : null;
 
     /**
@@ -543,8 +454,8 @@ export async function GET(req: Request) {
      */
     const series = {
       window_days: 30,
-      profile_views: viewRows ? dailySeries(viewRows.map((v) => v.viewed_at), 30) : null,
-      requests: dailySeries((allRequests ?? []).map((r: any) => r.created_at), 30),
+      profile_views: rollup?.views_daily ?? null,
+      requests: rollup?.requests_daily ?? dailySeries([], 30),
       projects_started: dailySeries(all.map((p: any) => p.created_at), 30),
       completed: dailySeries(completed.map((p: any) => p.updated_at), 30),
     };
@@ -633,7 +544,7 @@ export async function GET(req: Request) {
     const pipeline = PIPELINE_STEPS.map((step) => {
       const count =
         step.key === 'requests'
-          ? (pendingRequests ?? []).length
+          ? (rollup?.requests_pending ?? 0)
           : step.key === 'completed'
             ? completed.length
             : ongoing.filter((p: any) => {
@@ -720,10 +631,10 @@ export async function GET(req: Request) {
         completed: completed.length,
         // Active projects sitting on a move only this user can make.
         your_turn: ongoingRows.filter((p: { turn: string }) => p.turn === 'you').length,
-        // Proposals RLS already limits these to the caller's collaborations.
-        awaiting_me: (proposals ?? []).filter((p: any) => p.proposed_by !== user.id).length,
-        awaiting_them: (proposals ?? []).filter((p: any) => p.proposed_by === user.id).length,
-        pending_requests: (pendingRequests ?? []).length,
+        // Terms waiting on somebody: the other half of "what needs me".
+        awaiting_me: rollup?.proposals_theirs ?? 0,
+        awaiting_them: rollup?.proposals_mine ?? 0,
+        pending_requests: (rollup?.requests_pending ?? 0),
       },
     });
   } catch (error: any) {
