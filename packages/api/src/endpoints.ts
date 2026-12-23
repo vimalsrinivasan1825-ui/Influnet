@@ -30,7 +30,7 @@ export function createEndpoints(api: ApiClient) {
     // ── Profile ────────────────────────────────────────────────────
     getProfile: <T = unknown>() => api.get<T>('/api/profile'),
     updateProfile: <T = unknown>(body: unknown) => api.patch<T>('/api/profile', body),
-    refreshProfile: <T = unknown>() => api.post<T>('/api/profile/refresh'),
+    refreshProfile: <T = unknown>() => api.postSlow<T>('/api/profile/refresh'),
     /** Who viewed your profile. Free sees the most-recent few + a locked count. */
     profileViewers: <T = unknown>() => api.get<T>('/api/profile/viewers'),
     dismissWelcome: <T = unknown>() => api.post<T>('/api/profile/welcome'),
@@ -293,8 +293,8 @@ export function createEndpoints(api: ApiClient) {
     listSocials: <T = unknown>() => api.get<T>('/api/profile/socials'),
     saveSocial: <T = unknown>(body: { platform: string; handle: string; followers?: number | null }) =>
       api.put<T>('/api/profile/socials', body),
-    /** Reads the count from the network. Can outlast the client's 15s limit (status 0). */
-    countSocial: <T = unknown>(platform: string) => api.post<T>('/api/profile/socials', { platform }),
+    /** Reads the count from the network. */
+    countSocial: <T = unknown>(platform: string) => api.postSlow<T>('/api/profile/socials', { platform }),
     removeSocial: <T = unknown>(platform: string) => api.del<T>('/api/profile/socials', { platform }),
     getAccess: <T = unknown>() => api.get<T>('/api/access'),
     renameDevice: <T = unknown>(sessionId: string, label: string) =>
@@ -381,7 +381,7 @@ export function createEndpoints(api: ApiClient) {
       action: 'initiate' | 'confirm';
       handle: string;
       platform?: string;
-    }) => api.post<T>('/api/verification/ownership', { platform: 'instagram', ...body }),
+    }) => api.postSlow<T>('/api/verification/ownership', { platform: 'instagram', ...body }),
     /**
      * Signup-time Instagram prefill. GET with the handle in the query string —
      * the route exports GET only, so the POST this helper used to send would
@@ -389,7 +389,7 @@ export function createEndpoints(api: ApiClient) {
      * and rate-limited to 5/min per IP, since every call spends provider credit.
      */
     scrapeInstagram: <T = unknown>(handle: string) =>
-      api.get<T>(`/api/auth/scrape-instagram?handle=${encodeURIComponent(handle)}`),
+      api.getSlow<T>(`/api/auth/scrape-instagram?handle=${encodeURIComponent(handle)}`),
     /**
      * Signup-time lookup for ANY platform (Instagram, YouTube, Facebook, X;
      * Snapchat answers 'unsupported' without a network call). Same guarantees
@@ -402,7 +402,7 @@ export function createEndpoints(api: ApiClient) {
      * be updated retroactively.
      */
     socialPreview: <T = unknown>(platform: string, handle: string) =>
-      api.get<T>(
+      api.getSlow<T>(
         `/api/auth/social-preview?platform=${encodeURIComponent(platform)}&handle=${encodeURIComponent(handle)}`,
       ),
     /**
@@ -412,7 +412,7 @@ export function createEndpoints(api: ApiClient) {
      * single-use code flow. See the route for the threat model.
      */
     verifyInstagramBio: <T = unknown>(body: { handle: string; username: string }) =>
-      api.post<T>('/api/auth/verify-instagram-bio', body),
+      api.postSlow<T>('/api/auth/verify-instagram-bio', body),
 
     // ── Chat & uploads ─────────────────────────────────────────────
     streamToken: <T = unknown>() => api.post<T>('/api/stream/token'),

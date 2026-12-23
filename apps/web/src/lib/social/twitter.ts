@@ -95,6 +95,14 @@ function userOf(items: any[]): any | null {
   return null;
 }
 
+/** The Website field, plus links in the bio. `url` itself is a t.co short link. */
+function linksOf(u: any): string[] {
+  const entities = [...(u.entities?.url?.urls ?? []), ...(u.entities?.description?.urls ?? [])];
+  return [...entities.map((e: any) => e?.expanded_url), u.website].filter(
+    (l): l is string => typeof l === 'string' && !!l,
+  );
+}
+
 async function fetchProfile(rawHandle: string): Promise<SocialProfile | null> {
   const handle = normalizeHandle(rawHandle);
   if (!handle) return null;
@@ -137,6 +145,7 @@ async function fetchProfile(rawHandle: string): Promise<SocialProfile | null> {
     url: profileUrl(u.userName ?? u.screen_name ?? handle),
     displayName: typeof u.name === 'string' ? u.name : null,
     biography: typeof u.description === 'string' ? u.description.slice(0, 500) : null,
+    links: linksOf(u),
     followerCount: toNumber(u.followers ?? u.followersCount ?? u.followers_count),
     avatarUrl:
       typeof u.profilePicture === 'string'

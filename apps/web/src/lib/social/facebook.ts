@@ -171,6 +171,9 @@ async function fetchProfile(rawHandle: string): Promise<SocialProfile | null> {
         : typeof page.info === 'string'
           ? page.info.slice(0, 500)
           : null,
+    links: [...(Array.isArray(page.websites) ? page.websites : []), page.website].filter(
+      (l): l is string => typeof l === 'string' && !!l.trim(),
+    ),
     followerCount,
     avatarUrl:
       typeof page.profilePictureUrl === 'string'

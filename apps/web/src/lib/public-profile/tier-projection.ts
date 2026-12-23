@@ -52,6 +52,7 @@ const FREE_FIELDS = [
   // started are the same kind of signal as the identity fields above: "who is
   // this creator", not "the analysis a brand is buying".
   'creatorLevel',
+  'followerRank',
   'creatingSince',
   // Public counts on public accounts, like the follower numbers below.
   'socials',

@@ -11,13 +11,14 @@
 // branch on the platform name.
 
 /** Every platform the product knows about, scrapable or not. */
-export type SocialPlatform = 'instagram' | 'youtube' | 'facebook' | 'twitter';
+export type SocialPlatform = 'instagram' | 'youtube' | 'facebook' | 'twitter' | 'linkedin';
 
 export const SOCIAL_PLATFORMS: SocialPlatform[] = [
   'instagram',
   'youtube',
   'facebook',
   'twitter',
+  'linkedin',
 ];
 
 /** Human label for a platform, for UI copy and error messages. */
@@ -26,6 +27,7 @@ export const PLATFORM_LABEL: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
   facebook: 'Facebook',
   twitter: 'X',
+  linkedin: 'LinkedIn',
 };
 
 export type SocialErrorKind =
@@ -79,6 +81,11 @@ export interface SocialProfile {
   url: string;
   displayName: string | null;
   biography: string | null;
+  /**
+   * Links the owner added to the profile. Only the owner can edit these, which
+   * is what makes them ownership proof (see profileProvesUsername).
+   */
+  links?: string[];
   followerCount: number | null;
   avatarUrl: string | null;
   /** Platform's own blue-tick, when reported. */

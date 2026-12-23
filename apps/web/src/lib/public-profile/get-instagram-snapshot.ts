@@ -5,8 +5,9 @@
 import { createClient } from '@supabase/supabase-js';
 import type { InstagramSnapshotView } from './creator-profile';
 
-// Anon client — social_snapshots is public-read by design (it renders for
-// anonymous visitors).
+// Anonymous visitors may read the snapshot of an account its owner has proven
+// (migration 215). The owner's own screens pass their signed-in client instead,
+// which reads their numbers whether or not the account is proven yet.
 const supabaseAnon = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -15,8 +16,8 @@ const supabaseAnon = createClient(
 const socialCacheUrl = (path: string) =>
   `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/social-cache/${path}`;
 
-export async function getInstagramSnapshot(userId: string): Promise<InstagramSnapshotView | null> {
-  const { data, error } = await supabaseAnon
+export async function getInstagramSnapshot(userId: string, client: any = supabaseAnon): Promise<InstagramSnapshotView | null> {
+  const { data, error } = await client
     .from('social_snapshots')
     .select('follower_count, posts_count, avg_views, engagement_rate, is_verified, profile_pic_path, recent_posts, fetched_at')
     .eq('user_id', userId)

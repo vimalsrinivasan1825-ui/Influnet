@@ -874,7 +874,7 @@
     "summary": "Unblock a user."
   },
   "POST /api/verification/ownership": {
-    "summary": "Issue or confirm an Instagram ownership code."
+    "summary": "Start (action: initiate) or check (action: confirm) proof that an Instagram, YouTube, Facebook, X or LinkedIn account is the caller's. Confirm answers { verified, message? }."
   },
   "GET /api/projects/{id}/cards": {
     "summary": "A project's task board cards."

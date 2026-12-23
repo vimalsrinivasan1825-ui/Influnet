@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  followerRank,
   projectTurn,
   STAGE_PHASES,
   phaseOf,
@@ -13,6 +14,7 @@ import { settleAll } from '@/lib/settle';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapshot';
 import { getYouTubeSnapshot } from '@/lib/public-profile/get-youtube-snapshot';
+import { getOwnCreatorSocials } from '@/lib/public-profile/get-socials';
 import { getPublicReviews } from '@/lib/public-profile/get-reviews';
 import { parseAudience } from '@/lib/public-profile/creator-profile';
 import { hasVerifiedInstagramClaim } from '@/lib/verification-ownership';
@@ -97,7 +99,7 @@ export async function GET(req: Request) {
     // because it needs the project ids.
     const [
       [{ data: profile }, { data: lastCheck }, ownershipVerified, roleProfileRes, { data: projects }],
-      [ig, yt, revs, collabs, rollup, reach],
+      [ig, yt, revs, collabs, rollup, reach, ownSocials, rankRes],
     ] = await Promise.all([
       Promise.all([
         supabase
@@ -146,8 +148,8 @@ export async function GET(req: Request) {
       // never disagree.
       settleAll(
         [
-          isCreator ? getInstagramSnapshot(user.id) : Promise.resolve(null),
-          isCreator ? getYouTubeSnapshot(user.id) : Promise.resolve(null),
+          isCreator ? getInstagramSnapshot(user.id, supabase) : Promise.resolve(null),
+          isCreator ? getYouTubeSnapshot(user.id, supabase) : Promise.resolve(null),
           isCreator ? getPublicReviews(user.id) : Promise.resolve(null),
           // Cast: the RPC (migration 067) is newer than the generated types.
           isCreator
@@ -155,10 +157,12 @@ export async function GET(req: Request) {
             : Promise.resolve(null),
           getHomeRollup(supabase),
           isCreator ? getProfileReach(supabase) : Promise.resolve(null),
+          isCreator ? getOwnCreatorSocials(user.id) : Promise.resolve(null),
+          isCreator ? (supabase.rpc as any)('get_creator_rank', { p_user_id: user.id }) : Promise.resolve(null),
         ],
         {
           route: '/api/home',
-          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach'],
+          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach', 'socials', 'rank'],
         },
       ),
     ]);
@@ -226,6 +230,10 @@ export async function GET(req: Request) {
         instagram_followers: social?.followerCount ?? infl?.instagram_followers ?? null,
         youtube_subscribers: youtube?.subscriberCount ?? infl?.youtube_subscribers ?? null,
         verified_badge: profile?.verified_badge ?? false,
+        // 1, 5 or 10: top percent by Instagram followers (migration 215).
+        follower_rank: followerRank(rankRes?.data),
+        // Accounts brands cannot see until the creator proves they are theirs.
+        unverified_socials: (ownSocials ?? []).filter((s) => !s.verified).map((s) => s.platform),
         avatar_url: social?.profilePicUrl ?? null,
       };
     } else if (role === 'business_owner') {

@@ -9,6 +9,7 @@ import { fetchInstagramProfile, InstagramProviderError, normalizeHandle as norma
 import { getYouTubeChannel, normalizeYouTubeHandle } from '../youtube';
 import { facebookHandler } from './facebook';
 import { twitterHandler } from './twitter';
+import { linkedinHandler } from './linkedin';
 import {
   SocialProviderError,
   type SocialHandler,
@@ -19,6 +20,7 @@ import {
 export * from './types';
 export { facebookHandler } from './facebook';
 export { twitterHandler } from './twitter';
+export { linkedinHandler } from './linkedin';
 
 const instagramHandler: SocialHandler = {
   platform: 'instagram',
@@ -38,6 +40,7 @@ const instagramHandler: SocialHandler = {
         url: `https://www.instagram.com/${u.username ?? handle}`,
         displayName: u.fullName ?? null,
         biography: u.biography ?? null,
+        links: u.externalUrls ?? [],
         followerCount: u.followerCount ?? null,
         avatarUrl: u.profilePicUrl ?? null,
         isVerified: u.isVerified ?? null,
@@ -107,6 +110,7 @@ const HANDLERS: Record<SocialPlatform, SocialHandler> = {
   youtube: youtubeHandler,
   facebook: facebookHandler,
   twitter: twitterHandler,
+  linkedin: linkedinHandler,
 };
 
 export function isSocialPlatform(value: unknown): value is SocialPlatform {

@@ -4,7 +4,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-// Anon client — social_snapshots is public-read by design.
+// Proven accounts only for anonymous visitors; see get-instagram-snapshot.ts.
 const supabaseAnon = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -31,8 +31,8 @@ export interface YouTubeSnapshotView {
   fetchedAt: string | null;
 }
 
-export async function getYouTubeSnapshot(userId: string): Promise<YouTubeSnapshotView | null> {
-  const { data, error } = await supabaseAnon
+export async function getYouTubeSnapshot(userId: string, client: any = supabaseAnon): Promise<YouTubeSnapshotView | null> {
+  const { data, error } = await client
     .from('social_snapshots')
     .select('follower_count, avg_views, handle, recent_posts, fetched_at')
     .eq('user_id', userId)

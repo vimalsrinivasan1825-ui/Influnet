@@ -34,6 +34,8 @@ export const ACTORS = {
   // it is called only from the in-app capture path and never from the signup
   // preview (where all we owe the creator is "we can see this account").
   facebookPosts: () => process.env.APIFY_FACEBOOK_POSTS_ACTOR?.trim() || 'apify~facebook-posts-scraper',
+  linkedin: () => process.env.APIFY_LINKEDIN_ACTOR?.trim() || 'harvestapi~linkedin-profile-scraper',
+  linkedinCompany: () => process.env.APIFY_LINKEDIN_COMPANY_ACTOR?.trim() || 'harvestapi~linkedin-company',
   twitter: () => process.env.APIFY_TWITTER_ACTOR?.trim() || 'apidojo~twitter-user-scraper',
 } as const;
 

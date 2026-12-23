@@ -6,7 +6,7 @@
 // not-yet-available analytics with mock data, controlled by a flag. Flip the flag
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
-import { PRICE_TIERS, creatorLevel as getCreatorLevel, profileOrigin, profilePostKey } from '@influnet/core';
+import { PRICE_TIERS, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank } from '@influnet/core';
 import type { CreatorSocial } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
@@ -194,6 +194,8 @@ export interface CreatorProfileView {
   packages: ProfilePackage[];
   /** Tier derived from audience size. Null when no follower data is available. */
   creatorLevel: { tier: string; label: string; isSelfReported: boolean } | null;
+  /** Top 1, 5 or 10 percent on Influnet by Instagram followers (migration 215). */
+  followerRank: FollowerRank | null;
   /** S2 — the year this creator started, if they set one. Null if they didn't. */
   creatingSince: number | null;
   /** Every connected network with its count, biggest first (migration 209). */
@@ -228,6 +230,8 @@ export interface RawPublicProfile {
    *  which additionally requires the trust-pipeline score to clear. Added in
    *  migration 095; optional so this stays backward-compatible before it's applied. */
   ownershipVerified?: boolean | null;
+  /** 1, 5 or 10, from get_creator_rank (migration 215). */
+  followerRank?: number | null;
   instagramFollowers?: number | null;
   youtubeSubscribers?: number | null;
   tiktokFollowers?: number | null;
@@ -909,6 +913,7 @@ export function buildCreatorProfileView(
     youtubeHandle: cleanHandle(profile.youtubeHandle ?? (yt as any)?.handle ?? null),
     packages: buildProfilePackages(profile),
     priceBand: priceBandOf(profile),
+    followerRank: followerRank(profile.followerRank),
     creatorLevel: audienceSize > 0 ? getCreatorLevel(audienceSize, !!(ig || yt)) : null,
     creatingSince: profile.creatingSince ?? null,
     socials: opts.socials ?? [],
