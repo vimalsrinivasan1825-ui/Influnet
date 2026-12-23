@@ -317,6 +317,9 @@
 .statusPending {
   color: var(--amber);
 }
+.statusRank {
+  font-weight: 700;
+}
 .statusVerified {
   color: var(--verified);
 }
@@ -463,6 +466,10 @@
 .chipPending {
   background: var(--amber-tint);
   color: var(--amber);
+}
+.chipRank {
+  background: var(--ink);
+  color: var(--paper, #fff);
 }
 .chipVerified {
   background: var(--verified-tint);

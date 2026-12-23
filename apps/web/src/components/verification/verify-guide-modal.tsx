@@ -117,8 +117,8 @@ export function VerifyGuideModal({
           </div>
 
           <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 text-xs leading-relaxed text-content-soft">
-            Your profile link is what proves the account is yours. Leave it in your links — it is
-            the page you want brands to land on anyway, and we can re-check it later.
+            We never ask for your password. Your link is what proves the account is yours, so nobody
+            else can add it to their profile. Leave it there: it is the page you want brands to see.
           </p>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -132,7 +132,7 @@ export function VerifyGuideModal({
               className="flex-1"
               onClick={() => {
                 onClose();
-                document.getElementById("instagram-ownership")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                document.getElementById("social-accounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
             >
               <ShieldCheck className="size-4" /> Verify now

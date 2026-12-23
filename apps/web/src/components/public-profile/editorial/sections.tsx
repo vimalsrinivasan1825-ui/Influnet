@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections } from '@influnet/core';
+import { followerRankLabel, shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections } from '@influnet/core';
 import { NetworkMark } from '@/components/icons/social';
 import { VerifiedMark } from '@/components/icons/verified-mark';
 import type { ShowcaseItem } from '@/lib/public-profile/creator-profile';
@@ -237,6 +237,7 @@ function HeroCard({ ctx }: { ctx: ProfileContext }) {
                   {v.tone === 'verified' && <VerifiedMark className={s.chipMark} pro={ctx.isPro} />}
                   {v.tone === 'verified' ? 'Verified' : v.label}
                 </span>
+                {data.followerRank && <span className={cx(s.chip, s.chipRank)}>{followerRankLabel(data.followerRank)}</span>}
                 {avail && <span className={cx(s.chip, s[`chip_${avail.tone}`])}>{avail.label}</span>}
               </div>
               <div>
@@ -328,6 +329,7 @@ function HeroCover({ ctx }: { ctx: ProfileContext }) {
               <span className={cx(s.status, v.tone === 'verified' ? s.statusVerified : s.statusPending)} title={v.detail}>
                 {v.label}
               </span>
+              {data.followerRank && <span className={cx(s.status, s.statusRank)}>{followerRankLabel(data.followerRank)}</span>}
               {avail && <span className={cx(s.status, s[`status_${avail.tone}`])}>{avail.label}</span>}
             </div>
             <h1 className={s.coverName}>
@@ -454,6 +456,7 @@ function HeroShowreel({ ctx }: { ctx: ProfileContext }) {
             <span className={cx(s.status, v.tone === 'verified' ? s.statusVerified : s.statusPending)} title={v.detail}>
               {v.label}
             </span>
+            {data.followerRank && <span className={cx(s.status, s.statusRank)}>{followerRankLabel(data.followerRank)}</span>}
             {avail && <span className={cx(s.status, s[`status_${avail.tone}`])}>{avail.label}</span>}
           </div>
           <div className={cx(s.ctas, s.rise)} style={{ '--d': '0.7s' } as CSSProperties}>

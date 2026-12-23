@@ -3,15 +3,15 @@
 /**
  * Every social account a creator has, each with its audience count.
  *
- * Counts we read from the network say so. Counts the creator typed say "added
- * by you", because brands see that difference on the public profile too.
+ * Adding one is two steps: name it, then prove it is yours. Until the second is
+ * done it is listed here only, marked as hidden from brands.
  */
 import { useEffect, useState } from "react";
-import { ExternalLink, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BadgeCheck, ExternalLink, Loader2, Pencil, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   SOCIAL_NETWORKS,
-  parseCount,
+  WHY_VERIFY,
   shortCount,
   socialNetwork,
   socialProfileUrl,
@@ -19,6 +19,7 @@ import {
   type SocialNetwork,
 } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
+import { VerifyAccountSteps } from "@/components/dashboard/verify-account-steps";
 import { NetworkMark } from "@/components/icons/social";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -33,12 +34,12 @@ interface Envelope {
 
 const exact = new Intl.NumberFormat("en-IN");
 
-export function SocialAccountsPanel() {
+export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } = {}) {
   const [data, setData] = useState<Envelope | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<SocialNetwork | null>(null);
   const [handle, setHandle] = useState("");
-  const [count, setCount] = useState("");
+  const [verifying, setVerifying] = useState<SocialNetwork | null>(null);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [counting, setCounting] = useState<SocialNetwork | null>(null);
@@ -51,13 +52,18 @@ export function SocialAccountsPanel() {
   };
   useEffect(() => {
     void load();
+    // Settings renders after its own data loads, too late for the browser to
+    // honour a link to this section by itself.
+    if (window.location.hash === "#social-accounts") {
+      document.getElementById("social-accounts")?.scrollIntoView({ block: "start" });
+    }
   }, []);
 
   const open = (key: SocialNetwork) => {
     const row = data?.socials.find((s) => s.platform === key);
     setEditing(key);
     setHandle(row?.handle ?? "");
-    setCount(row?.source === "self" && row.followers != null ? String(row.followers) : "");
+    setVerifying(null);
     setFormError("");
   };
 
@@ -75,23 +81,17 @@ export function SocialAccountsPanel() {
     }
     setData(res.data);
     if (res.data.counted) toast.success(`${net.label} count updated`);
-    else toast.info(`We couldn't read ${net.label} right now. You can add the count yourself.`);
+    else toast.info(`We couldn't read ${net.label} right now. Please try again later.`);
   };
 
   const save = async () => {
     if (!editing) return;
     const net = socialNetwork(editing)!;
-    const followers = count.trim() ? parseCount(count) : null;
-    if (count.trim() && followers == null) {
-      setFormError("Enter the count as a number, like 12500 or 12.5K.");
-      return;
-    }
-    const before = data?.socials.find((s) => s.platform === editing);
     setSaving(true);
     setFormError("");
     const res = await apiFetch<Envelope>("/api/profile/socials", {
       method: "PUT",
-      body: JSON.stringify({ platform: editing, handle, followers }),
+      body: JSON.stringify({ platform: editing, handle }),
     });
     setSaving(false);
     if (!res.ok || !res.data) {
@@ -101,8 +101,20 @@ export function SocialAccountsPanel() {
     setData(res.data);
     setEditing(null);
     const now = res.data.socials.find((s) => s.platform === editing);
-    if (net.counted && now?.source !== "platform" && before?.handle !== now?.handle) void readCount(editing);
-    else toast.success(`${net.label} saved`);
+    if (now?.verified) toast.success(`${net.label} saved`);
+    else setVerifying(editing);
+  };
+
+  const proven = async (key: SocialNetwork) => {
+    setVerifying(null);
+    toast.success(`${socialNetwork(key)!.label} is verified. Brands can see it now.`);
+    await load();
+    // Instagram proof also feeds the Verified badge, so let that check run.
+    if (key === "instagram") {
+      await apiFetch("/api/verification", { method: "POST" }).catch(() => null);
+      await load();
+    }
+    onVerified?.();
   };
 
   const remove = async (key: SocialNetwork) => {
@@ -120,11 +132,12 @@ export function SocialAccountsPanel() {
   };
 
   const connected = data?.socials ?? [];
+  const hidden = connected.filter((s) => !s.verified);
   const available = SOCIAL_NETWORKS.filter((n) => !connected.some((s) => s.platform === n.key));
 
   const form = editing && (
     <form
-      className="grid gap-3 rounded-xl border border-hairline-strong bg-surface-muted p-4 sm:grid-cols-[1fr_11rem]"
+      className="grid gap-3 rounded-xl border border-hairline-strong bg-surface-muted p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -141,19 +154,13 @@ export function SocialAccountsPanel() {
           autoCapitalize="none"
         />
       </div>
-      <div>
-        <Label htmlFor="social-count">{socialNetwork(editing)!.counted ? "Count (optional)" : "Your count"}</Label>
-        <Input id="social-count" value={count} onChange={(e) => setCount(e.target.value)} placeholder="e.g. 12.5K" />
-      </div>
-      <p className="text-xs text-content-muted sm:col-span-2">
-        {socialNetwork(editing)!.counted
-          ? "We read the count from the public page. Yours is used only if we can't."
-          : `${socialNetwork(editing)!.label} doesn't publish a count we can read, so it shows as added by you.`}
+      <p className="text-xs leading-relaxed text-content-muted">
+        Next you&apos;ll add your Influnet link to this account to show it&apos;s yours. {WHY_VERIFY.points[0]}
       </p>
-      {formError && <p className="text-sm font-semibold text-danger sm:col-span-2">{formError}</p>}
-      <div className="flex gap-2 sm:col-span-2">
+      {formError && <p className="text-sm font-semibold text-danger">{formError}</p>}
+      <div className="flex gap-2">
         <Button type="submit" variant="brand" disabled={saving || !handle.trim()}>
-          {saving && <Loader2 className="animate-spin" />} Save
+          {saving && <Loader2 className="animate-spin" />} Continue
         </Button>
         <Button type="button" variant="surface" onClick={() => setEditing(null)}>
           Cancel
@@ -164,6 +171,8 @@ export function SocialAccountsPanel() {
 
   return (
     <SectionCard
+      id="social-accounts"
+      className="scroll-mt-20"
       title="Social accounts"
       action={
         data && data.total > 0 ? (
@@ -171,7 +180,7 @@ export function SocialAccountsPanel() {
             <strong className="font-semibold tabular-nums text-content" title={exact.format(data.total)}>
               {shortCount(data.total)}
             </strong>{" "}
-            across {connected.length} {connected.length === 1 ? "network" : "networks"}
+            across {connected.length - hidden.length} {connected.length - hidden.length === 1 ? "network" : "networks"}
           </span>
         ) : undefined
       }
@@ -190,6 +199,19 @@ export function SocialAccountsPanel() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          {hidden.length > 0 && (
+            <div className="flex gap-3 rounded-xl bg-warn-soft px-4 py-3">
+              <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warn" />
+              <div>
+                <p className="text-sm font-semibold text-content">
+                  {hidden.length === 1
+                    ? `${socialNetwork(hidden[0].platform)!.label} is hidden from brands until you verify it`
+                    : `${hidden.length} accounts are hidden from brands until you verify them`}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-content-soft">{WHY_VERIFY.short}</p>
+              </div>
+            </div>
+          )}
           {connected.length > 0 && (
             <ul className="flex flex-col divide-y divide-hairline">
               {connected.map((s) => {
@@ -197,10 +219,18 @@ export function SocialAccountsPanel() {
                 const href = socialProfileUrl(s.platform, s.handle);
                 if (editing === s.platform) return <li key={s.platform} className="py-3">{form}</li>;
                 return (
-                  <li key={s.platform} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <li key={s.platform} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                   <div className="flex items-center gap-3">
                     <NetworkMark network={s.platform} size={32} className="shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-content">{net.label}</p>
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-content">
+                        {net.label}
+                        {s.verified && (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
+                            <BadgeCheck className="size-3.5" /> Verified
+                          </span>
+                        )}
+                      </p>
                       {href ? (
                         <a
                           href={href}
@@ -216,7 +246,13 @@ export function SocialAccountsPanel() {
                       )}
                     </div>
                     <div className="shrink-0 text-right">
-                      {counting === s.platform ? (
+                      {!s.verified ? (
+                        verifying !== s.platform && (
+                          <Button variant="brand" size="sm" onClick={() => { setEditing(null); setVerifying(s.platform); }}>
+                            Verify
+                          </Button>
+                        )
+                      ) : counting === s.platform ? (
                         <p className="flex items-center gap-1.5 text-xs text-content-muted">
                           <Loader2 className="size-3.5 animate-spin" /> Reading count
                         </p>
@@ -234,14 +270,14 @@ export function SocialAccountsPanel() {
                         <button
                           type="button"
                           className="text-xs font-semibold text-brand hover:text-brand-strong"
-                          onClick={() => (net.counted ? void readCount(s.platform) : open(s.platform))}
+                          onClick={() => void readCount(s.platform)}
                         >
-                          {net.counted ? "Get count" : "Add count"}
+                          Get count
                         </button>
                       )}
                     </div>
                     <div className="flex shrink-0">
-                      {net.counted && s.followers != null && (
+                      {s.verified && s.followers != null && (
                         <Button
                           variant="ghost" size="icon" className="hidden sm:inline-flex"
                           aria-label={`Refresh ${net.label} count`}
@@ -258,6 +294,15 @@ export function SocialAccountsPanel() {
                         <Trash2 />
                       </Button>
                     </div>
+                   </div>
+                   {verifying === s.platform && !s.verified && (
+                     <VerifyAccountSteps
+                       platform={s.platform}
+                       handle={s.handle}
+                       onVerified={() => void proven(s.platform)}
+                       onClose={() => setVerifying(null)}
+                     />
+                   )}
                   </li>
                 );
               })}

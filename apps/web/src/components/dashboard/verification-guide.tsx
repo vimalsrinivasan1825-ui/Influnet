@@ -22,6 +22,7 @@
  * already fetches /api/home and knows the verification status.
  */
 
+import { profileOrigin } from "@influnet/core";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { X, Copy, Check, ArrowRight, Smartphone, ShieldCheck } from "lucide-react";
@@ -63,7 +64,7 @@ export function VerificationGuide({
   const copyLink = async () => {
     if (!publicPath) return;
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
+      await navigator.clipboard.writeText(`${profileOrigin(window.location.origin)}${publicPath}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch { /* clipboard blocked */ }
@@ -72,7 +73,7 @@ export function VerificationGuide({
   if (visible !== true) return null;
 
   const fullUrl = publicPath
-    ? `${window.location.origin}${publicPath}`
+    ? `${profileOrigin(window.location.origin)}${publicPath}`
     : null;
 
   return (
@@ -163,7 +164,7 @@ export function VerificationGuide({
               and click &quot;Verify I own my handle.&quot; The badge shows up right after.
             </p>
             <Link
-              href="/dashboard/settings#instagram-ownership"
+              href="/dashboard/settings#social-accounts"
               className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand transition-colors hover:text-brand-strong"
             >
               Go to verification <ArrowRight className="size-3.5" />

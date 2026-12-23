@@ -122,7 +122,7 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
               : "Verified creators get more requests. Takes about a minute."}
         </p>
         <Link
-          href="/dashboard/settings#instagram-ownership"
+          href="/dashboard/settings#social-accounts"
           className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-brand transition-colors hover:text-brand-strong"
         >
           {state === "pending" ? "Finish verifying" : state === "no_handle" ? "Add your handle" : "Verify now"}{" "}

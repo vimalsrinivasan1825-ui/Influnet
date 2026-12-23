@@ -38,7 +38,7 @@ import { SocialDisclosure } from "@/components/signup/social-disclosure";
 import { PhoneOtpField, usePhoneOtpEnabled } from "@/components/signup/phone-otp-field";
 import { cn } from "@/lib/utils";
 import { publicProfileUrl, publicProfileUrlDisplay } from "@/lib/site";
-import { isStrongEnoughPassword, passwordStrengthScore } from "@influnet/core";
+import { WHY_VERIFY, isStrongEnoughPassword, passwordStrengthScore } from "@influnet/core";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -150,8 +150,8 @@ function InstagramVerifyStep({
   return (
     <div className="flex flex-col gap-4">
       <p className="rounded-lg bg-surface-muted px-3 py-2 text-xs text-content-soft">
-        Takes about a minute. Nothing is posted to your account — we only read your public profile.
-        Leave the link there afterwards: it's the page you want brands to land on.
+        Takes about a minute. We only read your public profile and nothing is posted. Leave the
+        link there afterwards: it&apos;s the page you want brands to see.
       </p>
       <ol className="flex flex-col gap-1.5 text-xs text-content-soft">
         <li>1. Copy your profile link below.</li>
@@ -888,7 +888,8 @@ function InfluencerSignupContent() {
               <div className="flex flex-col gap-4">
                 <p className="rounded-lg bg-surface-muted px-3 py-2 text-xs text-content-soft">
                   Add your Instagram, then hit <strong>Connect</strong> so we can check it&apos;s
-                  public and show you what we found. Nothing is posted to your accounts.
+                  public and show you what we found. We never ask for a password, and nothing is
+                  posted to your accounts.
                 </p>
 
                 <SocialConnectField
@@ -907,7 +908,7 @@ function InfluencerSignupContent() {
                 />
 
                 <SocialDisclosure
-                  subtitle="Optional — click a logo to add that account. Brands see every one you connect."
+                  subtitle="Optional. After signup you verify each one with your Influnet link, and brands see it once it is verified."
                   items={[
                     {
                       platform: "youtube",
@@ -966,7 +967,7 @@ function InfluencerSignupContent() {
               {cleanInstagramHandle ? (
                 <>
                   <p className="text-sm text-content-soft">
-                    Prove @{cleanInstagramHandle} is really you before we create your account.
+                    Show us @{cleanInstagramHandle} is yours. {WHY_VERIFY.short}
                   </p>
                   <InstagramVerifyStep
                     handle={cleanInstagramHandle}
@@ -978,8 +979,8 @@ function InfluencerSignupContent() {
                 </>
               ) : (
                 <p className="rounded-xl border border-hairline bg-surface-muted px-4 py-3 text-sm text-content-soft">
-                  No Instagram handle to verify — you added another social handle on the last step, so
-                  you're all set. Continue when ready.
+                  You added a different account instead of Instagram. You can verify it from
+                  Settings right after signup. Brands see it once it is verified.
                 </p>
               )}
             </div>
