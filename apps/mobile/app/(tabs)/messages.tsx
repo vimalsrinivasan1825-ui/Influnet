@@ -38,7 +38,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { ProjectIcon } from '@/components/project-cover';
-import { ART, PASTEL } from '@/lib/topic-art';
+import { ART, TILE_BG } from '@/lib/topic-art';
 import { useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
@@ -359,7 +359,7 @@ export default function MessagesScreen() {
               accessibilityRole="button"
               accessibilityLabel={isCreator ? 'See your requests' : 'Find a creator'}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: PASTEL.lilac, borderRadius: 26, padding: 14, paddingRight: 20 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: TILE_BG, borderRadius: 26, padding: 14, paddingRight: 20 }}>
                 <Image source={ART.chat} contentFit="contain" accessible={false} style={{ width: 64, height: 64 }} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="bodyStrong">{isCreator ? 'See your requests' : 'Find a creator'}</Txt>
@@ -436,7 +436,7 @@ function ConversationCard({
                 width: 13,
                 height: 13,
                 borderRadius: 7,
-                backgroundColor: t.color.ok,
+                backgroundColor: t.color.brand2,
                 // Ringed in the card's own colour so it reads as a cut-out
                 // rather than as a sticker floating over the avatar.
                 borderWidth: 2.5,

@@ -1,5 +1,5 @@
 /**
- * One 3D object and one pastel ground per topic, bundled with the app.
+ * One 3D object per topic, bundled with the app.
  *
  * Campaigns and projects have no picture of their own. The object says what the
  * work is about; it never stands in for a photo of the brand's product.
@@ -31,57 +31,44 @@ export const ART = {
   search: require('@/assets/art/search.webp'),
 } satisfies Record<string, ImageSourcePropType>;
 
-export const PASTEL = {
-  pink: '#FFE0EC',
-  lilac: '#E8E1FF',
-  peach: '#FFE8D6',
-  mint: '#DAF3E5',
-  sky: '#DBEBFF',
-  butter: '#FFF1C9',
-} as const;
-
-export interface TopicArt {
-  image: ImageSourcePropType;
-  bg: string;
-}
-
-const art = (image: keyof typeof ART, bg: keyof typeof PASTEL): TopicArt => ({ image: ART[image], bg: PASTEL[bg] });
+/** The one ground every object sits on. Colour comes from the object. */
+export const TILE_BG = '#F3F3F5';
 
 /** Keyed by the category tags in @influnet/core NICHES. */
-const TOPICS: Record<string, TopicArt> = {
-  'Fashion & Beauty': art('makeup', 'pink'),
-  'Tech & Gadgets': art('tech', 'lilac'),
-  'Food & Cooking': art('food', 'butter'),
-  Travel: art('travel', 'sky'),
-  'Fitness & Health': art('fitness', 'mint'),
-  Gaming: art('gaming', 'lilac'),
-  Finance: art('finance', 'mint'),
-  Lifestyle: art('bag', 'peach'),
-  Education: art('education', 'sky'),
-  Entertainment: art('comedy', 'pink'),
-  Sports: art('fitness', 'sky'),
-  Parenting: art('parenting', 'mint'),
-  'Home Decor': art('home', 'peach'),
-  'Art & Design': art('camera', 'lilac'),
-  Comedy: art('comedy', 'sky'),
-  Business: art('briefcase', 'butter'),
-  Environment: art('home', 'mint'),
+const TOPICS: Record<string, ImageSourcePropType> = {
+  'Fashion & Beauty': ART.makeup,
+  'Tech & Gadgets': ART.tech,
+  'Food & Cooking': ART.food,
+  Travel: ART.travel,
+  'Fitness & Health': ART.fitness,
+  Gaming: ART.gaming,
+  Finance: ART.finance,
+  Lifestyle: ART.bag,
+  Education: ART.education,
+  Entertainment: ART.comedy,
+  Sports: ART.fitness,
+  Parenting: ART.parenting,
+  'Home Decor': ART.home,
+  'Art & Design': ART.camera,
+  Comedy: ART.comedy,
+  Business: ART.briefcase,
+  Environment: ART.home,
 };
 
 /** For work with no topic we recognise. None of these claims a subject. */
-const NEUTRAL: TopicArt[] = [
-  art('megaphone', 'butter'),
-  art('camera', 'sky'),
-  art('gift', 'lilac'),
-  art('rocket', 'mint'),
+const NEUTRAL: ImageSourcePropType[] = [
+  ART.megaphone,
+  ART.camera,
+  ART.gift,
+  ART.rocket,
 ];
 
-export function topicArt(topic: string): TopicArt {
+export function topicArt(topic: string): ImageSourcePropType {
   return TOPICS[topic] ?? NEUTRAL[0];
 }
 
 /** The first tag that has art, or a neutral object fixed by the id. */
-export function campaignArt(categories: string[] | null | undefined, id: string): TopicArt {
+export function campaignArt(categories: string[] | null | undefined, id: string): ImageSourcePropType {
   const known = categories?.find((c) => TOPICS[c]);
   return known ? TOPICS[known] : NEUTRAL[hashSeed(id) % NEUTRAL.length];
 }

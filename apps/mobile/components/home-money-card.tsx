@@ -101,8 +101,8 @@ export function HomeMoneyCard({
         {hasTrend && previous ? (
           <Txt
             variant="footnote"
-            // Green is for earning more. Spending more is not good news.
-            style={{ color: isCreator && delta > 0 ? '#4ade80' : SOFT, fontWeight: '600' }}
+            // Brighter for earning more. Spending more is not good news.
+            style={{ color: isCreator && delta > 0 ? t.color.white : SOFT, fontWeight: '600' }}
           >
             {delta === 0
               ? `Same as ${monthLong(previous.label)}`

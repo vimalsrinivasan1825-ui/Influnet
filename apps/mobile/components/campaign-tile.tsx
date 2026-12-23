@@ -1,5 +1,5 @@
 /**
- * A campaign as a picture first: the topic's object on a pastel ground, the
+ * A campaign as a picture first: the topic's object on a neutral ground, the
  * pay in an ink chip over it, then brand and title in plain text below.
  *
  * Used in Home's rail and in the two-column board on Campaigns, so a campaign
@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTheme } from '@/lib/theme';
 import { formatCount } from '@/lib/format';
-import { campaignArt } from '@/lib/topic-art';
+import { TILE_BG, campaignArt } from '@/lib/topic-art';
 import { PlatformMark } from '@/components/platform-mark';
 import { PressableScale, Txt } from '@/components/ui';
 
@@ -59,7 +59,7 @@ export function CampaignTile({
   onPress: () => void;
 }) {
   const t = useTheme();
-  const look = campaignArt(c.categories, c.id);
+  const art = campaignArt(c.categories, c.id);
   const days = daysLeft(c.expires_at);
   const budget = budgetLabel(c.budget_min, c.budget_max);
   const draft = c.status && c.status !== 'live' ? c.status : null;
@@ -75,8 +75,8 @@ export function CampaignTile({
       accessibilityLabel={[c.title, brand, budget, note].filter(Boolean).join(', ')}
       style={width ? { width } : undefined}
     >
-      <View style={{ aspectRatio: 0.94, borderRadius: 26, backgroundColor: look.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Image source={look.image} contentFit="contain" accessible={false} style={{ width: '58%', height: '58%' }} />
+      <View style={{ aspectRatio: 0.94, borderRadius: 26, backgroundColor: TILE_BG, alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={art} contentFit="contain" accessible={false} style={{ width: '58%', height: '58%' }} />
         {note ? (
           <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: '#fff', justifyContent: 'center' }}>
             <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '700', textTransform: draft ? 'capitalize' : 'none' }}>{note}</Txt>

@@ -950,12 +950,12 @@ export default function ProfileScreen() {
                       borderRadius: 8,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: '#FBF3E4',
+                      backgroundColor: t.color.brandSoft,
                       borderWidth: 1,
-                      borderColor: '#E0C99B',
+                      borderColor: t.color.brandSoft,
                     }}
                   >
-                    <Sparkles size={16} color="#8A5A08" />
+                    <Sparkles size={16} color={t.color.brand} />
                   </View>
                 ) : (
                   <Sparkles size={19} color={t.color.contentSoft} />

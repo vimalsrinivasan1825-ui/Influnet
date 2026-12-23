@@ -111,7 +111,7 @@ export function ProjectsOverview({
   );
 }
 
-const SPLIT = ['#ff0b8d', '#ffb98f', '#b9a5ff', '#7fd8b0', '#8ec5ff'];
+const SPLIT = ['#ff0b8d', '#ffffff', '#8a8a95', '#ff9dcf', '#55555f'];
 
 /**
  * v2 summary: the one dark card on Projects. Money in flight is the headline

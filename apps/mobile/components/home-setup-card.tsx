@@ -36,7 +36,7 @@ import type { ImageSourcePropType } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { ArrowRight, Check } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { ART, PASTEL } from '@/lib/topic-art';
+import { ART, TILE_BG } from '@/lib/topic-art';
 import { Button, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
 
@@ -150,12 +150,12 @@ export function buildSetupSteps({
 }
 
 /** The scene on the next-step card, and the object on its small tile. */
-const STEP_ART: Record<string, { scene: ImageSourcePropType; object: ImageSourcePropType; bg: string }> = {
-  account: { scene: require('@/assets/onboarding/v3/il-su1.png'), object: ART.gift, bg: PASTEL.mint },
-  profile: { scene: require('@/assets/onboarding/v3/il-su2.png'), object: ART.camera, bg: PASTEL.butter },
-  social: { scene: require('@/assets/onboarding/v3/il-soc.png'), object: ART.chat, bg: PASTEL.sky },
-  verify: { scene: require('@/assets/onboarding/v3/il-su4.png'), object: ART.search, bg: PASTEL.pink },
-  first: { scene: require('@/assets/onboarding/v3/illus-collab.png'), object: ART.megaphone, bg: PASTEL.lilac },
+const STEP_ART: Record<string, { scene: ImageSourcePropType; object: ImageSourcePropType }> = {
+  account: { scene: require('@/assets/onboarding/v3/il-su1.png'), object: ART.gift },
+  profile: { scene: require('@/assets/onboarding/v3/il-su2.png'), object: ART.camera },
+  social: { scene: require('@/assets/onboarding/v3/il-soc.png'), object: ART.chat },
+  verify: { scene: require('@/assets/onboarding/v3/il-su4.png'), object: ART.search },
+  first: { scene: require('@/assets/onboarding/v3/illus-collab.png'), object: ART.megaphone },
 };
 /** A business sees the brand's side of the same scenes. */
 const BUSINESS_SCENE: Record<string, ImageSourcePropType> = {
@@ -177,28 +177,32 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
 
   return (
     <View style={{ gap: t.spacing.xl }}>
-      <View style={{ backgroundColor: look.bg, borderRadius: 32, padding: 22, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20, overflow: 'hidden' }}>
         <View
           accessibilityLabel={`${doneCount} of ${steps.length} steps done`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
         >
           {steps.map((s, i) => (
-            <View key={s.key} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < doneCount ? t.color.content : 'rgba(17,17,20,0.12)' }} />
+            <View key={s.key} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < doneCount ? t.color.brand2 : 'rgba(255,255,255,0.18)' }} />
           ))}
-          <Txt variant="caption" style={{ marginLeft: 8, fontWeight: '700' }}>
+          <Txt variant="caption" style={{ marginLeft: 8, fontWeight: '700', color: t.color.white }}>
             {doneCount}/{steps.length}
           </Txt>
         </View>
 
-        <Image source={scene} contentFit="contain" accessible={false} style={{ width: '100%', height: 196, marginTop: 16 }} />
+        {/* The drawing has black line work, so it needs a white window. */}
+        <View style={{ marginTop: 16, borderRadius: 22, backgroundColor: t.color.white, paddingTop: 14, paddingHorizontal: 14 }}>
+          <Image source={scene} contentFit="contain" contentPosition="bottom" accessible={false} style={{ width: '100%', height: 184 }} />
+        </View>
 
-        <Txt variant="title1" style={{ marginTop: 16 }}>
+        <Txt variant="title1" style={{ marginTop: 18, color: t.color.white }}>
           {next.label}
         </Txt>
-        <Txt variant="callout" tone="soft" style={{ marginTop: 4, marginBottom: 18 }}>
+        <Txt variant="callout" style={{ marginTop: 4, marginBottom: 18, color: 'rgba(255,255,255,0.72)' }}>
           {next.payoff}
         </Txt>
         <Button
+          variant="brand"
           label={next.key === 'first' ? (isCreator ? 'See open campaigns' : 'Create a campaign') : next.label}
           onPress={() => router.push(next.href as never)}
           icon={<ArrowRight size={17} color={t.color.white} />}
@@ -223,7 +227,7 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
               accessibilityLabel={`${s.label}, ${s.done ? 'done' : 'to do'}`}
               style={{ width: 132 }}
             >
-              <View style={{ height: 92, borderRadius: 24, backgroundColor: a.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ height: 92, borderRadius: 24, backgroundColor: TILE_BG, alignItems: 'center', justifyContent: 'center' }}>
                 <Image source={a.object} contentFit="contain" accessible={false} style={{ width: 56, height: 56 }} />
                 {s.done ? (
                   <View style={{ position: 'absolute', top: 9, right: 9, width: 22, height: 22, borderRadius: 11, backgroundColor: t.color.content, alignItems: 'center', justifyContent: 'center' }}>
@@ -253,14 +257,14 @@ export function HomeBrowseCampaigns({ isCreator }: { isCreator: boolean }) {
       accessibilityLabel={isCreator ? 'Browse open campaigns' : 'Post a campaign'}
       style={{ marginTop: t.spacing.xl }}
     >
-      <View style={{ backgroundColor: PASTEL.lilac, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center', overflow: 'hidden' }}>
+      <View style={{ backgroundColor: TILE_BG, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center', overflow: 'hidden' }}>
         <View style={{ width: '60%', gap: 5 }}>
           <Txt variant="title2">{isCreator ? 'Find paid work' : 'Let creators come to you'}</Txt>
           <Txt variant="footnote" tone="soft">
             {isCreator ? 'Brands post campaigns here. Apply to one that fits you.' : 'Post a brief and creators apply to it.'}
           </Txt>
-          <View style={{ alignSelf: 'flex-start', marginTop: 9, height: 36, paddingHorizontal: 15, borderRadius: 18, backgroundColor: '#fff', justifyContent: 'center' }}>
-            <Txt variant="footnote" style={{ fontWeight: '700' }}>{isCreator ? 'Browse campaigns' : 'Post a campaign'}</Txt>
+          <View style={{ alignSelf: 'flex-start', marginTop: 9, height: 36, paddingHorizontal: 15, borderRadius: 18, backgroundColor: t.color.content, justifyContent: 'center' }}>
+            <Txt variant="footnote" style={{ fontWeight: '700', color: t.color.white }}>{isCreator ? 'Browse campaigns' : 'Post a campaign'}</Txt>
           </View>
         </View>
         <Image source={ART.megaphone} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 10, bottom: 12, width: 128, height: 128 }} />

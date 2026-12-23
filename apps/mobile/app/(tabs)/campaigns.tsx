@@ -272,10 +272,10 @@ export default function CampaignsScreen() {
   );
 }
 
-/** The lead campaign: its object large on a pastel card, title above, pay and action below. */
+/** The lead campaign: its object large on the ink card, title above, pay and action below. */
 function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; onPress: () => void }) {
   const t = useTheme();
-  const look = campaignArt(c.categories, c.id);
+  const art = campaignArt(c.categories, c.id);
   const days = daysLeft(c.expires_at);
   const budget = budgetLabel(c.budget_min, c.budget_max);
   const brand = c.business_user?.name || 'Brand';
@@ -287,30 +287,32 @@ function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; on
       accessibilityRole="button"
       accessibilityLabel={[c.title, brand, budget].filter(Boolean).join(', ')}
     >
-      <View style={{ backgroundColor: look.bg, borderRadius: 32, padding: 22 }}>
+      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Txt variant="footnote" numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
+          <Txt variant="footnote" numberOfLines={1} style={{ flex: 1, fontWeight: '700', color: 'rgba(255,255,255,0.72)' }}>
             {draft ? 'Not published yet' : brand}
           </Txt>
           {(c.platforms ?? []).slice(0, 3).map((p) => (
             <PlatformMark key={p} platform={p} size={26} />
           ))}
         </View>
-        <Txt variant="title1" numberOfLines={3} style={{ marginTop: 8 }}>
+        <Txt variant="title1" numberOfLines={3} style={{ marginTop: 8, color: t.color.white }}>
           {c.title}
         </Txt>
-        <Image source={look.image} contentFit="contain" accessible={false} style={{ width: '100%', height: 172, marginVertical: 14 }} />
+        <View style={{ marginVertical: 16, borderRadius: 22, backgroundColor: t.color.white, padding: 14 }}>
+          <Image source={art} contentFit="contain" accessible={false} style={{ width: '100%', height: 152 }} />
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             {budget ? (
-              <Txt variant="title2" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>{budget}</Txt>
+              <Txt variant="title2" numberOfLines={1} style={{ color: t.color.white, fontVariant: ['tabular-nums'] }}>{budget}</Txt>
             ) : null}
             {days != null ? (
-              <Txt variant="footnote" tone="soft">{days === 1 ? 'Last day to apply' : `${days} days left to apply`}</Txt>
+              <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.72)' }}>{days === 1 ? 'Last day to apply' : `${days} days left to apply`}</Txt>
             ) : null}
           </View>
-          <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: '#fff', justifyContent: 'center' }}>
-            <Txt variant="callout" style={{ fontWeight: '700' }}>{mine ? 'Open' : 'View brief'}</Txt>
+          <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: t.color.brand, justifyContent: 'center' }}>
+            <Txt variant="callout" style={{ fontWeight: '700', color: t.color.white }}>{mine ? 'Open' : 'View brief'}</Txt>
           </View>
         </View>
       </View>

@@ -1,11 +1,11 @@
-/** Topics as pictures: a rail of pastel tiles, each with its object and name. */
+/** Topics as pictures: a rail of tiles, each with its object and name. */
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 // gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
 import { ScrollView } from 'react-native-gesture-handler';
 import { NICHES } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { topicArt } from '@/lib/topic-art';
+import { TILE_BG, topicArt } from '@/lib/topic-art';
 import { PressableScale, Txt } from '@/components/ui';
 
 /** Short names, so every label fits its tile on one line. */
@@ -32,7 +32,7 @@ export function TopicRail({ selected, onSelect }: { selected?: string; onSelect:
       contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 10 }}
     >
       {NICHES.map((topic) => {
-        const look = topicArt(topic);
+        const art = topicArt(topic);
         const on = selected?.toLowerCase() === topic.toLowerCase();
         return (
           <PressableScale
@@ -48,14 +48,14 @@ export function TopicRail({ selected, onSelect }: { selected?: string; onSelect:
                 width: TILE,
                 height: TILE,
                 borderRadius: 24,
-                backgroundColor: look.bg,
+                backgroundColor: on ? t.color.content : TILE_BG,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: 2,
-                borderColor: on ? t.color.content : look.bg,
+                borderColor: on ? t.color.brand : TILE_BG,
               }}
             >
-              <Image source={look.image} contentFit="contain" accessible={false} style={{ width: 48, height: 48 }} />
+              <Image source={art} contentFit="contain" accessible={false} style={{ width: 48, height: 48 }} />
             </View>
             <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '800' : '600', color: on ? t.color.content : t.color.contentSoft }}>
               {SHORT[topic] ?? topic}

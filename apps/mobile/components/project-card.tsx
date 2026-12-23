@@ -29,8 +29,6 @@ export interface ProjectCardData {
   partner: string;
   /** Resolved by the caller from styleForStatus. */
   statusLabel: string;
-  statusFg: string;
-  statusBg: string;
   /** True when this side is the one holding the project up. */
   yourMove?: boolean;
 }
@@ -99,7 +97,7 @@ export function ProjectCard({ data, onPress }: { data: ProjectCardData; onPress:
         {/* One line under the bar: where it stands, and the date only when
             someone set one. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, marginTop: known ? -6 : 0 }}>
-          <Badge label={data.yourMove ? 'Your move' : data.statusLabel} fg={data.yourMove ? t.color.white : data.statusFg} bg={data.yourMove ? t.color.content : data.statusBg} />
+          <Badge label={data.yourMove ? 'Your move' : data.statusLabel} fg={data.yourMove ? t.color.white : t.color.contentSoft} bg={data.yourMove ? t.color.brand : t.color.surface} />
           <View style={{ flex: 1 }} />
           {due ? (
             <Txt variant="caption" numberOfLines={1} style={{ fontWeight: '700', color: late ? t.color.warn : t.color.contentSoft }}>

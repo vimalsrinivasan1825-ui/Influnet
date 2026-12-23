@@ -47,17 +47,14 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { hashSeed } from '@/lib/seed';
 
 /**
- * Six palettes, each a light-to-mid pair that stays readable under white text
+ * Three grounds (two neutral, one pink), each a light-to-mid pair that stays readable under white text
  * and under a dark glyph. Fixed, and deliberately not the role accent — see
  * note 2 above.
  */
 const PALETTES: readonly (readonly [string, string])[] = [
-  ['#FFE4EC', '#FFB4CE'], // rose
-  ['#E8E4FF', '#C0B4FF'], // violet
-  ['#DFF1FF', '#A9D8FF'], // sky
-  ['#E2F7EC', '#A8E6C6'], // mint
-  ['#FFF0DC', '#FFD59E'], // amber
-  ['#FDE6DC', '#F9BCA0'], // clay
+  ['#F3F3F5', '#D9D9E0'],
+  ['#FFE6F3', '#FFC2DF'],
+  ['#ECECF0', '#C9C9D2'],
 ] as const;
 
 /** Shared with the avatar palette — see lib/seed.ts for why it is a real hash. */

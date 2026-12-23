@@ -224,8 +224,6 @@ export default function ProjectsScreen() {
             p.counterparty,
           ).name,
           statusLabel: s.label,
-          statusFg: s.fg,
-          statusBg: s.bg,
           yourMove,
         }}
         onPress={() => router.push(`/projects/${p.id}`)}

@@ -32,7 +32,6 @@ import { HomeMoneyCard } from '@/components/home-money-card';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
@@ -65,7 +64,7 @@ import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsRail, type RailCampaign } from '@/components/home-campaigns-rail';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { HomeSkeleton } from '@/components/home-skeleton';
-import { PlatformMark, platformColor, platformLabel } from '@/components/platform-mark';
+import { PlatformMark, platformLabel } from '@/components/platform-mark';
 import { TopicRail } from '@/components/topic-rail';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
@@ -289,8 +288,6 @@ function stageProgress(stage: string, flowKey?: string | null): { index: number;
 }
 
 
-const TINT_HEIGHT = 320;
-
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -447,7 +444,7 @@ export default function HomeScreen() {
   const reachChannels: BarListItem[] = (reach?.channels ?? []).map((c) => ({
     label: platformLabel(c.link_type),
     value: c.clicks,
-    color: platformColor(c.link_type),
+    color: t.color.content,
     icon: <PlatformMark platform={c.link_type} size={22} />,
   }));
 
@@ -582,7 +579,6 @@ export default function HomeScreen() {
 
   return (
     <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
-      <TopTint />
       <HomeHeader
         name={home?.profile.name ?? profile?.name ?? null}
         greeting={greeting()}
@@ -847,30 +843,5 @@ export default function HomeScreen() {
         )}
       </ScreenScroll>
     </Screen>
-  );
-}
-
-/** The role colour at the very top of the page, faded out before the content. */
-function TopTint() {
-  const t = useTheme();
-  const [width, setWidth] = useState(0);
-  return (
-    <View
-      pointerEvents="none"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: TINT_HEIGHT }}
-    >
-      {width > 0 ? (
-        <Svg width={width} height={TINT_HEIGHT}>
-          <Defs>
-            <LinearGradient id="homeTint" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={t.color.brandSoft} stopOpacity={1} />
-              <Stop offset="1" stopColor={t.color.brandSoft} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width={width} height={TINT_HEIGHT} fill="url(#homeTint)" />
-        </Svg>
-      ) : null}
-    </View>
   );
 }

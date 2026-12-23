@@ -4,6 +4,7 @@
  * colours instead of class names.
  */
 import { palette } from '@influnet/tokens';
+import { appStatus } from '@/lib/theme';
 import { DEAL_STATE_LABEL, dealStateOf, type DealState } from '@influnet/core';
 
 export interface DealStateStyle {
@@ -13,11 +14,11 @@ export interface DealStateStyle {
 }
 
 export const DEAL_STATE_STYLE: Record<DealState, DealStateStyle> = {
-  completed: { fg: palette.ok, bg: palette.okSoft, label: DEAL_STATE_LABEL.completed },
+  completed: { fg: appStatus.ok, bg: appStatus.okSoft, label: DEAL_STATE_LABEL.completed },
   // `active` is the only state that takes the role accent — it's where
   // attention goes, so it should read as "brand", not as a status colour.
   active: { fg: '', bg: '', label: DEAL_STATE_LABEL.active },
-  pending: { fg: palette.warn, bg: palette.warnSoft, label: DEAL_STATE_LABEL.pending },
+  pending: { fg: appStatus.warn, bg: appStatus.warnSoft, label: DEAL_STATE_LABEL.pending },
   cancelled: {
     fg: palette.danger,
     bg: palette.dangerSoft,

@@ -30,8 +30,8 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useState, type ReactNode } from 'react';
 import Svg, { Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 
-/** The warm paper tone. Fixed — see the note about role accent above. */
-export const PAPER_BG = '#F1EAE3';
+/** A pale neutral, the same ground as the app's tiles. */
+export const PAPER_BG = '#F3F3F5';
 
 /** Faint enough to sit under text at 4.5:1, present enough to read as texture. */
 const INK = '#0f172a';

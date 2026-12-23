@@ -42,16 +42,15 @@ import {
   Txt,
 } from '@/components/ui';
 
-// Gold palette — mirrors the web upgrade card (#FDF8EC → #F6E9CC ground,
-// #C98C13 / #8A5A08 ink, #E0C99B edge).
-const GOLD = {
-  from: '#FDF8EC',
-  via: '#FBF3E4',
-  to: '#F3DFB0',
-  edge: '#E0C99B',
-  ink: '#4A3405',
-  inkSoft: '#6B4A05',
-  accent: '#8A5A08',
+// The plan card's own tones: white to pale grey, ink text, pink accent.
+const PLAN = {
+  from: '#FFFFFF',
+  via: '#F7F7F9',
+  to: '#ECECF0',
+  edge: '#E2E2E8',
+  ink: '#111114',
+  inkSoft: '#3B3B44',
+  accent: '#D90B7C',
 };
 
 function fmtDate(iso: string | null): string | null {
@@ -168,11 +167,11 @@ function GoldPanel({ children, style }: { children: React.ReactNode; style?: obj
         {
           borderRadius: 20,
           borderWidth: 1,
-          borderColor: GOLD.edge,
+          borderColor: PLAN.edge,
           overflow: 'hidden',
           padding: 18,
           gap: 12,
-          backgroundColor: GOLD.from,
+          backgroundColor: PLAN.from,
         },
         style,
       ]}
@@ -181,9 +180,9 @@ function GoldPanel({ children, style }: { children: React.ReactNode; style?: obj
         <Svg width={size.w} height={size.h} style={{ position: 'absolute', top: 0, left: 0 }}>
           <Defs>
             <SvgGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={GOLD.from} />
-              <Stop offset="0.55" stopColor={GOLD.via} />
-              <Stop offset="1" stopColor={GOLD.to} />
+              <Stop offset="0" stopColor={PLAN.from} />
+              <Stop offset="0.55" stopColor={PLAN.via} />
+              <Stop offset="1" stopColor={PLAN.to} />
             </SvgGradient>
           </Defs>
           <Rect x="0" y="0" width={size.w} height={size.h} fill="url(#gold)" />
@@ -217,8 +216,8 @@ function ProCard({ ent }: { ent: Entitlements }) {
   return (
     <GoldPanel>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Sparkles size={18} color={GOLD.accent} />
-        <Txt variant="title3" style={{ color: GOLD.ink }}>Influnet Pro</Txt>
+        <Sparkles size={18} color={PLAN.accent} />
+        <Txt variant="title3" style={{ color: PLAN.ink }}>Influnet Pro</Txt>
         <View
           style={{
             marginLeft: 'auto',
@@ -227,21 +226,21 @@ function ProCard({ ent }: { ent: Entitlements }) {
             borderRadius: 999,
             backgroundColor: 'rgba(255,255,255,0.65)',
             borderWidth: 1,
-            borderColor: GOLD.edge,
+            borderColor: PLAN.edge,
           }}
         >
-          <Txt variant="caption" style={{ color: GOLD.accent, fontWeight: '800' }}>
+          <Txt variant="caption" style={{ color: PLAN.accent, fontWeight: '800' }}>
             {inGrace ? 'GRACE' : ent.cancelAtPeriodEnd ? 'ENDING' : 'ACTIVE'}
           </Txt>
         </View>
       </View>
 
-      <Txt variant="footnote" style={{ color: GOLD.inkSoft }}>
+      <Txt variant="footnote" style={{ color: PLAN.inkSoft }}>
         Everything is unlocked.
         {ent.cancelAtPeriodEnd ? ' Your plan will not renew.' : ''}
       </Txt>
 
-      <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: 'rgba(224,201,155,0.6)', paddingTop: 10 }}>
+      <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: '#E2E2E8', paddingTop: 10 }}>
         {start && end && (
           <Row label={ent.manual ? 'Your plan runs' : 'This billing period'} value={`${fmtDate(new Date(start).toISOString())} → ${fmtDate(new Date(end).toISOString())}`} />
         )}
@@ -269,8 +268,8 @@ function ProCard({ ent }: { ent: Entitlements }) {
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-        <BadgeCheck size={14} color={GOLD.accent} />
-        <Txt variant="caption" style={{ color: GOLD.accent, fontWeight: '700' }}>
+        <BadgeCheck size={14} color={PLAN.accent} />
+        <Txt variant="caption" style={{ color: PLAN.accent, fontWeight: '700' }}>
           Gold verified badge active
         </Txt>
       </View>
@@ -281,8 +280,8 @@ function ProCard({ ent }: { ent: Entitlements }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Txt variant="caption" style={{ color: GOLD.inkSoft }}>{label}</Txt>
-      <Txt variant="caption" style={{ color: GOLD.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>
+      <Txt variant="caption" style={{ color: PLAN.inkSoft }}>{label}</Txt>
+      <Txt variant="caption" style={{ color: PLAN.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>
         {value}
       </Txt>
     </View>
@@ -492,8 +491,8 @@ export default function BillingScreen() {
         <GoldPanel style={{ gap: 10, padding: 16 }}>
           {PRO_LIST.map((f) => (
             <View key={f} style={{ flexDirection: 'row', gap: 8 }}>
-              <Check size={15} color={GOLD.accent} style={{ marginTop: 3 }} />
-              <Txt variant="footnote" style={{ flex: 1, color: GOLD.inkSoft }}>{f}</Txt>
+              <Check size={15} color={PLAN.accent} style={{ marginTop: 3 }} />
+              <Txt variant="footnote" style={{ flex: 1, color: PLAN.inkSoft }}>{f}</Txt>
             </View>
           ))}
         </GoldPanel>
