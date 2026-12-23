@@ -319,6 +319,11 @@ jobs:
             # broadcasts and nudges never fired. It rides the same when-present
             # path: absent secret leaves whatever the container already has.
             add CRON_SECRET "${{ secrets.CRON_SECRET }}"
+            # Shared rate-limit counters. Needed once more than one replica runs:
+            # without them each replica counts alone, so every limit is
+            # multiplied by the replica count. See lib/rate-limit.ts.
+            add UPSTASH_REDIS_REST_URL "${{ secrets.UPSTASH_REDIS_REST_URL }}"
+            add UPSTASH_REDIS_REST_TOKEN "${{ secrets.UPSTASH_REDIS_REST_TOKEN }}"
             if [ ${#ARGS[@]} -eq 0 ]; then
               echo "No observability or scheduler credentials configured; those features show setup steps."
               exit 0

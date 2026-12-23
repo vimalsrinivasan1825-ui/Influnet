@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     // Account registration is a high-impact, abuse-prone action — keep this
     // endpoint on the same budget as /api/auth/register.
     const limited = await enforceRateLimit(req, {
-      bucket: 'auth:pending-registration', limit: 10, windowMs: 60_000,
+      bucket: 'auth:pending-registration', limit: 60, windowMs: 60_000,
     });
     if (limited) return limited;
 

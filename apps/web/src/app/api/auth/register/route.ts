@@ -12,8 +12,10 @@ import { captureServer } from '@/lib/analytics-server';
 export async function POST(req: Request) {
   try {
     // Rate limit: account registration is a high-impact action.
+    // Per IP, and Indian mobile carriers put thousands of phones behind one.
+    // Set for a crowd arriving together, not for one household.
     const limited = await enforceRateLimit(req, {
-      bucket: 'auth:register', limit: 10, windowMs: 60_000,
+      bucket: 'auth:register', limit: 60, windowMs: 60_000,
     });
     if (limited) return limited;
 

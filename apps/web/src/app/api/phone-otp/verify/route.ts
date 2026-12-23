@@ -21,7 +21,8 @@ export async function POST(req: Request) {
 
   const limited = await enforceRateLimit(req, {
     bucket: 'phone-otp:verify',
-    limit: 20,
+    // Shared address, as in send. Guessing is stopped by five tries per code.
+    limit: 180,
     windowMs: 10 * 60_000,
   });
   if (limited) return limited;
