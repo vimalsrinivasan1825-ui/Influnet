@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { BadgeCheck, Check, ChevronDown, Copy, ExternalLink, PlayCircle, X } from 'lucide-react-native';
+import { WHY_VERIFY, ownershipGuide } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { openInstagramProfile } from '@/lib/instagram';
@@ -230,7 +231,7 @@ export default function VerificationScreen() {
     } else {
       setMessage(
         res.data?.message ??
-          "We couldn't find your profile link in the bio yet. Make sure your account is public and the link is saved, then try again."
+          "We couldn't find your link yet. Check that it is saved in Links and your account is public, then try again."
       );
     }
   }, [igHandle, loadProfile, refresh, refreshPipeline]);
@@ -387,9 +388,8 @@ export default function VerificationScreen() {
               />
             </View>
             <Txt variant="body" tone="soft">
-              Prove the account is yours by putting your Influnet profile link in
-              your bio. Takes about a minute — and you can leave the link there,
-              it&apos;s the page you want brands to land on anyway.
+              Add your Influnet link to your Instagram links to show the account
+              is yours. It takes about a minute. {WHY_VERIFY.short}
             </Txt>
           </View>
 
@@ -452,9 +452,8 @@ export default function VerificationScreen() {
                   Step 2 — add it to your Instagram links
                 </Txt>
                 <Txt variant="callout" tone="soft">
-                  Open Instagram, edit your profile, paste the link anywhere in
-                  your bio and save. Keep your account public while we check —
-                  and it&apos;s fine to leave it there afterwards.
+                  {ownershipGuide('instagram')!.steps.join('. ')}. It has to be in
+                  Links, not typed into the bio text. Keep your account public.
                 </Txt>
                 <Button
                   label="Open Instagram"

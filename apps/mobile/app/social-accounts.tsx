@@ -12,7 +12,7 @@ export default function SocialAccountsScreen() {
     <View style={{ flex: 1 }}>
       <ScreenScroll>
         <Txt variant="callout" tone="soft">
-          Tap a network to add it or change it. Brands see these on your public profile.
+          Tap a network to add it, then verify it with your Influnet link. Brands see it once it is verified.
         </Txt>
         <SocialAccountsList state={socials} />
       </ScreenScroll>

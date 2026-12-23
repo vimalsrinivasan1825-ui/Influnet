@@ -279,7 +279,6 @@ export function ProfileHero(p: ProfileHeroProps) {
         </View>
 
         <ProfileSocials
-          verified={p.verified}
           onManage={p.onLinkAccounts}
           known={{
             instagram: { handle: p.instagram.handle, count: p.instagram.followers },

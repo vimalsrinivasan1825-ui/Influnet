@@ -74,7 +74,8 @@ import { PostGrid, VideoList } from '@/components/content-grid';
 import { type PortfolioItem } from '@/components/portfolio-grid';
 import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
-import { isSectionVisible } from '@influnet/core';
+import { followerRank, isSectionVisible } from '@influnet/core';
+import { RankCard } from '@/components/rank-card';
 import {
   toConversationRows,
   type RawConversation,
@@ -98,6 +99,8 @@ interface ProfilePayload {
     company_name?: string | null;
     logo_url?: string | null;
     industry?: string | null;
+    /** 1, 5 or 10: top percent by Instagram followers. */
+    follower_rank?: number | null;
   };
   public_path: string | null;
   social: {
@@ -226,6 +229,7 @@ export default function ProfileScreen() {
   // locally-stored one is only a fallback for a creator with no snapshot yet.
   const avatar = isCreator ? pp.avatar_url ?? profile?.avatar_url : pp.logo_url ?? profile?.logo_url;
   const username = pp.username ?? profile?.username ?? null;
+  const rank = isCreator ? followerRank(pp.follower_rank) : null;
   const verified = profile?.verified_badge || data?.profile.verified || data?.profile.verification_status === 'verified';
 
   const publicUrl = username ? publicProfileUrl(username) : null;
@@ -549,6 +553,8 @@ export default function ProfileScreen() {
           ) : null}
         </Card>
         ) : null}
+
+        {rank ? <RankCard rank={rank} username={username} /> : null}
 
         {/* ── Connections, up top per user request — was buried in Manage ── */}
         <Pressable onPress={() => router.push('/connections')} accessibilityRole="button">

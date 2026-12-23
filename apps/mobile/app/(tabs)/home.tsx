@@ -40,7 +40,8 @@ import {
   Inbox,
   MessageCircle,
 } from 'lucide-react-native';
-import { flowOf, isMutualSignoffStage } from '@influnet/core';
+import { flowOf, followerRank, isMutualSignoffStage, socialNetwork } from '@influnet/core';
+import { RankCard } from '@/components/rank-card';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -227,6 +228,10 @@ interface HomePayload {
     industry?: string | null;
     website?: string | null;
     approval_status?: string | null;
+    /** 1, 5 or 10: top percent by Instagram followers. */
+    follower_rank?: number | null;
+    /** Accounts brands cannot see until they are proven. */
+    unverified_socials?: string[] | null;
   } | null;
   ongoing: OngoingProject[];
   /** All absent on an older backend; every reader below tolerates that. */
@@ -359,6 +364,11 @@ export default function HomeScreen() {
   /** Quiet projects, by id — a mark on the project's own card. */
   const stalledDays = new Map((analytics?.stalled ?? []).map((s) => [s.id, s.idle_days]));
 
+  const rank = isCreator ? followerRank(home?.public_profile?.follower_rank) : null;
+  const hiddenSocials = isCreator
+    ? (home?.public_profile?.unverified_socials ?? []).filter((k) => k !== 'instagram')
+    : [];
+
   // Decisions that live outside a project, most urgent first. The order is the
   // screen's order: the first one leads Home when no project is waiting.
   const reviewItems: InboxItem[] = [
@@ -404,9 +414,24 @@ export default function HomeScreen() {
           icon: <BadgeCheck size={20} color={t.color.content} />,
           count: 1,
           title: 'Verify your Instagram',
-          body: 'Verified creators get more requests.',
+          body: 'Brands cannot see it until you do. We never ask for a password.',
           button: 'Get verified',
           onPress: () => router.push('/verification'),
+        }
+      : null,
+    // Instagram has its own row above.
+    hiddenSocials.length > 0
+      ? {
+          key: 'verify-socials',
+          icon: <BadgeCheck size={20} color={t.color.content} />,
+          count: hiddenSocials.length,
+          title:
+            hiddenSocials.length === 1
+              ? `Verify your ${socialNetwork(hiddenSocials[0])?.label ?? 'account'}`
+              : `Verify ${hiddenSocials.length} accounts`,
+          body: `Brands cannot see ${hiddenSocials.length === 1 ? 'it' : 'them'} until you do.`,
+          button: 'Verify',
+          onPress: () => router.push('/social-accounts'),
         }
       : null,
   ].filter(Boolean) as InboxItem[];
@@ -703,6 +728,12 @@ export default function HomeScreen() {
               <Appear index={nextStep()}>
                 {/* Under a lead card the rows need no title of their own. */}
                 <HomeInbox items={otherItems} />
+              </Appear>
+            ) : null}
+
+            {rank ? (
+              <Appear index={nextStep()}>
+                <RankCard rank={rank} username={home?.public_profile?.username ?? null} />
               </Appear>
             ) : null}
 
