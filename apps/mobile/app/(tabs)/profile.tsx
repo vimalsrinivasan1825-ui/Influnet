@@ -15,8 +15,8 @@
  * the public profile as the creator's own view of it. The account controls stay,
  * below the content, where they belong.
  */
-import { ActivityIndicator, Alert, Platform, Pressable, Share, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { ActivityIndicator, Alert, Platform, Pressable, Share, View, useWindowDimensions } from 'react-native';
+import { useIsFocused, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -38,6 +38,7 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { publicProfileUrl } from '@/lib/site';
 import { useTheme } from '@/lib/theme';
 import { useSession, useSignOutAction } from '@/lib/session';
@@ -71,7 +72,7 @@ import { useAccountSheet } from '@/lib/use-account-sheet';
 import { Logo } from '@/components/brand/logo';
 import { PostGrid, VideoList } from '@/components/content-grid';
 import { type PortfolioItem } from '@/components/portfolio-grid';
-import { ProfileHero, WorkGrid } from '@/components/profile-hero';
+import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
 import { isSectionVisible } from '@influnet/core';
 import {
@@ -151,6 +152,13 @@ export default function ProfileScreen() {
   const openAccountSheet = useAccountSheet((s) => s.open);
   const [refreshingSocial, setRefreshingSocial] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Tabs stay mounted, so a light status bar left on here would follow the user
+  // to Home and every other white screen.
+  const focused = useIsFocused();
+  const [pastHero, setPastHero] = useState(false);
+  const heroEnd = profileHeroHeight(width) - PROFILE_STATS_OVERLAP - insets.top;
 
   const { data, loading, refreshing, refresh } = useFetch<ProfilePayload>(
     () => endpoints.home<ProfilePayload>(),
@@ -421,14 +429,20 @@ export default function ProfileScreen() {
   return (
     <Screen padded={false}>
       {/* Creators get the v2 hero: the photo runs under the status bar, so the
-          bar goes light and this screen draws its own back button. */}
+          bar is light until the photo scrolls away; the app's dark one returns
+          after that, over the strip at the end of this screen. */}
       {isCreator ? (
-        <StatusBar style="light" />
+        focused && !pastHero ? <StatusBar style="light" /> : null
       ) : (
         <AppHeader title="Profile" />
       )}
 
-      <ScreenScroll padded={false} refreshing={refreshing} onRefresh={refresh}>
+      <ScreenScroll
+        padded={false}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        onScroll={isCreator ? (e) => setPastHero(e.nativeEvent.contentOffset.y > heroEnd) : undefined}
+      >
         {isCreator ? (
           <ProfileHero
             name={displayName ?? 'Your profile'}
@@ -988,6 +1002,14 @@ export default function ProfileScreen() {
         </View>
         </View>
       </ScreenScroll>
+
+      {/* Keeps rows from showing through the clock once the photo is gone. */}
+      {isCreator && pastHero ? (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.color.surface }}
+        />
+      ) : null}
     </Screen>
   );
 }

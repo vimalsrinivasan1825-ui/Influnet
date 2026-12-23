@@ -63,6 +63,14 @@ export interface ProfileHeroProps {
   onLinkAccounts: () => void;
 }
 
+/** How far the white stats card rises over the photo. */
+export const PROFILE_STATS_OVERLAP = 28;
+
+/** Height of the hero photo; Profile also uses it to know when it has scrolled away. */
+export function profileHeroHeight(width: number): number {
+  return Math.round(Math.min(460, width * (400 / 390)));
+}
+
 function CircleButton({
   onPress,
   label,
@@ -98,8 +106,7 @@ export function ProfileHero(p: ProfileHeroProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // 400pt on the 390pt-wide board; same proportion on every phone.
-  const heroH = Math.round(Math.min(460, width * (400 / 390)));
-  const STATS_OVERLAP = 28;
+  const heroH = profileHeroHeight(width);
 
   const stats = [
     { label: 'Followers', value: p.followers ?? '—' },
@@ -164,7 +171,7 @@ export function ProfileHero(p: ProfileHeroProps) {
           ) : null}
         </View>
 
-        <View style={{ position: 'absolute', left: 20, right: 20, bottom: STATS_OVERLAP + 20, gap: 4 }}>
+        <View style={{ position: 'absolute', left: 20, right: 20, bottom: PROFILE_STATS_OVERLAP + 20, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Txt
               numberOfLines={2}
@@ -185,7 +192,7 @@ export function ProfileHero(p: ProfileHeroProps) {
       {/* ── The three numbers, overlapping the photo ─────────── */}
       <View
         style={{
-          marginTop: -STATS_OVERLAP,
+          marginTop: -PROFILE_STATS_OVERLAP,
           marginHorizontal: 20,
           flexDirection: 'row',
           backgroundColor: t.color.surfaceCard,
