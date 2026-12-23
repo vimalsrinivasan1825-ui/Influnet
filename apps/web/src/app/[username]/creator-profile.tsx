@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
 import type { Metadata } from 'next';
 import { ReportButton } from '@/components/safety/report-dialog';
@@ -10,36 +9,17 @@ import {
   buildCreatorProfileView,
   extractContact,
   resolveMockMode,
-  type RawPublicProfile,
 } from '@/lib/public-profile/creator-profile';
-import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapshot';
-import { getYouTubeSnapshot } from '@/lib/public-profile/get-youtube-snapshot';
-import { getPublicReviews } from '@/lib/public-profile/get-reviews';
-import { getCreatorPortfolio } from '@/lib/public-profile/get-portfolio';
-import { getCreatorSocials } from '@/lib/public-profile/get-socials';
-import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
+import { loadPublicCreator, loadPublicCreatorExtras } from '@/lib/public-profile/load-public-creator';
 import { applyProfileDesignParam } from '@influnet/core';
-import { getProfileLayout } from '@/lib/public-profile/get-layout';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
 import { originFromHeaders } from '@/lib/site';
 import { signedInProfileRedirect } from '@/lib/profile-redirect';
 import { profileOrigin } from '@influnet/core';
-import { canSee, subscriptionsEnabled } from '@/lib/entitlements';
+import { canSee } from '@/lib/entitlements';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { captureServer } from '@/lib/analytics-server';
 import { captureException } from '@/lib/observability';
-
-// Anon client for public profile reads.
-const supabaseAnon = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
-
-async function getProfile(username: string): Promise<RawPublicProfile | null> {
-  const { data, error } = await supabaseAnon.rpc('get_public_influencer', { p_slug: username });
-  if (error || !data) return null;
-  return data as RawPublicProfile;
-}
 
 export async function creatorMetadata({
   params,
@@ -47,7 +27,7 @@ export async function creatorMetadata({
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
   const { username } = await params;
-  const profile = await getProfile(username);
+  const profile = await loadPublicCreator(username);
   if (!profile) return { title: 'Profile Not Found | Influnet' };
 
   const title = `${profile.name} (@${profile.username}) | Influnet`;
@@ -88,7 +68,7 @@ export async function CreatorProfile({
 }) {
   const [{ username }, sp] = await Promise.all([params, searchParams]);
   const embedded = sp?.app === '1';
-  const profile = await getProfile(username);
+  const profile = await loadPublicCreator(username, embedded);
   if (!profile) notFound();
   // profileId is guaranteed string from here — userId is marked optional in the type
   // but the RPC always populates it. Bail out defensively if somehow it is missing.
@@ -198,36 +178,10 @@ export async function CreatorProfile({
   const hdrs = await headers();
   const origin = profileOrigin(originFromHeaders(hdrs));
 
-  // Brand names from real completed collaborations in-app — merged into the
-  // profile's past-collaborations wall so they can't be faked.
-  const { data: autoCollabs } = await supabaseAnon.rpc('get_creator_collaborations', {
-    p_user_id: profile.userId,
-  });
-  const autoCollaborations = Array.isArray(autoCollabs) ? (autoCollabs as string[]) : [];
-
-  // Instagram, YouTube and ratings are independent reads — one being empty (or
-  // its migration unapplied) must never hold up or break the others.
-  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabStats] = await Promise.all([
-    getInstagramSnapshot(profile.userId),
-    getYouTubeSnapshot(profile.userId),
-    getPublicReviews(profile.userId),
-    getCreatorPortfolio(supabaseAnon, profile.userId),
-    getProfileVisibility(supabaseAnon, profile.userId),
-    getProfileLayout(supabaseAnon, profile.userId),
-    getCreatorSocials(supabaseAnon, profile.userId),
-    // Migration 113 — counts only, no partner identities. Same independent-read
-    // rule as the others above: an unapplied migration must not break the page.
-    (supabaseAnon.rpc as any)('get_collaboration_stats', { p_user_id: profile.userId }),
-  ]);
-  const statsRow = Array.isArray(collabStats?.data) ? collabStats.data[0] : null;
-  const collaborationStats = collabStats?.error || !statsRow ? null : {
-    partners: statsRow.partners_total ?? 0,
-    projectsTotal: statsRow.projects_total ?? 0,
-    projectsActive: statsRow.projects_active ?? 0,
-    projectsCompleted: statsRow.projects_completed ?? 0,
-    firstCollabAt: statsRow.first_collab_at ?? null,
-    lastCollabAt: statsRow.last_collab_at ?? null,
-  };
+  const {
+    instagram, youtube, reviews, portfolio, visibility, layout, socials,
+    collaborationStats, autoCollaborations, ownerIsPro,
+  } = await loadPublicCreatorExtras(profile.userId, embedded);
 
   const view = buildCreatorProfileView(profile, {
     useMock: resolveMockMode(sp.mock),
@@ -274,21 +228,6 @@ export async function CreatorProfile({
     isOwner || (!!user && (await canSee({ supabase: rsc as any, user }, 'profile.audience')).allowed);
   const viewForViewer = projectProfileForTier(view, canSeeAudience);
 
-  /**
-   * Is the CREATOR (not the viewer) a Pro subscriber? Gilds their verified seal.
-   *
-   * Read with the anon client on purpose: the gold seal is public, the same way
-   * the verified tick is. A badge only logged-in people could see would be worth
-   * a lot less to the person paying for it.
-   *
-   * `is_pro_public` returns one boolean and nothing else — no status, no renewal
-   * date. `current_tier` itself is not callable by `authenticated`, so this
-   * cannot be turned into a way to enumerate who is paying.
-   */
-  const { data: ownerIsPro } = subscriptionsEnabled()
-    ? await (supabaseAnon.rpc as any)('is_pro_public', { p_user: profile.userId })
-    : { data: false };
-
   return (
     <>
       <EditorialProfile
@@ -299,7 +238,7 @@ export async function CreatorProfile({
         layout={embedded ? applyProfileDesignParam(layout, sp?.design) : layout}
         isOwner={isOwner}
         startCustomizing={isOwner && sp?.customize === '1'}
-        isPro={Boolean(ownerIsPro)}
+        isPro={ownerIsPro}
         ctaHref={ctaHref}
         ctaLabel={ctaLabel}
         collaborationStats={collaborationStats}

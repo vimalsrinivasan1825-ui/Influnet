@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
 import { CreatorProfile, creatorMetadata } from './creator-profile';
 import { BusinessProfile } from './business-profile';
+import { loadPublicCreator, usernameTaken } from '@/lib/public-profile/load-public-creator';
 
 /**
  * The single public profile route: /<username>.
@@ -21,11 +21,6 @@ import { BusinessProfile } from './business-profile';
  * rules (3-30 chars, ^[a-z0-9_]+$) already make every hyphenated route name
  * (reset-password, ui-preview) and every short one (b, c, vf) unregisterable.
  */
-
-const supabaseAnon = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
 
 const RESERVED_ROUTES = new Set([
   'early-access',
@@ -61,10 +56,8 @@ function isValidUsername(uname: string): boolean {
  * falls through to the business page, which does its own eligibility check and
  * 404s for a visitor who may not see it (business profiles are private).
  */
-async function isCreator(username: string): Promise<boolean> {
-  if (!isValidUsername(username)) return false;
-  const { data, error } = await supabaseAnon.rpc('get_public_influencer', { p_slug: username });
-  return !error && !!data;
+async function isCreator(username: string, live = false): Promise<boolean> {
+  return isValidUsername(username) && (await loadPublicCreator(username, live)) !== null;
 }
 
 /**
@@ -81,12 +74,7 @@ async function isCreator(username: string): Promise<boolean> {
  * account holds it — a private business still 404s from the page itself.
  */
 async function usernameExists(username: string): Promise<boolean> {
-  if (!isValidUsername(username)) return false;
-  const { data, error } = await supabaseAnon.rpc('check_username_available', {
-    p_username: username,
-  });
-  if (error) return false;
-  return data === false;
+  return isValidUsername(username) && (await usernameTaken(username));
 }
 
 export async function generateMetadata({
@@ -117,7 +105,8 @@ export default async function PublicProfilePage({
   if (RESERVED_ROUTES.has(lower) || !isValidUsername(username)) {
     notFound();
   }
-  if (await isCreator(username)) {
+  // Same `live` flag as CreatorProfile, so the two share one read.
+  if (await isCreator(username, (await searchParams)?.app === '1')) {
     return <CreatorProfile params={params} searchParams={searchParams} />;
   }
   // Nobody holds this username — a real 404, not a sign-in prompt.
