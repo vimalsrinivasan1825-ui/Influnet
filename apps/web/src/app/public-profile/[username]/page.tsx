@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { profileOrigin } from '@influnet/core';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
 import { ProfileVisitBeacon } from '@/components/public-profile/visit-beacon';
@@ -12,6 +12,7 @@ import {
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { publicOrigin } from '@/lib/site';
 import { creatorView, metadataFor, signedOutCta } from '../../[username]/creator-profile';
+import { SignInFirst } from './sign-in-first';
 
 /**
  * /<username> as a signed-out visitor sees it, prerendered.
@@ -46,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const profile = await sharedPublicCreator(username);
   if (profile) return metadataFor(profile);
   // Same title whether the name is a private business or nobody's.
-  return { title: 'Profile | Influnet' };
+  return { title: 'Profile | Influnet', robots: { index: false } };
 }
 
 export default async function SignedOutProfilePage({ params }: Props) {
@@ -55,7 +56,7 @@ export default async function SignedOutProfilePage({ params }: Props) {
   if (!profile?.userId) {
     if (!(await sharedUsernameTaken(username))) notFound();
     // A business page is private: sign in first, as in BusinessProfile.
-    redirect(`/login?next=/${username}`);
+    return <SignInFirst username={username.toLowerCase()} />;
   }
 
   const extras = await sharedPublicCreatorExtras(profile.userId);

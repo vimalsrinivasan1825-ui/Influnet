@@ -47,6 +47,10 @@ for (const a of [creator, biz]) {
 const profile = await time('public profile', () => fetch(`${BASE_URL}/${creator.persona.username}`).then((r) => ({ status: r.status })));
 t('public profile renders', profile.status === 200, `status ${profile.status}`);
 
+const bizPage = await fetch(`${BASE_URL}/${biz.persona.username}`, { redirect: 'manual' });
+t('a business link asks a signed-out visitor to log in, with one clean address',
+  (await bizPage.text()).includes(`/login?next=/${biz.persona.username}"`) && !bizPage.headers.get('location'));
+
 if (process.env.LOAD) {
   const url = `${BASE_URL}/${creator.persona.username}`;
   const ms = [];
