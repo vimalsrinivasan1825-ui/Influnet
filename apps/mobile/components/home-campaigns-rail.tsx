@@ -1,5 +1,5 @@
 /**
- * "Discover campaigns" — the horizontal rail of open campaigns on Home.
+ * "Open campaigns" — the horizontal rail of open campaigns on Home.
  *
  * ── WHAT IS AND IS NOT ON THESE CARDS ─────────────────────────────────
  *
@@ -25,7 +25,7 @@
  *
  * ── AND WHY IT CAN VANISH ENTIRELY ────────────────────────────────────
  *
- * Renders nothing at all when there are no live campaigns. A "Discover
+ * Renders nothing at all when there are no live campaigns. An "Open
  * campaigns" heading over an empty rail, or over a single "nothing here yet"
  * tile, is a section whose only content is an apology — and Home already has a
  * campaigns CTA further down that works whether or not the board has anything
@@ -36,11 +36,12 @@ import { Image, View } from 'react-native';
 // the tab-swipe gesture around the screen (components/tab-swipe.tsx).
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Clock } from 'lucide-react-native';
+import { Clock } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { formatCount } from '@/lib/format';
+import { HomeSection } from '@/components/home-section';
 import { PlatformMark } from '@/components/platform-mark';
-import { CoverArt, PressableScale, SectionLabel, Txt } from '@/components/ui';
+import { CoverArt, PressableScale, Txt } from '@/components/ui';
 
 export interface RailCampaign {
   id: string;
@@ -109,28 +110,11 @@ export function HomeCampaignsRail({
 
   return (
     <View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: t.spacing.md,
-        }}
-      >
-        <SectionLabel>{isCreator ? 'Discover campaigns' : 'Your live campaigns'}</SectionLabel>
-        <PressableScale
-          onPress={() => router.push('/campaigns' as never)}
-          accessibilityRole="button"
-          accessibilityLabel="View all campaigns"
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <Txt variant="caption" style={{ color: t.color.brand, fontWeight: '700' }}>
-              View all
-            </Txt>
-            <ChevronRight size={14} color={t.color.brand} />
-          </View>
-        </PressableScale>
-      </View>
+      <HomeSection
+        title={isCreator ? 'Open campaigns' : 'Your live campaigns'}
+        action="See all"
+        onAction={() => router.push('/campaigns' as never)}
+      />
 
       {/* Full-bleed: the rail runs to both screen edges so the last card is
           visibly cut off, which is what tells someone it scrolls. A rail inset

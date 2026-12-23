@@ -42,9 +42,9 @@
  */
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Check, FolderKanban } from 'lucide-react-native';
+import { ArrowRight, Check } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { Button, Card, DashedRule, ProgressRing, Txt } from '@/components/ui';
+import { Button, Card, ProgressRing, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
 
 export interface SetupStep {
@@ -258,105 +258,6 @@ export function HomeSetupCard({ steps, name }: { steps: SetupStep[]; name?: stri
         iconPosition="right"
       />
     </Card>
-  );
-}
-
-/**
- * The empty "Project pipeline" section.
- *
- * Not an `EmptyState` with a shrug icon, and not a bare "No projects". An empty
- * pipeline on a marketplace is not a failure — it is a state with exactly one
- * obvious next move, so the card shows the shape of the thing that is missing,
- * names it, and gives one button that starts it.
- *
- * The three-node connector is the point. A first-time user has no mental model
- * of what a "project" is here, and an empty box teaches them nothing. A faint
- * diagram of stages linked in sequence tells them, before they have any data at
- * all, that this is a thing that MOVES — which is the fact that makes starting
- * one feel worth the effort.
- *
- * Drawn from Views and icons rather than shipped as an illustration asset: it
- * re-tints with the role accent for free, costs nothing in the bundle, and
- * stays sharp at any density.
- */
-export function HomeEmptyPipeline({ isCreator }: { isCreator: boolean }) {
-  const t = useTheme();
-  const router = useRouter();
-
-  return (
-    <Card style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing['2xl'] }}>
-      {/* Middle node larger and fully opaque — a flat row of three identical
-          circles reads as a loading spinner rather than as a diagram. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: t.spacing.xs,
-        }}
-      >
-        <PipelineNode size={38} opacity={0.35} />
-        <PipelineConnector />
-        <PipelineNode size={50} opacity={1} />
-        <PipelineConnector />
-        <PipelineNode size={38} opacity={0.35} />
-      </View>
-
-      <Txt variant="title3" center>
-        No projects yet
-      </Txt>
-      <Txt variant="footnote" tone="muted" center style={{ maxWidth: 280 }}>
-        {isCreator
-          ? 'Apply to an open campaign and it lands here — every stage from brief to payment in one place.'
-          : 'Start a collaboration and track it here — every stage from brief to payment in one place.'}
-      </Txt>
-
-      <Button
-        label={isCreator ? 'Find your first campaign' : 'Start your first project'}
-        onPress={() => router.push((isCreator ? '/campaigns' : '/search') as never)}
-        icon={<ArrowRight size={17} color={t.color.white} />}
-        iconPosition="right"
-        inline
-        size="md"
-        style={{ marginTop: t.spacing.sm }}
-      />
-    </Card>
-  );
-}
-
-function PipelineNode({ size, opacity }: { size: number; opacity: number }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: t.color.brandSoft,
-        borderWidth: 1,
-        borderColor: t.color.brandRing,
-        opacity,
-      }}
-    >
-      <FolderKanban size={Math.round(size * 0.44)} color={t.color.brand} />
-    </View>
-  );
-}
-
-/**
- * The link between two nodes. Dashed, because nothing has happened yet.
- *
- * Via DashedRule rather than `borderStyle: 'dashed'`, which Android renders as
- * a solid line when only one side has a width — see the note there.
- */
-function PipelineConnector() {
-  const t = useTheme();
-  return (
-    <View style={{ width: 26 }}>
-      <DashedRule color={t.color.brandRing} />
-    </View>
   );
 }
 
