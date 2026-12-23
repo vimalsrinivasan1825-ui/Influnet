@@ -197,7 +197,8 @@ export function EmptyState({
           onPress={onAction}
           inline
           size="md"
-          style={{ marginTop: t.spacing.md }}
+          // `inline` hugs the left edge by itself; everything above is centred.
+          style={{ marginTop: t.spacing.md, alignSelf: 'center' }}
         />
       ) : null}
     </View>

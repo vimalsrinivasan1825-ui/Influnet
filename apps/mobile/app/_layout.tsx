@@ -38,6 +38,12 @@ installGlobalErrorHandler();
 initMeta();
 requestTrackingConsent();
 
+/** Pushed screens on a white page rather than the grey ground. */
+const whiteScreen = {
+  headerStyle: { backgroundColor: palette.surfaceCard },
+  contentStyle: { backgroundColor: palette.surfaceCard },
+};
+
 export default function RootLayout() {
   const router = useRouter();
   const init = useSession((s) => s.init);
@@ -199,7 +205,7 @@ export default function RootLayout() {
               {/* Opened from the bell. Owns its header (AppHeader with a back
                   chevron), so no native bar. */}
               <Stack.Screen name="requests/index" options={{ headerShown: false }} />
-              <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="notifications" options={{ title: 'Notifications', ...whiteScreen }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
               <Stack.Screen name="connections" options={{ title: 'Connections' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
@@ -219,18 +225,20 @@ export default function RootLayout() {
               <Stack.Screen name="creator/[username]" options={{ headerShown: false }} />
               <Stack.Screen name="business/[username]" options={{ title: '' }} />
               <Stack.Screen name="portfolio/add" options={{ title: 'Add past work' }} />
+              {/* Campaign and project own their header: a picture with round
+                  buttons over it (components/detail-screen.tsx). */}
               {/* Unregistered screens fall back to their file path as the title —
                   this one showed "campaigns/[id]" in the header. */}
-              <Stack.Screen name="campaigns/[id]" options={{ title: 'Campaign' }} />
+              <Stack.Screen name="campaigns/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="campaigns/new" options={{ title: 'New campaign' }} />
               <Stack.Screen name="requests/new" options={{ title: 'Send a request' }} />
-              <Stack.Screen name="requests/[id]" options={{ title: 'Request' }} />
-              <Stack.Screen name="conversations/[id]" options={{ title: '' }} />
-              <Stack.Screen name="projects/[id]/index" options={{ title: 'Project' }} />
-              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: 'Stage' }} />
+              <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
+              <Stack.Screen name="conversations/[id]" options={{ title: '', ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
+              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: 'Stage', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change requests' }} />
               <Stack.Screen name="projects/[id]/activity" options={{ title: 'Activity' }} />
-              <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline' }} />
+              <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline', ...whiteScreen }} />
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted Projects' }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />

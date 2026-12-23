@@ -37,9 +37,9 @@ import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
+import { TILE_BG } from '@/lib/topic-art';
 import type { StageProgressEntry } from '@/components/stage-timeline';
 import {
-  Card,
   ErrorState,
   PressableScale,
   ScreenScroll,
@@ -210,7 +210,7 @@ export default function ProjectTimelineScreen() {
                       justifyContent: 'center',
                       backgroundColor:
                         row.state === 'done'
-                          ? t.color.brand
+                          ? t.color.content
                           : row.state === 'current'
                             ? t.color.surfaceCard
                             : t.color.surface,
@@ -244,7 +244,7 @@ export default function ProjectTimelineScreen() {
                         flex: 1,
                         width: 2,
                         minHeight: 18,
-                        backgroundColor: done ? t.color.brand : t.color.hairlineStrong,
+                        backgroundColor: done ? t.color.content : t.color.hairlineStrong,
                       }}
                     />
                   ) : null}
@@ -287,13 +287,13 @@ export default function ProjectTimelineScreen() {
                       stage has nothing recorded against it, and an empty panel
                       under ten of twelve rows is a screen of empty panels. */}
                   {row.state === 'current' || row.state === 'done' ? (
-                    <Card style={{ marginTop: t.spacing.sm, gap: t.spacing.sm }}>
+                    <View style={{ marginTop: t.spacing.sm, gap: t.spacing.sm, backgroundColor: TILE_BG, borderRadius: 20, padding: 14 }}>
                       <SignRow
-                        label={`${partner} signed off`}
+                        label={partner}
                         at={row.theirs ?? (row.state === 'done' ? row.closed ?? row.first : null)}
                         waitingLabel={`Waiting for ${partner}`}
                       />
-                      <SignRow label="You signed off" at={row.mine ?? (row.state === 'done' ? row.closed ?? row.first : null)} waitingLabel="Waiting for you" />
+                      <SignRow label="You" at={row.mine ?? (row.state === 'done' ? row.closed ?? row.first : null)} waitingLabel="Waiting for you" />
 
                       {row.state === 'current' && !row.mine ? (
                         <PressableScale
@@ -318,7 +318,7 @@ export default function ProjectTimelineScreen() {
                           </View>
                         </PressableScale>
                       ) : null}
-                    </Card>
+                    </View>
                   ) : null}
                 </View>
               </Pressable>
@@ -352,7 +352,7 @@ function SignRow({
           borderRadius: 10,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: signed ? t.color.brand : 'transparent',
+          backgroundColor: signed ? t.color.content : 'transparent',
           borderWidth: signed ? 0 : 2,
           borderColor: t.color.hairlineStrong,
         }}

@@ -72,8 +72,9 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
 
   return (
     <View style={{ gap: t.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ gap: t.spacing.sm }}>
         <SectionLabel>Documents</SectionLabel>
+        {/* Two equal halves: beside the label they ran off a narrow phone. */}
         <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
           <Button
             variant="secondary"
@@ -83,7 +84,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
             loading={issuingKind === 'proforma'}
             onPress={() => issue('proforma')}
             disabled={atCap}
-            inline
+            style={{ flex: 1, paddingHorizontal: 12 }}
           />
           <Button
             variant="secondary"
@@ -93,7 +94,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
             loading={issuingKind === 'tax_invoice'}
             onPress={() => issue('tax_invoice')}
             disabled={atCap}
-            inline
+            style={{ flex: 1, paddingHorizontal: 12 }}
           />
         </View>
       </View>

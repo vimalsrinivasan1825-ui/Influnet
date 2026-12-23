@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
 import { Check, Clock, Paperclip, RefreshCw, ThumbsUp } from 'lucide-react-native';
@@ -16,13 +16,15 @@ import {
   otherParticipant,
   type Stage,
 } from '@influnet/core';
-import { useTheme } from '@/lib/theme';
+import { useTheme, type Theme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
 import { humanizeStage, timeAgo } from '@/lib/format';
+import { TILE_BG, stageArt } from '@/lib/topic-art';
+import { ArtBanner } from '@/components/detail-screen';
 import type { StageProgressEntry } from '@/components/stage-timeline';
 import {
   Badge,
@@ -36,6 +38,8 @@ import {
   StickyFooter,
   Txt,
 } from '@/components/ui';
+
+const outlined = (t: Theme) => ({ borderWidth: 1, borderColor: t.color.hairline, borderRadius: 24, padding: 18, shadowOpacity: 0, elevation: 0 });
 
 /** A checklist row for a stage, from /api/projects/[id]/stage-items. */
 interface StageItem {
@@ -329,7 +333,10 @@ export default function StageScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.color.surface }}>
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      {flow && flow.stages.includes(stageKey) ? (
+        <Stack.Screen options={{ title: `Stage ${flow.stages.indexOf(stageKey) + 1} of ${flow.stages.length}` }} />
+      ) : null}
       <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
         {loading ? (
           <SkeletonCard />
@@ -337,7 +344,8 @@ export default function StageScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : (
           <>
-            <View style={{ gap: 6, paddingTop: t.spacing.sm }}>
+            <ArtBanner art={stageArt(stageKey)} height={156} />
+            <View style={{ gap: 6, paddingVertical: t.spacing.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                 <Txt variant="title1" style={{ flex: 1 }}>
                   {humanizeStage(stageKey)}
@@ -345,7 +353,7 @@ export default function StageScreen() {
                 {isPast ? (
                   <Badge label="Done" tone="ok" />
                 ) : isCurrent ? (
-                  <Badge label="Active now" tone="brand" />
+                  <Badge label="Now" tone="brand" />
                 ) : (
                   <Badge label="Upcoming" tone="neutral" />
                 )}
@@ -376,14 +384,14 @@ export default function StageScreen() {
               return (
                 <View
                   style={{
-                    backgroundColor: done ? t.color.okSoft : t.color.brandSoft,
-                    borderRadius: t.radii.lg,
-                    padding: t.spacing.lg,
+                    backgroundColor: TILE_BG,
+                    borderRadius: 24,
+                    padding: 18,
                     gap: 4,
                   }}
                 >
-                  <Txt variant="caption" style={{ fontWeight: '700', color: done ? t.color.ok : t.color.brandStrong, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                    {done ? 'Completed' : 'Your next step'}
+                  <Txt variant="footnote" style={{ fontWeight: '700', color: done ? t.color.contentMuted : t.color.brand }}>
+                    {done ? 'Completed' : 'Next step'}
                   </Txt>
                   <Txt variant="bodyStrong" style={{ fontSize: 16 }}>
                     {line}
@@ -392,41 +400,9 @@ export default function StageScreen() {
               );
             })() : null}
 
-            <Card style={{ gap: t.spacing.sm }}>
-              <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                What you do
-              </Txt>
-              {myTasks.map((task) => (
-                <View key={task} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-                  <Txt variant="callout" tone="muted">
-                    ·
-                  </Txt>
-                  <Txt variant="callout" tone="soft" style={{ flex: 1 }}>
-                    {task}
-                  </Txt>
-                </View>
-              ))}
-            </Card>
-
-            <Card style={{ gap: t.spacing.sm }}>
-              <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                What {partner} does
-              </Txt>
-              {theirTasks.map((task) => (
-                <View key={task} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-                  <Txt variant="callout" tone="muted">
-                    ·
-                  </Txt>
-                  <Txt variant="callout" tone="muted" style={{ flex: 1 }}>
-                    {task}
-                  </Txt>
-                </View>
-              ))}
-            </Card>
-
             {stageItems.length > 0 ? (
-              <Card style={{ gap: t.spacing.md }}>
-                <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+              <Card style={{ ...outlined(t), gap: t.spacing.md }}>
+                <Txt variant="title3">
                   Checklist
                 </Txt>
 
@@ -456,28 +432,27 @@ export default function StageScreen() {
                           opacity: rowBusy ? 0.5 : pressed && canToggle ? 0.7 : 1,
                         })}
                       >
-                        {item.done_at ? (
-                          <Check size={16} color={t.color.ok} style={{ marginTop: 2 }} />
-                        ) : (
-                          <View
-                            style={{
-                              width: 14,
-                              height: 14,
-                              borderRadius: 7,
-                              borderWidth: 1.5,
-                              borderColor: t.color.hairlineStrong,
-                              marginTop: 3,
-                              marginHorizontal: 1,
-                            }}
-                          />
-                        )}
-                        <View style={{ flex: 1, gap: 3 }}>
+                        <View
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 13,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: item.done_at ? t.color.content : 'transparent',
+                            borderWidth: item.done_at ? 0 : 1.5,
+                            borderColor: t.color.hairlineStrong,
+                          }}
+                        >
+                          {item.done_at ? <Check size={14} color={t.color.white} strokeWidth={3} /> : null}
+                        </View>
+                        <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
                           <Txt variant="callout" tone={item.done_at ? 'muted' : 'default'}>
                             {item.label}
                           </Txt>
                           {item.is_gate || !item.is_required || !mine ? (
                             <View style={{ flexDirection: 'row', gap: t.spacing.xs }}>
-                              {item.is_gate ? <Badge label="Gate" tone="warn" /> : null}
+                              {item.is_gate ? <Badge label="Required to move on" tone="neutral" /> : null}
                               {!item.is_required ? <Badge label="Optional" tone="neutral" /> : null}
                               {!mine ? (
                                 <Badge label={`${item.owner_role === 'business' ? 'Brand' : 'Creator'} marks this`} tone="neutral" />
@@ -517,8 +492,97 @@ export default function StageScreen() {
               </Card>
             ) : null}
 
-            <Card style={{ gap: t.spacing.lg }}>
-              <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+            {usesSignoff ? (
+              <Card style={{ ...outlined(t), gap: t.spacing.md }}>
+                <Txt variant="title3">
+                  Sign-off
+                </Txt>
+
+                {[
+                  { who: 'You', at: mySignoff },
+                  { who: partner, at: theirSignoff },
+                ].map((p) => (
+                  <View
+                    key={p.who}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}
+                  >
+                    {p.at ? (
+                      <Check size={16} color={t.color.ok} />
+                    ) : (
+                      <Clock size={16} color={t.color.contentMuted} />
+                    )}
+                    <Txt variant="callout" tone={p.at ? 'default' : 'muted'} style={{ flex: 1 }}>
+                      {p.who}
+                    </Txt>
+                    <Txt variant="footnote" tone={p.at ? 'ok' : 'muted'}>
+                      {p.at ? `Confirmed ${timeAgo(p.at)}` : 'Not yet'}
+                    </Txt>
+                  </View>
+                ))}
+
+                <Txt variant="footnote" tone="muted">
+                  This stage moves on once you both confirm.
+                </Txt>
+              </Card>
+            ) : isReviewFork ? (
+              <Card style={outlined(t)}>
+                <Txt variant="footnote" tone="muted">
+                  {iAmReviewer
+                    ? 'This stage doesn’t use a two-sided confirmation — it’s a decision. Send the draft back for changes, or approve it to move on.'
+                    : `This stage is ${partner}’s call: they either request revisions or approve the draft.`}
+                </Txt>
+              </Card>
+            ) : isResubmit ? (
+              <Card style={outlined(t)}>
+                <Txt variant="footnote" tone="muted">
+                  {iAmActor
+                    ? 'No confirmation needed here — the changes were already asked for. Make them, then send the draft back for review.'
+                    : `${partner} is making the changes you asked for. It comes back to you for review once they resubmit.`}
+                </Txt>
+              </Card>
+            ) : (
+              <Card style={outlined(t)}>
+                <Txt variant="footnote" tone="muted">
+                  This stage has its own controls rather than a two-sided
+                  confirmation — handle it from the project chat.
+                </Txt>
+              </Card>
+            )}
+
+            <Card style={{ ...outlined(t), gap: t.spacing.sm }}>
+              <Txt variant="title3">
+                What you do
+              </Txt>
+              {myTasks.map((task) => (
+                <View key={task} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                  <Txt variant="callout" tone="muted">
+                    ·
+                  </Txt>
+                  <Txt variant="callout" tone="soft" style={{ flex: 1 }}>
+                    {task}
+                  </Txt>
+                </View>
+              ))}
+            </Card>
+
+            <Card style={{ ...outlined(t), gap: t.spacing.sm }}>
+              <Txt variant="title3">
+                What {partner} does
+              </Txt>
+              {theirTasks.map((task) => (
+                <View key={task} style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                  <Txt variant="callout" tone="muted">
+                    ·
+                  </Txt>
+                  <Txt variant="callout" tone="muted" style={{ flex: 1 }}>
+                    {task}
+                  </Txt>
+                </View>
+              ))}
+            </Card>
+
+            <Card style={{ ...outlined(t), gap: t.spacing.lg }}>
+              <Txt variant="title3">
                 Updates
               </Txt>
 
@@ -607,63 +671,6 @@ export default function StageScreen() {
                   </View>
                 ) : null}
               </Card>
-
-            {usesSignoff ? (
-              <Card style={{ gap: t.spacing.md }}>
-                <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  Sign-off
-                </Txt>
-
-                {[
-                  { who: 'You', at: mySignoff },
-                  { who: partner, at: theirSignoff },
-                ].map((p) => (
-                  <View
-                    key={p.who}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}
-                  >
-                    {p.at ? (
-                      <Check size={16} color={t.color.ok} />
-                    ) : (
-                      <Clock size={16} color={t.color.contentMuted} />
-                    )}
-                    <Txt variant="callout" tone={p.at ? 'default' : 'muted'} style={{ flex: 1 }}>
-                      {p.who}
-                    </Txt>
-                    <Txt variant="footnote" tone={p.at ? 'ok' : 'muted'}>
-                      {p.at ? `Confirmed ${timeAgo(p.at)}` : 'Not yet'}
-                    </Txt>
-                  </View>
-                ))}
-
-                <Txt variant="footnote" tone="muted">
-                  This stage moves on once you both confirm.
-                </Txt>
-              </Card>
-            ) : isReviewFork ? (
-              <Card>
-                <Txt variant="footnote" tone="muted">
-                  {iAmReviewer
-                    ? 'This stage doesn’t use a two-sided confirmation — it’s a decision. Send the draft back for changes, or approve it to move on.'
-                    : `This stage is ${partner}’s call: they either request revisions or approve the draft.`}
-                </Txt>
-              </Card>
-            ) : isResubmit ? (
-              <Card>
-                <Txt variant="footnote" tone="muted">
-                  {iAmActor
-                    ? 'No confirmation needed here — the changes were already asked for. Make them, then send the draft back for review.'
-                    : `${partner} is making the changes you asked for. It comes back to you for review once they resubmit.`}
-                </Txt>
-              </Card>
-            ) : (
-              <Card>
-                <Txt variant="footnote" tone="muted">
-                  This stage has its own controls rather than a two-sided
-                  confirmation — handle it from the project chat.
-                </Txt>
-              </Card>
-            )}
 
             {actionError ? (
               <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>

@@ -29,12 +29,19 @@ export const ART = {
   gift: require('@/assets/art/gift.webp'),
   calendar: require('@/assets/art/calendar.webp'),
   search: require('@/assets/art/search.webp'),
+  plane: require('@/assets/art/plane.webp'),
+  coin: require('@/assets/art/coin.webp'),
+  badge: require('@/assets/art/badge.webp'),
+  trophy: require('@/assets/art/trophy.webp'),
 } satisfies Record<string, ImageSourcePropType>;
 
 /** The one ground every object sits on. Colour comes from the object. */
 export const TILE_BG = '#F3F3F5';
 
-/** Keyed by the category tags in @influnet/core NICHES. */
+/**
+ * Keyed by the category tags in @influnet/core NICHES, then by the short
+ * lowercase keys campaigns are saved with (app/campaigns/new.tsx).
+ */
 const TOPICS: Record<string, ImageSourcePropType> = {
   'Fashion & Beauty': ART.makeup,
   'Tech & Gadgets': ART.tech,
@@ -53,6 +60,14 @@ const TOPICS: Record<string, ImageSourcePropType> = {
   Comedy: ART.comedy,
   Business: ART.briefcase,
   Environment: ART.home,
+  fashion: ART.bag,
+  beauty: ART.makeup,
+  tech: ART.tech,
+  food: ART.food,
+  travel: ART.travel,
+  fitness: ART.fitness,
+  lifestyle: ART.bag,
+  gaming: ART.gaming,
 };
 
 /** For work with no topic we recognise. None of these claims a subject. */
@@ -92,3 +107,26 @@ export const PROJECT_ART: Record<ProjectGlyph, ImageSourcePropType> = {
   megaphone: ART.megaphone,
   spark: ART.camera,
 };
+
+/** What each project stage is about. Keyed by stage; short flows included. */
+const STAGE_ART: Record<string, ImageSourcePropType> = {
+  collaboration_started: ART.rocket,
+  project_discussion: ART.chat,
+  advance_payment: ART.coin,
+  content_planning: ART.calendar,
+  content_confirmation: ART.badge,
+  shooting_in_progress: ART.camera,
+  editing_in_progress: ART.camera,
+  sent_for_review: ART.search,
+  revisions: ART.chat,
+  final_approval: ART.badge,
+  final_payment: ART.coin,
+  project_completed: ART.trophy,
+  quick_agreement: ART.chat,
+  quick_delivery: ART.camera,
+  quick_payment: ART.coin,
+};
+
+export function stageArt(stage: string): ImageSourcePropType {
+  return STAGE_ART[stage] ?? ART.rocket;
+}

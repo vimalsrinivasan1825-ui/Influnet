@@ -1,31 +1,30 @@
 /**
  * The notification center.
  *
- * Laid out the way LinkedIn's is, because that's the pattern people already
- * read without thinking: what's new first, each row says at a glance what kind
- * of thing it is (an icon on its own colour), what happened (a bold line),
- * and what tapping does ("Review", "See who"). Unread rows are tinted.
+ * Each row is an object that says what kind of thing happened, a bold line for
+ * what it was, and the time. New rows are bold with a pink dot; a new request
+ * carries its own View button. Rows are split into Today and Earlier.
  *
- * Every row goes to the exact place, not the general area —
- * `notificationHref()` reads the row's type as well as its stored link (see
- * lib/notification-link.ts for the verification case that used to land on
- * Settings).
+ * Every row goes to the exact place, not the general area: `notificationHref()`
+ * reads the row's type as well as its stored link.
  *
  * Two tabs (packages/core/src/inbox.ts): Primary is people, and it opens with
- * the way into Requests (chats have their own tab); Secondary is what Influnet itself says,
- * and for creators it opens with who viewed their profile.
+ * the way into Requests (chats have their own tab); Secondary is what Influnet
+ * itself says, and for creators it opens with who viewed their profile.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Eye, Send, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { countsAsUpdate, inboxBucket, type InboxBucket } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { timeAgo } from '@/lib/format';
 import { notificationHref } from '@/lib/notification-link';
-import { notificationKind } from '@/lib/notification-kind';
+import { notificationArt } from '@/lib/notification-kind';
+import { ART, TILE_BG } from '@/lib/topic-art';
 import { useNotificationSummary } from '@/lib/notification-summary';
 import { useSession } from '@/lib/session';
 import { EmptyState, ErrorState, ScreenScroll, SegmentedControl, SkeletonCard, Txt } from '@/components/ui';
@@ -89,48 +88,42 @@ export default function NotificationsScreen() {
 
   // Chats have their own tab, so their notices are not repeated here.
   const shown = notifications.filter((n) => n.type !== 'message' && inboxBucket(n.type) === tab);
-  const fresh = shown.filter((n) => !n.read_at);
-  const earlier = shown.filter((n) => n.read_at);
+  const isToday = (n: Notification) => new Date(n.created_at).toDateString() === new Date().toDateString();
+  const today = shown.filter(isToday);
+  const earlier = shown.filter((n) => !isToday(n));
   const unreadIn = (b: InboxBucket) =>
     notifications.filter((n) => !n.read_at && countsAsUpdate(n.type) && inboxBucket(n.type) === b).length;
   const requests = summary?.pending_requests_count ?? 0;
   const viewerTotal = viewers.data?.total ?? 0;
   const viewerWeek = viewers.data?.thisWeek;
 
-  const renderRow = (n: Notification) => {
-    const kind = notificationKind(n.type, t);
+  const renderRow = (n: Notification, i: number) => {
     const href = notificationHref(n);
     const unread = !n.read_at;
+    // The request is the one row with something to answer, so it alone gets a button.
+    const ask = n.type === 'collab_request' && !!href && unread;
     return (
       <Pressable
         key={n.id}
         disabled={!href}
         onPress={href ? () => router.push(href) : undefined}
         accessibilityRole={href ? 'button' : undefined}
-        accessibilityLabel={`${n.title ?? 'Update'}${n.body ? `. ${n.body}` : ''}`}
+        accessibilityLabel={`${unread ? 'New. ' : ''}${n.title ?? 'Update'}${n.body ? `. ${n.body}` : ''}`}
         style={({ pressed }) => ({
           flexDirection: 'row',
-          gap: t.spacing.md,
-          paddingVertical: 14,
-          paddingHorizontal: t.spacing.lg,
-          backgroundColor: pressed ? t.color.surfaceMuted : unread ? kind.soft : t.color.surfaceCard,
-          borderRadius: 20,
+          alignItems: 'center',
+          gap: 14,
+          paddingVertical: 15,
+          borderTopWidth: i ? 1 : 0,
+          borderTopColor: t.color.hairline,
+          opacity: pressed ? 0.6 : 1,
         })}
       >
-        <View
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: unread ? t.color.surfaceCard : kind.soft,
-          }}
-        >
-          <kind.Icon size={20} color={kind.color} />
+        <View style={{ width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: TILE_BG }}>
+          <Image source={notificationArt(n.type, n.title)} contentFit="contain" accessible={false} style={{ width: 38, height: 38 }} />
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Txt style={{ fontSize: 15, lineHeight: 20, fontWeight: unread ? '700' : '600' }} numberOfLines={2}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Txt style={{ fontSize: 15.5, lineHeight: 21, fontWeight: unread ? '700' : '500' }} numberOfLines={2}>
             {n.title ?? 'Update'}
           </Txt>
           {n.body ? (
@@ -138,24 +131,20 @@ export default function NotificationsScreen() {
               {n.body}
             </Txt>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
-            <Txt variant="caption" tone="muted">{timeAgo(n.created_at)}</Txt>
-            {href ? (
-              <>
-                <Txt variant="caption" tone="muted">·</Txt>
-                <Txt style={{ fontSize: 12.5, lineHeight: 16, fontWeight: '700', color: kind.color }}>{kind.action}</Txt>
-              </>
-            ) : null}
-          </View>
+          <Txt variant="caption" tone="muted">{timeAgo(n.created_at)}</Txt>
         </View>
-        {unread ? (
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.color.brand2, marginTop: 6 }} />
+        {ask ? (
+          <View style={{ height: 38, paddingHorizontal: 18, borderRadius: 19, backgroundColor: t.color.content, justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: t.color.white }}>View</Txt>
+          </View>
+        ) : unread ? (
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.color.brand }} />
         ) : null}
       </Pressable>
     );
   };
 
-  const door = (Icon: LucideIcon, title: string, body: string, count: number, onPress: () => void) => (
+  const door = (art: ImageSourcePropType, title: string, body: string, count: number, onPress: () => void) => (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
@@ -163,23 +152,22 @@ export default function NotificationsScreen() {
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: t.spacing.md,
-        paddingVertical: 14,
-        paddingHorizontal: t.spacing.lg,
-        borderRadius: 20,
-        backgroundColor: pressed ? t.color.surfaceMuted : t.color.surfaceCard,
+        gap: 14,
+        padding: 14,
+        paddingRight: 18,
+        borderRadius: 26,
+        backgroundColor: TILE_BG,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
-      <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brandSoft }}>
-        <Icon size={20} color={t.color.brand} />
-      </View>
+      <Image source={art} contentFit="contain" accessible={false} style={{ width: 54, height: 54 }} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Txt style={{ fontSize: 15, lineHeight: 20, fontWeight: '700' }}>{title}</Txt>
-        <Txt variant="footnote" tone="muted" numberOfLines={1}>{body}</Txt>
+        <Txt variant="title3">{title}</Txt>
+        <Txt variant="footnote" tone="muted" numberOfLines={2}>{body}</Txt>
       </View>
       {count > 0 ? (
-        <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand2 }}>
-          <Txt style={{ fontSize: 11.5, lineHeight: 14, fontWeight: '800', color: t.color.white }}>{count > 99 ? '99+' : count}</Txt>
+        <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand }}>
+          <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '800', color: t.color.white }}>{count > 99 ? '99+' : count}</Txt>
         </View>
       ) : null}
       <ChevronRight size={18} color={t.color.contentMuted} />
@@ -188,11 +176,11 @@ export default function NotificationsScreen() {
 
   const section = (label: string, rows: Notification[]) =>
     rows.length ? (
-      <View style={{ gap: 6 }}>
-        <Txt style={{ fontSize: 13, lineHeight: 18, fontWeight: '700', color: t.color.contentMuted, marginLeft: 4 }}>
+      <View>
+        <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>
           {label}
         </Txt>
-        <View style={{ gap: 6 }}>{rows.map(renderRow)}</View>
+        {rows.map(renderRow)}
       </View>
     ) : null;
 
@@ -217,48 +205,22 @@ export default function NotificationsScreen() {
       {tab === 'primary' ? (
         <View style={{ gap: 6 }}>
           {isCreator
-            ? door(Send, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.push('/requests'))
-            : door(Send, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.push('/requests'))}
+            ? door(ART.plane, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.push('/requests'))
+            : door(ART.plane, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.push('/requests'))}
         </View>
       ) : null}
 
-      {tab === 'secondary' && isCreator && viewerTotal > 0 ? (
-        <Pressable
-          onPress={() => router.push('/profile-viewers')}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: t.spacing.md,
-            padding: t.spacing.lg,
-            borderRadius: 24,
-            backgroundColor: t.color.brand,
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: 'rgba(255,255,255,0.22)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Eye size={20} color={t.color.white} />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt style={{ fontSize: 16, lineHeight: 21, fontWeight: '800', color: t.color.white }}>
-              {typeof viewerWeek === 'number' && viewerWeek > 0
-                ? `${viewerWeek} ${viewerWeek === 1 ? 'person' : 'people'} viewed your profile this week`
-                : `${viewerTotal} ${viewerTotal === 1 ? 'person has' : 'people have'} viewed your profile`}
-            </Txt>
-            <Txt style={{ fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.85)' }}>See who's been looking</Txt>
-          </View>
-          <ChevronRight size={20} color={t.color.white} />
-        </Pressable>
-      ) : null}
+      {tab === 'secondary' && isCreator && viewerTotal > 0
+        ? door(
+            ART.search,
+            typeof viewerWeek === 'number' && viewerWeek > 0
+              ? `${viewerWeek} ${viewerWeek === 1 ? 'person' : 'people'} viewed your profile this week`
+              : `${viewerTotal} ${viewerTotal === 1 ? 'person has' : 'people have'} viewed your profile`,
+            "See who's been looking",
+            0,
+            () => router.push('/profile-viewers'),
+          )
+        : null}
 
       {loading ? (
         <>
@@ -269,13 +231,13 @@ export default function NotificationsScreen() {
         <ErrorState message={error} onRetry={refresh} />
       ) : shown.length === 0 ? (
         <EmptyState
-          icon={<Bell size={24} color={t.color.brand} />}
+          art={ART.megaphone}
           title="Nothing new"
           body={tab === 'primary' ? 'Answers to your requests and project updates land here.' : 'Profile views, reminders and news from Influnet land here.'}
         />
       ) : (
         <>
-          {section('New', fresh)}
+          {section('Today', today)}
           {section('Earlier', earlier)}
         </>
       )}

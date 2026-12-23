@@ -90,7 +90,9 @@ export default function CampaignsScreen() {
     const id = ++requestId.current;
     const res = await endpoints.campaigns<{ campaigns: Campaign[] }>({
       mine: v === 'mine',
-      q: q.trim() || undefined,
+      // A topic such as "Fashion & Beauty" is two tags. The search reads the
+      // words as AND, so a campaign tagged only "beauty" would never match.
+      q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
     });
     if (id !== requestId.current) return; // a newer keystroke already won
     if (res.ok && res.data) {

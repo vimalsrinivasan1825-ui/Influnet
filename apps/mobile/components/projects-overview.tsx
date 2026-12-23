@@ -5,9 +5,7 @@
  *
  * It renders only when there are at least `OVERVIEW_MIN_PROJECTS` projects.
  * A four-column summary above one card reads "1 / 0 / 0 / 0": three zeros and
- * a restatement of the card underneath. See requests-overview.tsx, which makes
- * the same call for the same reason — the threshold is a property of summaries,
- * not of this screen.
+ * a restatement of the card underneath.
  *
  * ── COLOUR MEANS STATE, NOT DECORATION ────────────────────────────────
  *

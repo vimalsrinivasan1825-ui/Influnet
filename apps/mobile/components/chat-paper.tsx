@@ -30,12 +30,12 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useState, type ReactNode } from 'react';
 import Svg, { Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 
-/** A pale neutral, the same ground as the app's tiles. */
-export const PAPER_BG = '#F3F3F5';
+/** White, so the other side's grey bubbles stand on it. */
+export const PAPER_BG = '#FFFFFF';
 
 /** Faint enough to sit under text at 4.5:1, present enough to read as texture. */
 const INK = '#0f172a';
-const INK_OPACITY = 0.055;
+const INK_OPACITY = 0.035;
 const TILE = 140;
 
 export function ChatPaper({
