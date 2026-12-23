@@ -149,7 +149,7 @@ export function InfBilling({ ctx }: { ctx: GuideContext }) {
             <span className="text-[11px] font-extrabold text-brand-strong">₹499/mo</span>
           </div>
           <div className="mt-1.5 space-y-0.5">
-            <Tap id="bill-feature" className="text-[9px] text-content">✓ Unlimited projects & requests</Tap>
+            <Tap id="bill-feature" className="text-[9px] text-content">✓ Unlimited applications</Tap>
             <div className="text-[9px] text-content">✓ Priority in brand search</div>
             <div className="text-[9px] text-content">✓ Full audience analytics</div>
           </div>

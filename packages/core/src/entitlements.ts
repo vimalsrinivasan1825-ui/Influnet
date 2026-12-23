@@ -177,6 +177,45 @@ export interface Entitlements {
   subscriptionsEnabled: boolean;
 }
 
+/**
+ * What a creator gets on each plan, for the plan screens on web and mobile.
+ *
+ * Only creators are billed (migration 192), so this never lists a brand
+ * feature. Every line is a limit the server enforces: before adding one, check
+ * a Free account is really refused. Numbers come from `freeLimits`, never here.
+ */
+export function planFeatures(free: Entitlements['freeLimits']): { free: string[]; pro: string[] } {
+  const lines: [limit: number | null, free: (n: number) => string, pro: string][] = [
+    [free.applicationsPerWeek, (n) => `Apply to ${n} campaigns a week`, 'Apply to as many campaigns as you like'],
+    [free.profileViewers, (n) => `See your ${n} latest profile viewers`, 'See everyone who viewed your profile'],
+    [free.contactReveals, (n) => `Contact details of ${n} brands`, 'Contact details of every brand'],
+    [free.portfolioItems, (n) => `${n} portfolio pieces`, 'A bigger portfolio'],
+    [free.peerRequestsPerMonth, (n) => `${n} requests to other creators a month`, 'Unlimited requests to other creators'],
+    [free.invoicesPerMonth, (n) => `${n} invoices a month`, 'Unlimited invoices'],
+    [free.pinnedChats, (n) => `Pin ${n} chats`, 'Pin as many chats as you like'],
+  ];
+  const capped = lines.filter(([limit]) => limit !== null);
+  return {
+    free: [
+      'Public profile and media kit',
+      'Unlimited requests from brands',
+      'Chat, projects and payments',
+      ...capped.map(([limit, text]) => text(limit as number)),
+    ],
+    pro: [...capped.map(([, , text]) => text), 'Gold verified badge, once you are verified'],
+  };
+}
+
+/** The usage bars a creator can actually move. A limit that is off has no bar. */
+export function planMeters({ limits, usage }: Pick<Entitlements, 'limits' | 'usage'>) {
+  return [
+    { label: 'Campaign applications this week', used: usage.applicationsThisWeek, limit: limits.applicationsPerWeek },
+    { label: 'Brand contacts opened', used: usage.contactReveals, limit: limits.contactReveals },
+    { label: 'Portfolio pieces', used: usage.portfolioItems, limit: limits.portfolioItems },
+    { label: 'Invoices this month', used: usage.invoicesThisMonth, limit: limits.invoicesPerMonth },
+  ].filter((m): m is { label: string; used: number; limit: number } => typeof m.limit === 'number');
+}
+
 /** Which features a tier holds. The only place this mapping is written down. */
 const FEATURES_BY_TIER: Record<PlanTier, ReadonlySet<GatedFeature>> = {
   free: new Set<GatedFeature>([
