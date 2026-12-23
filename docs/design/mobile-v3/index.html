@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Influnet v3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/logo-mark.png">
 <title>Influnet Mobile v3 — Prototype</title>
 <link rel="icon" href="img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -173,14 +180,15 @@ img{display:block}
 .hdr .t{flex:1;font-weight:700;font-size:16px;text-align:center}
 .android .hdr .t{text-align:left}
 .prog{display:flex;gap:6px}
-.prog i{flex:1;height:4px;border-radius:3px;background:var(--line);overflow:hidden;position:relative}
-.prog i.d{background:var(--ink)}
+.prog i{flex:1;height:4px;border-radius:3px;background:#fff;overflow:hidden;position:relative;transition:background .25s}
+[data-theme=dark] .prog i{background:rgba(255,255,255,.22)}
+.prog i.d,[data-theme=dark] .prog i.d{background:var(--ink)}
 .prog i.c:after{content:"";position:absolute;inset:0;background:var(--ink);animation:fill 1s ease forwards;transform-origin:left}
 @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:5px;background:var(--ac);animation:grow 1.2s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
 @keyframes grow{from{transform:scaleX(0)}}
-.field{height:56px;border-radius:18px;background:var(--surface);display:flex;align-items:center;padding:0 16px;gap:10px;font-size:15px;font-weight:500;border:1.5px solid transparent}
+.field{height:56px;border-radius:14px;background:var(--surface);display:flex;align-items:center;padding:0 16px;gap:10px;font-size:15px;font-weight:500;border:1.5px solid transparent}
 .field.f{border-color:var(--ink);background:var(--bg)}
 .field .ph{color:var(--ink3)}
 .field .caret{width:2px;height:20px;background:var(--ac);animation:blink 1s steps(1) infinite}
@@ -188,7 +196,9 @@ img{display:block}
 .lbl{font-size:12.5px;font-weight:700;color:var(--ink2);margin:0 0 7px 4px}
 .hscroll{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 14px;scroll-snap-type:x mandatory}
 .hscroll::-webkit-scrollbar{display:none}
+.hscroll{scroll-padding-inline:22px}
 .hscroll>*{scroll-snap-align:start;flex-shrink:0}
+.hscroll:after{content:"";flex:0 0 2px}
 .cover{border-radius:20px;object-fit:cover;width:100%}
 .obj{object-fit:contain;filter:drop-shadow(0 14px 18px rgba(20,20,40,.18))}
 .tile3d{border-radius:20px;background:var(--tile);display:grid;place-items:center;border:1px solid var(--line)}
@@ -312,9 +322,9 @@ img{display:block}
 .ob-obj{position:absolute;left:50%;top:418px;width:110px;height:110px;margin-left:-55px;z-index:4;opacity:0;transform:translateY(10px) scale(.8);animation:tilein .6s cubic-bezier(.3,1.4,.5,1) .45s forwards}
 .ob-obj img{width:100%;height:100%;object-fit:contain}
 
-.sx-hero{position:absolute;left:0;right:0;top:0;height:330px;z-index:0;background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 20%,var(--bg)) 0%,color-mix(in srgb,var(--ac) 9%,var(--bg)) 62%,var(--bg) 100%)}
-.sx-illus{position:absolute;left:50%;top:104px;width:auto;max-width:300px;translate:-50% 0;opacity:0;transform:translateY(14px) scale(.97);animation:obin .7s cubic-bezier(.2,.8,.2,1) .05s forwards}
-.sx-body{position:absolute;left:0;right:0;top:304px;padding:0 24px;z-index:2}
+.sx-hero{position:absolute;left:0;right:0;top:0;height:384px;z-index:0;background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 20%,var(--bg)) 0%,color-mix(in srgb,var(--ac) 9%,var(--bg)) 62%,var(--bg) 100%)}
+.sx-illus{position:absolute;left:50%;top:128px;width:auto;max-width:300px;translate:-50% 0;opacity:0;transform:translateY(14px) scale(.97);animation:obin .7s cubic-bezier(.2,.8,.2,1) .05s forwards}
+.sx-body{position:absolute;left:0;right:0;top:300px;bottom:116px;padding:0 24px;z-index:2;display:flex;flex-direction:column;justify-content:safe center;overflow:auto}
 .field .eye{color:var(--ink3);display:grid;place-items:center}
 
 /* ───────── fields + on-screen keyboard ───────── */
@@ -352,14 +362,27 @@ img{display:block}
 /* keyboard open: lift the CTA, collapse the hero */
 .kb .cta{bottom:calc(var(--kbh) + 12px)!important}
 .kb .nh{display:none}
-.sx-body{transition:top .32s cubic-bezier(.2,.8,.2,1)}
+.sx-body{transition:top .32s cubic-bezier(.2,.8,.2,1),bottom .32s cubic-bezier(.2,.8,.2,1);padding-top:22px}
 .sx-hero{transition:opacity .25s,transform .32s cubic-bezier(.2,.8,.2,1)}
-.kb .sx-hero{opacity:0;transform:translateY(-50px);pointer-events:none}
-.kb .sx-body{top:116px}
+.sx-hero{transition:height .35s cubic-bezier(.2,.8,.2,1)}
+.kb .sx-hero{height:25%;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 30%,var(--bg)) 0%,color-mix(in srgb,var(--ac) 16%,var(--bg)) 50%,color-mix(in srgb,var(--ac) 5%,var(--bg)) 80%,var(--bg) 100%)}
+.sx-fl{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .3s}
+.kb .sx-fl{opacity:1}
+.sx-fl i{position:absolute;color:var(--ac);font-style:normal;animation:flo 4.8s ease-in-out infinite}
+.sx-fl i:nth-child(odd){animation-delay:-1.8s}
+@keyframes flo{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-10px) rotate(8deg)}}
+.kb .sx-hero .sx-illus,.kb .sx-hero .sx-3d{opacity:0!important;animation:none!important}
+.sx-hero .sx-illus{transition:opacity .25s}
+.kb .sx-body{top:100px;bottom:calc(var(--kbh) + 84px);justify-content:safe center}
+/* keyboard up: the hero is gone, so unfinished progress segments turn grey instead of vanishing into white */
+.kb .prog i{background:color-mix(in srgb,var(--ink) 16%,transparent)!important}
+.kb .prog i.d{background:var(--ink)!important}
 .kb .sx-body .sub{display:none}
 .kb .sx-body .h1{font-size:27px}
 .kb .sx-body .mt20{margin-top:12px}
 .sx-hero.plain{background:none}
+/* melt the cut edge of the artwork into the page: only the last ~14% of the picture itself fades out, softly */
+.sx-hero .sx-illus{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 84%,rgba(0,0,0,.55) 92%,rgba(0,0,0,.18) 97%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 84%,rgba(0,0,0,.55) 92%,rgba(0,0,0,.18) 97%,transparent 100%)}
 .sx-3d{position:absolute;left:50%;top:128px;translate:-50% 0}
 /* ───────── sign-up part 2: connect, verify, niches, rate, finale ───────── */
 .pop2{animation:pop2 .45s cubic-bezier(.2,.9,.3,1) both}
@@ -703,6 +726,91 @@ canvas.cf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
 .rt-ic{width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--ac) 12%,var(--surface));color:var(--ac);display:grid;place-items:center;flex-shrink:0}
 .rt-ic svg{width:16px;height:16px;transform:rotate(-45deg)}
 .rt-go{color:var(--ink3);display:grid}.rt-go svg{width:18px;height:18px}
+
+/* ───────── App tabs: same language as onboarding ─────────
+   60% white surfaces · 30% ink (type, buttons, bars, badges) · ≤10% accent (ONE primary action + the notification dot) */
+[hidden]{display:none!important}
+.app-hero{position:absolute;left:0;right:0;top:0;height:330px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 8%,var(--bg)) 0%,color-mix(in srgb,var(--ac) 3%,var(--bg)) 55%,var(--bg) 100%)}
+.has-tabs{padding-bottom:140px}
+.app .pad{padding-left:22px;padding-right:22px}
+.app .hscroll{padding:4px 22px 20px}
+.app .card{border-radius:28px;box-shadow:var(--shadow)}
+.app .card.p{padding:20px}
+.app .card[data-go],.has-tabs [data-go]{cursor:pointer}
+.app .card[data-go]{transition:transform .18s,box-shadow .18s}
+.app .card[data-go]:active{transform:scale(.985)}
+.app .soft{border-radius:24px}
+.app .sec-t{letter-spacing:-.01em}
+.app .tag:not(.ok):not(.warn):not(.ink){background:var(--surface);color:var(--ink2)}
+.app .tag.ink{background:var(--ink);color:var(--on-ink)}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--ac);display:inline-block}
+.app .bar i{background:var(--ink)}
+.app .ring{width:max-content;background:conic-gradient(var(--ink),var(--ink3),var(--ink))}
+.app .ib{box-shadow:var(--shadow);border:1px solid var(--line)}
+.app .ib .badge{background:var(--ac)}
+.app .btn{height:54px}
+.app .btn.sm{height:44px}
+.app .btn.xs{height:36px}
+.app .btn.line{background:var(--card)}
+.app .btn.ac{box-shadow:0 14px 28px -12px var(--ac)}
+.tab-head{position:relative;padding:62px 22px 0;display:block}
+.tab-head .h1{padding-right:96px}
+.tab-obj{opacity:1!important;position:absolute!important;right:18px;top:48px;z-index:2;pointer-events:none}
+.tile-k{position:relative;overflow:hidden}
+.tile-k.dark{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.tile-obj{position:absolute!important;right:10px;top:10px;opacity:.95}
+.cnt-i{min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--on-ink);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.save{position:absolute;top:10px;right:12px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.92);color:#0C0C12;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:transform .15s}
+.save:active{transform:scale(.88)}
+.save.on{background:#0C0C12;color:#fff}.save.on svg{fill:currentColor}
+.ptile{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;box-shadow:var(--shadow);transition:background .2s,color .2s,transform .15s}
+.ptile .cap{color:inherit;opacity:.65}
+.ptile:active{transform:scale(.97)}
+.ptile.on{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.chip{transition:background .2s,color .2s}
+/* floating nav: lives outside the scrolling view, hides on scroll down, returns on scroll up */
+.tabbar{left:22px;right:22px;bottom:26px;height:70px;padding:0 8px;border-radius:30px;z-index:40;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.tabbar.hide{transform:translateY(calc(100% + 44px));opacity:0;pointer-events:none}
+.tabbar button{width:64px;height:54px;justify-content:center;border-radius:22px;gap:2px;transition:background .2s,color .2s}
+.tabbar button.on{background:var(--surface);color:var(--ink)}
+.tabbar button.on:before{display:none}
+.tabbar .cnt{background:var(--ink);color:var(--on-ink);top:2px;right:8px}
+.kb .tabbar{display:none}
+
+.app .chip.acs{background:var(--surface);color:var(--ink)}
+.app .check.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.app .check.on svg{stroke:var(--on-ink)}
+.app .sti.now .k{background:var(--ink);color:var(--on-ink);box-shadow:0 0 0 6px var(--surface)}
+.app .bubble.me{background:var(--ink)}
+.app .lbl{margin-top:18px}
+.app .lbl:first-child{margin-top:0}
+.app .toggle{border:0;display:block}
+.app .prog i.d,.app .prog i.c:after{background:var(--ink)}
+
+/* ───────── Phone mode: on a real phone the screen IS the prototype (no frame, no fake status bar or keyboard) ───────── */
+.menu-tab,.menu-dim{display:none}
+body.phone{background:var(--bg);touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body.phone .top,body.phone .side,body.phone .notes,body.phone .ctrl,body.phone .hw,body.phone .ant,body.phone .island,body.phone .sb,body.phone .homebar,body.phone .kbd,body.phone .kbdn,body.phone .stage:before,body.phone .screen:after,body.phone #platSeg{display:none!important}
+body.phone .wrap,body.phone .stage{display:block;height:100%}
+body.phone .device{position:fixed;left:0;top:0;transform-origin:0 0}
+body.phone .rim,body.phone .bezel{padding:0;border-radius:0;background:none;box-shadow:none}
+body.phone .screen,body.phone .android .screen{width:var(--pw);height:var(--ph);border-radius:0}
+body.phone .screen,body.phone .screen.kbn,body.phone .android .screen,body.phone .android .screen.kbn{--kbh:0px}
+/* the screens leave ~40px for the drawn status bar: slide that under the top edge */
+body.phone #host{position:absolute;left:0;right:0;bottom:0;top:calc(var(--lift) * -1)}
+body.phone .menu-tab{display:grid;place-items:center;position:fixed;right:0;top:50%;width:18px;height:56px;margin-top:-28px;border-radius:12px 0 0 12px;background:var(--ink);color:var(--on-ink);opacity:.28;z-index:200;font-size:12px;touch-action:manipulation}
+body.phone .menu-tab:before{content:"";position:absolute;inset:-10px 0 -10px -14px}
+body.phone.kbup .menu-tab{display:none}
+body.phone.menu .menu-tab{display:none}
+body.phone.menu .menu-dim{display:block;position:fixed;inset:0;z-index:210;background:rgba(10,10,16,.5)}
+body.phone.menu .top{display:flex!important;position:fixed;z-index:220;right:0;top:0;width:min(330px,88vw);height:64px;padding:0 12px;gap:8px;justify-content:space-between}
+body.phone.menu .top .brand,body.phone.menu .top .sp{display:none}
+body.phone.menu .top .seg button{padding:9px 8px;white-space:nowrap;font-size:12px}
+/* the tinted hero runs behind the header: no pale stripe across it */
+.view:has(.sx-hero) .hdr{background:none;backdrop-filter:none}
+body.phone.menu .side{display:block!important;position:fixed;z-index:220;right:0;top:64px;bottom:0;width:min(330px,88vw);border:0;overscroll-behavior:contain}
+body.phone.menu .side input{font-size:16px}
+body.phone .side .nav{padding:12px 10px;font-size:14.5px}
 </style>
 <script src="lib/confetti.min.js"></script><script>window.CF=window.confetti;</script>
 </head>
@@ -756,6 +864,8 @@ canvas.cf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
   </main>
   <aside class="notes" id="notes"></aside>
 </div>
+<button class="menu-tab" id="menuTab" aria-label="Open the screen list">‹</button>
+<div class="menu-dim" id="menuDim"></div>
 
 <script>
 /* ───────── Assets ───────── */
@@ -821,17 +931,19 @@ const go = (id, t='', cls='') => `data-go="${id}" ${cls?`class="${cls}"`:''}`;
 const hdr = (t='', right='', back=true) => `<div class="hdr">${back?`<button class="ib" data-back>${ic.back}</button>`:'<span style="width:42px"></span>'}<div class="t">${t}</div>${right||'<span style="width:42px"></span>'}</div>`;
 const tabbar = a => { const T=[['home','Home','home'],['campaigns','Campaigns','camp'],['requests','Requests','req',isB()?'':'2'],['messages','Messages','msg','3'],['projects','Projects','proj']];
   return `<nav class="tabbar">${T.map(([id,l,i,c])=>`<button data-go="${id}" data-tab class="${a===id?'on':''}">${ic[i]}${l}${c?`<span class="cnt">${c}</span>`:''}</button>`).join('')}</nav>`; };
-const wiz = (n, of, back=true) => `<div class="row" style="padding:56px 20px 6px">${back?`<button class="ib" data-back>${ic.back}</button>`:''}<div class="prog" style="flex:1">${Array.from({length:of},(_,i)=>`<i class="${i<n-1?'d':i===n-1?'c':''}"></i>`).join('')}</div><span class="cap" style="width:34px;text-align:right">${n}/${of}</span></div>`;
+const wiz = (n, of, back=true) => `<div class="row" style="padding:56px 20px 6px;position:relative;z-index:5">${back?`<button class="ib" data-back>${ic.back}</button>`:''}<div class="prog" style="flex:1">${Array.from({length:of},(_,i)=>`<i class="${i<n-1?'d':i===n-1?'c':''}"></i>`).join('')}</div><span class="cap" style="width:34px;text-align:right">${n}/${of}</span></div>`;
 const cta = (label, to, kind='') => `<div class="cta" style="position:absolute;left:20px;right:20px;bottom:34px;z-index:30"><button class="btn ${kind}" data-go="${to}">${label} ${ic.arrow}</button></div>`;
 const imgc3 = (src,w,h,cls='') => `<img src="${I(src)}" class="obj ${cls}" style="width:${w}px;height:${h}px;object-fit:contain" alt="">`;
 const o3 = (src, s, cls='', style='') => `<img src="${I(src)}" class="obj ${cls}" style="width:${s}px;height:${s}px;${style}" alt="">`;
 const person = (k, s=44) => `<img class="av" src="${AV(P[k].a)}" style="width:${s}px;height:${s}px" alt="">`;
+const HEART='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-9.3-9.3C1.4 7.2 3.7 4 7 4c2 0 3.4 1 5 3 1.6-2 3-3 5-3 3.3 0 5.6 3.2 4.3 6.7C19.5 15.4 12 20 12 20z"/></svg>';
 const campCard = (c, w='100%') => `<div class="card" style="width:${w};overflow:hidden" data-go="campaign">
-  <div style="position:relative"><img src="${I(c.c)}" class="cover" style="height:150px;border-radius:0">
-  <span class="tag ink" style="position:absolute;top:12px;left:12px">${c.type}</span>
-  <span class="tag" style="position:absolute;top:12px;right:12px;background:#fff;color:#0C0C12">${c.dl}</span></div>
-  <div style="padding:14px 16px 16px"><div class="cap">${c.b} · ${c.n}</div><div class="h3 mt4 clamp2">${c.t}</div>
-  <div class="row between mt12"><div><div class="cap">Pays</div><div style="font-weight:800">${c.pay}</div></div><div class="cap">${c.d}</div></div></div></div>`;
+  <div style="position:relative"><img src="${I(c.c)}" class="cover" style="height:156px;border-radius:0">
+  <span class="tag ink" style="position:absolute;top:14px;left:14px">${c.type}</span>
+  <button class="save" data-do="save" aria-label="Save campaign">${HEART}</button>
+  <span class="tag" style="position:absolute;bottom:12px;left:14px;background:#fff;color:#0C0C12">${c.dl}</span></div>
+  <div style="padding:16px 18px 18px"><div class="cap">${c.b} · ${c.n}</div><div class="h3 mt4 clamp2">${c.t}</div>
+  <div class="row between mt12"><div><div class="cap">Pays</div><div style="font-weight:800">${c.pay}</div></div><div class="cap" style="text-align:right">${c.d}</div></div></div></div>`;
 const confetti = () => `<div class="conf">${Array.from({length:44},(_,i)=>`<i style="left:${(i*37)%100}%;background:${['var(--ac)','#FFB36B','#0C0C12','#FFD84D','#7B4DFF','#FF2E88'][i%6]};animation-delay:${(i%11)*90}ms;animation-duration:${2+(i%5)*.4}s"></i>`).join('')}</div>`;
 const sec = (t, more='See all', to='') => `<div class="row between pad mt24" style="margin-bottom:12px"><div class="h3">${t}</div>${more?`<button class="cap" ${to?`data-go="${to}"`:''} style="color:var(--ink2)">${more}</button>`:''}</div>`;
 
@@ -928,7 +1040,7 @@ const EYE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 const EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.1 10.1 0 0 1 12 19C5.6 19 2 12 2 12a18.5 18.5 0 0 1 4.1-5M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M1 1l22 22"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/></svg>`;
 const FLD = (val, attrs='', ph='', pre='', tail='') => `<label class="field inp">${pre?`<span class="ph">${pre}</span>`:''}<input type="text" ${attrs} value="${val}" placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false">${tail}</label>`;
 const PWF = (val, attrs='', ph='') => `<label class="field inp"><input type="password" ${attrs} value="${val}" placeholder="${ph}" autocomplete="off" spellcheck="false"><button type="button" class="eye" data-eye aria-label="Show password">${EYE}</button></label>`;
-const sx = (img, title, sub, body, ih=190) => `<div class="sx-hero"><div class="ob-glow" style="top:40px;height:300px;width:300px;margin-left:-150px"></div>${STAR(36,118,14,.5,.5)}${STAR(344,132,12,.6,.45)}<img class="sx-illus" style="height:${ih}px" src="${I(img)}" alt=""></div>
+const sx = (img, title, sub, body, ih=190) => `<div class="sx-fl"><i style="left:26px;top:62px;font-size:26px;opacity:.5">♥</i><i style="right:40px;top:98px;font-size:24px;opacity:.55">✦</i><i style="right:28px;top:190px;font-size:20px;opacity:.4">★</i><i style="left:22px;top:300px;font-size:22px;opacity:.4">✦</i><i style="right:30px;top:380px;font-size:20px;opacity:.35">♥</i><i style="left:20px;top:430px;font-size:24px;opacity:.4">★</i></div><div class="sx-hero"><div class="ob-glow" style="top:40px;height:300px;width:300px;margin-left:-150px"></div>${STAR(36,118,14,.5,.5)}${STAR(344,132,12,.6,.45)}<img class="sx-illus" style="height:${Math.round(ih*1.28)}px" src="${I(img)}" alt=""></div>
   <div class="sx-body st"><div class="h1" style="--i:0;text-align:center">${title}</div><div class="sub mt8" style="--i:1;text-align:center">${sub}</div><div style="--i:2" class="mt20">${body}</div></div>`;
 const sxs = (n, img, title, sub, body, next, label='Continue', ih=190) => () => `${wiz(n,8)}${sx(img,title,sub,body,ih)}${cta(label,next)}`;
 
@@ -942,7 +1054,7 @@ add('Creator signup','su-username','2 · Claim your link',['Doherty threshold','
  sxs(2,'il-su2.png','Claim your<br>influnet link','It\'s the link you\'ll put in your bio.',`${FLD('ananya.styles','data-user','yourname','influnet.io/','<span class="tag ok" id="unTag"></span>')}<div class="row g8 mt12" style="flex-wrap:wrap;justify-content:center"><span class="chip" data-fill="ananyarao">ananyarao</span><span class="chip" data-fill="ananya.creates">ananya.creates</span><span class="chip" data-fill="styledbyananya">styledbyananya</span></div>`,'su-account','Continue',176));
 add('Creator signup','su-account','3 · Create account',['Miller\'s law','Only two fields here. Email and password are chunked away from profile questions to keep working memory free.'],
  'Password rules shown as ticks that fill as you type, not as an error after submit.',
- sxs(3,'il-su3.png','Create your sign-in','You\'ll use these on any device.',`<div class="lbl">Email</div>${FLD('ananya@gmail.com','data-email','you@email.com')}<div class="lbl mt12">Password</div>${PWF('Rao@2026abc','data-pw1','Password')}<div class="lbl mt12">Confirm password</div>${PWF('Rao@2026abc','data-pw2','Repeat password')}<div class="row g8 mt12" style="justify-content:center;flex-wrap:wrap"><span class="chip" data-rule="len">${ic.okd} 8+ characters</span><span class="chip" data-rule="num">${ic.okd} A number</span><span class="chip" data-rule="match">${ic.okd} Matches</span></div>`,'su-phone','Continue',150));
+ sxs(3,'il-su3.png','Create your sign-in','You\'ll use these on any device.',`<div class="lbl">Email</div>${FLD('ananya@gmail.com','data-email','you@email.com')}<div class="lbl mt12">Password</div>${PWF('Rao@2026abc','data-pw1','Password')}<div class="lbl mt12">Confirm password</div>${PWF('Rao@2026abc','','Repeat your password')}<div class="lbl mt12">Confirm password</div>${PWF('Rao@2026abc','data-pw2','Repeat password')}<div class="row g8 mt12" style="justify-content:center;flex-wrap:wrap"><span class="chip" data-rule="len">${ic.okd} 8+ characters</span><span class="chip" data-rule="num">${ic.okd} A number</span><span class="chip" data-rule="match">${ic.okd} Matches</span></div>`,'su-phone','Continue',150));
 const PH = {st:'num',num:'',otp:'',t:30,done:false};
 const phFmt = d => d.length>5 ? d.slice(0,5)+' '+d.slice(5) : d;
 const phNumBody = () => `<div class="lbl">Mobile number</div><label class="field inp ph-field"><span class="ph"><b style="color:var(--ink)">+91</b></span><span style="opacity:.25">|</span><input data-phone data-num type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="tel-national" maxlength="11" placeholder="98765 43210" value="${phFmt(PH.num)}"></label><div class="cap mt12" style="text-align:center">Only used to verify you. Brands never see it.</div>`;
@@ -964,7 +1076,7 @@ function phInit(st){ (window._tm||[]).forEach(clearTimeout); window._tm=[]; PH.s
 function phVerify(){ const row=document.querySelector('#otpRow'); if(!row||PH.otp.length<6) return;
   if(PH.otp==='000000'){ row.classList.remove('bad'); void row.offsetWidth; row.classList.add('bad'); const h=document.querySelector('#otpHint'); if(h) h.innerHTML='<span style="color:#E5484D;font-weight:700">That code didn\'t match. Try again.</span>';
     later(()=>{ row.classList.remove('bad'); PH.otp=''; row.querySelectorAll('input').forEach(i=>i.value=''); phSetCta(); phTick(); const f=row.querySelector('input'); if(f) f.focus(); },900); return; }
-  PH.done=true; row.classList.add('ok'); phSetCta(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); later(()=>show(idx('su-socials')),1000);
+  PH.done=true; row.classList.add('ok'); phSetCta(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); later(()=>show(idx('su-socials')),2500);
 }
 function phAct(a){
   if(a==='go'){ if(PH.st==='num'){ if(PH.num.length<10) return; PH.st='otp'; phRender(); } else phVerify(); }
@@ -1344,57 +1456,69 @@ add('First run','tour','Guided tour (coach mark)',['Paradox of the active user',
   <div class="tip pop" style="bottom:118px"><div class="row between"><span class="eyebrow">Tip 1 of 3</span><span class="cap" data-back>Skip</span></div><div class="h3 mt8">Your whole deal flow lives down here</div><div class="sub mt4" style="font-size:13.5px">Requests come in, become Projects, and you chat in Messages.</div><div class="row between mt16"><div class="row g6">${[1,0,0].map(o=>`<span style="width:${o?18:6}px;height:6px;border-radius:3px;background:${o?'var(--ac)':'var(--line)'}"></span>`).join('')}</div><button class="btn xs" data-back>Next</button></div></div></div>`, {tabs:1});
 
 /* 5 · TABS */
-function homeHead(){ const k=isB()?'rohan':'ananya'; return `<div class="row pad" style="padding-top:58px;padding-bottom:16px"><div style="flex:1"><div class="cap">Good morning</div><div class="h2">${P[k].n.split(' ')[0]} ${isB()?'':'✦'}</div></div><button class="ib" data-go="search">${ic.search}</button><button class="ib" data-go="notifications">${ic.bell}<span class="badge"></span></button><div class="ring" data-go="profile"><img class="av" src="${isB()?I('cv1.jpg'):AV(1)}" style="width:40px;height:40px"></div></div>`; }
+function homeHead(){ const k=isB()?'rohan':'ananya'; return `<div class="row pad" style="padding-top:58px;padding-bottom:20px"><div class="ring" data-go="profile" style="cursor:pointer"><img class="av" src="${isB()?I('cv1.jpg'):AV(1)}" style="width:46px;height:46px"></div><div style="flex:1;min-width:0"><div class="cap">Good morning</div><div class="h2" style="font-size:22px">${P[k].n.split(' ')[0]} ${isB()?'':'✦'}</div></div><button class="ib card" data-go="search" aria-label="Search">${ic.search}</button><button class="ib card" data-go="notifications" aria-label="Notifications">${ic.bell}<span class="badge"></span></button></div>`; }
 function toast(a,t,s){ return `<div class="toast" data-go="notifications"><img class="av" src="${AV(a)}" style="width:38px;height:38px"><div style="flex:1"><div style="font-weight:700;font-size:13.5px">${t}</div><div class="cap">${s}</div></div><span class="cap">now</span></div>`; }
+/* Tabs share one language with onboarding: tinted hero band, a floating 3D object, 22px gutters, 28px cards.
+   Colour: white surfaces, ink for type/buttons/progress, accent only on the single primary action per screen. */
+const tabHead = (eyebrow, title, sub, obj, cls='') => `<div class="tab-head st"><div style="--i:0;min-width:0"><div class="eyebrow">${eyebrow}</div><div class="h1 mt4">${title}</div>${sub?`<div class="sub mt8" style="max-width:215px">${sub}</div>`:''}</div>${o3(obj,104,'float tab-obj '+cls)}</div>`;
+const ctags = c => ['all', /^paid/i.test(c.type)?'paid':'', /barter/i.test(c.type)?'barter':'', /starter/i.test(c.type)?'starter':'', c.n.toLowerCase(), ({1:'live',3:'live',2:'draft'})[c.id]||'closed'].filter(Boolean).join('|');
+const PRJ = [['GlowLab Skincare','Editing in progress',7,'cv1.jpg','move','Your move'],['Stride','Advance payment',3,'cv3.jpg','wait',"Brand's move"],['Brewhouse Coffee','Discussion',2,'cv2.jpg','move','Your move'],['Tanvi Jewels','Completed',12,'cv6.jpg','done','Done']];
 add('Tabs','home','Home · creator (active)',['Law of Prägnanz','One hero "your move" card says the single most important next action; everything else is secondary and quieter.'],
- 'Whose-move-is-it console (real: projectTurn()). Earnings card in ink, pipeline strip, matched campaigns. The pink accent is spent only on the action.',
+ 'Whose-move-is-it console (real: projectTurn()). One pink button on the whole screen. Earnings in ink, pipeline in ink, 3D objects carry the personality. Every card opens its screen.',
  () => isB()? S.find(s=>s.id==='home-biz').html() : `${homeHead()}<div class="pad st">
-  <div class="card" style="--i:1;overflow:hidden" data-go="stage"><div class="row g12" style="padding:16px"><img src="${I('cv1.jpg')}" style="width:58px;height:58px;border-radius:16px;object-fit:cover"><div style="flex:1"><span class="tag">Your move</span><div class="h3 mt8">Upload the draft reel for GlowLab</div><div class="cap mt4">Stage 7 of 12 · due in 2 days</div></div></div><div style="padding:0 16px 16px"><div class="bar"><i style="width:58%"></i></div><button class="btn ac sm mt12" style="width:100%">Upload draft ${ic.arrow}</button></div></div>
-  <div class="row g10 mt12" style="--i:2"><div class="card p" style="flex:1.3;background:var(--ink);color:var(--on-ink);border:0"><div class="cap" style="color:inherit;opacity:.6">Earned this month</div><div class="kpi mt4">₹42,500</div><div class="row g6 mt8" style="font-size:12px;font-weight:700;color:#4ADE80">${ic.up} ₹18K pending</div></div>
-  <div class="card p" style="flex:1"><div class="cap">Active</div><div class="kpi mt4">3</div><div class="cap mt8">projects</div></div></div></div>
-  ${sec('Pipeline','Projects','projects')}
-  <div class="hscroll">${[['GlowLab','Editing',58,'cv1.jpg'],['Stride','Advance paid',25,'cv3.jpg'],['Brewhouse','Discussion',12,'cv2.jpg']].map(([b,s,p,c])=>`<div class="card" style="width:200px;padding:14px" data-go="project"><div class="row g8"><img src="${I(c)}" class="av" style="width:34px;height:34px;border-radius:10px"><div><div style="font-weight:700;font-size:14px">${b}</div><div class="cap">${s}</div></div></div><div class="bar mt12"><i style="width:${p}%"></i></div></div>`).join('')}</div>
+  <div class="card" style="--i:1;overflow:hidden" data-go="stage"><div class="row g12" style="padding:20px 20px 0"><img src="${I('cv1.jpg')}" style="width:60px;height:60px;border-radius:18px;object-fit:cover"><div style="flex:1;min-width:0"><span class="tag"><i class="pdot"></i>Your move</span><div class="h3 mt8">Upload the draft reel for GlowLab</div></div></div><div style="padding:14px 20px 20px"><div class="row between cap"><span>Stage 7 of 12</span><span>Due in 2 days</span></div><div class="bar mt8"><i style="width:58%"></i></div><button class="btn ac mt16" data-go="stage">Upload draft ${ic.arrow}</button></div></div>
+  <div class="row g12 mt16" style="--i:2"><div class="card p tile-k dark" style="flex:1.25" data-go="projects">${o3('ic5.png',58,'float tile-obj')}<div class="cap" style="color:inherit;opacity:.65">Earned</div><div class="kpi mt8">₹42,500</div><div class="row g6 mt8" style="font-size:12px;font-weight:700;color:#4ADE80">${ic.up} ₹18K pending</div><div class="cap" style="color:inherit;opacity:.5;margin-top:2px">this month</div></div>
+  <div class="card p tile-k" style="flex:1" data-go="projects">${o3('ic4.png',50,'float d1 tile-obj')}<div class="cap">Active</div><div class="kpi mt8">3</div><div class="cap mt8">projects</div></div></div></div>
+  ${sec('Pipeline','All projects','projects')}
+  <div class="hscroll">${PRJ.slice(0,3).map(([b,s,n,c])=>`<div class="card" style="width:212px;padding:16px" data-go="project"><div class="row g10"><img src="${I(c)}" class="av" style="width:38px;height:38px;border-radius:12px"><div style="min-width:0"><div style="font-weight:700;font-size:14px">${b}</div><div class="cap">${s}</div></div></div><div class="bar mt16"><i style="width:${n/12*100}%"></i></div><div class="cap mt8">${n} of 12 stages</div></div>`).join('')}</div>
   ${sec('Matched for you','See all','campaigns')}
-  <div class="hscroll">${[CAMP[2],CAMP[0],CAMP[5]].map(c=>campCard(c,'260px')).join('')}</div>
+  <div class="hscroll">${[CAMP[2],CAMP[0],CAMP[5]].map(c=>campCard(c,'272px')).join('')}</div>
   ${tabbar('home')}`, {tabs:1});
 add('Tabs','home-biz','Home · business (active)',['Law of Prägnanz','Same structure as the creator Home (Jakob\'s law inside our own app), purple accent, business verbs.'],
- 'Applications to review come first (their move), then spend and live campaigns.',
+ 'Applications to review come first (their move), then spend and live campaigns. One accent button; everything else ink on white.',
  () => `${homeHead()}<div class="pad st">
-  <div class="card" style="--i:1;padding:16px" data-go="campaigns"><div class="row between"><span class="tag">Your move</span><span class="cap">Stride sneaker</span></div><div class="h3 mt8">12 creators applied. Review them</div>
-   <div class="row between mt12"><div class="stack">${[1,4,7,9,5].map(a=>`<img class="av" src="${AV(a)}" style="width:36px;height:36px">`).join('')}</div><button class="btn ac xs">Review ${ic.arrow}</button></div></div>
-  <div class="row g10 mt12" style="--i:2"><div class="card p" style="flex:1.3;background:var(--ink);color:var(--on-ink);border:0"><div class="cap" style="color:inherit;opacity:.6">Spent this month</div><div class="kpi mt4">₹1,24,000</div><div class="cap mt8" style="color:inherit;opacity:.6">across 6 creators</div></div><div class="card p" style="flex:1"><div class="cap">Live</div><div class="kpi mt4">2</div><div class="cap mt8">campaigns</div></div></div></div>
+  <div class="card" style="--i:1;padding:20px" data-go="campaigns"><div class="row between"><span class="tag"><i class="pdot"></i>Your move</span><span class="cap">Stride sneaker</span></div><div class="h3 mt12">12 creators applied. Review them</div>
+   <div class="row between mt16"><div class="stack">${[1,4,7,9,5].map(a=>`<img class="av" src="${AV(a)}" style="width:38px;height:38px">`).join('')}</div><button class="btn ac sm" data-go="campaigns">Review ${ic.arrow}</button></div></div>
+  <div class="row g12 mt16" style="--i:2"><div class="card p tile-k dark" style="flex:1.25" data-go="projects">${o3('ic5.png',58,'float tile-obj')}<div class="cap" style="color:inherit;opacity:.65">Spent</div><div class="kpi mt8">₹1,24,000</div><div class="cap mt8" style="color:inherit;opacity:.65">this month · 6 creators</div></div><div class="card p tile-k" style="flex:1" data-go="campaigns">${o3('ic3.png',54,'float d1 tile-obj')}<div class="cap">Live</div><div class="kpi mt8">2</div><div class="cap mt8">campaigns</div></div></div></div>
   ${sec('Your campaigns','Manage','campaigns')}
-  <div class="hscroll">${[CAMP[0],CAMP[2]].map(c=>campCard(c,'260px')).join('')}</div>
+  <div class="hscroll">${[CAMP[0],CAMP[2]].map(c=>campCard(c,'272px')).join('')}</div>
   ${sec('Creators who fit GlowLab','')}
-  <div class="hscroll">${['riya','ananya','sana','isha'].map(k=>`<div class="card" style="width:150px;padding:14px;text-align:center" data-go="creator"><img class="av" src="${AV(P[k].a)}" style="width:64px;height:64px;margin:0 auto"><div style="font-weight:700;font-size:14px;margin-top:8px">${P[k].n.split(' ')[0]}</div><div class="cap">${P[k].niche} · ${P[k].f}</div></div>`).join('')}</div>
+  <div class="hscroll">${['riya','ananya','sana','isha'].map(k=>`<div class="card" style="width:156px;padding:18px 14px;text-align:center" data-go="creator"><img class="av" src="${AV(P[k].a)}" style="width:68px;height:68px;margin:0 auto"><div style="font-weight:700;font-size:14px;margin-top:10px">${P[k].n.split(' ')[0]}</div><div class="cap">${P[k].niche} · ${P[k].f}</div></div>`).join('')}</div>
   ${tabbar('home')}`, {tabs:1, role:'business'});
 add('Tabs','campaigns','Campaigns',['Law of similarity','Every campaign card has the same anatomy (cover, type, pay, deliverables, deadline) so scanning becomes comparing.'],
- 'Filter chips with Starter-friendly up front for small creators. Covers are the generated product shots; real campaigns use the brand\'s uploaded cover or the 6-palette fallback.',
- () => `<div class="pt pad row between"><div class="h1">${R('Campaigns','Your campaigns')}</div>${isB()?`<button class="ib" style="background:var(--ink);color:var(--on-ink)" data-go="new-campaign">${ic.plus}</button>`:`<button class="ib">${ic.search}</button>`}</div>
-  <div class="hscroll mt16" style="padding-bottom:6px">${(isB()?['Live 2','Drafts 1','Closed 4']:['For you','Starter-friendly','Paid','Barter','Fashion','Food','Tech']).map((c,i)=>`<span class="chip ${i===0?'on':''}">${c}</span>`).join('')}</div>
-  <div class="pad col g16 mt8 st">${(isB()?[CAMP[0],CAMP[2]]:CAMP).map((c,i)=>`<div style="--i:${i}">${campCard(c)}</div>`).join('')}</div>${tabbar('campaigns')}`, {tabs:1});
+ 'Chips really filter the list. Heart saves a campaign. Starter-friendly sits up front for small creators. Business sees Live / Drafts / Closed.',
+ () => `${tabHead(R('Open now','Manage'), R('Campaigns','Your campaigns'), R('Paid and barter work that matches your niche.','Live, draft and closed briefs in one place.'), 'ic3.png')}
+  ${isB()?`<div class="pad mt16"><button class="btn sm" style="width:100%" data-go="new-campaign">${ic.plus} New campaign</button></div>`:''}
+  <div class="hscroll mt16" style="padding-bottom:6px" data-fgroup>${(isB()?[['live','Live 2'],['draft','Drafts 1'],['closed','Closed 3']]:[['all','For you'],['starter','Starter-friendly'],['paid','Paid'],['barter','Barter'],['fashion','Fashion'],['food','Food'],['tech','Tech'],['beauty','Beauty']]).map(([f,l],i)=>`<button class="chip ${i===0?'on':''}" data-filter="${f}">${l}</button>`).join('')}</div>
+  <div class="pad col g16 mt8 st">${CAMP.map((c,i)=>{ const t=ctags(c); return `<div style="--i:${Math.min(i,5)}" data-tags="${t}" ${isB()&&!t.includes('live')?'hidden':''}>${campCard(c)}</div>`; }).join('')}
+  <div class="soft col" data-empty hidden style="padding:28px 20px;align-items:center;text-align:center">${o3('st-0.png',84,'float')}<div class="h3 mt8">Nothing here yet</div><div class="cap mt4">Try another filter, new briefs land daily.</div></div></div>${tabbar('campaigns')}`, {tabs:1});
 add('Tabs','requests','Requests',['Selective attention','Segmented control splits Received / Sent; each card shows the one thing that matters: what they offer and when it expires.'],
- 'A request is not a project yet: accept, counter, or decline. Unverified businesses carry a visible flag.',
- () => `<div class="pt pad"><div class="h1">Requests</div><div class="seg mt16" style="display:flex"><button class="on" style="flex:1">Received · 2</button><button style="flex:1">Sent</button></div></div>
-  <div class="pad col g12 mt16 st">${[['rohan','GlowLab Skincare','1 Reel + 2 Stories','₹18,000','Expires in 2 days',0,'cv1.jpg'],['dev','Brewhouse Coffee','1 Reel','₹8,000 + product','Expires in 5 days',1,'cv2.jpg']].map(([k,b,d,p,e,un,c],i)=>`<div class="card p" style="--i:${i}" data-go="request"><div class="row g12"><img src="${I(c)}" class="av" style="width:46px;height:46px;border-radius:14px"><div style="flex:1"><div class="row g6"><span style="font-weight:700">${b}</span>${un?'<span class="tag warn">Unverified</span>':ic.ver}</div><div class="cap">${d}</div></div><div style="text-align:right"><div style="font-weight:800">${p}</div><div class="cap">${e}</div></div></div><div class="row g8 mt16"><button class="btn line sm" style="flex:1">Decline</button><button class="btn line sm" style="flex:1">Counter</button><button class="btn ac sm" style="flex:1">Accept</button></div></div>`).join('')}
-  <div class="soft row g12" style="--i:3;padding:16px">${o3('ob3.png',54,'float')}<div><div style="font-weight:700;font-size:14px">Want more requests?</div><div class="cap mt4">Profiles with 3+ portfolio pieces get 2× more.</div></div></div></div>${tabbar('requests')}`, {tabs:1});
+ 'A request is not a project yet: accept, counter, or decline. Decline collapses the card with Undo. Unverified businesses carry a visible flag.',
+ () => { const B=isB(); return `${tabHead(R('Deals','Outreach'), 'Requests', R('Offers from brands. Reply before they expire.','Your offers to creators and where they stand.'), 'ob6.png')}
+  <div class="pad"><div class="seg mt16" style="display:flex">${(B?[['sent','Sent · 3'],['recv','Received']]:[['recv','Received · 2'],['sent','Sent']]).map(([p,l],i)=>`<button class="${i===0?'on':''}" data-pane="${p}" style="flex:1">${l}</button>`).join('')}</div></div>
+  <div class="pad col g16 mt16 st" data-panel="recv" ${B?'hidden':''}>${[['GlowLab Skincare','1 Reel + 2 Stories','₹18,000','Expires in 2 days',0,'cv1.jpg'],['Brewhouse Coffee','1 Reel','₹8,000 + product','Expires in 5 days',1,'cv2.jpg']].map(([b,d,p,e,un,c],i)=>`<div class="card p" style="--i:${i}" data-go="request"><div class="row g12"><img src="${I(c)}" class="av" style="width:50px;height:50px;border-radius:16px"><div style="flex:1;min-width:0"><div class="row g6"><span style="font-weight:700">${b}</span>${un?'<span class="tag warn">Unverified</span>':ic.ver}</div><div class="cap">${d}</div></div><div style="text-align:right"><div style="font-weight:800">${p}</div><div class="cap">${e}</div></div></div><div class="row g8 mt16"><button class="btn line sm" style="flex:1" data-do="decline" data-nm="${b}">Decline</button><button class="btn line sm" style="flex:1" data-go="counter">Counter</button><button class="btn ${i===0?'ac':''} sm" style="flex:1" data-go="accepted">Accept</button></div></div>`).join('')}
+  <div class="soft row g12" style="padding:18px" data-go="profile">${o3('ob3.png',56,'float')}<div style="flex:1"><div style="font-weight:700;font-size:14px">Want more requests?</div><div class="cap mt4">Profiles with 3+ portfolio pieces get 2× more.</div></div><span class="cap">${ic.chev}</span></div></div>
+  <div class="pad col g16 mt16 st" data-panel="sent" ${B?'':'hidden'}>${[['riya','Vitamin C reel','₹18,000','Awaiting reply','Sent 1d ago',0],['ananya','Sneaker styling','₹25,000','Countered ₹28,000','Review offer',1],['isha','Festive edit','₹30,000','Accepted','Project started',2]].map(([k,t,p,s,n,st],i)=>`<div class="card p" style="--i:${i}" data-go="${st===1?'counter':st===2?'project':'request'}"><div class="row g12"><img class="av" src="${AV(P[k].a)}" style="width:50px;height:50px"><div style="flex:1;min-width:0"><div style="font-weight:700">${P[k].n}</div><div class="cap">${t} · ${p}</div></div><span class="tag ${st===2?'ok':st===1?'ink':''}">${s}</span></div><div class="row between mt12"><span class="cap">${n}</span>${st===1?`<button class="btn ac xs" data-go="counter">Review</button>`:`<span class="cap">${ic.chev}</span>`}</div></div>`).join('')}</div>${tabbar('requests')}`; }, {tabs:1});
 add('Tabs','messages','Messages',['Law of proximity','Unread count, last message and project stage sit together on one row, so the list answers "who needs me?" at a glance.'],
- 'Stream Chat threads, each pinned to its project. Online dots and unread pink counters.',
- () => `<div class="pt pad"><div class="h1">Messages</div><div class="field mt16" style="height:46px">${ic.search}<span class="ph">Search chats</span></div></div>
-  <div class="hscroll mt16">${['rohan','dev','kabir','isha','arjun'].map(k=>`<div style="text-align:center;width:64px"><div class="ring" style="width:max-content;margin:0 auto"><img class="av" src="${AV(P[k].a)}" style="width:54px;height:54px"></div><div class="cap mt4" style="color:var(--ink)">${P[k].n.split(' ')[0]}</div></div>`).join('')}</div>
-  <div class="pad list st">${[['rohan','GlowLab Skincare','Loved the hook! Can we try the serum in first 3s?','2m',2,'Editing'],['dev','Brewhouse Coffee','Sending the cold brew pack tomorrow ☕','1h',1,'Discussion'],['kabir','Hush Audio','Proposal sent. Take a look when you can','Yesterday',0,'Request'],['isha','Stride','Payment received, thank you!','Mon',0,'Completed']].map(([k,n,m,t,u,s],i)=>`<div class="row g12" style="--i:${i}" data-go="chat"><div style="position:relative"><img class="av" src="${AV(P[k].a)}" style="width:52px;height:52px">${i<2?'<span style="position:absolute;bottom:1px;right:1px;width:13px;height:13px;border-radius:50%;background:#22C55E;border:2.5px solid var(--bg)"></span>':''}</div><div style="flex:1;min-width:0"><div class="row between"><span style="font-weight:700">${n}</span><span class="cap">${t}</span></div><div class="row between mt4"><span style="font-size:13.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;${u?'color:var(--ink);font-weight:600':''}">${m}</span>${u?`<span class="cnt" style="min-width:20px;height:20px;border-radius:10px;background:var(--ac);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">${u}</span>`:''}</div><span class="cap" style="font-size:11px">${s}</span></div></div>`).join('')}</div>${tabbar('messages')}`, {tabs:1});
+ 'Search really filters the chats (type a brand). Stream Chat threads, each pinned to its project. Unread counters are ink, not pink.',
+ () => `${tabHead('Inbox','Messages','Chats stay pinned to their project.','ic1.png')}
+  <div class="pad"><div class="field inp mt16" style="height:50px">${ic.search}<input data-q placeholder="Search chats" autocomplete="off"></div></div>
+  <div class="hscroll mt16">${['rohan','dev','kabir','isha','arjun'].map(k=>`<button style="text-align:center;width:66px" data-go="chat"><div class="ring" style="width:max-content;margin:0 auto"><img class="av" src="${AV(P[k].a)}" style="width:56px;height:56px"></div><div class="cap mt8" style="color:var(--ink)">${P[k].n.split(' ')[0]}</div></button>`).join('')}</div>
+  <div class="pad list st" id="chatList">${[['rohan','GlowLab Skincare','Loved the hook! Can we try the serum in first 3s?','2m',2,'Editing'],['dev','Brewhouse Coffee','Sending the cold brew pack tomorrow ☕','1h',1,'Discussion'],['kabir','Hush Audio','Proposal sent. Take a look when you can','Yesterday',0,'Request'],['isha','Stride','Payment received, thank you!','Mon',0,'Completed']].map(([k,n,m,t,u,s],i)=>`<div class="row g12" style="--i:${i};cursor:pointer" data-go="chat" data-nm="${n} ${P[k].n} ${m}"><div style="position:relative"><img class="av" src="${AV(P[k].a)}" style="width:54px;height:54px">${i<2?'<span style="position:absolute;bottom:1px;right:1px;width:13px;height:13px;border-radius:50%;background:#22C55E;border:2.5px solid var(--bg)"></span>':''}</div><div style="flex:1;min-width:0"><div class="row between"><span style="font-weight:700">${n}</span><span class="cap">${t}</span></div><div class="row between mt4"><span style="font-size:13.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;${u?'color:var(--ink);font-weight:600':''}">${m}</span>${u?`<span class="cnt-i">${u}</span>`:''}</div><span class="cap" style="font-size:11px">${s}</span></div></div>`).join('')}
+  <div data-empty hidden style="padding:28px 0;text-align:center;border:0">${o3('st-0.png',84,'float')}<div class="h3 mt8">No chats match</div><div class="cap mt4">Try a brand or a person's name.</div></div></div>${tabbar('messages')}`, {tabs:1});
 add('Tabs','projects','Projects',['Goal-gradient effect','Each project shows "stage 7 of 12" with a bar; the nearer the end, the stronger the pull to finish.'],
- 'Overview tiles (Your move / Waiting / Done) then cards. Icons per project use the cover image.',
- () => `<div class="pt pad"><div class="h1">Projects</div>
-  <div class="row g10 mt16">${[['Your move','2','var(--ac)'],['Waiting','1','var(--ink3)'],['Completed','6','var(--ink)']].map(([l,v,c],i)=>`<div class="soft" style="flex:1;padding:14px;${i===0?'background:var(--ac-soft)':''}"><div class="kpi" style="color:${c}">${v}</div><div class="cap">${l}</div></div>`).join('')}</div></div>
-  <div class="pad col g12 mt16 st">${[['GlowLab Skincare','Editing in Progress',7,'cv1.jpg','Your move',1],['Stride','Advance Payment',3,'cv3.jpg','Brand\'s move',0],['Brewhouse Coffee','Discussion',2,'cv2.jpg','Your move',1],['Tanvi Jewels','Completed',12,'cv6.jpg','Done',0]].map(([b,s,n,c,t,m],i)=>`<div class="card p" style="--i:${i}" data-go="project"><div class="row g12"><img src="${I(c)}" style="width:54px;height:54px;border-radius:16px;object-fit:cover"><div style="flex:1"><div class="row between"><span style="font-weight:700">${b}</span><span class="tag ${m?'':'ink'}" style="${!m&&t==='Done'?'background:#E3F8EC;color:#108A4B':''}">${t}</span></div><div class="cap mt4">${s} · ${n}/12</div><div class="bar mt8" style="height:6px"><i style="width:${n/12*100}%;${n===12?'background:#22C55E':''}"></i></div></div></div></div>`).join('')}</div>${tabbar('projects')}`, {tabs:1});
+ 'The three tiles are filters: tap Your move to see only what needs you, tap again to clear. Progress bars are ink; green only for done.',
+ () => `${tabHead('Pipeline','Projects','Twelve gated stages from brief to payment.','ic4.png')}
+  <div class="pad"><div class="row g10 mt16" data-fgroup>${[['move','Your move','2'],['wait','Waiting','1'],['done','Completed','6']].map(([f,l,v])=>`<button class="ptile" data-filter="${f}" data-toggle style="flex:1;text-align:left"><div class="kpi">${v}</div><div class="cap">${l}</div></button>`).join('')}</div></div>
+  <div class="pad col g16 mt16 st">${PRJ.map(([b,s,n,c,k,t],i)=>`<div class="card p" style="--i:${i}" data-go="project" data-tags="all|${k}"><div class="row g12"><img src="${I(c)}" style="width:58px;height:58px;border-radius:18px;object-fit:cover"><div style="flex:1;min-width:0"><div class="row between"><span style="font-weight:700">${b}</span><span class="tag ${k==='done'?'ok':k==='wait'?'':'ink'}">${t}</span></div><div class="cap mt4">${s} · ${n}/12</div><div class="bar mt12" style="height:6px"><i style="width:${n/12*100}%;${n===12?'background:#22C55E':''}"></i></div></div></div></div>`).join('')}
+  <div class="soft col" data-empty hidden style="padding:28px 20px;align-items:center;text-align:center">${o3('ob4.png',84,'float')}<div class="h3 mt8">Nothing in this state</div><div class="cap mt4">Tap the tile again to see everything.</div></div></div>${tabbar('projects')}`, {tabs:1});
 
 /* 6 · DEAL FLOW */
 add('Deal flow','creator','Creator public profile',['Aesthetic-usability effect','Editorial hero, real audience numbers and proof-backed portfolio. Looks premium, so it is believed.'],
  'What a business sees. Verified badge, niches, audience split, rate card, portfolio grid with brand tags. Sticky CTA "Send request" in purple (the viewer is a business).',
  () => `<div style="position:relative;height:360px"><img src="${I('rl1.jpg')}" style="width:100%;height:100%;object-fit:cover"><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 30%,var(--bg) 100%)"></div>
   <div class="row between" style="position:absolute;top:54px;left:16px;right:16px"><button class="ib" data-back style="background:rgba(255,255,255,.85);color:#0C0C12">${ic.back}</button><button class="ib" style="background:rgba(255,255,255,.85);color:#0C0C12">${ic.more}</button></div></div>
-  <div class="pad st" style="margin-top:-70px;position:relative"><div style="--i:0" class="ring" ><img class="av" src="${AV(1)}" style="width:86px;height:86px"></div>
+  <div class="pad st" style="margin-top:-70px;position:relative"><div style="--i:0;width:max-content" class="ring" ><img class="av" src="${AV(1)}" style="width:86px;height:86px"></div>
   <div class="row g6 mt12" style="--i:1"><span class="h2">Ananya Rao</span>${ic.ver}</div><div class="cap" style="--i:2">@ananya.styles · Bengaluru</div>
   <div class="row g8 mt12" style="--i:3"><span class="chip acs">Fashion</span><span class="chip">Beauty</span><span class="chip">Lifestyle</span></div>
   <div class="card p row mt16" style="--i:4;justify-content:space-around;text-align:center">${[['48.2K','Followers'],['4.7%','Engagement'],['38K','Avg views'],['14','Brand deals']].map(([v,l])=>`<div><div style="font-weight:800;font-size:17px">${v}</div><div class="cap">${l}</div></div>`).join('')}</div>
@@ -1545,7 +1669,7 @@ add('Profile','profile-viewers','Profile viewers',['Curiosity gap','Free shows t
   <div class="card p row g12" style="margin-top:-60px;position:relative"><div style="flex:1"><b>+123 more viewers</b><div class="cap">See every brand with Pro</div></div><button class="btn ac xs" data-go="billing">Unlock</button></div></div>`, {role:'creator'});
 add('Profile','billing','Pro plan',['Decoy / anchoring','Yearly is pre-selected and shown next to monthly, so the saving is obvious. Free stays visible, nothing is hidden.'],
  'Creator-only (businesses are unbilled). Eight Free limits listed honestly. Razorpay checkout.',
- () => `${hdr('Influnet Pro')}<div class="pad st"><div style="--i:0;position:relative;border-radius:28px;overflow:hidden;background:var(--ink);color:#fff;padding:22px;height:180px"><div class="glow" style="width:200px;height:200px;background:var(--ac);right:-40px;top:-40px;opacity:.6"></div>${o3('ob4.png',110,'float','position:absolute;right:16px;bottom:16px')}<span class="tag" style="background:var(--ac);color:#fff">PRO</span><div class="h2 mt12" style="width:180px">Get booked more, and see who's looking</div></div>
+ () => `${hdr('Influnet Pro')}<div class="pad st"><div style="--i:0;position:relative;border-radius:28px;overflow:hidden;background:#0C0C12;color:#fff;padding:22px;height:180px"><div class="glow" style="width:200px;height:200px;background:var(--ac);right:-40px;top:-40px;opacity:.6"></div>${o3('ob4.png',110,'float','position:absolute;right:16px;bottom:16px')}<span class="tag" style="background:var(--ac);color:#fff">PRO</span><div class="h2 mt12" style="width:180px">Get booked more, and see who's looking</div></div>
   <div class="row g10 mt16" style="--i:1">${[['Monthly','₹299','/mo',0],['Yearly','₹2,499','/yr · save 30%',1]].map(([t,p,s,on])=>`<div class="card p ${on?'sel':''}" style="flex:1;position:relative">${on?'<span class="tag ink" style="position:absolute;top:-10px;right:12px">Best value</span>':''}<div class="cap">${t}</div><div class="kpi mt4">${p}</div><div class="cap">${s}</div></div>`).join('')}</div>
   <div class="card p mt12" style="--i:2">${['See every profile viewer','Unlimited project conversions','Priority in brand search','Custom profile sections','Media kit PDF'].map(t=>`<div class="row g10" style="padding:6px 0"><span class="check on" style="width:20px;height:20px">${ic.ok}</span><span style="font-weight:600;font-size:14px">${t}</span></div>`).join('')}</div></div>${cta('Go Pro for ₹2,499','home','ac')}`, {role:'creator'});
 
@@ -1553,9 +1677,9 @@ add('Profile','billing','Pro plan',['Decoy / anchoring','Yearly is pre-selected 
 add('Utility','notifications','Notifications',['Law of proximity','Grouped by Today / Earlier with the action button on the row itself, so most notifications are handled in place.'],
  'LinkedIn-style centre (real: migration 194). Payment, request, view and system types each have a distinct icon tile.',
  () => `${hdr('Notifications',`<button class="cap" style="font-weight:700">Mark read</button>`)}<div class="pad st"><div class="cap" style="--i:0">Today</div>
-  ${[['ic5.png','<b>GlowLab</b> paid the advance of ₹9,000','2m',1,''],['ic1.png','<b>Brewhouse Coffee</b> sent you a request','1h',1,'View'],['ob2.png','<b>3 brands</b> viewed your profile','3h',0,'']].map(([o,t,tm,u,a],i)=>`<div class="row g12" style="--i:${i+1};padding:14px 0;border-bottom:1px solid var(--line)"><div class="tile3d" style="width:48px;height:48px;border-radius:16px">${o3(o,32)}</div><div style="flex:1;font-size:14px;line-height:1.45">${t}<div class="cap mt4">${tm}</div></div>${a?`<button class="btn xs" data-go="request">${a}</button>`:u?'<span style="width:9px;height:9px;border-radius:50%;background:var(--ac)"></span>':''}</div>`).join('')}
+  ${[['ic5.png','<b>GlowLab</b> paid the advance of ₹9,000','2m',1,''],['ic1.png','<b>Brewhouse Coffee</b> sent you a request','1h',1,'View'],['ob2.png','<b>3 brands</b> viewed your profile','3h',0,'']].map(([o,t,tm,u,a],i)=>`<div class="row g12" style="--i:${i+1};padding:14px 0;border-bottom:1px solid var(--line)" data-go="${['project','request','profile-viewers'][i]}"><div class="tile3d" style="width:48px;height:48px;border-radius:16px">${o3(o,32)}</div><div style="flex:1;font-size:14px;line-height:1.45">${t}<div class="cap mt4">${tm}</div></div>${a?`<button class="btn xs" data-go="request">${a}</button>`:u?'<span style="width:9px;height:9px;border-radius:50%;background:var(--ac)"></span>':''}</div>`).join('')}
   <div class="cap mt20" style="--i:5">Earlier</div>
-  ${[['ic6.png','You\'re verified! Brands now see your badge','Mon'],['ob4.png','Project with <b>Tanvi Jewels</b> completed','Sun']].map(([o,t,tm],i)=>`<div class="row g12" style="--i:${i+6};padding:14px 0;border-bottom:1px solid var(--line)"><div class="tile3d" style="width:48px;height:48px;border-radius:16px">${o3(o,32)}</div><div style="flex:1;font-size:14px;line-height:1.45;color:var(--ink2)">${t}<div class="cap mt4">${tm}</div></div></div>`).join('')}</div>`);
+  ${[['ic6.png','You\'re verified! Brands now see your badge','Mon'],['ob4.png','Project with <b>Tanvi Jewels</b> completed','Sun']].map(([o,t,tm],i)=>`<div class="row g12" style="--i:${i+6};padding:14px 0;border-bottom:1px solid var(--line)" data-go="${['verification','project'][i]}"><div class="tile3d" style="width:48px;height:48px;border-radius:16px">${o3(o,32)}</div><div style="flex:1;font-size:14px;line-height:1.45;color:var(--ink2)">${t}<div class="cap mt4">${tm}</div></div></div>`).join('')}</div>`);
 add('Utility','lookup','Find a creator (lookup)',['Recognition over recall','Paste a link or exact handle and get one confident match, not a fuzzy list. Matches the real exact-lookup model.'],
  'Business only (real: /api/discover is exact username / profile link). Paste-from-clipboard chip because that\'s how links actually arrive.',
  () => `${hdr('Find a creator')}<div class="pad st"><div class="field f" style="--i:0">${ic.link}<span style="font-size:14px">instagram.com/ananya.styles</span><span class="caret"></span></div>
@@ -1567,11 +1691,11 @@ add('Utility','search','Search (command palette)',['Hick\'s law','Recent and sug
  () => `<div class="row g10" style="padding:58px 16px 10px"><div class="field f" style="flex:1;height:48px">${ic.search}<span>glow</span><span class="caret"></span></div><button class="cap" data-back style="font-weight:700">Cancel</button></div>
   <div class="pad st"><div class="cap mt8" style="--i:0">Projects</div><div class="row g12 mt8" style="--i:1" data-go="project"><img src="${I('cv1.jpg')}" class="av" style="width:42px;height:42px;border-radius:12px"><div><b style="font-size:14px"><span class="ac">Glow</span>Lab × Ananya</b><div class="cap">Editing · 7/12</div></div></div>
   <div class="cap mt20" style="--i:2">Campaigns</div><div class="row g12 mt8" style="--i:3" data-go="campaign"><img src="${I('cv1.jpg')}" class="av" style="width:42px;height:42px;border-radius:12px"><div><b style="font-size:14px">Vitamin C serum — 30-day <span class="ac">glow</span> reel</b><div class="cap">GlowLab · ₹18,000</div></div></div>
-  <div class="cap mt20" style="--i:4">Quick actions</div>${['Share my profile link','Add to portfolio','Open billing'].map((t,i)=>`<div class="row g12 mt12" style="--i:${i+5}"><span class="ib" style="width:36px;height:36px">${ic.arrow}</span><span style="font-weight:600;font-size:14px">${t}</span></div>`).join('')}</div>`);
+  <div class="cap mt20" style="--i:4">Quick actions</div>${['Share my profile link','Add to portfolio','Open billing'].map((t,i)=>`<div class="row g12 mt12" style="--i:${i+5};cursor:pointer" data-go="${['profile','portfolio-add','billing'][i]}"><span class="ib" style="width:36px;height:36px">${ic.arrow}</span><span style="font-weight:600;font-size:14px">${t}</span></div>`).join('')}</div>`);
 add('Utility','settings','Settings',['Law of common region','iOS-style grouped list: Account, Notifications, Safety, Support. Destructive actions isolated at the bottom.'],
  'Includes account switcher (multi-account), email preferences, blocked accounts, support, legal.',
  () => `${hdr('Settings')}<div class="pad st"><div class="card p row g12" style="--i:0"><img class="av" src="${AV(1)}" style="width:52px;height:52px"><div style="flex:1"><b>Ananya Rao</b><div class="cap">ananya@gmail.com</div></div><span class="chip" style="height:30px">Switch</span></div>
-  ${[['Account',['Edit profile','Verification','Billing & invoices']],['Notifications',['Push notifications','Email preferences']],['Safety',['Blocked accounts','Report a problem']],['Help',['Guides','Support','Feedback']]].map(([g,items],i)=>`<div class="cap mt20" style="--i:${i+1}">${g}</div><div class="card mt8" style="--i:${i+1}">${items.map((t,j)=>`<div class="row between" style="padding:14px 16px;${j?'border-top:1px solid var(--line)':''}" ${t==='Guides'?'data-go="guides"':t==='Support'?'data-go="support"':t==='Verification'?'data-go="verification"':t==='Billing & invoices'?'data-go="billing"':''}><span style="font-weight:600;font-size:14.5px">${t}</span>${t==='Push notifications'?'<span class="toggle on"></span>':ic.chev}</div>`).join('')}</div>`).join('')}
+  ${[['Account',['Edit profile','Verification','Billing & invoices']],['Notifications',['Push notifications','Email preferences']],['Safety',['Blocked accounts','Report a problem']],['Help',['Guides','Support','Feedback']]].map(([g,items],i)=>`<div class="cap mt20" style="--i:${i+1}">${g}</div><div class="card mt8" style="--i:${i+1}">${items.map((t,j)=>`<div class="row between" style="padding:14px 16px;${j?'border-top:1px solid var(--line)':''}" ${t==='Edit profile'?'data-go="edit-profile"':t==='Report a problem'||t==='Feedback'?'data-go="support"':t==='Guides'?'data-go="guides"':t==='Support'?'data-go="support"':t==='Verification'?'data-go="verification"':t==='Billing & invoices'?'data-go="billing"':''}><span style="font-weight:600;font-size:14.5px">${t}</span>${t==='Push notifications'?'<button class="toggle on" data-do="toggle" aria-label="Push notifications"></button>':ic.chev}</div>`).join('')}</div>`).join('')}
   <button class="btn line mt24" style="color:#E5484D" data-go="splash">Sign out</button><div class="cap mt12" style="text-align:center">Version 1.0.2 (12) · Tecstellar Solutions LLP</div><div style="height:30px"></div></div>`);
 add('Utility','guides','Guides (video)',['Paradox of the active user','Short, titled by outcome ("land your first deal"), with durations, so learning feels optional and quick.'],
  'Coded "video guides" (real: 18 GuideScripts). Cards use 3D objects as thumbnails.',
@@ -1615,24 +1739,29 @@ function notes(s){
 }
 function show(i, dir='enter', push=true){
   if(i<0||i>=S.length) return;
-  if(push && i!==cur) hist.push(cur);
+  const moved = push && i!==cur; if(moved) hist.push(cur);
   cur = i; const s = S[i]; clearTimeout(window._splT); (window._tm||[]).forEach(clearTimeout); window._tm=[];
   if(s.role && document.body.dataset.role!==s.role) setRole(s.role, false);
   const v = document.createElement('div');
-  v.className = 'view ' + (s.fade?'fade':dir) + (s.tabs?' has-tabs':'');
-  v.innerHTML = s.html();
+  v.className = 'view ' + (s.fade?'fade':dir) + (s.tabs?' has-tabs':'') + (['Start','Creator signup','Business signup'].includes(s.g)?'':' app');
+  v.innerHTML = (s.tabs?'<div class="app-hero"></div>':'') + s.html();
   v.querySelectorAll('.st').forEach(st=>[...st.children].forEach((c,k)=>{ if(!c.style.getPropertyValue('--i')) c.style.setProperty('--i',k); }));
   if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); $('#screen').classList.remove('kb','kbn');
-  host.innerHTML=''; host.appendChild(v); wireForm(v);
+  host.innerHTML=''; host.appendChild(v); if(document.body.classList.contains('phone')) fitPhone(); wireForm(v);
+  const tb=v.querySelector('.tabbar'); if(tb){ host.appendChild(tb); let ly=0; v.addEventListener('scroll',()=>{ const y=v.scrollTop,d=y-ly; if(Math.abs(d)<8) return; tb.classList.toggle('hide', d>0 && y>48); ly=y; },{passive:true}); }
   $('#sb').classList.toggle('light', ['creator','project','campaign'].includes(s.id));
   $('#pos').textContent = `${i+1} / ${S.length}`;
   nav(); notes(s); if(s.onshow) s.onshow();
   localStorage.setItem('ifn-v3-screen', s.id);
+  /* every screen has its own link (#home), and the phone's back gesture steps back a screen */
+  history[moved?'pushState':'replaceState']({n:hist.length},'','#'+s.id);
 }
+addEventListener('popstate', ()=>{ const n = idx(location.hash.slice(1)); if(n>=0 && n!==cur){ hist.pop(); show(n,'back',false); } });
 const idx = id => S.findIndex(s=>s.id===id);
 host.addEventListener('click', e=>{
+  if(e.target.closest('[data-do],[data-pane],[data-filter]')) return;
   const r = e.target.closest('[data-setrole]'); if(r) setRole(r.dataset.setrole,false);
-  if(e.target.closest('[data-back]')){ const p = hist.pop(); show(p ?? Math.max(0,cur-1),'back',false); return; }
+  if(e.target.closest('[data-back]')){ if(hist.length) history.back(); else show(Math.max(0,cur-1),'back',false); return; }
   const g = e.target.closest('[data-go]');
   if(g){ let id = g.dataset.go; if(id==='home' && isB()) id='home-biz'; const n = idx(id); if(n>=0) show(n, g.dataset.dir==='back'?'back':g.hasAttribute('data-tab')?'fade':'enter'); }
 });
@@ -1654,7 +1783,7 @@ function wireForm(v){
       const st=!c?'':c.length<3?'short':taken.includes(c)?'taken':'free';
       if(tag.dataset.st!==st){ tag.dataset.st=st; tag.style.animation='none'; void tag.offsetWidth; tag.style.animation=''; }
       tag.className='tag '+(st==='free'?'ok':'warn'); tag.style.visibility=st?'visible':'hidden';
-      tag.innerHTML = st==='free'?ic.okd+' Free':st==='taken'?'Taken':'Min 3';
+      tag.innerHTML = st==='free'?ic.okd+' Available':st==='taken'?'Taken':'Min 3';
       ok = st==='free';
     }
     if(em) ok = ok && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em.value.trim());
@@ -1716,6 +1845,30 @@ host.addEventListener('click',e=>{
   if(el=t.closest('[data-pathto]')){ window.PATHTO=el.dataset.pathto; }
 });
 
+
+/* ───────── Tab interactions: filters, segmented panes, save, decline/undo, chat search ───────── */
+function applyEmpty(root){ const em=root.querySelector('[data-empty]'); if(!em) return; const any=[...root.querySelectorAll('[data-tags]')].some(c=>!c.hidden); em.hidden=any; }
+host.addEventListener('click',e=>{
+  const root=e.target.closest('.view'); let el;
+  if(el=e.target.closest('[data-pane]')){ root.querySelectorAll('[data-pane]').forEach(b=>b.classList.toggle('on',b===el)); root.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==el.dataset.pane); return; }
+  if(el=e.target.closest('[data-filter]')){
+    const grp=el.closest('[data-fgroup]'); const was=el.classList.contains('on'); grp.querySelectorAll('[data-filter]').forEach(b=>b.classList.remove('on'));
+    let f=el.dataset.filter; if(was&&el.hasAttribute('data-toggle')) f='all'; else el.classList.add('on');
+    root.querySelectorAll('[data-tags]').forEach(c=>{ c.hidden=!c.dataset.tags.split('|').includes(f); }); applyEmpty(root); return; }
+  if(el=e.target.closest('[data-do]')){
+    const a=el.dataset.do;
+    if(a==='save'||a==='toggle'){ el.classList.toggle('on'); return; }
+    if(a==='decline'){ const card=el.closest('.card'); const ph=document.createElement('div'); ph.className='soft row between'; ph.style.cssText='padding:16px 20px'; ph.innerHTML=`<span class="cap">Declined ${el.dataset.nm||'request'}</span><button class="cap" data-do="undo" style="color:var(--ink);font-weight:700">Undo</button>`; ph._card=card; card.hidden=true; card.after(ph); return; }
+    if(a==='undo'){ const ph=el.closest('.soft'); ph._card.hidden=false; ph.remove(); return; }
+  }
+});
+host.addEventListener('input',e=>{
+  const i=e.target; if(!(i.matches&&i.matches('[data-q]'))) return;
+  const q=i.value.trim().toLowerCase(), root=i.closest('.view'); let n=0;
+  root.querySelectorAll('[data-nm]').forEach(r=>{ const m=!q||r.dataset.nm.toLowerCase().includes(q); r.hidden=!m; if(m) n++; });
+  const em=root.querySelector('[data-empty]'); if(em) em.hidden=n>0;
+});
+
 /* numeric keypad (phone + code boxes) */
 const kbdn=document.createElement('div'); kbdn.className='kbdn'; kbdn.id='kbdn';
 const NUMK=[['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['',''],['0',''],['⌫','']];
@@ -1742,23 +1895,39 @@ host.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&i.matches('[data-phone],[data-otp]')){ e.preventDefault(); phAct('go'); }
 });
 host.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('[data-otp]')) setTimeout(()=>{ try{ e.target.select(); }catch(_){} },0); });
-$('#nav').addEventListener('click', e=>{ const b=e.target.closest('[data-i]'); if(b) show(+b.dataset.i,'fade'); });
+$('#nav').addEventListener('click', e=>{ const b=e.target.closest('[data-i]'); if(b){ document.body.classList.remove('menu'); show(+b.dataset.i,'fade'); } });
+$('#menuTab').onclick = ()=>{ document.body.classList.add('menu'); const on=document.querySelector('.nav.on'); if(on) on.scrollIntoView({block:'center'}); };
+$('#menuDim').onclick = ()=>document.body.classList.remove('menu');
 $('#q').addEventListener('input', nav);
 $('#prev').onclick = ()=>show(cur-1,'back'); $('#next').onclick = ()=>show(cur+1);
 document.addEventListener('keydown', e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') show(cur+1); if(e.key==='ArrowLeft') show(cur-1,'back'); });
 function setRole(r, rerender=true){ document.body.dataset.role=r; localStorage.setItem('ifn-v3-role',r); document.querySelectorAll('#roleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.role===r)); if(rerender) show(cur,'fade',false); }
-function setTheme(t){ document.body.dataset.theme=t; localStorage.setItem('ifn-v3-theme',t); document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.theme===t)); }
+function setTheme(t){ document.body.dataset.theme=t; document.querySelector('meta[name=theme-color]').content = t==='dark'?'#0B0B10':'#FFFFFF'; localStorage.setItem('ifn-v3-theme',t); document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.theme===t)); }
 function setPlat(p){ $('#device').classList.toggle('android',p==='android'); localStorage.setItem('ifn-v3-plat',p); document.querySelectorAll('#platSeg button').forEach(b=>b.classList.toggle('on',b.dataset.plat===p)); fit(); }
 $('#roleSeg').onclick = e=>{ const b=e.target.closest('button'); if(b) setRole(b.dataset.role); };
 $('#themeSeg').onclick = e=>{ const b=e.target.closest('button'); if(b) setTheme(b.dataset.theme); };
 $('#platSeg').onclick = e=>{ const b=e.target.closest('button'); if(b) setPlat(b.dataset.plat); };
-function fit(){ const st=$('.stage'); const d=$('#device');const sc=Math.min(1,(st.clientHeight-140)/d.offsetHeight,(st.clientWidth-50)/d.offsetWidth); $('#device').style.transform=`scale(${sc})`; }
+/* Phone mode. Screens are drawn for 393 wide. Onboarding screens are fixed layouts, so a short browser
+   window zooms them out until nothing overlaps; app screens scroll and stay close to full size.
+   The zoom is worked out from the tallest height seen, so opening the keyboard shortens the screen and never rescales it. */
+const PHONE = matchMedia('(max-width:760px), (pointer:coarse) and (max-height:500px)'), MIN_H = {fixed:800, scroll:680}, LIFT = 40;
+let tall = 0, tallW = 0;
+function fitPhone(){
+  const vv = window.visualViewport, z = vv?vv.scale:1, w = innerWidth, h = vv?vv.height*z:innerHeight;
+  if(w!==tallW){ tallW=w; tall=0; } tall = Math.max(tall,h);
+  const sc = Math.min(w/393, tall/(host.querySelector('.view.app')?MIN_H.scroll:MIN_H.fixed)), d = $('#device'), r = document.body.style;
+  r.setProperty('--pw', w/sc+'px'); r.setProperty('--ph', h/sc+'px'); r.setProperty('--lift', LIFT+'px');
+  d.style.transform = `translateY(${vv?vv.offsetTop:0}px) scale(${sc})`;
+  document.body.classList.toggle('kbup', h < tall-120);
+}
+if(window.visualViewport){ visualViewport.addEventListener('resize',()=>fit()); visualViewport.addEventListener('scroll',()=>fit()); }
+function fit(){ const ph = PHONE.matches; document.body.classList.toggle('phone',ph); if(ph) return fitPhone(); document.body.classList.remove('menu','kbup'); const st=$('.stage'); const d=$('#device');const sc=Math.min(1,(st.clientHeight-140)/d.offsetHeight,(st.clientWidth-50)/d.offsetWidth); $('#device').style.transform=`scale(${sc})`; }
 addEventListener('resize', fit);
 setTheme(localStorage.getItem('ifn-v3-theme')||'light');
 setPlat(localStorage.getItem('ifn-v3-plat')||'ios');
 setRole(localStorage.getItem('ifn-v3-role')||'creator', false);
 fit();
-show(Math.max(0, idx(localStorage.getItem('ifn-v3-screen')||'splash')), 'fade', false);
+show(idx(location.hash.slice(1))>=0 ? idx(location.hash.slice(1)) : Math.max(0, idx(localStorage.getItem('ifn-v3-screen')||'splash')), 'fade', false);
 $('#q').placeholder = `Search ${S.length} screens…`;
 </script>
 </body>

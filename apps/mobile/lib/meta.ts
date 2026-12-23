@@ -6,9 +6,13 @@
  * contain the native Meta SDK. `react-native-fbsdk-next` is a native module, so
  * it only exists in builds made after it was added. The app is already live,
  * and OTA updates (runtimeVersion = appVersion) reach every 1.0.0 install,
- * including the ones without it. So the module is `require`d inside try/catch
- * and every call is wrapped: on an old binary, or in dev / Expo Go, everything
- * here quietly does nothing instead of crashing at launch.
+ * including the ones without it. So the native half is looked up BEFORE the
+ * package is `require`d, and every call is wrapped: on an old binary, or in
+ * dev / Expo Go, everything here quietly does nothing.
+ *
+ * try/catch around the `require` is not enough. Once the entry bundle has run,
+ * Metro reports a module that throws while loading through
+ * ErrorUtils.reportFatalError, which closes a release app before our catch.
  *
  * Install, app-open and session events are logged by the SDK itself once it is
  * initialised (autoLogAppEventsEnabled in app.config.js). This file only adds
@@ -17,7 +21,8 @@
  * Privacy: only an allow-list of non-identifying params is ever forwarded. No
  * email, phone, name, user id or free text goes to Meta.
  */
-import { AppState, Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { AppState, NativeModules, Platform } from 'react-native';
 import type { AnalyticsEvent, AnalyticsProps } from './analytics';
 
 type FbSdk = {
@@ -34,8 +39,15 @@ type FbSdk = {
 let sdk: FbSdk | null = null;
 let started = false;
 
+/** The package builds an event emitter on FBAccessToken as it loads. */
+const HAS_FB_SDK = Boolean(
+  NativeModules.FBAccessToken && NativeModules.FBSettings && NativeModules.FBAppEventsLogger,
+);
+const HAS_TRACKING = requireOptionalNativeModule('ExpoTrackingTransparency') != null;
+
 function load(): FbSdk | null {
   if (sdk) return sdk;
+  if (!HAS_FB_SDK) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('react-native-fbsdk-next') as FbSdk;
@@ -65,10 +77,10 @@ export function initMeta(): void {
  *
  * The prompt only appears while the app is active, so it waits for that, then a
  * beat so it does not land on top of the splash screen. Old binaries without
- * the native module throw inside the try and do nothing.
+ * the native module return at once.
  */
 export function requestTrackingConsent(): void {
-  if (Platform.OS !== 'ios') return;
+  if (Platform.OS !== 'ios' || !HAS_TRACKING) return;
   const run = async () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -82,7 +94,7 @@ export function requestTrackingConsent(): void {
       s.Settings.setAdvertiserIDCollectionEnabled?.(granted);
       await s.Settings.setAdvertiserTrackingEnabled?.(granted);
     } catch {
-      // No native module on this binary, or the prompt failed: leave tracking off.
+      // The prompt failed: leave tracking off.
     }
   };
   const go = () => setTimeout(run, 1500);

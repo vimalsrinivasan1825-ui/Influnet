@@ -6,12 +6,20 @@
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlarmClock } from 'lucide-react-native';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache } from '@/lib/use-fetch';
 import { DateField } from '@/components/date-field';
 import { Button, Chip, ChipRail, Field, ScreenScroll, SectionLabel, Txt } from '@/components/ui';
 import type { Contact } from './contacts';
+
+const PLATFORMS = ['Instagram', 'YouTube', 'Facebook', 'X', 'LinkedIn', 'Blog', 'Other'];
+const STAGE_OPTIONS: { value: PersonalProject['status']; label: string }[] = [
+  { value: 'planning', label: 'Planning' },
+  { value: 'active', label: 'In progress' },
+  { value: 'on_hold', label: 'On hold' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
 
 export interface PersonalProject {
   id: string;
@@ -20,7 +28,8 @@ export interface PersonalProject {
   contact_id: string | null;
   customer_name: string | null;
   budget: number | null;
-  status: 'active' | 'completed' | 'cancelled';
+  status: 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled';
+  platforms?: string[] | null;
   start_date: string | null;
   due_date: string | null;
   updated_at: string;
@@ -37,6 +46,7 @@ export default function PersonalProjectScreen() {
   const [start, setStart] = useState('');
   const [due, setDue] = useState('');
   const [status, setStatus] = useState<PersonalProject['status']>('active');
+  const [platforms, setPlatforms] = useState<string[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +60,7 @@ export default function PersonalProjectScreen() {
       setTitle(p.title); setDescription(p.description ?? ''); setCustomer(p.customer_name ?? '');
       setContactId(p.contact_id); setBudget(p.budget != null ? String(p.budget) : '');
       setStart(p.start_date ?? ''); setDue(p.due_date ?? ''); setStatus(p.status);
+      setPlatforms(p.platforms ?? []);
     });
   }, [id]);
 
@@ -60,13 +71,18 @@ export default function PersonalProjectScreen() {
     setBusy(true); setError(null);
     const body = {
       title, description, customer_name: customer, contact_id: contactId, budget: amount,
-      start_date: start || null, due_date: due || null, status,
+      start_date: start || null, due_date: due || null, status, platforms,
     };
-    const res = id ? await endpoints.updatePersonalProject(id, body) : await endpoints.createPersonalProject(body);
+    const res = id
+      ? await endpoints.updatePersonalProject(id, body)
+      : await endpoints.createPersonalProject<{ project: PersonalProject }>(body);
     setBusy(false);
     if (!res.ok) { setError(res.error ?? 'Could not save.'); return; }
     invalidateFetchCache('personal-projects');
-    router.back();
+    // A new project opens straight into its workspace.
+    const created = !id ? (res.data as { project?: PersonalProject } | null)?.project : null;
+    if (created) router.replace({ pathname: '/external-project', params: { id: created.id } });
+    else router.back();
   }
 
   function remove() {
@@ -78,7 +94,7 @@ export default function PersonalProjectScreen() {
           const res = await endpoints.deletePersonalProject(id!);
           if (!res.ok) { setError(res.error ?? 'Could not delete.'); return; }
           invalidateFetchCache('personal-projects');
-          router.back();
+          router.dismissTo('/(tabs)/projects');
         },
       },
     ]);
@@ -86,7 +102,7 @@ export default function PersonalProjectScreen() {
 
   return (
     <ScreenScroll>
-      <Txt variant="footnote" tone="muted">Customer source: Other customer</Txt>
+      <Txt variant="footnote" tone="muted">External project: a customer outside Influnet</Txt>
       <Field label="Project title" value={title} onChangeText={setTitle} autoCapitalize="sentences" />
       <Field label="Customer name" value={customer} onChangeText={setCustomer} autoCapitalize="words" />
       {contacts.length > 0 ? (
@@ -112,21 +128,25 @@ export default function PersonalProjectScreen() {
       <DateField label="Starts" value={start} onChange={setStart} minToday={false} />
       <DateField label="Due" value={due} onChange={setDue} minToday={false} />
       <Field label="Details" value={description} onChangeText={setDescription} multiline />
+      <SectionLabel>Platforms</SectionLabel>
       <ChipRail>
-        {(['active', 'completed', 'cancelled'] as const).map((s) => (
-          <Chip key={s} label={s[0].toUpperCase() + s.slice(1)} selected={status === s} onPress={() => setStatus(s)} />
+        {PLATFORMS.map((pl) => (
+          <Chip
+            key={pl}
+            label={pl}
+            selected={platforms.includes(pl)}
+            onPress={() => setPlatforms((cur) => (cur.includes(pl) ? cur.filter((x) => x !== pl) : [...cur, pl]))}
+          />
+        ))}
+      </ChipRail>
+      <SectionLabel>Stage</SectionLabel>
+      <ChipRail>
+        {STAGE_OPTIONS.map((s) => (
+          <Chip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} />
         ))}
       </ChipRail>
       {error ? <Txt variant="footnote" tone="danger">{error}</Txt> : null}
       <Button label={id ? 'Save changes' : 'Create project'} onPress={save} loading={busy} />
-      {id ? (
-        <Button
-          label="Add a shooting reminder"
-          variant="secondary"
-          icon={<AlarmClock size={16} />}
-          onPress={() => router.push({ pathname: '/reminder', params: { own: id } })}
-        />
-      ) : null}
       {id ? <Button label="Delete project" variant="secondary" onPress={remove} /> : null}
     </ScreenScroll>
   );

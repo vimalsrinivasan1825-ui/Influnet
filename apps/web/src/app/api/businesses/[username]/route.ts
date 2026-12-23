@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
+import { hiddenFromViewer } from '@/lib/test-accounts';
 
 /**
  * JSON twin of /<username>'s business branch (apps/web's
@@ -33,6 +34,9 @@ export async function GET(
   // No relationship (or no such business) → 404, same as the web page. A
   // shared link with no relationship behind it is worthless either way.
   if (error || !profileData) return jsonError(404, 'Profile not found');
+  if ((await hiddenFromViewer(user.id, [(profileData as { userId: string }).userId])).size > 0) {
+    return jsonError(404, 'Profile not found');
+  }
 
   const profile = profileData as {
     userId: string;

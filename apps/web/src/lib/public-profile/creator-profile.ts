@@ -7,6 +7,7 @@
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
 import { PRICE_TIERS, creatorLevel as getCreatorLevel, profileOrigin, profilePostKey } from '@influnet/core';
+import type { CreatorSocial } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
 import type { PublicPortfolioItem } from './get-portfolio';
@@ -195,6 +196,8 @@ export interface CreatorProfileView {
   creatorLevel: { tier: string; label: string; isSelfReported: boolean } | null;
   /** S2 — the year this creator started, if they set one. Null if they didn't. */
   creatingSince: number | null;
+  /** Every connected network with its count, biggest first (migration 209). */
+  socials: CreatorSocial[];
   /**
    * Whether the creator is currently taking work on. Free to every viewer on
    * purpose: it is the first thing a brand needs and the cheapest way to stop
@@ -698,6 +701,7 @@ export function buildCreatorProfileView(
     autoCollaborations?: string[];
     /** Portfolio cards from get_creator_portfolio (migration 087). */
     portfolio?: PublicPortfolioItem[];
+    socials?: CreatorSocial[];
   },
 ): CreatorProfileView {
   const ig = opts.instagram ?? null;
@@ -907,6 +911,7 @@ export function buildCreatorProfileView(
     priceBand: priceBandOf(profile),
     creatorLevel: audienceSize > 0 ? getCreatorLevel(audienceSize, !!(ig || yt)) : null,
     creatingSince: profile.creatingSince ?? null,
+    socials: opts.socials ?? [],
     availability: profile.availabilityStatus ?? null,
     // Never mocked, same as the portfolio: every tile is a claim about a real post.
     showcase: buildShowcase(ig, yt, opts.portfolio ?? []),

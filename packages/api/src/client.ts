@@ -62,7 +62,7 @@ export interface ApiClientOptions {
    * The parameter is optional to callers — an existing `() => void` handler
    * still type-checks and still behaves exactly as before.
    */
-  onUnauthorized?: (token: string) => void;
+  onUnauthorized?: (token: string, reason?: { code?: string; error?: string }) => void;
   /**
    * Sent as `X-Influnet-Client` on every request, e.g. `ios/1.4.2`. The server
    * records it as an analytics label only (daily activity by platform/app
@@ -139,7 +139,7 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
     // onUnauthorized above.
     // The token is passed on so the handler can check it is still the current
     // one before tearing anything down.
-    if (res.status === 401 && token) onUnauthorized?.(token);
+    if (res.status === 401 && token) onUnauthorized?.(token, (data ?? undefined) as { code?: string; error?: string } | undefined);
 
     const errorMessage =
       (data as { error?: string } | null)?.error ?? `Request failed (${res.status})`;

@@ -72,10 +72,28 @@ function buildTheme(accent: BrandAccent, scheme: 'light' | 'dark' = 'light'): Th
 
 export const defaultTheme = buildTheme(accents.brand);
 
+/**
+ * Status colours inside the signed-in app. The app is white, ink and pink only,
+ * so "good" is ink, "needs you" is pink, and the words carry the meaning. Red is
+ * kept for errors and destructive actions. Signed-out screens keep the shared
+ * palette.
+ */
+export const appStatus = {
+  ok: palette.content,
+  okSoft: '#ededf0',
+  warn: accents.brand.brand,
+  warnSoft: accents.brand.brandSoft,
+  info: palette.content,
+  infoSoft: '#ededf0',
+} as const;
+
 const ThemeContext = createContext<Theme>(defaultTheme);
 
 export function ThemeProvider({ role, children }: { role?: string | null; children: ReactNode }) {
-  const theme = useMemo(() => buildTheme(accentForRole(role)), [role]);
+  const theme = useMemo(() => {
+    const base = buildTheme(accentForRole(role));
+    return role ? { ...base, color: { ...base.color, ...appStatus } } : base;
+  }, [role]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 

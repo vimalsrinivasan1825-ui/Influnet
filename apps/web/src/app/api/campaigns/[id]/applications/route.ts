@@ -6,6 +6,7 @@
  * Envelope: `application` on single, `applications` on list.
  */
 import { NextResponse } from 'next/server';
+import { hiddenFromViewer } from '@/lib/test-accounts';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -58,7 +59,12 @@ export async function GET(
     const { data: applications, error } = await query;
     if (error) return jsonError(500, 'Failed to fetch applications', error);
 
-    return NextResponse.json({ applications: applications ?? [] });
+    // Applicants who are test accounts (migration 212) stay out of a real brand's list.
+    const list = (applications ?? []) as any[];
+    const hiddenTest = await hiddenFromViewer(user.id, list.map((a) => a.creator_user_id ?? a.creator?.id));
+    return NextResponse.json({
+      applications: list.filter((a) => !hiddenTest.has(a.creator_user_id ?? a.creator?.id)),
+    });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }

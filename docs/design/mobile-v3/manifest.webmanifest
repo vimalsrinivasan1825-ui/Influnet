@@ -1,0 +1,10 @@
+{
+  "name": "Influnet Mobile v3 prototype",
+  "short_name": "Influnet v3",
+  "start_url": "./index.html#splash",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [{ "src": "img/logo-mark.png", "sizes": "512x512", "type": "image/png" }]
+}

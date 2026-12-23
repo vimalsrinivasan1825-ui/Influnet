@@ -15,6 +15,7 @@
  * the first's gradient (or vanish if the first unmounts).
  */
 import { useId } from 'react';
+import { SOCIAL_LOGO_PATHS, socialNetwork } from '@influnet/core';
 
 interface IconProps {
   size?: number;
@@ -103,3 +104,19 @@ export const SOCIAL_MARKS = {
 } as const;
 
 export type SocialMarkName = keyof typeof SOCIAL_MARKS;
+
+/** Any network's mark, by key. Networks without a mark above use their official path. */
+export function NetworkMark({ network, size = 18, className }: IconProps & { network: string }) {
+  const Own = (SOCIAL_MARKS as Record<string, typeof XMark | undefined>)[network];
+  if (Own) return <Own size={size} className={className} />;
+  const logo = SOCIAL_LOGO_PATHS[network];
+  if (!logo) return null;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} role="img" aria-label={socialNetwork(network)?.label ?? network}>
+      <rect x="1" y="1" width="22" height="22" rx="5.5" fill={logo.color} />
+      <g transform="translate(5.5 5.5) scale(0.542)">
+        <path d={logo.path} fill={network === 'snapchat' ? '#000' : '#fff'} />
+      </g>
+    </svg>
+  );
+}

@@ -11,6 +11,8 @@
  * network and no globals touched.
  */
 
+import { describeError, isLocalDevelopment } from './error-shape';
+
 const RAW_DSN = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
 /**
@@ -37,7 +39,11 @@ function parseDsn(dsn: string): string | null {
   }
 }
 
-const ENDPOINT = RAW_DSN ? parseDsn(RAW_DSN) : null;
+// Off under `next dev`: a developer's own errors are not alerts.
+const ENDPOINT =
+  RAW_DSN && !isLocalDevelopment(process.env.NEXT_PUBLIC_SENTRY_REPORT_LOCAL)
+    ? parseDsn(RAW_DSN)
+    : null;
 
 /** True when browser error reporting is active. */
 export const browserReportingEnabled = ENDPOINT !== null;
@@ -116,7 +122,7 @@ export function captureBrowserError(
   if (sent >= MAX_EVENTS_PER_SESSION) return;
 
   try {
-    const err = error instanceof Error ? error : new Error(String(error));
+    const { error: err, fields } = describeError(error);
     const fingerprint = `${err.name}:${err.message}`;
     if (seen.has(fingerprint)) return;
     seen.add(fingerprint);
@@ -135,7 +141,7 @@ export function captureBrowserError(
         values: [
           {
             type: err.name || 'Error',
-            value: err.message || String(error),
+            value: err.message || 'Unknown error',
             stacktrace: err.stack
               ? { frames: framesFromStack(err.stack) }
               : undefined,
@@ -143,7 +149,7 @@ export function captureBrowserError(
         ],
       },
       tags: { runtime: 'browser', kind: context.kind ?? 'manual' },
-      extra: context,
+      extra: fields ? { ...context, error: fields } : context,
     };
 
     const envelope =

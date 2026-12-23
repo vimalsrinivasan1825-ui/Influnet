@@ -5,7 +5,8 @@
  * a slow network — and an empty screen is an invitation to act, not an apology.
  */
 import { useEffect, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -141,12 +142,15 @@ export function SkeletonCard() {
 
 export function EmptyState({
   icon,
+  art,
   title,
   body,
   actionLabel,
   onAction,
 }: {
   icon?: ReactNode;
+  /** A 3D object in place of the small icon, for a tab's own empty state. */
+  art?: ImageSourcePropType;
   title: string;
   body?: string;
   actionLabel?: string;
@@ -162,7 +166,9 @@ export function EmptyState({
         gap: t.spacing.sm,
       }}
     >
-      {icon ? (
+      {art ? (
+        <Image source={art} contentFit="contain" accessible={false} style={{ width: 132, height: 132, marginBottom: t.spacing.sm }} />
+      ) : icon ? (
         <View
           style={{
             width: 56,
@@ -191,7 +197,8 @@ export function EmptyState({
           onPress={onAction}
           inline
           size="md"
-          style={{ marginTop: t.spacing.md }}
+          // `inline` hugs the left edge by itself; everything above is centred.
+          style={{ marginTop: t.spacing.md, alignSelf: 'center' }}
         />
       ) : null}
     </View>

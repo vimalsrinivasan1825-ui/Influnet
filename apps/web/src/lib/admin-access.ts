@@ -42,6 +42,12 @@ export const ADMIN_MODULES: AdminModule[] = [
   // ── Workspace ────────────────────────────────────────────────────────────
   { key: 'overview', label: 'Overview', group: 'Workspace', description: 'Headline counts on the console home.',
     pages: ['/dashboard/admin'], api: ['dashboard'], insights: [] },
+  { key: 'calls', label: 'Call tracking', group: 'Workspace', description: 'Calls made to customers and leads, and follow-ups due.',
+    pages: ['/dashboard/admin/calls'], api: ['calls'], insights: ['calls'] },
+  { key: 'ad_spend', label: 'Spent on ads', group: 'Workspace', description: 'Advertising spend and what it cost per new account.',
+    pages: ['/dashboard/admin/ads'], api: ['ads'], insights: ['ad_spend'] },
+  { key: 'manual_payments', label: 'Manual payments', group: 'Payments', description: 'Money taken outside Razorpay: UPI, cash, bank transfer.',
+    pages: ['/dashboard/admin/manual-payments'], api: ['manual-payments'], insights: ['manual_payments'] },
   { key: 'founder', label: 'Founder dashboard', group: 'Workspace', description: 'Growth, revenue and funnel summary.',
     pages: ['/dashboard/admin/founder'], api: [], insights: ['founder'] },
   { key: 'activity', label: 'Live activity', group: 'Workspace', description: 'Real-time feed of what users are doing.',
@@ -62,9 +68,9 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'marketplace', label: 'Marketplace analytics', group: 'Marketplace', description: 'Marketplace, engagement and match-system reports.',
     pages: ['/dashboard/admin/marketplace', '/dashboard/admin/engagement', '/dashboard/admin/search'], api: [], insights: ['marketplace', 'engagement', 'search'] },
   // ── Payments ─────────────────────────────────────────────────────────────
-  { key: 'payments', label: 'Payments', group: 'Payments', description: 'The payments ledger.',
+  { key: 'payments', label: 'Payment history', group: 'Payments', description: 'The payments ledger.',
     pages: ['/dashboard/admin/payments'], api: [], insights: ['payments'] },
-  { key: 'subscribers', label: 'Pro subscribers', group: 'Payments', description: 'Pro subscriptions and renewals.',
+  { key: 'subscribers', label: 'Premium subscribers', group: 'Payments', description: 'Pro subscriptions and renewals.',
     pages: ['/dashboard/admin/subscribers'], api: ['subscriptions'], insights: ['subscribers'] },
   // ── Engagement ───────────────────────────────────────────────────────────
   { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users.',
@@ -80,6 +86,8 @@ export const ADMIN_MODULES: AdminModule[] = [
     pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: [] },
   { key: 'users', label: 'Users', group: 'People & support', description: 'Every account: view, edit, delete.',
     pages: ['/dashboard/admin/users'], api: ['users'], insights: [] },
+  { key: 'access', label: 'Login access', group: 'People & support', description: 'Phones and browsers per account, and special limits.',
+    pages: ['/dashboard/admin/access'], api: ['access'], insights: ['access'] },
   { key: 'support', label: 'Support', group: 'People & support', description: 'Support tickets.',
     pages: ['/dashboard/admin/support'], api: ['support'], insights: [] },
   { key: 'moderation', label: 'Reports', group: 'People & support', description: 'User reports and moderation.',

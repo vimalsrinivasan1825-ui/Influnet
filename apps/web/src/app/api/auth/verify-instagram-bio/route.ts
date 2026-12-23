@@ -49,7 +49,8 @@ export async function POST(req: Request) {
     // same tight budget as the signup scrape.
     const limited = await enforceRateLimit(req, {
       bucket: 'auth:verify-instagram-bio',
-      limit: 6,
+      // Shared by everyone behind one mobile-carrier address, so not lower.
+      limit: 20,
       windowMs: 60_000,
     });
     if (limited) return limited;

@@ -17,8 +17,10 @@ import {
   Mail,
   MessageSquareHeart,
   PlayCircle,
+  Share2,
   RotateCcw,
   ShieldOff,
+  Smartphone,
   Sparkles,
   Trash2,
 } from 'lucide-react-native';
@@ -227,8 +229,14 @@ export default function SettingsScreen() {
 
         {profile?.role === 'influencer' ? (
           <>
-            <SectionLabel>Verification</SectionLabel>
+            <SectionLabel>Your accounts</SectionLabel>
             <ListGroup>
+              <ListRow
+                title="Social accounts"
+                subtitle="Instagram, YouTube, Facebook and more, with your follower counts"
+                left={<Share2 size={19} color={t.color.brand} />}
+                onPress={() => router.push('/social-accounts')}
+              />
               <ListRow
                 title="How to verify"
                 subtitle="Watch a quick guide — copy your link, paste it in your Instagram links"
@@ -348,8 +356,14 @@ export default function SettingsScreen() {
           Messages, project updates and payment alerts always come through — those are the product working.
         </Txt>
 
-        <SectionLabel>Privacy</SectionLabel>
+        <SectionLabel>Privacy and access</SectionLabel>
         <ListGroup>
+          <ListRow
+            title="Devices"
+            subtitle="Phones and browsers signed in to your account"
+            left={<Smartphone size={19} color={t.color.contentSoft} />}
+            onPress={() => router.push('/devices')}
+          />
           <ListRow
             title="Blocked accounts"
             subtitle="People who can’t contact you"

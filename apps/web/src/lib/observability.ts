@@ -17,6 +17,7 @@
  * from a catch block when you want to report without a specific HTTP response.
  */
 import { appEnv } from './env';
+import { describeError, isLocalDevelopment } from './error-shape';
 
 interface ParsedDsn {
   endpoint: string; // full envelope URL incl. auth query
@@ -88,8 +89,9 @@ export interface CaptureContext {
 export function captureException(error: unknown, context: CaptureContext = {}): void {
   const target = dsn();
   if (!target) return;
+  if (isLocalDevelopment(process.env.SENTRY_REPORT_LOCAL)) return;
 
-  const err = error instanceof Error ? error : new Error(String(error));
+  const { error: err, fields } = describeError(error);
   const eventId = hex(16);
   const nowSeconds = Date.now() / 1000;
 
@@ -105,13 +107,13 @@ export function captureException(error: unknown, context: CaptureContext = {}): 
       values: [
         {
           type: err.name || 'Error',
-          value: err.message || String(error),
+          value: err.message || 'Unknown error',
           stacktrace: err.stack ? { frames: framesFromStack(err.stack) } : undefined,
         },
       ],
     },
     tags: context.tags,
-    extra: context.extra,
+    extra: fields ? { ...context.extra, error: fields } : context.extra,
   };
 
   const envelope =

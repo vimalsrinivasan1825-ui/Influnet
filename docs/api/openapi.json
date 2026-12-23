@@ -21,6 +21,9 @@
   ],
   "tags": [
     {
+      "name": "access"
+    },
+    {
       "name": "activity"
     },
     {
@@ -133,6 +136,128 @@
     }
   ],
   "paths": {
+    "/api/access": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "operationId": "get_access",
+        "summary": "The account owner's phones and browsers (migration 210).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `access:write` 20/60s, `access:write` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "access"
+        ],
+        "operationId": "patch_access",
+        "summary": "The account owner's phones and browsers (migration 210).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `access:write` 20/60s, `access:write` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "access"
+        ],
+        "operationId": "delete_access",
+        "summary": "The account owner's phones and browsers (migration 210).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `access:write` 20/60s, `access:write` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "access:write",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/activity": {
       "get": {
         "tags": [
@@ -170,6 +295,95 @@
         }
       }
     },
+    "/api/admin/access": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_access",
+        "summary": "Login limits, given by Influnet (migration 210).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Login access** (`access`).\n\n**Source:** `apps/web/src/app/api/admin/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "access",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_access",
+        "summary": "Login limits, given by Influnet (migration 210).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Login access** (`access`).\n\n**Source:** `apps/web/src/app/api/admin/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "access",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_access",
+        "summary": "Login limits, given by Influnet (migration 210).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Login access** (`access`).\n\n**Source:** `apps/web/src/app/api/admin/access/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "access",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/activity": {
       "get": {
         "tags": [
@@ -185,6 +399,95 @@
         ],
         "x-access": "admin",
         "x-admin-section": "activity",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/ads": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_ads",
+        "summary": "Advertising spend, typed in by the team (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Spent on ads** (`ad_spend`).\n\n**Source:** `apps/web/src/app/api/admin/ads/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "ad_spend",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_ads",
+        "summary": "Advertising spend, typed in by the team (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Spent on ads** (`ad_spend`).\n\n**Source:** `apps/web/src/app/api/admin/ads/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "ad_spend",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_ads",
+        "summary": "Advertising spend, typed in by the team (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Spent on ads** (`ad_spend`).\n\n**Source:** `apps/web/src/app/api/admin/ads/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "ad_spend",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -497,6 +800,95 @@
         ],
         "x-access": "admin",
         "x-admin-section": "approvals",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/calls": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_calls",
+        "summary": "Calls the team makes and takes (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Call tracking** (`calls`).\n\n**Source:** `apps/web/src/app/api/admin/calls/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "calls",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_calls",
+        "summary": "Calls the team makes and takes (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Call tracking** (`calls`).\n\n**Source:** `apps/web/src/app/api/admin/calls/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "calls",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_calls",
+        "summary": "Calls the team makes and takes (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Call tracking** (`calls`).\n\n**Source:** `apps/web/src/app/api/admin/calls/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "calls",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1370,6 +1762,66 @@
         }
       }
     },
+    "/api/admin/manual-payments": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_manual_payments",
+        "summary": "Money taken outside Razorpay: UPI, cash, bank transfer (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Manual payments** (`manual_payments`).\n\n**Source:** `apps/web/src/app/api/admin/manual-payments/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "manual_payments",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_manual_payments",
+        "summary": "Money taken outside Razorpay: UPI, cash, bank transfer (migration 211).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Manual payments** (`manual_payments`).\n\n**Source:** `apps/web/src/app/api/admin/manual-payments/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "manual_payments",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/observability": {
       "get": {
         "tags": [
@@ -1721,6 +2173,66 @@
         }
       }
     },
+    "/api/admin/subscriptions/requests": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_subscriptions_requests",
+        "summary": "Manual subscription requests, console side (migration 212).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_subscriptions_requests",
+        "summary": "Manual subscription requests, console side (migration 212).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/subscriptions": {
       "get": {
         "tags": [
@@ -1728,7 +2240,7 @@
         ],
         "operationId": "get_admin_subscriptions",
         "summary": "Manual Pro subscriptions (migration 208).",
-        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1757,7 +2269,7 @@
         ],
         "operationId": "post_admin_subscriptions",
         "summary": "Manual Pro subscriptions (migration 208).",
-        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1786,7 +2298,7 @@
         ],
         "operationId": "delete_admin_subscriptions",
         "summary": "Manual Pro subscriptions (migration 208).",
-        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Pro subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2351,13 +2863,13 @@
         ],
         "operationId": "get_auth_check_email",
         "summary": "Whether an email address is free to register.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-email` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-email/route.ts`\n\nCalls `check_email_available` with the service-role client; that RPC is not callable with the anon key (migration 201), so this rate limit is the only path.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-email` 90/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-email/route.ts`\n\nCalls `check_email_available` with the service-role client; that RPC is not callable with the anon key (migration 201), so this rate limit is the only path.",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:check-email",
-            "limit": 30,
+            "limit": 90,
             "windowSeconds": 60
           }
         ],
@@ -2420,13 +2932,13 @@
         ],
         "operationId": "get_auth_check_instagram",
         "summary": "Whether an Instagram handle is already claimed by an account.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-instagram` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-instagram/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-instagram` 120/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-instagram/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:check-instagram",
-            "limit": 60,
+            "limit": 120,
             "windowSeconds": 60
           }
         ],
@@ -2450,13 +2962,13 @@
         ],
         "operationId": "get_auth_check_phone",
         "summary": "Whether a mobile number is free to register.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-phone` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-phone/route.ts`\n\nService-role only RPC since migration 201.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-phone` 90/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-phone/route.ts`\n\nService-role only RPC since migration 201.",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:check-phone",
-            "limit": 30,
+            "limit": 90,
             "windowSeconds": 60
           }
         ],
@@ -2519,13 +3031,13 @@
         ],
         "operationId": "get_auth_check_username",
         "summary": "Live username availability for the signup / settings forms.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-username` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-username/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:check-username` 180/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/check-username/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:check-username",
-            "limit": 30,
+            "limit": 180,
             "windowSeconds": 60
           }
         ],
@@ -2581,13 +3093,13 @@
         ],
         "operationId": "post_auth_pending_registration",
         "summary": "Store the verified phone token for a signup still waiting on email confirmation.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:pending-registration` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/pending-registration/route.ts`\n\nAnonymous by design (the user has no session until the email is confirmed). Keyed by the new user id.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:pending-registration` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/pending-registration/route.ts`\n\nAnonymous by design (the user has no session until the email is confirmed). Keyed by the new user id.",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:pending-registration",
-            "limit": 10,
+            "limit": 60,
             "windowSeconds": 60
           }
         ],
@@ -2611,7 +3123,7 @@
         ],
         "operationId": "post_auth_register",
         "summary": "Create the profile row for a just-signed-up Supabase user (register_profile RPC).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `auth:register` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/register/route.ts`\n\nValidation messages from `register_profile` (e.g. \"Username already taken\") are passed through on purpose so the form can show them.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `auth:register` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/register/route.ts`\n\nValidation messages from `register_profile` (e.g. \"Username already taken\") are passed through on purpose so the form can show them.",
         "security": [
           {
             "bearerAuth": []
@@ -2621,7 +3133,7 @@
         "x-rate-limits": [
           {
             "bucket": "auth:register",
-            "limit": 10,
+            "limit": 60,
             "windowSeconds": 60
           }
         ],
@@ -2648,13 +3160,13 @@
         ],
         "operationId": "get_auth_scrape_instagram",
         "summary": "Signup-time Instagram profile lookup (follower count, avatar) through Apify.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `scrape:instagram` 5/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/scrape-instagram/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `scrape:instagram` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/scrape-instagram/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "scrape:instagram",
-            "limit": 5,
+            "limit": 20,
             "windowSeconds": 60
           }
         ],
@@ -2736,13 +3248,13 @@
         ],
         "operationId": "get_auth_suggest_username",
         "summary": "Suggest free usernames from a display name.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:suggest-username` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/suggest-username/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:suggest-username` 90/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/suggest-username/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:suggest-username",
-            "limit": 20,
+            "limit": 90,
             "windowSeconds": 60
           }
         ],
@@ -2766,13 +3278,13 @@
         ],
         "operationId": "post_auth_verify_instagram_bio",
         "summary": "POST /api/auth/verify-instagram-bio { handle, username } Signup-time proof that the person claiming an Instagram handle can edit that account's bio: they paste",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:verify-instagram-bio` 6/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/verify-instagram-bio/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `auth:verify-instagram-bio` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/auth/verify-instagram-bio/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "auth:verify-instagram-bio",
-            "limit": 6,
+            "limit": 20,
             "windowSeconds": 60
           }
         ],
@@ -2846,6 +3358,150 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/billing/google-play/verify": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "post_billing_google_play_verify",
+        "summary": "POST /api/billing/google-play/verify { purchaseToken, productId } → { ok, status, currentPeriodEnd, autoRenewing } Called by the Android app right after Google",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:play-verify` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/google-play/verify/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:play-verify",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/billing/requests": {
+      "get": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "get_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "post_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "delete_billing_requests",
+        "summary": "Manual subscription requests (migration 212).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `billing:request` 5/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/billing/requests/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "billing:request",
+            "limit": 5,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -4775,6 +5431,29 @@
         }
       }
     },
+    "/api/payments/google-play/rtdn": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "post_payments_google_play_rtdn",
+        "summary": "POST /api/payments/google-play/rtdn?secret=<GOOGLE_PLAY_RTDN_SECRET> Google Play real-time developer notifications, delivered by a Pub/Sub push subscription.",
+        "description": "**Access:** Operator-only: a shared secret is compared in constant time.\n\n**Source:** `apps/web/src/app/api/payments/google-play/rtdn/route.ts`",
+        "security": [],
+        "x-access": "sharedSecret",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/payments/webhook": {
       "post": {
         "tags": [
@@ -4785,6 +5464,92 @@
         "description": "**Access:** Server-to-server webhook; the body signature is verified. Provider: Razorpay, header `x-razorpay-signature`.\n\n**Source:** `apps/web/src/app/api/payments/webhook/route.ts`",
         "security": [],
         "x-access": "webhook",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/personal-projects/{id}/entries/{entryId}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "entryId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "patch_personal_projects_by_id_entries_by_entryId",
+        "summary": "PATCH /api/personal-projects/[id]/entries/[entryId]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/[entryId]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "delete_personal_projects_by_id_entries_by_entryId",
+        "summary": "DELETE /api/personal-projects/[id]/entries/[entryId]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/[entryId]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/personal-projects/{id}/entries": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "post_personal_projects_by_id_entries",
+        "summary": "POST /api/personal-projects/[id]/entries",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/entries/route.ts`",
+        "security": [],
+        "x-access": "public",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -4806,6 +5571,24 @@
           }
         }
       ],
+      "get": {
+        "tags": [
+          "personal-projects"
+        ],
+        "operationId": "get_personal_projects_by_id",
+        "summary": "GET /api/personal-projects/[id]",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/personal-projects/[id]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
       "patch": {
         "tags": [
           "personal-projects"
@@ -4888,22 +5671,12 @@
         ],
         "operationId": "post_phone_otp_send",
         "summary": "Sends a 6-digit OTP to a mobile number via the `phone-otp` Edge Function (2Factor AUTOGEN).",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `phone-otp:send` 8/0.01s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/phone-otp/send/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Source:** `apps/web/src/app/api/phone-otp/send/route.ts`",
         "security": [],
         "x-access": "public",
-        "x-rate-limits": [
-          {
-            "bucket": "phone-otp:send",
-            "limit": 8,
-            "windowSeconds": 0.01
-          }
-        ],
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -4918,13 +5691,13 @@
         ],
         "operationId": "post_phone_otp_verify",
         "summary": "Verifies a 6-digit OTP.",
-        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `phone-otp:verify` 20/0.01s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/phone-otp/verify/route.ts`",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `phone-otp:verify` 180/0.01s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/phone-otp/verify/route.ts`",
         "security": [],
         "x-access": "public",
         "x-rate-limits": [
           {
             "bucket": "phone-otp:verify",
-            "limit": 20,
+            "limit": 180,
             "windowSeconds": 0.01
           }
         ],
@@ -5470,6 +6243,148 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/profile/socials": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "get_profile_socials",
+        "summary": "A creator's social accounts and their audience counts (migration 209).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:socials",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "post_profile_socials",
+        "summary": "A creator's social accounts and their audience counts (migration 209).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:socials",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "put_profile_socials",
+        "summary": "A creator's social accounts and their audience counts (migration 209).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:socials",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "delete_profile_socials",
+        "summary": "A creator's social accounts and their audience counts (migration 209).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:socials",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

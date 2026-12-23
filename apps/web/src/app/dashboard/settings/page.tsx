@@ -17,6 +17,8 @@ import { VerificationPanel } from "@/components/dashboard/verification-panel";
 import { BusinessEmailPanel } from "@/components/dashboard/business-email-panel";
 import { NotificationPreferences } from "@/components/dashboard/notification-preferences";
 import { BlockedAccountsPanel } from "@/components/dashboard/blocked-accounts-panel";
+import { DevicesPanel } from "@/components/dashboard/devices-panel";
+import { SocialAccountsPanel } from "@/components/dashboard/social-accounts-panel";
 import { EmailPreferencesPanel } from "@/components/dashboard/email-preferences-panel";
 import { InstagramOwnershipPanel } from "@/components/dashboard/instagram-ownership-panel";
 import { GuideReplayControl } from "@/components/guides/guide-replay-control";
@@ -45,6 +47,8 @@ interface Profile {
   bio?: string;
   headline?: string;
   instagram_handle?: string;
+  facebook_handle?: string;
+  linkedin_handle?: string;
   youtube_handle?: string;
   pricing_min?: number | null;
   pricing_max?: number | null;
@@ -226,7 +230,8 @@ export default function SettingsPage() {
   const [bio, setBio] = useState("");
   const [headline, setHeadline] = useState("");
   const [instagram, setInstagram] = useState("");
-  const [youtube, setYoutube] = useState("");
+  const [facebook, setFacebook] = useState("");
+  const [linkedin, setLinkedin] = useState("");
   
   const [avatarUrl, setAvatarUrl] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
@@ -264,7 +269,8 @@ export default function SettingsPage() {
         setUsername(p.username || "");
         setHeadline(p.headline || "");
         setInstagram(p.instagram_handle || "");
-        setYoutube(p.youtube_handle || "");
+        setFacebook(p.facebook_handle || "");
+        setLinkedin(p.linkedin_handle || "");
         setPricingMin(p.pricing_min != null ? String(p.pricing_min) : "");
         setPricingMax(p.pricing_max != null ? String(p.pricing_max) : "");
         setPastCollabs(collabNames(p.past_collaborations).join("\n"));
@@ -295,6 +301,9 @@ export default function SettingsPage() {
         payload.contact_name = contactName;
         payload.contact_phone = contactPhone;
         payload.contact_email = contactEmail;
+        payload.instagram_handle = instagram.trim();
+        payload.facebook_handle = facebook.trim();
+        payload.linkedin_handle = linkedin.trim();
         if (avatarUrl) payload.logo_url = avatarUrl;
         if (coverImageUrl) payload.cover_image_url = coverImageUrl;
         if (username) payload.username = username;
@@ -304,8 +313,6 @@ export default function SettingsPage() {
         if (avatarUrl) payload.avatar_url = avatarUrl;
         if (coverImageUrl) payload.cover_image_url = coverImageUrl;
         if (username) payload.username = username;
-        payload.instagram_handle = instagram;
-        payload.youtube_handle = youtube;
         // Media-kit fields. Only send pricing when it parses to a number so we
         // don't wipe a saved value with an empty string.
         const pmin = Number(pricingMin);
@@ -489,6 +496,15 @@ export default function SettingsPage() {
             <Field label="Industry">
               <Input value={industry} onChange={(e) => setIndustry(e.target.value)} placeholder="e.g. Fashion, Tech, Food" />
             </Field>
+            <Field label="Instagram">
+              <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@yourbrand" />
+            </Field>
+            <Field label="Facebook">
+              <Input value={facebook} onChange={(e) => setFacebook(e.target.value)} placeholder="Page name or link" />
+            </Field>
+            <Field label="LinkedIn">
+              <Input value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="Company page name or link" />
+            </Field>
           </div>
 
           <div className="mt-5 border-t border-hairline pt-5">
@@ -558,15 +574,11 @@ export default function SettingsPage() {
                 placeholder="e.g. 22AAAAA0000A1Z5"
               />
             </Field>
-            <Field label="Instagram handle">
-              <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@username" />
-            </Field>
-            <Field label="YouTube channel">
-              <Input value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="@channel" />
-            </Field>
           </div>
         </SectionCard>
       )}
+
+      {isInfluencer && <SocialAccountsPanel />}
 
       {/* Above the media-kit fields: this is what the public profile now leads
           with, so it should be what a creator meets first here too. */}
@@ -693,6 +705,10 @@ export default function SettingsPage() {
             </>
           )}
         </Button>
+      </div>
+
+      <div className="mt-8" id="devices">
+        <DevicesPanel canUpgrade={isInfluencer} />
       </div>
 
       <div className="mt-8">

@@ -10,6 +10,7 @@
  */
 import { Image } from 'expo-image';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { SOCIAL_LOGO_PATHS } from '@influnet/core';
 
 interface IconProps {
   size?: number;
@@ -93,3 +94,16 @@ export const SOCIAL_ICONS = {
 } as const;
 
 export type SocialIconName = keyof typeof SOCIAL_ICONS;
+
+/** Any network in the shared list: the bundled mark, else the shared vector. */
+export function NetworkIcon({ network, size = 18 }: { network: string; size?: number }) {
+  const Bundled = SOCIAL_ICONS[network as SocialIconName];
+  if (Bundled) return <Bundled size={size} />;
+  const logo = SOCIAL_LOGO_PATHS[network];
+  if (!logo) return null;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={logo.path} fill={logo.color} />
+    </Svg>
+  );
+}

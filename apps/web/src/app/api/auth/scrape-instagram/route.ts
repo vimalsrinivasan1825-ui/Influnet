@@ -14,10 +14,10 @@ export async function GET(req: Request) {
   try {
     // This is an unauthenticated route used during signup.
     // Strictly rate-limit to prevent abuse of our scraping provider credits.
-    // 5 hits per minute per IP.
+    // 20 a minute per IP: an IP here is often a whole mobile-carrier network.
     const limited = await enforceRateLimit(req, {
       bucket: 'scrape:instagram',
-      limit: 5,
+      limit: 20,
       windowMs: 60_000,
     });
     if (limited) return limited;

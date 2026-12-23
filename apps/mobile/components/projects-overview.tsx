@@ -5,9 +5,7 @@
  *
  * It renders only when there are at least `OVERVIEW_MIN_PROJECTS` projects.
  * A four-column summary above one card reads "1 / 0 / 0 / 0": three zeros and
- * a restatement of the card underneath. See requests-overview.tsx, which makes
- * the same call for the same reason — the threshold is a property of summaries,
- * not of this screen.
+ * a restatement of the card underneath.
  *
  * ── COLOUR MEANS STATE, NOT DECORATION ────────────────────────────────
  *
@@ -111,7 +109,7 @@ export function ProjectsOverview({
   );
 }
 
-const SPLIT = ['#ff0b8d', '#ffb98f', '#b9a5ff', '#7fd8b0', '#8ec5ff'];
+const SPLIT = ['#ff0b8d', '#ffffff', '#8a8a95', '#ff9dcf', '#55555f'];
 
 /**
  * v2 summary: the one dark card on Projects. Money in flight is the headline

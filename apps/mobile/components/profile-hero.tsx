@@ -4,15 +4,16 @@
  * three numbers a brand judges on in a card that overlaps the photo, then bio,
  * niches, the two primary actions, linked accounts, and the Work grid.
  *
- * Pure presentation — every number and action comes from app/profile.tsx, which
- * already reads them from /api/home and /api/portfolio. Nothing here fetches.
+ * Presentation: every number and action comes from app/profile.tsx, which
+ * already reads them from /api/home and /api/portfolio. Only the linked accounts
+ * (ProfileSocials) read their own list.
  */
 import { Alert, Linking, Pressable, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Camera, ChevronLeft, EyeOff, Play, Share } from 'lucide-react-native';
-import { PlatformMark } from '@/components/platform-mark';
+import { Camera, Bell, EyeOff, Play, Share } from 'lucide-react-native';
+import { ProfileSocials } from '@/components/social-accounts';
 import { useTheme } from '@/lib/theme';
 import { Txt, VerifiedBadge } from '@/components/ui';
 import type { PortfolioItem } from '@/components/portfolio-grid';
@@ -53,11 +54,21 @@ export interface ProfileHeroProps {
   instagram: { handle: string | null; followers: string | null };
   youtube: { handle: string | null; subscribers: string | null };
   avatarBusy: boolean;
-  onBack: () => void;
+  onNotifications: () => void;
+  /** Inbox count on the bell. */
+  unread: number;
   onShare: (() => void) | null;
   onChangePhoto: () => void;
   onEdit: () => void;
   onLinkAccounts: () => void;
+}
+
+/** How far the white stats card rises over the photo. */
+export const PROFILE_STATS_OVERLAP = 28;
+
+/** Height of the hero photo; Profile also uses it to know when it has scrolled away. */
+export function profileHeroHeight(width: number): number {
+  return Math.round(Math.min(460, width * (400 / 390)));
 }
 
 function CircleButton({
@@ -95,8 +106,7 @@ export function ProfileHero(p: ProfileHeroProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // 400pt on the 390pt-wide board; same proportion on every phone.
-  const heroH = Math.round(Math.min(460, width * (400 / 390)));
-  const STATS_OVERLAP = 28;
+  const heroH = profileHeroHeight(width);
 
   const stats = [
     { label: 'Followers', value: p.followers ?? '—' },
@@ -147,10 +157,10 @@ export function ProfileHero(p: ProfileHeroProps) {
             gap: 10,
           }}
         >
-          <CircleButton onPress={p.onBack} label="Back">
-            <ChevronLeft size={22} color={t.color.content} />
-          </CircleButton>
           <View style={{ flex: 1 }} />
+          <CircleButton onPress={p.onNotifications} label={p.unread ? `Notifications, ${p.unread} new` : 'Notifications'}>
+            <Bell size={19} color={p.unread ? t.color.brand : t.color.content} />
+          </CircleButton>
           <CircleButton onPress={p.onChangePhoto} label="Change profile picture">
             <Camera size={19} color={p.avatarBusy ? t.color.contentMuted : t.color.content} />
           </CircleButton>
@@ -161,7 +171,7 @@ export function ProfileHero(p: ProfileHeroProps) {
           ) : null}
         </View>
 
-        <View style={{ position: 'absolute', left: 20, right: 20, bottom: STATS_OVERLAP + 20, gap: 4 }}>
+        <View style={{ position: 'absolute', left: 20, right: 20, bottom: PROFILE_STATS_OVERLAP + 20, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Txt
               numberOfLines={2}
@@ -182,7 +192,7 @@ export function ProfileHero(p: ProfileHeroProps) {
       {/* ── The three numbers, overlapping the photo ─────────── */}
       <View
         style={{
-          marginTop: -STATS_OVERLAP,
+          marginTop: -PROFILE_STATS_OVERLAP,
           marginHorizontal: 20,
           flexDirection: 'row',
           backgroundColor: t.color.surfaceCard,
@@ -268,75 +278,16 @@ export function ProfileHero(p: ProfileHeroProps) {
           ) : null}
         </View>
 
-        <View style={{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }}>
-          <AccountRow
-            icon={<PlatformMark platform="instagram" size={42} />}
-            title={p.instagram.handle ? `@${p.instagram.handle}` : 'Instagram'}
-            subtitle={p.instagram.handle ? (p.instagram.followers ? `${p.instagram.followers} followers` : 'Linked') : 'Not linked yet'}
-            right={
-              p.instagram.handle && p.verified ? (
-                <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.color.verifiedSoft, justifyContent: 'center' }}>
-                  <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.color.verified }}>Owner verified</Txt>
-                </View>
-              ) : p.instagram.handle ? null : (
-                <SmallButton label="Link" onPress={p.onLinkAccounts} />
-              )
-            }
-          />
-          <View style={{ height: 1, backgroundColor: t.color.hairline, marginHorizontal: 16 }} />
-          <AccountRow
-            icon={<PlatformMark platform="youtube" size={42} />}
-            title={p.youtube.handle ? `@${p.youtube.handle.replace(/^@/, '')}` : 'YouTube'}
-            subtitle={p.youtube.handle ? (p.youtube.subscribers ? `${p.youtube.subscribers} subscribers` : 'Linked') : 'Not linked yet'}
-            right={p.youtube.handle ? null : <SmallButton label="Link" onPress={p.onLinkAccounts} />}
-          />
-        </View>
+        <ProfileSocials
+          verified={p.verified}
+          onManage={p.onLinkAccounts}
+          known={{
+            instagram: { handle: p.instagram.handle, count: p.instagram.followers },
+            youtube: { handle: p.youtube.handle, count: p.youtube.subscribers },
+          }}
+        />
       </View>
     </View>
-  );
-}
-
-function AccountRow({
-  icon,
-  title,
-  subtitle,
-  right,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  right: React.ReactNode;
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 }}>
-      <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Txt style={{ fontSize: 15.5, lineHeight: 20, fontWeight: '700' }} numberOfLines={1}>{title}</Txt>
-        <Txt variant="footnote" tone="muted" numberOfLines={1}>{subtitle}</Txt>
-      </View>
-      {right}
-    </View>
-  );
-}
-
-function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        height: 36,
-        paddingHorizontal: 16,
-        borderRadius: 999,
-        borderWidth: 1.5,
-        borderColor: t.color.hairline,
-        justifyContent: 'center',
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '700' }}>{label}</Txt>
-    </Pressable>
   );
 }
 

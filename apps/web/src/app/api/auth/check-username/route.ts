@@ -17,7 +17,8 @@ export async function GET(req: Request) {
   // Cheap endpoint, but still abusable for username enumeration — cap it.
   const limited = await enforceRateLimit(req, {
     bucket: 'auth:check-username',
-    limit: 30,
+    // Shared by everyone behind one mobile-carrier address.
+    limit: 180,
     windowMs: 60_000,
   });
   if (limited) return limited;

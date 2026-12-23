@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, Search, Trash2, Users } from "lucide-react";
+import { AlertTriangle, FlaskConical, Loader2, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +32,11 @@ interface PlatformUser {
   /** True for an auth user with no profiles row — a stalled signup. */
   orphaned?: boolean;
   email_confirmed?: boolean;
+  /** Migration 212: flagged by the team as a test account. */
+  is_test_user?: boolean;
 }
+
+type Kind = "real" | "test";
 
 /**
  * Same shape as the one in components/dashboard/blocked-accounts-panel.tsx.
@@ -65,6 +69,28 @@ export default function AdminUsersPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [kind, setKind] = useState<Kind>("real");
+  const [flagging, setFlagging] = useState<string | null>(null);
+
+  /**
+   * Flag or unflag a test account. A test account is hidden from every real
+   * user and left out of the console's counts; test accounts still see each
+   * other, so the team can keep testing whole deals.
+   */
+  async function setTest(u: PlatformUser, value: boolean) {
+    setFlagging(u.id);
+    const res = await apiFetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_test_user: value }),
+    });
+    setFlagging(null);
+    if (!res.ok) {
+      toast.error(res.error || "Could not change this account.");
+      return;
+    }
+    setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, is_test_user: value } : x)));
+    toast.success(value ? `${u.name || u.email} is now a test account` : `${u.name || u.email} is a real user again`);
+  }
 
   async function load() {
     try {
@@ -104,12 +130,15 @@ export default function AdminUsersPage() {
     setOrphans((prev) => prev.filter((x) => x.id !== u.id));
   }
 
+  const realCount = users.filter((u) => !u.is_test_user && u.role !== "admin").length;
+  const testCount = users.filter((u) => u.is_test_user).length;
   const filtered = users.filter(
     (u) =>
-      !search ||
+      (kind === "test" ? !!u.is_test_user : !u.is_test_user) &&
+      (!search ||
       u.name?.toLowerCase().includes(search.toLowerCase()) ||
       u.email?.toLowerCase().includes(search.toLowerCase()) ||
-      u.company_name?.toLowerCase().includes(search.toLowerCase()),
+      u.company_name?.toLowerCase().includes(search.toLowerCase())),
   );
 
   return (
@@ -117,7 +146,7 @@ export default function AdminUsersPage() {
       <PageHeader
         eyebrow="User management"
         title="All users"
-        subtitle={`${users.length} platform users${orphans.length ? ` · ${orphans.length} incomplete signup${orphans.length === 1 ? "" : "s"}` : ""}`}
+        subtitle={`${realCount} real users · ${testCount} test${orphans.length ? ` · ${orphans.length} incomplete signup${orphans.length === 1 ? "" : "s"}` : ""}`}
         icon={<Users />}
         actions={
           <InputGroup icon={<Search />} className="w-full sm:w-64">
@@ -129,6 +158,31 @@ export default function AdminUsersPage() {
           </InputGroup>
         }
       />
+
+      <div role="tablist" aria-label="Account type" className="inline-flex w-fit gap-1 rounded-xl border border-hairline bg-surface-muted p-1">
+        {([
+          ["real", "Real users", realCount],
+          ["test", "Test users", testCount],
+        ] as const).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={kind === key}
+            onClick={() => setKind(key)}
+            className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+              kind === key ? "bg-surface text-content shadow-sm" : "text-content-muted hover:text-content"
+            }`}
+          >
+            {label} <span className="ml-1 tabular-nums text-content-muted">{count}</span>
+          </button>
+        ))}
+      </div>
+      {kind === "test" && (
+        <p className="-mt-2 text-sm text-content-soft">
+          Test accounts are hidden from real users and left out of every count. They can still see each other.
+        </p>
+      )}
 
       {error && (
         <div className="flex items-center gap-3 rounded-2xl border border-danger/20 bg-danger-soft px-5 py-4 text-sm font-semibold text-danger">
@@ -148,7 +202,7 @@ export default function AdminUsersPage() {
           <EmptyState
             icon={<Search />}
             title="No users found"
-            description="No users match your search."
+            description={kind === "test" ? "No test accounts yet. Flag one from the Real users tab." : "No users match your search."}
           />
         </Card>
       ) : (
@@ -226,6 +280,28 @@ export default function AdminUsersPage() {
                       )}
                     </td>
                     <td>
+                      <div className="flex items-center justify-end gap-1">
+                      {u.role !== "admin" && (
+                        <button
+                          type="button"
+                          title={u.is_test_user ? "Mark as a real user" : "Mark as a test account"}
+                          aria-label={u.is_test_user ? `Mark ${u.name || u.email} as a real user` : `Mark ${u.name || u.email} as a test account`}
+                          disabled={flagging === u.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void setTest(u, !u.is_test_user);
+                          }}
+                          className="rounded-lg p-1.5 text-content-muted transition-colors hover:bg-surface-muted hover:text-content disabled:opacity-50"
+                        >
+                          {flagging === u.id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : u.is_test_user ? (
+                            <UserCheck className="size-4" />
+                          ) : (
+                            <FlaskConical className="size-4" />
+                          )}
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={`Delete ${u.name || u.email}`}
@@ -242,6 +318,7 @@ export default function AdminUsersPage() {
                           <Trash2 className="size-4" />
                         )}
                       </button>
+                      </div>
                     </td>
                   </TRow>
                 );

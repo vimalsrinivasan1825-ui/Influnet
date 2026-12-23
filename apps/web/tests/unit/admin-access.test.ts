@@ -44,10 +44,13 @@ function apiRouteDirs(dir = API_ADMIN, prefix = ''): string[] {
   return out;
 }
 
-describe('catalog stays in step with migration 176', () => {
-  const migration = readFileSync(join(ROOT, 'supabase/migrations/176_admin_team_roles.sql'), 'utf8');
+describe('catalog stays in step with the database', () => {
+  // The newest migration that replaces a function is what the database runs.
+  const dir = join(ROOT, 'supabase/migrations');
+  const migrations = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().reverse().map((f) => readFileSync(join(dir, f), 'utf8'));
   const sqlArray = (fn: string) => {
-    const body = migration.split(`FUNCTION public.${fn}()`)[1].split('$$')[1];
+    const marker = `CREATE OR REPLACE FUNCTION public.${fn}()`;
+    const body = migrations.find((m) => m.includes(marker))!.split(marker)[1].split('$$')[1];
     return [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   };
 

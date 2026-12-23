@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -36,6 +37,12 @@ installGlobalErrorHandler();
 // binaries built without the native module. See lib/meta.ts.
 initMeta();
 requestTrackingConsent();
+
+/** Pushed screens on a white page rather than the grey ground. */
+const whiteScreen = {
+  headerStyle: { backgroundColor: palette.surfaceCard },
+  contentStyle: { backgroundColor: palette.surfaceCard },
+};
 
 export default function RootLayout() {
   const router = useRouter();
@@ -144,7 +151,7 @@ export default function RootLayout() {
    */
   const handlingUnauthorized = useRef(false);
   useEffect(() => {
-    setUnauthorizedHandler((token: string) => {
+    setUnauthorizedHandler((token, reason) => {
       if (handlingUnauthorized.current) return;
       const session = useSession.getState().session;
       if (!session) return;
@@ -159,6 +166,11 @@ export default function RootLayout() {
         } finally {
           router.replace('/');
           handlingUnauthorized.current = false;
+          // Signed out on purpose (another phone, or the device list): say so,
+          // or it looks like the app lost the login.
+          if (reason?.code === 'session_replaced' || reason?.code === 'session_removed') {
+            Alert.alert('Signed out', reason.error);
+          }
         }
       })();
     });
@@ -190,19 +202,21 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* Pushed over the tabs from the avatar top-right — owns its own
-                  header (AppHeader with a back chevron), so no native bar. */}
-              <Stack.Screen name="profile" options={{ headerShown: false }} />
-              <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              {/* Opened from the bell. Owns its header (AppHeader with a back
+                  chevron), so no native bar. */}
+              <Stack.Screen name="requests/index" options={{ headerShown: false }} />
+              <Stack.Screen name="notifications" options={{ title: 'Notifications', ...whiteScreen }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
               <Stack.Screen name="connections" options={{ title: 'Connections' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
               <Stack.Screen name="blocked-accounts" options={{ title: 'Blocked accounts' }} />
+              <Stack.Screen name="devices" options={{ title: 'Devices and access' }} />
               <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
               <Stack.Screen name="contact" options={{ title: 'Contact' }} />
               <Stack.Screen name="reminders" options={{ title: 'Shooting reminders' }} />
               <Stack.Screen name="reminder" options={{ title: 'Reminder' }} />
-              <Stack.Screen name="personal-project" options={{ title: 'My project' }} />
+              <Stack.Screen name="personal-project" options={{ title: 'External project' }} />
+              <Stack.Screen name="external-project" options={{ title: 'External project' }} />
               <Stack.Screen name="email-preferences" options={{ title: 'Email' }} />
               <Stack.Screen name="verification" options={{ title: 'Verify Instagram' }} />
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
@@ -211,20 +225,23 @@ export default function RootLayout() {
               <Stack.Screen name="creator/[username]" options={{ headerShown: false }} />
               <Stack.Screen name="business/[username]" options={{ title: '' }} />
               <Stack.Screen name="portfolio/add" options={{ title: 'Add past work' }} />
+              {/* Campaign and project own their header: a picture with round
+                  buttons over it (components/detail-screen.tsx). */}
               {/* Unregistered screens fall back to their file path as the title —
                   this one showed "campaigns/[id]" in the header. */}
-              <Stack.Screen name="campaigns/[id]" options={{ title: 'Campaign' }} />
+              <Stack.Screen name="campaigns/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="campaigns/new" options={{ title: 'New campaign' }} />
               <Stack.Screen name="requests/new" options={{ title: 'Send a request' }} />
-              <Stack.Screen name="requests/[id]" options={{ title: 'Request' }} />
-              <Stack.Screen name="conversations/[id]" options={{ title: '' }} />
-              <Stack.Screen name="projects/[id]/index" options={{ title: 'Project' }} />
-              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: 'Stage' }} />
+              <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
+              <Stack.Screen name="conversations/[id]" options={{ title: '', ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
+              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: 'Stage', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change requests' }} />
               <Stack.Screen name="projects/[id]/activity" options={{ title: 'Activity' }} />
-              <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline' }} />
+              <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline', ...whiteScreen }} />
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted Projects' }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
+              <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="profile-design" options={{ title: 'Customize profile' }} />
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same

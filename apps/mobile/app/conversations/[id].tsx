@@ -14,6 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import {
+  ArrowUp,
   BellOff,
   Check,
   CheckCheck,
@@ -26,7 +27,7 @@ import {
   Image as ImageIcon,
   MoreVertical,
   Paperclip,
-  SendHorizontal,
+  Plus,
   X,
 } from 'lucide-react-native';
 import type { Channel, LocalMessage, MessageResponse, ReactionResponse } from 'stream-chat';
@@ -47,6 +48,8 @@ import {
   type ChatTextSize,
 } from '@/lib/use-chat-display';
 import { ChatPaper } from '@/components/chat-paper';
+import { lookForProject } from '@/lib/project-icon';
+import { ART, PROJECT_ART, TILE_BG } from '@/lib/topic-art';
 import { ChatSignoffCard } from '@/components/chat-signoff-card';
 import { dealStateOf, DEAL_STATE_LABEL, flowOf } from '@influnet/core';
 
@@ -70,6 +73,7 @@ function stageLine(stage: string | null, flowKey: string | null): string {
 /** Stream hands back slightly different message types by call site. */
 type StreamMessage = MessageResponse | LocalMessage;
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -611,6 +615,15 @@ export default function ConversationScreen() {
   useEffect(() => {
     navigation.setOptions({
       title: name ?? 'Chat',
+      headerTitleAlign: 'left',
+      headerTitle: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 250 }}>
+          <Avatar name={name} seed={partner?.id} size={36} />
+          <Txt variant="title3" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {name ?? 'Chat'}
+          </Txt>
+        </View>
+      ),
       /**
        * The only header action: display options plus report/block. Deliberately
        * not a call button: this app does not place calls, and an affordance
@@ -624,11 +637,11 @@ export default function ConversationScreen() {
           accessibilityLabel="Chat options"
           style={({ pressed }) => ({ paddingHorizontal: 4, opacity: pressed ? 0.5 : 1 })}
         >
-          <MoreVertical size={20} color={t.color.brand} />
+          <MoreVertical size={20} color={t.color.content} />
         </Pressable>
       ),
     });
-  }, [navigation, name, t.color.brand]);
+  }, [navigation, name, partner?.id, t.color.content]);
 
   const messages = useMemo(() => mergeMessages(legacy, live), [legacy, live]);
   const listItems = useMemo(() => withDaySeparators(messages), [messages]);
@@ -1111,7 +1124,7 @@ export default function ConversationScreen() {
   }
 
   return (
-    <KeyboardAvoider style={{ backgroundColor: t.color.surface }}>
+    <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
       {/*
         The deal bar — the web's side panel, compressed to something you can
         always see while you are negotiating. Pinned above the message list, so
@@ -1124,71 +1137,44 @@ export default function ConversationScreen() {
         truth at that point.
       */}
       {deal ? (
-        <Pressable onPress={() => dealSheet.current?.expand()} accessibilityRole="button">
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: t.spacing.md,
-              paddingHorizontal: t.spacing.screen,
-              paddingVertical: t.spacing.md,
-              // Something waiting on you gets the warm tint; everything else
-              // stays in brand so the bar isn't crying wolf on every open.
-              backgroundColor: deal.awaitingMe ? t.color.warnSoft : t.color.brandSoft,
-              borderBottomWidth: 1,
-              borderBottomColor: t.color.hairline,
-            }}
-          >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: t.radii.md,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: t.color.surfaceCard,
-              }}
-            >
-              {deal.projectTitle ? (
-                <FileText size={17} color={deal.awaitingMe ? t.color.warn : t.color.brand} />
-              ) : (
-                <Handshake size={17} color={deal.awaitingMe ? t.color.warn : t.color.brand} />
-              )}
-            </View>
-
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-              {deal.projectTitle ? (
-                <>
-                  <Txt variant="bodyStrong" style={{ fontSize: 15 }} numberOfLines={1}>
-                    {deal.projectTitle}
-                  </Txt>
-                  <Txt
-                    variant="caption"
-                    numberOfLines={1}
-                    style={{
-                      color: deal.awaitingMe ? t.color.warn : t.color.brandStrong,
-                      fontWeight: '600',
-                    }}
-                  >
-                    {deal.status}
-                    {stageLine(deal.currentStage, deal.flowKey)}
-                    {deal.budget ? ` · ${formatCurrency(deal.budget)}` : ''}
-                  </Txt>
-                </>
-              ) : (
-                <Txt
-                  variant="footnote"
-                  style={{ color: deal.awaitingMe ? t.color.warn : t.color.brandStrong }}
-                  numberOfLines={1}
-                >
-                  {deal.status}
-                  {deal.budget ? ` · ${formatCurrency(deal.budget)}` : ''}
-                </Txt>
-              )}
-            </View>
-
-            <ChevronRight size={16} color={deal.awaitingMe ? t.color.warn : t.color.brand} />
+        <Pressable
+          onPress={() => dealSheet.current?.expand()}
+          accessibilityRole="button"
+          accessibilityLabel={`${deal.projectTitle ?? 'Deal'}. ${deal.status}. Open deal terms`}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.spacing.md,
+            marginHorizontal: 16,
+            marginTop: 2,
+            marginBottom: 8,
+            padding: 10,
+            paddingRight: 14,
+            borderRadius: 22,
+            backgroundColor: TILE_BG,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Image
+            source={deal.projectTitle ? PROJECT_ART[lookForProject(deal.projectTitle, deal.projectId).glyph] : ART.briefcase}
+            resizeMode="contain"
+            accessible={false}
+            style={{ width: 42, height: 42 }}
+          />
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            {deal.projectTitle ? (
+              <Txt variant="callout" style={{ fontWeight: '700' }} numberOfLines={1}>
+                {deal.projectTitle}
+              </Txt>
+            ) : null}
+            {/* Pink only when it is waiting on you. */}
+            <Txt variant="footnote" numberOfLines={1} style={{ fontWeight: '600', color: deal.awaitingMe ? t.color.brand : t.color.contentSoft }}>
+              {deal.status}
+              {deal.projectTitle ? stageLine(deal.currentStage, deal.flowKey) : ''}
+              {deal.budget ? ` · ${formatCurrency(deal.budget)}` : ''}
+            </Txt>
           </View>
+          <ChevronRight size={17} color={t.color.contentMuted} />
         </Pressable>
       ) : null}
 
@@ -1225,19 +1211,10 @@ export default function ConversationScreen() {
         renderItem={({ item }) => {
           if (item.kind === 'separator') {
             return (
-              <View style={{ alignItems: 'center', paddingVertical: t.spacing.xs }}>
-                <View
-                  style={{
-                    paddingHorizontal: t.spacing.sm,
-                    paddingVertical: 4,
-                    borderRadius: t.radii.md,
-                    backgroundColor: t.color.surfaceMuted,
-                  }}
-                >
-                  <Txt variant="caption" tone="muted" style={{ fontSize: 11, fontWeight: '700' }}>
-                    {item.label}
-                  </Txt>
-                </View>
+              <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
+                <Txt variant="caption" tone="muted">
+                  {item.label}
+                </Txt>
               </View>
             );
           }
@@ -1260,18 +1237,16 @@ export default function ConversationScreen() {
             >
               <View
                 style={{
-                  // v2: your messages are ink, theirs white — pink is kept for
+                  // Your messages are ink, theirs grey — pink is kept for
                   // the deal cards that need an action, so a wall of your own
                   // bubbles never out-shouts them.
-                  backgroundColor: mine ? t.color.content : t.color.surfaceCard,
-                  borderWidth: mine ? 0 : 1,
-                  borderColor: t.color.hairline,
+                  backgroundColor: mine ? t.color.content : TILE_BG,
                   borderRadius: t.radii.lg,
                   // Tail corner on the sender's side.
                   borderBottomRightRadius: mine ? 6 : t.radii.lg,
                   borderBottomLeftRadius: mine ? t.radii.lg : 6,
-                  paddingHorizontal: t.spacing.md,
-                  paddingVertical: 10,
+                  paddingHorizontal: 15,
+                  paddingVertical: 11,
                   gap: 6,
                   overflow: 'hidden',
                 }}
@@ -1481,11 +1456,9 @@ export default function ConversationScreen() {
           flexDirection: 'row',
           alignItems: 'flex-end',
           gap: t.spacing.sm,
-          paddingHorizontal: t.spacing.screen,
+          paddingHorizontal: 14,
           paddingTop: t.spacing.sm,
           paddingBottom: insets.bottom + t.spacing.sm,
-          borderTopWidth: replyTo ? 0 : 1,
-          borderTopColor: t.color.hairline,
           backgroundColor: t.color.surfaceCard,
         }}
       >
@@ -1495,15 +1468,17 @@ export default function ConversationScreen() {
           accessibilityRole="button"
           accessibilityLabel="Attach"
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
+            width: 46,
+            height: 46,
+            borderRadius: 23,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: t.color.surfaceMuted,
+            backgroundColor: t.color.surfaceCard,
+            borderWidth: 1,
+            borderColor: t.color.hairline,
           }}
         >
-          <Paperclip size={19} color={t.color.contentSoft} />
+          <Plus size={21} color={t.color.content} />
         </Pressable>
         <Field
           containerStyle={{ flex: 1 }}
@@ -1511,7 +1486,7 @@ export default function ConversationScreen() {
           onChangeText={setDraft}
           // Sending needs the channel, so say so rather than letting someone
           // type a message that has nowhere to go.
-          placeholder={channelRef.current ? 'Write a message' : 'Connecting…'}
+          placeholder={channelRef.current ? 'Message' : 'Connecting…'}
           multiline
           style={{ minHeight: 44, maxHeight: 120 }}
         />
@@ -1530,7 +1505,7 @@ export default function ConversationScreen() {
               draft.trim() && channelRef.current ? t.color.brand : t.color.hairlineStrong,
           }}
         >
-          <SendHorizontal size={19} color={t.color.white} />
+          <ArrowUp size={21} color={t.color.white} strokeWidth={2.4} />
         </Pressable>
       </View>
 

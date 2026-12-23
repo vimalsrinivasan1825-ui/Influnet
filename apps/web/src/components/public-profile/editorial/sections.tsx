@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import type { ProfileLayoutSections } from '@influnet/core';
+import { shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections } from '@influnet/core';
+import { NetworkMark } from '@/components/icons/social';
 import { VerifiedMark } from '@/components/icons/verified-mark';
 import type { ShowcaseItem } from '@/lib/public-profile/creator-profile';
 import { formatCount } from '@/lib/public-profile/creator-profile';
@@ -156,6 +157,42 @@ export function TopBar({ ctx, tone = 'ink', className }: { ctx: ProfileContext; 
         )}
       </button>
     </div>
+  );
+}
+
+// ── Networks ───────────────────────────────────────────────────────────
+
+/** Every connected account with its count. A count the creator typed says so. */
+export function SocialsStrip({ ctx }: { ctx: ProfileContext }) {
+  const rows = ctx.data.socials ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <nav className={cx(s.wrap, s.socials)} aria-label={`${ctx.firstName}'s social accounts`}>
+      {rows.map((r) => {
+        const net = socialNetwork(r.platform);
+        const href = socialProfileUrl(r.platform, r.handle);
+        if (!net || !href) return null;
+        return (
+          <a
+            key={r.platform}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className={s.social}
+            title={r.source === 'self' ? `Count given by ${ctx.firstName}` : undefined}
+            onClick={() => ctx.trackLink(r.platform === 'instagram' || r.platform === 'youtube' ? r.platform : 'other')}
+          >
+            <NetworkMark network={r.platform} size={28} />
+            <span>
+              <b>{r.followers != null ? shortCount(r.followers) : net.label}</b>
+              <small>
+                {r.followers != null ? `${net.label} ${net.unit}${r.source === 'self' ? ', self-reported' : ''}` : r.handle}
+              </small>
+            </span>
+          </a>
+        );
+      })}
+    </nav>
   );
 }
 

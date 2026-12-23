@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -8,7 +8,6 @@ import {
   CircleCheck,
   EllipsisVertical,
   Flag,
-  ListChecks,
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
@@ -18,7 +17,6 @@ import {
   cancellationReasonLabel,
   cancellationReasonRequiresText,
   otherParticipant,
-  type Stage,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -26,9 +24,11 @@ import { endpoints } from '@/lib/api';
 import { useFetch, invalidateFetchCache } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
 import { styleForStatus } from '@/lib/deal-state-style';
-import { ProjectHero, ProjectIcon } from '@/components/project-cover';
-import { formatCurrency, formatDate, timeAgo } from '@/lib/format';
-import { type StageProgressEntry } from '@/components/stage-timeline';
+import { lookForProject } from '@/lib/project-icon';
+import { PROJECT_ART } from '@/lib/topic-art';
+import { DetailScreen, RoundButton } from '@/components/detail-screen';
+import { formatCurrency, timeAgo } from '@/lib/format';
+import { StageRail, type StageProgressEntry } from '@/components/stage-timeline';
 import { CurrentStageCard } from '@/components/current-stage-card';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
@@ -41,13 +41,10 @@ import {
   Field,
   ListGroup,
   ListRow,
-  ScreenScroll,
-  SectionLabel,
   Sheet,
   SkeletonCard,
   Txt,
   type SheetRef,
-  PressableScale,
 } from '@/components/ui';
 
 interface ProjectDetail {
@@ -168,27 +165,6 @@ export default function ProjectDetailScreen() {
       : 'Partner';
   const s = styleForStatus(project?.status, t.color);
 
-  /**
-   * The facts strip under the title.
-   *
-   * Built as a list rather than four fixed columns because only the budget and
-   * the start date are guaranteed: `due_date` is frequently unset and
-   * `advance_amount` only exists once terms are agreed. Pushing just the ones
-   * that exist means three real columns share the width instead of four with a
-   * blank in the middle.
-   */
-  const facts: { label: string; value: string; tint?: string }[] = [];
-  if (project) {
-    if (project.budget) {
-      facts.push({ label: 'Agreed budget', value: formatCurrency(project.budget), tint: t.color.brand });
-    }
-    facts.push({ label: 'Started', value: shortDate(project.created_at) });
-    if (project.due_date) facts.push({ label: 'Deadline', value: shortDate(project.due_date) });
-    if (project.advance_amount) {
-      facts.push({ label: 'Advance', value: formatCurrency(project.advance_amount) });
-    }
-  }
-
   const pendingChangeCount = (crData?.change_requests ?? []).filter((cr) => cr.status === 'pending').length;
   const latestActivity = activityData?.activity?.[0];
 
@@ -303,6 +279,14 @@ export default function ProjectDetailScreen() {
         : 0
     : 0;
 
+  const flow = project ? flowOf(project) : null;
+  // Stages behind you. The live one is not finished, so it is not counted.
+  const stepsDone = !project || !flow
+    ? 0
+    : project.status === 'completed'
+      ? flow.stages.length
+      : Math.max(0, flow.stages.indexOf(project.current_stage));
+
   const iRequestedCancellation = !!project?.cancel_requested_by && project.cancel_requested_by === me;
 
   // ── Report / block (trust & safety) ────────────────────────────────────
@@ -367,153 +351,63 @@ export default function ProjectDetailScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenScroll refreshing={refreshing} onRefresh={refresh} padded={false}>
+      <DetailScreen
+        art={project ? PROJECT_ART[lookForProject(project.title, project.id).glyph] : undefined}
+        title={project?.title}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        actions={
+          project ? (
+            <RoundButton label="More options" onPress={() => menuSheet.current?.expand()}>
+              <EllipsisVertical size={20} color={t.color.content} />
+            </RoundButton>
+          ) : undefined
+        }
+      >
         {loading ? (
-          <View style={{ paddingHorizontal: t.spacing.screen }}>
-            <SkeletonCard />
-          </View>
+          <SkeletonCard />
         ) : error ? (
-          <View style={{ paddingHorizontal: t.spacing.screen }}>
-            <ErrorState message={error} onRetry={refresh} />
-          </View>
-        ) : project ? (
-          <View style={{ gap: t.spacing.md }}>
-            {/* The banner. Full-bleed, which is why this scroller is unpadded
-                and every block below carries its own gutter — a hero inset by
-                16pt on each side is a picture of a hero. */}
-            <View style={{ marginBottom: -44 }}>
-              <ProjectHero id={project.id} title={project.title}>
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: t.spacing.md,
-                    right: t.spacing.md,
-                    backgroundColor: 'rgba(255,255,255,0.94)',
-                    borderRadius: t.radii.pill,
-                    paddingHorizontal: t.spacing.md,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <Txt variant="caption" style={{ color: t.color.brand, fontWeight: '700' }}>
-                    {s.label}
-                  </Txt>
-                </View>
-              </ProjectHero>
-            </View>
-
-            {/* `gap` here, not margins on each block. The scroller's own gap
-                stops at this wrapper's edge, so without it every card below
-                sat flush against the next one and the screen read as one
-                undivided slab. */}
-            <View style={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.md }}>
-            {/* The classified icon straddles the hero's lower edge. It has to
-                sit OUTSIDE the Card: the Card clips to its rounded corners
-                (`overflow: 'hidden'`), so an icon pulled up with a negative
-                margin from inside it lost its top ~30pt to the clip. Rendered
-                here as an absolute sibling over a relative wrapper, nothing
-                clips it, and `paddingTop` on the Card keeps the title clear. */}
-            <View style={{ position: 'relative' }}>
-              <Card raised style={{ gap: t.spacing.md, paddingTop: 46 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Txt variant="title2">{project.title}</Txt>
-                  {/* The mockup names the other side and says which side they
-                      are, rather than repeating a date the facts row below
-                      already carries. `owner` is always the paying brand and
-                      `counterparty` always the creator — see AGENTS.md. */}
-                  <Txt variant="footnote" tone="muted">
-                    <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>
-                      {partner}
-                    </Txt>
-                    {isOwner ? ' · Creator' : ' · Brand'}
-                  </Txt>
-                </View>
-
-                {/* Cancel and report/block used to be two permanently-visible
-                    text links here. Both are rare, and one is destructive —
-                    they collapse behind this single button now. */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="More options"
-                  onPress={() => menuSheet.current?.expand()}
-                  hitSlop={10}
-                  style={{ padding: 4, marginTop: -4, marginRight: -6 }}
-                >
-                  <EllipsisVertical size={20} color={t.color.contentMuted} />
-                </Pressable>
-              </View>
-
+          <ErrorState message={error} onRetry={refresh} />
+        ) : project && flow ? (
+          <>
+            <View style={{ gap: 6 }}>
+              <Txt variant="title1">{project.title}</Txt>
+              <Txt variant="callout" tone="muted">
+                {partner}
+                {isOwner ? ' · Creator' : ' · Brand'}
+                {project.status !== 'active' ? ` · ${s.label}` : ''}
+              </Txt>
               {project.description ? (
-                <Txt variant="callout" tone="soft">
+                <Txt variant="callout" tone="soft" style={{ marginTop: 4 }}>
                   {project.description}
                 </Txt>
               ) : null}
+            </View>
 
-              {/* The four numbers worth carrying at the top of a project.
-                  This replaced a row of pills that repeated what the screen
-                  already said twice over — the status is the badge on the
-                  hero, and the step is the gauge below. Only facts that
-                  exist are drawn: a "Deadline —" column on a project nobody
-                  set a date for is a blank pretending to be data. */}
-              {facts.length > 0 ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'stretch',
-                    marginTop: t.spacing.xs,
-                    paddingTop: t.spacing.md,
-                    borderTopWidth: 1,
-                    borderTopColor: t.color.hairline,
-                  }}
-                >
-                  {facts.map((f, i) => (
-                    <Fragment key={f.label}>
-                      {i > 0 ? (
-                        <View
-                          style={{ width: 1, backgroundColor: t.color.hairline, marginVertical: 2 }}
-                        />
-                      ) : null}
-                      <View style={{ flex: 1, alignItems: 'center', gap: 3, paddingHorizontal: 2 }}>
-                        <Txt
-                          numberOfLines={1}
-                          style={{
-                            fontSize: 14,
-                            fontWeight: '700',
-                            letterSpacing: -0.2,
-                            color: f.tint ?? t.color.content,
-                          }}
-                        >
-                          {f.value}
-                        </Txt>
-                        <Txt
-                          variant="caption"
-                          tone="muted"
-                          numberOfLines={2}
-                          style={{ fontSize: 10.5, lineHeight: 13, textAlign: 'center' }}
-                        >
-                          {f.label}
-                        </Txt>
-                      </View>
-                    </Fragment>
-                  ))}
+            <View style={{ borderRadius: 26, borderWidth: 1, borderColor: t.color.hairline, padding: 18, gap: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Txt variant="footnote" tone="muted">
+                  {project.status === 'active' && project.due_date ? `Due ${shortDate(project.due_date)}` : `Started ${shortDate(project.created_at)}`}
+                </Txt>
+                <Txt variant="title3">{`${stepsDone} of ${flow.stages.length}`}</Txt>
+              </View>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: t.color.surface, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round((stepsDone / flow.stages.length) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: t.color.content }} />
+              </View>
+              {project.budget ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <View style={{ gap: 2 }}>
+                    <Txt variant="footnote" tone="muted">Agreed</Txt>
+                    <Txt variant="title3">{formatCurrency(project.budget)}</Txt>
+                  </View>
+                  {project.status === 'active' || paidAmount > 0 ? (
+                    <View style={{ gap: 2, alignItems: 'flex-end' }}>
+                      <Txt variant="footnote" tone="muted">Paid so far</Txt>
+                      <Txt variant="title3">{paidAmount > 0 ? formatCurrency(paidAmount) : 'Nothing yet'}</Txt>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
-              </Card>
-
-              <View
-                pointerEvents="none"
-                style={{ position: 'absolute', top: -36, left: t.spacing.lg, zIndex: 10 }}
-              >
-                <View
-                  style={{
-                    borderWidth: 3,
-                    borderColor: t.color.surfaceCard,
-                    borderRadius: 19,
-                  }}
-                >
-                  <ProjectIcon title={project.title} seed={project.id} size={60} />
-                </View>
-              </View>
             </View>
 
             {/* Pending cancellation — shown to BOTH sides, worded for whichever
@@ -574,19 +468,11 @@ export default function ProjectDetailScreen() {
               </Card>
             ) : null}
 
-            {/* Where it stands: the current stage only, not the full
-                twelve-stage history — see current-stage-card.tsx for why.
-                An active project shows what to do next; a finished one has
-                nothing left to stand on, so this gives way to the timeline
-                button below instead of showing a stage frozen at "done". */}
             {project.status === 'active' ? (
-              <>
-                <SectionLabel>Where it stands</SectionLabel>
                 <CurrentStageCard
                   currentStage={project.current_stage}
                   stageProgress={project.stage_progress}
-                  flow={flowOf(project)}
-                  dueDate={project.due_date}
+                  flow={flow}
                   side={isOwner ? 'business' : 'creator'}
                   partner={partner}
                   onOpenStage={() => router.push(`/projects/${id}/stage/${project.current_stage}`)}
@@ -601,37 +487,23 @@ export default function ProjectDetailScreen() {
                     return null;
                   }}
                 />
-              </>
             ) : null}
 
-            {/* The whole stage history, from first to last. The blocks above
-                answer "where is this now"; this is the only route to "how did
-                it get here", and it is a screen rather than an expander
-                because twelve stages with their sign-offs is not something to
-                unfold inside another scroller. */}
-            <PressableScale
-              onPress={() => router.push(`/projects/${id}/timeline`)}
-              accessibilityRole="button"
-              accessibilityLabel="View the full project timeline"
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: t.spacing.sm,
-                  borderWidth: 1.5,
-                  borderColor: t.color.brand,
-                  borderRadius: t.radii.md,
-                  paddingVertical: t.spacing.lg,
-                }}
-              >
-                <ListChecks size={18} color={t.color.brand} />
-                <Txt variant="bodyStrong" style={{ color: t.color.brand }}>
-                  View full timeline
-                </Txt>
+            <View style={{ gap: t.spacing.lg }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Txt variant="title2">Stages</Txt>
+                <Pressable onPress={() => router.push(`/projects/${id}/timeline`)} hitSlop={10} accessibilityRole="button" accessibilityLabel="See dates and sign-offs">
+                  <Txt variant="footnote" style={{ fontWeight: '700' }}>Dates and sign-offs</Txt>
+                </Pressable>
               </View>
-            </PressableScale>
+              <StageRail
+                flow={flow}
+                currentStage={project.current_stage}
+                stageProgress={project.stage_progress}
+                finished={project.status === 'completed'}
+                onOpenStage={(stage) => router.push(`/projects/${id}/stage/${stage}`)}
+              />
+            </View>
 
             {/* Change requests and activity are detail, not the primary task
                 of this screen — a one-line summary each, full UI one tap
@@ -667,12 +539,11 @@ export default function ProjectDetailScreen() {
               />
             </ListGroup>
 
-            </View>
-          </View>
+          </>
         ) : null}
-      </ScreenScroll>
+      </DetailScreen>
 
-      {/* All sheets below are siblings of ScreenScroll, not children of it —
+      {/* All sheets below are siblings of the scroller, not children of it —
           see the note at the top of this file for why that matters. */}
 
       <Sheet ref={menuSheet} title={project?.title}>

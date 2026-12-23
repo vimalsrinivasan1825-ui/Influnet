@@ -5,6 +5,7 @@ import { ExternalLink, UserRound } from 'lucide-react';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
 import { getCreatorPortfolio } from '@/lib/public-profile/get-portfolio';
+import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
@@ -171,6 +172,7 @@ export default async function MyPublicProfilePage() {
     reviews,
     autoCollaborations,
     portfolio,
+    socials: await getCreatorSocials(supabaseAnon, profile.userId),
   });
   applySectionVisibility(view, visibility);
 

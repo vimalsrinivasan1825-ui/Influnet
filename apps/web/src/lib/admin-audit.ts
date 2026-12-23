@@ -52,6 +52,19 @@ export type AdminAction =
   | 'lead_updated'
   | 'lead_note_added'
   | 'user_nudged'
+  // Login limits, calls, ad spend, manual payments (migrations 210, 211)
+  | 'access_settings_updated'
+  | 'access_granted'
+  | 'access_revoked'
+  | 'access_session_ended'
+  | 'call_logged'
+  | 'call_updated'
+  | 'call_deleted'
+  | 'ad_spend_added'
+  | 'ad_spend_updated'
+  | 'ad_spend_deleted'
+  | 'manual_payment_recorded'
+  | 'manual_payment_voided'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 

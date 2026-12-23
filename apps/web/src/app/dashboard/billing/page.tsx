@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UpgradeCard } from "@/components/dashboard/upgrade-card";
+import { SubscriptionRequestCard } from "@/components/dashboard/subscription-request-card";
 import { useEntitlements } from "@/lib/hooks/use-entitlements";
 
 export default function BillingPage() {
@@ -59,6 +60,10 @@ export default function BillingPage() {
 
       {!loading && entitlements && entitlements.subscriptionsEnabled && (
         <UpgradeCard entitlements={entitlements} onUpgraded={refresh} />
+      )}
+
+      {!loading && entitlements && entitlements.subscriptionsEnabled && entitlements.tier !== "pro" && (
+        <SubscriptionRequestCard />
       )}
     </div>
   );

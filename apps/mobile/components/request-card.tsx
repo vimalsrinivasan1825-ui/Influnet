@@ -1,36 +1,26 @@
 /**
- * One collaboration request, as a card.
+ * One request in the list. Who it is from and what they pay on the first line,
+ * what they are asking for under it, and the answer buttons on the card itself
+ * while it is still waiting on you.
  *
- * This replaces two different presentations of the same object. A request
- * awaiting a reply used to be a full card with a budget panel and a "Review
- * offer" button; a live one was a bare `ListRow` in a grouped list. Same row
- * from the same endpoint, drawn two ways, so scanning the screen meant
- * re-learning the layout halfway down it.
- *
- * One card now, with the parts that only apply sometimes appearing only then:
- *
- *  - the stage strip, when there is a live project behind the request. A
- *    request nobody has answered has no stage, and an empty strip on it would
- *    imply the work had started.
- *  - the "not yet verified" flag, creator-side only. It is the one piece of
- *    information here that protects someone, so it is a marked row inside the
- *    card rather than a badge that competes with the status pill.
- *  - the review button, only where there is a decision to make. A card with a
- *    call to action that only navigates is a card teaching you to ignore its
- *    buttons.
+ * The buttons open the request with its confirm sheet already up; nothing is
+ * accepted or declined from the list in one tap.
  */
 import { View } from 'react-native';
 import { ShieldAlert } from 'lucide-react-native';
+import { flowOf } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { formatCurrency } from '@/lib/format';
-import { Avatar, Badge, Button, Card, PressableScale, Txt } from '@/components/ui';
-import { RequestStageStrip } from '@/components/request-stage-strip';
+import { formatCurrency, timeAgo } from '@/lib/format';
+import { Avatar, Badge, Button, PressableScale, Txt } from '@/components/ui';
 
 export interface RequestCardData {
   id: string;
   budget: number | null;
   created_at: string;
+  partnerId: string;
   partnerName: string | null;
+  /** The ask itself: its title, or the opening of the message. */
+  ask: string | null;
   /** The deal's own state, already resolved from `deal_state ?? status`. */
   state: string;
   stateLabel: string;
@@ -40,171 +30,93 @@ export interface RequestCardData {
   unverifiedSender?: boolean;
 }
 
-/**
- * "Sent on 18 Aug" — an absolute date, not "3 days ago".
- *
- * A request is a thing you sent on a day, and the question it raises is "how
- * long have they had this?" A relative age answers that and loses the fact;
- * the date answers it too, and is still true tomorrow. The year is added only
- * once it stops being this one.
- */
-function sentOn(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-}
-
-/**
- * v2 lead card: the first request that's waiting on you, drawn large — the
- * offer as the headline figure and one clear action. Everything after it uses
- * the standard card, so only one thing on the screen asks to be looked at first.
- */
-function FeaturedRequestCard({ data, isCreator, onPress }: { data: RequestCardData; isCreator: boolean; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        backgroundColor: t.color.surfaceCard,
-        borderRadius: 28,
-        padding: 18,
-        gap: 16,
-        ...t.shadows.raised,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={data.partnerName ?? undefined} size={52} />
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Txt variant="title3" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {data.partnerName || 'Someone'}
-            </Txt>
-            {data.unverifiedSender ? <Badge label="Unverified" tone="warn" /> : null}
-          </View>
-          <Txt variant="footnote" tone="muted" numberOfLines={1}>
-            {`${isCreator ? 'Received' : 'Sent'} ${sentOn(data.created_at)} · ${data.stateLabel}`}
-          </Txt>
-        </View>
-      </View>
-
-      {data.project?.title ? (
-        <Txt style={{ fontSize: 16, lineHeight: 23, color: t.color.contentSoft }} numberOfLines={2}>
-          {data.project.title}
-        </Txt>
-      ) : null}
-
-      <View style={{ borderTopWidth: 1, borderTopColor: t.color.hairline, paddingTop: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <View style={{ gap: 2 }}>
-          <Txt variant="footnote" tone="muted">{isCreator ? 'Offered' : 'Your offer'}</Txt>
-          <Txt style={{ fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
-            {data.budget ? formatCurrency(data.budget) : 'Open budget'}
-          </Txt>
-        </View>
-      </View>
-
-      {data.project?.current_stage ? (
-        <RequestStageStrip currentStage={data.project.current_stage} flowKey={data.project.flow_key} />
-      ) : null}
-
-      {data.unverifiedSender ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.color.warnSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
-          <ShieldAlert size={15} color={t.color.warn} />
-          <Txt variant="caption" style={{ color: t.color.warn, flex: 1 }}>
-            Influnet hasn't verified this business yet.
-          </Txt>
-        </View>
-      ) : null}
-
-      <Button variant="brand" label={isCreator ? 'Review request' : 'Open request'} onPress={onPress} />
-    </View>
-  );
-}
-
 export function RequestCard({
   data,
   isCreator,
-  onPress,
   featured,
+  onPress,
+  onAnswer,
 }: {
   data: RequestCardData;
   isCreator: boolean;
-  onPress: () => void;
-  /** Draw as the large lead card (the first request waiting on you). */
+  /** The first request waiting on you. Its Accept is the pink one. */
   featured?: boolean;
+  onPress: () => void;
+  onAnswer: (action: 'accept' | 'decline') => void;
 }) {
   const t = useTheme();
-  if (featured) return <FeaturedRequestCard data={data} isCreator={isCreator} onPress={onPress} />;
-  const meta = [data.budget ? formatCurrency(data.budget) : null, `${isCreator ? 'Received' : 'Sent'} on ${sentOn(data.created_at)}`]
-    .filter(Boolean)
-    .join(' · ');
+  const canAnswer = isCreator && (data.state === 'pending' || data.state === 'on_hold');
+  // The list pairs a request with the two parties' latest project, which can be
+  // a different deal while this one is still unanswered.
+  const project = data.state === 'in_progress' || data.state === 'completed' ? data.project : null;
+  const when = `${isCreator ? 'Received' : 'Sent'} ${timeAgo(data.created_at)}`;
+  const ask = project?.title ?? data.ask;
 
+  const flow = project?.current_stage ? flowOf({ flow_key: project.flow_key }) : null;
+  const step = flow && project?.current_stage ? flow.stages.indexOf(project.current_stage) : -1;
+
+  // The buttons sit beside the pressable part, not inside it: a screen reader
+  // treats a pressable card as one element and would never reach them.
   return (
+    <View style={{ borderRadius: 28, borderWidth: 1, borderColor: t.color.hairline, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }}>
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${data.partnerName ?? 'Someone'}. ${data.stateLabel}. ${meta}`}
+      accessibilityLabel={[data.partnerName ?? 'Someone', data.stateLabel, ask, when].filter(Boolean).join('. ')}
     >
-      <Card>
-        <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'flex-start' }}>
-          {/* Initials. The two profile embeds on /api/collabs select name and
-              role only — there is no avatar URL in this payload, and a broken
-              image well is worse than a letter. */}
-          <Avatar name={data.partnerName ?? undefined} size={48} />
-
+      <View style={{ gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar name={data.partnerName ?? undefined} seed={data.partnerId} size={52} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-              <Txt variant="title3" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {data.partnerName || 'Someone'}
-              </Txt>
-              <Badge label={data.stateLabel} tone={data.stateTone} />
-            </View>
-
-            {data.project?.title ? (
-              <Txt variant="callout" numberOfLines={1}>
-                {data.project.title}
-              </Txt>
-            ) : null}
-
-            {meta ? (
-              <Txt variant="caption" tone="muted" numberOfLines={1}>
-                {meta}
-              </Txt>
-            ) : null}
+            <Txt variant="title3" numberOfLines={1}>
+              {data.partnerName || 'Someone'}
+            </Txt>
+            <Txt variant="footnote" tone="muted" numberOfLines={1}>
+              {when}
+            </Txt>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 5 }}>
+            <Txt style={{ fontSize: 18, lineHeight: 23, fontWeight: '800', letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>
+              {data.budget ? formatCurrency(data.budget) : 'Open budget'}
+            </Txt>
+            {canAnswer && data.state === 'pending' ? null : <Badge label={data.stateLabel} tone={data.stateTone} />}
           </View>
         </View>
 
-        {/* Only for a request that became live work. */}
-        {data.project?.current_stage ? (
-          <RequestStageStrip
-            currentStage={data.project.current_stage}
-            flowKey={data.project.flow_key}
-          />
+        {ask ? (
+          <Txt variant="callout" tone="soft" numberOfLines={2}>
+            {ask}
+          </Txt>
+        ) : null}
+
+        {flow && step >= 0 && data.state === 'in_progress' ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: t.color.surface, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.round(((step + 1) / flow.stages.length) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: t.color.content }} />
+            </View>
+            <Txt variant="footnote" tone="muted" numberOfLines={1}>
+              {`Stage ${step + 1} of ${flow.stages.length} · ${flow.labels[project!.current_stage!] ?? project!.current_stage}`}
+            </Txt>
+          </View>
         ) : null}
 
         {data.unverifiedSender ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: t.spacing.sm,
-              marginTop: t.spacing.md,
-              backgroundColor: t.color.warnSoft,
-              borderRadius: t.radii.md,
-              paddingHorizontal: t.spacing.md,
-              paddingVertical: t.spacing.sm,
-            }}
-          >
-            <ShieldAlert size={15} color={t.color.warn} />
-            <Txt variant="caption" style={{ color: t.color.warn, flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ShieldAlert size={15} color={t.color.contentMuted} />
+            <Txt variant="footnote" tone="muted" style={{ flex: 1 }}>
               Influnet hasn't verified this business yet.
             </Txt>
           </View>
         ) : null}
-      </Card>
+
+      </View>
     </PressableScale>
+        {canAnswer ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Decline" variant="secondary" size="md" style={{ flex: 1 }} onPress={() => onAnswer('decline')} />
+            <Button label="Accept" variant={featured ? 'brand' : 'primary'} size="md" style={{ flex: 1 }} onPress={() => onAnswer('accept')} />
+          </View>
+        ) : null}
+    </View>
   );
 }

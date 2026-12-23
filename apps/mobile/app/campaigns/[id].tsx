@@ -14,15 +14,21 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, Check, Heart, MapPin, MessageSquare, Users, X } from 'lucide-react-native';
+import { ArrowRight, Check, Heart, MessageSquare, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
+import { formatCurrency } from '@/lib/format';
+import { ART, campaignArt } from '@/lib/topic-art';
+import { budgetLabel, daysLeft } from '@/components/campaign-tile';
+import { DetailScreen, FactTiles, RoundButton } from '@/components/detail-screen';
 import { ReportLink, ReportSheet } from '@/components/report-sheet';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -31,8 +37,9 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  ScreenScroll,
+  Sheet,
   SkeletonCard,
+  StickyFooter,
   Txt,
 } from '@/components/ui';
 import type { SheetRef } from '@/components/ui/sheet';
@@ -46,6 +53,7 @@ interface Campaign {
   budget_min: number | null;
   budget_max: number | null;
   delivery_by: string | null;
+  expires_at?: string | null;
   follower_min: number | null;
   categories: string[];
   location: string | null;
@@ -61,6 +69,13 @@ interface Application {
   creator?: { id: string; name: string | null } | null;
 }
 
+const PLATFORM_NAME: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X' };
+const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+
+/** Where a creator's own application stands. */
+const APPLICATION_STEPS = ['Sent', 'Shortlisted', 'Accepted'] as const;
+const STEP_OF: Record<string, number> = { applied: 0, shortlisted: 1, accepted: 2 };
+
 export default function CampaignDetailScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -72,6 +87,8 @@ export default function CampaignDetailScreen() {
   const [pitch, setPitch] = useState('');
   const [rate, setRate] = useState('');
   const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const applySheet = useRef<SheetRef>(null);
   const [saved, setSaved] = useState(false);
   const [actingOn, setActingOn] = useState<string | null>(null);
 
@@ -169,17 +186,21 @@ export default function CampaignDetailScreen() {
   async function submitApplication() {
     if (pitch.trim().length < 10) return;
     setApplying(true);
+    setApplyError(null);
     const res = await endpoints.applyToCampaign(id, {
       pitch: pitch.trim(),
       proposed_rate: rate ? Number(rate) : undefined,
     });
     setApplying(false);
-    if (res.ok) {
-      setPitch('');
-      setRate('');
-      refresh();
-      void maybeAskForPush('request_sent');
+    if (!res.ok) {
+      setApplyError(res.error ?? 'Could not send your application. Try again.');
+      return;
     }
+    applySheet.current?.close();
+    setPitch('');
+    setRate('');
+    refresh();
+    void maybeAskForPush('request_sent');
   }
 
   async function actOn(appId: string, action: 'shortlist' | 'decline' | 'accept' | 'withdraw') {
@@ -199,84 +220,146 @@ export default function CampaignDetailScreen() {
 
   if (loading) {
     return (
-      <ScreenScroll>
+      <DetailScreen>
         <SkeletonCard />
         <SkeletonCard />
-      </ScreenScroll>
+      </DetailScreen>
     );
   }
 
   if (error || !campaign) {
     return (
-      <ScreenScroll>
+      <DetailScreen>
         <ErrorState message={error ?? 'Campaign not found'} onRetry={refresh} />
-      </ScreenScroll>
+      </DetailScreen>
     );
   }
 
+  const days = daysLeft(campaign.expires_at);
+  const tiles = [
+    { label: 'Pays', value: budgetLabel(campaign.budget_min, campaign.budget_max) ?? 'Open' },
+    ...(campaign.expires_at ? [{ label: 'Closes', value: days == null ? 'Closed' : days === 1 ? 'Last day' : `${days} days` }] : []),
+    ...(campaign.platforms?.length
+      ? [{ label: 'On', value: campaign.platforms.length > 1 ? `${campaign.platforms.length} apps` : PLATFORM_NAME[campaign.platforms[0]] ?? cap(campaign.platforms[0]) }]
+      : []),
+  ];
+  const wants = [
+    ...campaign.categories.map(cap),
+    ...(campaign.follower_min ? [`${campaign.follower_min.toLocaleString('en-IN')}+ followers`] : []),
+    ...(campaign.location ? [campaign.location] : []),
+    ...(campaign.platforms.length > 1 ? campaign.platforms.map((p) => PLATFORM_NAME[p] ?? cap(p)) : []),
+  ];
+  const canApply = role === 'influencer' && !isOwner && !myApplication && campaign.status === 'live';
+  const step = myApplication ? STEP_OF[myApplication.status] : undefined;
+
   return (
     <View style={{ flex: 1 }}>
-    <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
-      <View style={{ gap: t.spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="title2">{campaign.title}</Txt>
-            <Txt variant="footnote" tone="muted">By {campaign.business_user?.name || 'Brand'}</Txt>
-          </View>
-          {!isOwner && (
+    <DetailScreen
+      art={campaignArt(campaign.categories, campaign.id)}
+      title={campaign.title}
+      refreshing={refreshing}
+      onRefresh={refresh}
+      actions={
+        !isOwner ? (
+          <RoundButton label={data?.savedItemId ? 'Remove from saved' : 'Save campaign'} onPress={toggleSave} disabled={saved}>
+            <Heart size={20} color={data?.savedItemId ? t.color.brand : t.color.content} fill={data?.savedItemId ? t.color.brand : 'transparent'} />
+          </RoundButton>
+        ) : undefined
+      }
+      footer={
+        canApply ? (
+          <StickyFooter>
             <Button
-              variant="secondary"
-              size="md"
-              label={data?.savedItemId ? 'Saved' : 'Save'}
-              icon={<Heart size={16} color={t.color.brand} fill={data?.savedItemId ? t.color.brand : 'transparent'} />}
-              loading={saved}
-              onPress={toggleSave}
-              inline
+              label="Apply now"
+              variant="brand"
+              icon={<ArrowRight size={18} color={t.color.white} />}
+              iconPosition="right"
+              onPress={() => applySheet.current?.expand()}
             />
-          )}
+          </StickyFooter>
+        ) : undefined
+      }
+    >
+        <View style={{ gap: t.spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Avatar name={campaign.business_user?.name} seed={campaign.business_user?.id} size={34} />
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {campaign.business_user?.name || 'Brand'}
+            </Txt>
+          </View>
+          <Txt variant="title1">{campaign.title}</Txt>
+          <FactTiles tiles={tiles} />
         </View>
 
-        <Card style={{ gap: t.spacing.md }}>
-          {campaign.description ? <Txt variant="body" tone="soft">{campaign.description}</Txt> : null}
-          {campaign.deliverables ? (
-            <View style={{ gap: 2 }}>
-              <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                Deliverables
-              </Txt>
-              <Txt variant="body">{campaign.deliverables}</Txt>
-            </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-            {campaign.budget_min != null && (
-              <Txt variant="caption" tone="muted">From ₹{campaign.budget_min.toLocaleString('en-IN')}</Txt>
-            )}
-            {campaign.delivery_by && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <Calendar size={12} color={t.color.contentMuted} />
-                <Txt variant="caption" tone="muted">
-                  {new Date(campaign.delivery_by).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+        {/* This creator's own application, as steps rather than a status word. */}
+        {myApplication ? (
+          <View style={{ borderRadius: 26, borderWidth: 1, borderColor: t.color.hairline, padding: 18, gap: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Image source={ART.plane} contentFit="contain" accessible={false} style={{ width: 58, height: 58 }} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt variant="title3">
+                  {step === undefined ? `Application ${myApplication.status}` : step === 2 ? 'You got it' : step === 1 ? 'You are shortlisted' : 'Application sent'}
+                </Txt>
+                <Txt variant="footnote" tone="muted">
+                  {myApplication.proposed_rate ? `Your rate: ${formatCurrency(myApplication.proposed_rate)}` : 'No rate given'}
                 </Txt>
               </View>
-            )}
-            {campaign.location && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <MapPin size={12} color={t.color.contentMuted} />
-                <Txt variant="caption" tone="muted">{campaign.location}</Txt>
+            </View>
+            {step !== undefined ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {APPLICATION_STEPS.map((label, i) => (
+                  <View key={label} style={{ flex: 1, gap: 6 }}>
+                    <View style={{ height: 6, borderRadius: 3, backgroundColor: i <= step ? t.color.content : t.color.hairlineStrong }} />
+                    <Txt variant="caption" tone={i <= step ? 'default' : 'muted'}>
+                      {label}
+                    </Txt>
+                  </View>
+                ))}
               </View>
-            )}
-            {campaign.follower_min && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <Users size={12} color={t.color.contentMuted} />
-                <Txt variant="caption" tone="muted">{campaign.follower_min.toLocaleString('en-IN')}+ followers</Txt>
-              </View>
-            )}
+            ) : null}
+            {myApplication.status === 'applied' ? (
+              <Button
+                variant="secondary"
+                size="md"
+                label="Withdraw"
+                loading={actingOn === myApplication.id}
+                onPress={() => actOn(myApplication.id, 'withdraw')}
+              />
+            ) : null}
           </View>
-          {campaign.categories.length > 0 && (
+        ) : null}
+
+        {campaign.description ? (
+          <View style={{ gap: 6 }}>
+            <Txt variant="title3">The brief</Txt>
+            <Txt variant="body" tone="soft">{campaign.description}</Txt>
+          </View>
+        ) : null}
+
+        {campaign.deliverables ? (
+          <View style={{ gap: 6 }}>
+            <Txt variant="title3">What you make</Txt>
+            <Txt variant="body" tone="soft">{campaign.deliverables}</Txt>
+            {campaign.delivery_by ? (
+              <Txt variant="footnote" tone="muted">
+                Deliver by {new Date(campaign.delivery_by).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null}
+
+        {wants.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            <Txt variant="title3">Who should apply</Txt>
             <ChipWrap>
-              {campaign.categories.map((c) => <Chip key={c} label={c} />)}
+              {wants.map((w) => (
+                <View key={w} style={{ height: 36, paddingHorizontal: 15, borderRadius: 18, backgroundColor: t.color.surface, justifyContent: 'center' }}>
+                  <Txt variant="footnote" style={{ fontWeight: '600' }}>{w}</Txt>
+                </View>
+              ))}
             </ChipWrap>
-          )}
-        </Card>
+          </View>
+        ) : null}
 
         {/* Owner controls: this campaign's whole lifecycle — draft, live,
             closed — had no UI at all past creation. A draft had nowhere to go
@@ -326,60 +409,12 @@ export default function CampaignDetailScreen() {
           </Card>
         )}
 
-        {/* Apply — creator, not the owner, hasn't already applied */}
-        {role === 'influencer' && !isOwner && !myApplication && (
-          <Card style={{ gap: t.spacing.md }}>
-            <Txt variant="bodyStrong">Apply to this campaign</Txt>
-            <Field
-              label="Pitch"
-              value={pitch}
-              onChangeText={setPitch}
-              placeholder="Why are you a good fit?"
-              multiline
-            />
-            <Field
-              label="Proposed rate (₹, optional)"
-              value={rate}
-              onChangeText={(v) => setRate(v.replace(/[^0-9]/g, ''))}
-              placeholder="Your rate"
-              keyboardType="number-pad"
-            />
-            <Button
-              label="Submit application"
-              onPress={submitApplication}
-              loading={applying}
-              disabled={pitch.trim().length < 10}
-            />
-          </Card>
-        )}
-
-        {/* This creator's own application status */}
-        {myApplication && (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-              <Txt variant="body">Your application</Txt>
-              <Badge label={myApplication.status} tone={myApplication.status === 'accepted' ? 'ok' : 'neutral'} />
-            </View>
-            {myApplication.status === 'applied' && (
-              <Button
-                variant="ghost"
-                size="md"
-                label="Withdraw"
-                onPress={() => actOn(myApplication.id, 'withdraw')}
-                inline
-              />
-            )}
-          </Card>
-        )}
-
         {/* Applicants — owner only */}
         {isOwner && (
           <View style={{ gap: t.spacing.sm }}>
             <Txt variant="bodyStrong">Applications ({applications.length})</Txt>
             {applications.length === 0 ? (
-              <Card>
-                <EmptyState icon={<Users />} title="No applications yet" body="Creators will appear here when they apply." />
-              </Card>
+              <EmptyState art={ART.megaphone} title="No applications yet" body="Creators appear here when they apply." />
             ) : (
               applications.map((app) => (
                 <Card key={app.id} style={{ gap: t.spacing.sm }}>
@@ -439,8 +474,34 @@ export default function CampaignDetailScreen() {
         {!isOwner && campaign.business_user?.id ? (
           <ReportLink name={campaign.business_user.name || 'this brand'} onPress={() => reportSheet.current?.expand()} />
         ) : null}
-      </View>
-    </ScreenScroll>
+    </DetailScreen>
+
+    <Sheet ref={applySheet} title={`Apply to ${campaign.business_user?.name || 'this brand'}`}>
+      <Field
+        label="Why you?"
+        value={pitch}
+        onChangeText={(v) => {
+          setPitch(v);
+          if (applyError) setApplyError(null);
+        }}
+        placeholder="Your audience, and work like this you have done"
+        hint="At least 10 characters."
+        multiline
+      />
+      <Field
+        label="Your rate in ₹ (optional)"
+        value={rate}
+        onChangeText={(v) => setRate(v.replace(/[^0-9]/g, ''))}
+        placeholder={campaign.budget_min ? String(campaign.budget_min) : 'Amount'}
+        keyboardType="number-pad"
+      />
+      {applyError ? (
+        <Txt variant="footnote" tone="danger">
+          {applyError}
+        </Txt>
+      ) : null}
+      <Button label="Send application" variant="brand" onPress={submitApplication} loading={applying} disabled={pitch.trim().length < 10} />
+    </Sheet>
 
     {!isOwner && campaign.business_user?.id ? (
       <ReportSheet

@@ -22,7 +22,9 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react-native';
+import type { ImageSourcePropType } from 'react-native';
 import type { Theme } from '@/lib/theme';
+import { ART } from '@/lib/topic-art';
 
 export interface NotificationKind {
   Icon: LucideIcon;
@@ -64,4 +66,31 @@ export function notificationKind(type: string | null | undefined, t: Theme): Not
     default:
       return { Icon: Bell, color: c.contentSoft, soft: c.surface, action: 'Open' };
   }
+}
+
+const KIND_ART: Record<string, ImageSourcePropType> = {
+  collab_request: ART.plane,
+  collab_accepted: ART.chat,
+  collab_declined: ART.plane,
+  project_stage: ART.calendar,
+  project_cancel: ART.calendar,
+  message: ART.chat,
+  verification: ART.badge,
+  profile_view: ART.search,
+  nudge: ART.rocket,
+  upsell: ART.trophy,
+  announcement: ART.megaphone,
+  reminder: ART.calendar,
+};
+
+/**
+ * The object on a notification row. Stage updates cover payments and finished
+ * projects under one type, so those two are told apart by their title.
+ */
+export function notificationArt(type: string | null | undefined, title?: string | null): ImageSourcePropType {
+  if (type === 'project_stage') {
+    if (/\b(paid|payment|advance)\b/i.test(title ?? '')) return ART.coin;
+    if (/\bcomplete(d)?\b/i.test(title ?? '')) return ART.trophy;
+  }
+  return (type && KIND_ART[type]) || ART.megaphone;
 }

@@ -26,7 +26,14 @@ function LoginContent() {
   const nextParam = safeNextPath(searchParams.get("next"));
   // Reflected from the URL (e.g. the "check your email" hint after signup).
   // React escapes it, but cap the length so it can't be abused for phishing.
-  const message = searchParams.get("message")?.slice(0, 120) || null;
+  // `ended` is why this browser was signed out (lib/api-client.ts).
+  const ended = searchParams.get("ended");
+  const message =
+    ended === "replaced"
+      ? "You were signed out because your account was opened in another browser."
+      : ended === "removed"
+        ? "This browser was signed out from your account settings."
+        : searchParams.get("message")?.slice(0, 120) || null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

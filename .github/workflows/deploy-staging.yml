@@ -278,6 +278,10 @@ jobs:
                 "RAZORPAY_KEY_ID=${{ secrets.RAZORPAY_KEY_ID }}" \
                 "RAZORPAY_KEY_SECRET=${{ secrets.RAZORPAY_KEY_SECRET }}" \
                 "RAZORPAY_WEBHOOK_SECRET=${{ secrets.RAZORPAY_WEBHOOK_SECRET }}" \
+                "GOOGLE_PLAY_PACKAGE_NAME=${{ vars.GOOGLE_PLAY_PACKAGE_NAME }}" \
+                "GOOGLE_PLAY_PRO_PRODUCT_ID=${{ vars.GOOGLE_PLAY_PRO_PRODUCT_ID }}" \
+                "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_B64 }}" \
+                "GOOGLE_PLAY_RTDN_SECRET=${{ secrets.GOOGLE_PLAY_RTDN_SECRET }}" \
                 "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}" \
                 "EMAIL_FROM=${{ secrets.EMAIL_FROM }}" \
                 "EMAIL_ALLOWLIST=" \
@@ -315,6 +319,11 @@ jobs:
             # broadcasts and nudges never fired. It rides the same when-present
             # path: absent secret leaves whatever the container already has.
             add CRON_SECRET "${{ secrets.CRON_SECRET }}"
+            # Shared rate-limit counters. Needed once more than one replica runs:
+            # without them each replica counts alone, so every limit is
+            # multiplied by the replica count. See lib/rate-limit.ts.
+            add UPSTASH_REDIS_REST_URL "${{ secrets.UPSTASH_REDIS_REST_URL }}"
+            add UPSTASH_REDIS_REST_TOKEN "${{ secrets.UPSTASH_REDIS_REST_TOKEN }}"
             if [ ${#ARGS[@]} -eq 0 ]; then
               echo "No observability or scheduler credentials configured; those features show setup steps."
               exit 0

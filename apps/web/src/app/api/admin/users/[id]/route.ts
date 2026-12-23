@@ -25,7 +25,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     const { data: profile, error: profileErr } = await supabase
       .from('profiles')
-      .select('id, role, email, name, phone, location, created_at, updated_at, verification_status, verified_at, verified_badge, phone_verified_at, last_active_at')
+      .select('id, role, email, name, phone, location, created_at, updated_at, verification_status, verified_at, verified_badge, phone_verified_at, last_active_at, is_test_user, test_marked_at')
       .eq('id', id)
       .single();
 
@@ -113,7 +113,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       allows(auth.access, 'subscribers', 'view')
         ? supabase
             .from('subscriptions')
-            .select('tier, status, current_period_end, grace_until, cancel_at_period_end, created_at, updated_at')
+            .select('tier, status, current_period_end, grace_until, cancel_at_period_end, created_at, updated_at, manual, provider, starts_at, auto_renewing, grant_note')
             .eq('user_id', id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
@@ -312,6 +312,8 @@ const PatchSchema = z.object({
   phone: z.string().trim().max(20).optional().or(z.literal('')),
   location: z.string().trim().max(120).optional().or(z.literal('')),
   email: z.string().trim().email().max(200).optional(),
+  /** Test account flag (migration 212): hidden from real users, left out of counts. */
+  is_test_user: z.boolean().optional(),
 });
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -330,7 +332,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     // before/after audit trail need the row as it stood before this edit.
     const { data: before } = await supabase
       .from('profiles')
-      .select('role, name, phone, location, email')
+      .select('role, name, phone, location, email, is_test_user')
       .eq('id', id)
       .maybeSingle();
 
@@ -355,6 +357,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     if (body.name !== undefined) profileUpdate.name = body.name;
     if (body.phone !== undefined) profileUpdate.phone = body.phone || null;
     if (body.location !== undefined) profileUpdate.location = body.location || null;
+    if (body.is_test_user !== undefined) {
+      if (before?.role === 'admin') return jsonError(400, 'Console accounts are not marked as test accounts.');
+      profileUpdate.is_test_user = body.is_test_user;
+      profileUpdate.test_marked_at = body.is_test_user ? new Date().toISOString() : null;
+      profileUpdate.test_marked_by = body.is_test_user ? admin.id : null;
+    }
 
     if (Object.keys(profileUpdate).length > 0) {
       profileUpdate.updated_at = new Date().toISOString();
@@ -372,7 +380,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       await supabase.from('profiles').update({ email: body.email }).eq('id', id);
     }
 
-    const changedFields = (['name', 'phone', 'location', 'email'] as const).filter(
+    const changedFields = (['name', 'phone', 'location', 'email', 'is_test_user'] as const).filter(
       (f) => body[f] !== undefined,
     );
     await auditAdmin({
@@ -384,7 +392,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       metadata: {
         fields: changedFields,
         before: Object.fromEntries(changedFields.map((f) => [f, before?.[f] ?? null])),
-        after: Object.fromEntries(changedFields.map((f) => [f, body[f] || null])),
+        after: Object.fromEntries(changedFields.map((f) => [f, typeof body[f] === 'boolean' ? body[f] : body[f] || null])),
       },
       req,
     });

@@ -1,4 +1,5 @@
 import { checkContent, contentProblemBody } from '@/lib/content-filter';
+import { crossesTestBoundary, TEST_BOUNDARY_MESSAGE } from '@/lib/test-accounts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
 
     const { data: blocked } = await supabase.rpc('is_blocked_pair', { a: user.id, b: to_user_id });
     if (blocked) return jsonError(403, 'You can no longer send requests to this account.');
+    if (await crossesTestBoundary(user.id, to_user_id)) return jsonError(403, TEST_BOUNDARY_MESSAGE);
 
     // The recipient must also be a creator.
     const { data: recipient, error: recipientErr } = await supabase

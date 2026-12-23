@@ -22,7 +22,10 @@ export async function POST(req: Request) {
 
   const limited = await enforceRateLimit(req, {
     bucket: 'phone-otp:send',
-    limit: 8,
+    // Per IP, and Indian mobile carriers put thousands of phones behind one: at
+    // 8 the ninth person on a network could not sign up. Each NUMBER is limited
+    // separately in the database, which is what stops repeat texts.
+    limit: 60,
     windowMs: 10 * 60_000,
   });
   if (limited) return limited;

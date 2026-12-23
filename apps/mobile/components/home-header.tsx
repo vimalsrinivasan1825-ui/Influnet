@@ -1,30 +1,14 @@
 /**
- * Home's header. Bigger, quieter, and it says something.
+ * Home's header: who you are, and the two places you go from here.
  *
- * ── WHY HOME DOESN'T USE AppHeader ────────────────────────────────────
+ * Home does not use `AppHeader` because it is the one tab whose content starts
+ * with a card rather than a page title. On an account with work in it the
+ * next-move card IS the headline, so nothing sits between it and the greeting.
  *
- * `AppHeader` puts the signed-in person's NAME in the largest type on the
- * screen. That is right for Profile — you go there to look at yourself — and
- * wrong for Home, where the name is the one fact the user already has. It also
- * meant the biggest thing on the screen never changed, so the top of Home
- * carried no information at all.
- *
- * Here the name is demoted to the greeting line, where it does its actual job
- * (this is your account, we know who you are), and the large type is spent on
- * the ONE sentence that describes the state of the account right now. That
- * sentence changes; a name does not.
- *
- * ── THE SECOND LINE IS THE ACCENT ─────────────────────────────────────
- *
- * The headline breaks across two lines with the second in the role colour —
- * pink for a brand, purple for a creator (see accentForRole in
- * @influnet/tokens). It is the loudest use of the accent anywhere in the app
- * and it is load-bearing: this is the moment someone learns which colour
- * "their" side of the product is, and every button below inherits it.
- *
- * Splitting is by AUTHORED phrase, not by measuring text. A headline broken at
- * whatever word happens to fall past the container edge puts the accent on a
- * fragment ("today" alone in pink), and that reads as a rendering bug.
+ * Only a brand-new account gets the large two-line headline: it has no next
+ * move yet, and naming the destination ("your first collab") beats describing
+ * the emptiness. The line break is authored, not measured, so the accent always
+ * lands on a whole phrase.
  */
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -36,53 +20,14 @@ import { Appear } from '@/components/ui/motion';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
 import { ProfileAvatarButton } from '@/components/profile-avatar-button';
 
-export type HomeMood = 'first-run' | 'waiting' | 'active' | 'clear';
-
-/**
- * The headline, chosen by what the account actually looks like.
- *
- * Ordered by urgency, and the order matters more than the wording: a person
- * with three decisions waiting must not be greeted with "let's build something
- * amazing", and a person on day one must not be told they are all caught up —
- * "caught up" on an empty account reads as sarcasm.
- */
-function headline(mood: HomeMood, pending: number, isCreator: boolean): [string, string] {
-  switch (mood) {
-    case 'waiting':
-      // Concrete and countable. "You have things to do" is anxiety; "3 things"
-      // is a task list, and a number you can see the end of is one you start.
-      return [
-        pending === 1 ? 'One thing needs' : `${pending} things need`,
-        'your attention',
-      ];
-    case 'first-run':
-      // Forward-looking, and it names the goal rather than the emptiness.
-      // "No projects yet" describes a hole; "your first collab" describes a
-      // destination, and only one of those is worth walking toward.
-      return isCreator
-        ? ["Let's land your", 'first collab']
-        : ["Let's find your", 'first creator'];
-    case 'active':
-      return ['Your work is', 'moving forward'];
-    case 'clear':
-    default:
-      return ["Let's build something", 'amazing today'];
-  }
-}
-
 export function HomeHeader({
   name,
   greeting,
-  mood,
-  pending,
   isCreator,
   unread,
 }: {
   name: string | null;
   greeting: string;
-  mood: HomeMood;
-  /** Total decisions waiting. Only read when `mood` is 'waiting'. */
-  pending: number;
   isCreator: boolean;
   unread?: number;
 }) {
@@ -94,8 +39,6 @@ export function HomeHeader({
   // full string is what used to force AppHeader down a type size and onto two
   // lines.
   const firstName = (name ?? '').trim().split(/\s+/)[0] || null;
-  const [lead, accent] = headline(mood, pending, isCreator);
-
   return (
     <View
       style={{
@@ -117,7 +60,7 @@ export function HomeHeader({
           <Txt variant="footnote" tone="muted" numberOfLines={1}>
             {greeting}
           </Txt>
-          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '700' }}>
+          <Txt variant="title2" numberOfLines={1}>
             {firstName ?? 'Welcome'}
           </Txt>
         </View>
@@ -137,6 +80,8 @@ export function HomeHeader({
               height: 44,
               borderRadius: 22,
               backgroundColor: t.color.surfaceCard,
+              borderWidth: 1,
+              borderColor: t.color.hairline,
               alignItems: 'center',
               justifyContent: 'center',
               opacity: pressed ? 0.6 : 1,
@@ -158,6 +103,8 @@ export function HomeHeader({
             height: 44,
             borderRadius: 22,
             backgroundColor: t.color.surfaceCard,
+            borderWidth: 1,
+            borderColor: t.color.hairline,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.6 : 1,
@@ -192,21 +139,25 @@ export function HomeHeader({
           ) : null}
         </Pressable>
       </View>
-
-      {/* ── The headline ─────────────────────────────────────────────
-          `allowFontScaling` stays on (accessibility), but the whole block is
-          allowed to grow rather than being clamped to two lines — someone at
-          200% text size gets four lines of readable headline instead of two
-          lines of clipped one. */}
-      <Appear distance={10}>
-        <Txt variant="hero" style={{ marginTop: t.spacing.xs }}>
-          {lead}
-          {'\n'}
-          <Txt variant="hero" style={{ color: t.color.brand }}>
-            {accent}
-          </Txt>
-        </Txt>
-      </Appear>
     </View>
+  );
+}
+
+/** Day one only. It scrolls with the page; the greeting row above stays. */
+export function FirstRunHeadline({ isCreator }: { isCreator: boolean }) {
+  const t = useTheme();
+  const [lead, accent] = isCreator
+    ? ["Let's land your", 'first collab']
+    : ["Let's find your", 'first creator'];
+  return (
+    <Appear distance={10}>
+      <Txt variant="hero" style={{ marginBottom: t.spacing.xs }}>
+        {lead}
+        {'\n'}
+        <Txt variant="hero" style={{ color: t.color.brand }}>
+          {accent}
+        </Txt>
+      </Txt>
+    </Appear>
   );
 }

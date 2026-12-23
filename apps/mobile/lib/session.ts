@@ -304,7 +304,11 @@ export const useSession = create<SessionState>((set, get) => ({
         // on the same dead network the teardown still hung for ~60s, `finally`
         // never ran, and the caller's router.replace() never fired: exactly the
         // freeze the timeouts above were added to prevent.
-        const signedOut = await withTimeout(supabase.auth.signOut(), TEARDOWN_TIMEOUT_MS);
+        const signedOut = await withTimeout(
+          // This phone only: the default would also sign the browser out.
+          supabase.auth.signOut({ scope: 'local' }),
+          TEARDOWN_TIMEOUT_MS,
+        );
 
         // Giving up on the request must NOT mean giving up on the session. The
         // request is still in flight (withTimeout cancels nothing) and will

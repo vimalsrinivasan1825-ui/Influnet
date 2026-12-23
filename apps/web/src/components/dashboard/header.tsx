@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Bell, Menu, MessageSquare, Search } from "lucide-react";
+import { Bell, ChevronRight, Menu, MessageSquare, Search, Send } from "lucide-react";
+import { countsAsUpdate, inboxBucket, inboxTotal, type InboxBucket } from "@influnet/core";
 import { useNotificationStore } from "@/store/notification-store";
 import { AccountMenu } from "@/components/dashboard/account-menu";
 import { CommandPalette } from "@/components/dashboard/command-palette";
@@ -29,10 +30,10 @@ export default function DashboardHeader({
   const {
     summary,
     notifications,
-    unread_notifications_count,
     setNotifications,
     markAsRead,
   } = useNotificationStore();
+  const [tab, setTab] = useState<InboxBucket>("primary");
   const [openPanel, setOpenPanel] = useState<"notif" | null>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -80,26 +81,54 @@ export default function DashboardHeader({
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const toggleNotifications = async () => {
-    const next = openPanel === "notif" ? null : "notif";
-    setOpenPanel(next);
-    if (next === "notif" && unread_notifications_count > 0) {
-      const unreadIds = notifications.filter((n) => !n.read_at).map((n) => n.id);
-      if (unreadIds.length > 0) {
-        markAsRead(unreadIds);
-        try {
-          await apiFetch("/api/notifications", {
-            method: "PATCH",
-            body: JSON.stringify({ action: "mark_read", notificationIds: unreadIds }),
-          });
-        } catch (err) {
-          console.error("Failed to mark notifications as read", err);
-        }
-      }
+  // Seeing a tab is the read receipt, for that tab only.
+  const showTab = async (bucket: InboxBucket) => {
+    setTab(bucket);
+    const unreadIds = notifications
+      .filter((n) => !n.read_at && (isAdmin || inboxBucket(n.type) === bucket))
+      .map((n) => n.id);
+    if (unreadIds.length === 0) return;
+    markAsRead(unreadIds);
+    try {
+      await apiFetch("/api/notifications", {
+        method: "PATCH",
+        body: JSON.stringify({ action: "mark_read", notificationIds: unreadIds }),
+      });
+    } catch (err) {
+      console.error("Failed to mark notifications as read", err);
     }
   };
 
+  const toggleNotifications = () => {
+    if (openPanel === "notif") return setOpenPanel(null);
+    setOpenPanel("notif");
+    void showTab("primary");
+  };
+
+  const isAdmin = role === "admin";
+  const isCreator = role === "influencer";
   const unreadMessages = summary.unread_messages_count || 0;
+  const pending = summary.pending_requests_count || 0;
+  const unreadIn = (b: InboxBucket) =>
+    notifications.filter((n) => !n.read_at && countsAsUpdate(n.type) && inboxBucket(n.type) === b).length;
+  const badge = inboxTotal({
+    updates: unreadIn("primary") + unreadIn("secondary"),
+    messages: unreadMessages,
+    pendingRequests: pending,
+    isCreator,
+  });
+  // Chats have their own row above the list, so their notices are not repeated.
+  const shown = isAdmin
+    ? notifications
+    : notifications.filter((n) => n.type !== "message" && inboxBucket(n.type) === tab);
+  const doors = [
+    { href: "/dashboard/messages", icon: MessageSquare, title: "Messages", count: unreadMessages,
+      body: unreadMessages ? `${unreadMessages} unread` : "Your chats" },
+    { href: "/dashboard/requests", icon: Send, title: isCreator ? "Requests" : "Sent requests", count: isCreator ? pending : 0,
+      body: isCreator
+        ? pending ? `${pending} waiting for your answer` : "From brands"
+        : pending ? `${pending} waiting on creators` : "What you sent to creators" },
+  ];
 
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-hairline bg-surface-card px-3 sm:px-5">
@@ -148,24 +177,12 @@ export default function DashboardHeader({
       <div className="ml-auto flex items-center gap-1 lg:ml-3">
         <GuideLauncher role={role} />
 
-        <Link
-          href="/dashboard/messages"
-          aria-label="Messages"
-          className="relative rounded-xl p-2.5 text-content-soft transition-colors hover:bg-surface-muted hover:text-content"
-        >
-          <MessageSquare className="size-5" />
-          {unreadMessages > 0 && (
-            <span className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.5625rem] font-bold text-white">
-              {unreadMessages > 9 ? "9+" : unreadMessages}
-            </span>
-          )}
-        </Link>
-
         {/* Notifications */}
         <div className="relative" ref={notifRef}>
           <button
             onClick={toggleNotifications}
-            aria-label="Notifications"
+            aria-label={badge > 0 ? `Notifications, ${badge} new` : "Notifications"}
+            aria-expanded={openPanel === "notif"}
             className={cn(
               "relative rounded-xl p-2.5 transition-colors",
               openPanel === "notif"
@@ -174,30 +191,72 @@ export default function DashboardHeader({
             )}
           >
             <Bell className="size-5" />
-            {unread_notifications_count > 0 && (
+            {badge > 0 && (
               <span className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-brand-2 px-1 text-[0.5625rem] font-bold text-white">
-                {unread_notifications_count > 9 ? "9+" : unread_notifications_count}
+                {badge > 9 ? "9+" : badge}
               </span>
             )}
           </button>
 
           {openPanel === "notif" && (
-            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-hairline bg-surface-card shadow-[var(--shadow-pop)]">
+            <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-hairline bg-surface-card shadow-[var(--shadow-pop)]">
               <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
                 <h3 className="text-sm font-bold text-content">Notifications</h3>
-                {unread_notifications_count > 0 && (
-                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.625rem] font-bold text-brand-strong">
-                    {unread_notifications_count} new
-                  </span>
-                )}
               </div>
-              <div className="max-h-[360px] overflow-y-auto">
-                {notifications.length === 0 ? (
+              {!isAdmin && (
+                <div className="flex border-b border-hairline px-2" role="tablist" aria-label="Notifications">
+                  {(["primary", "secondary"] as const).map((b) => {
+                    const n = unreadIn(b) + (b === "primary" ? unreadMessages + (isCreator ? pending : 0) : 0);
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === b}
+                        onClick={() => void showTab(b)}
+                        className={cn(
+                          "flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold transition-colors",
+                          tab === b ? "text-content shadow-[inset_0_-2px_0_var(--brand)]" : "text-content-muted hover:text-content",
+                        )}
+                      >
+                        {b === "primary" ? "Primary" : "Secondary"}
+                        {n > 0 && (
+                          <span className="rounded-full bg-brand-soft px-1.5 text-[0.625rem] font-bold text-brand-strong">{n > 99 ? "99+" : n}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto">
+                {!isAdmin && tab === "primary" && doors.map((d) => (
+                  <Link
+                    key={d.href}
+                    href={d.href}
+                    onClick={() => setOpenPanel(null)}
+                    className="flex items-center gap-3 border-b border-hairline px-4 py-3 transition-colors hover:bg-surface-muted"
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong">
+                      <d.icon className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-content">{d.title}</span>
+                      <span className="block truncate text-xs text-content-soft">{d.body}</span>
+                    </span>
+                    {d.count > 0 && (
+                      <span className="flex min-w-5 items-center justify-center rounded-full bg-brand-2 px-1.5 text-[0.6875rem] font-bold leading-5 text-white">
+                        {d.count > 99 ? "99+" : d.count}
+                      </span>
+                    )}
+                    <ChevronRight className="size-4 text-content-muted" />
+                  </Link>
+                ))}
+                {shown.length === 0 ? (
                   <p className="px-4 py-10 text-center text-sm text-content-muted">
                     You&rsquo;re all caught up.
                   </p>
                 ) : (
-                  notifications.map((n) => (
+                  shown.map((n) => (
                     <Link
                       key={n.id}
                       href={n.link || "#"}

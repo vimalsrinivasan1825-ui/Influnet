@@ -4,6 +4,9 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Database, UserRole } from '@/types';
 import { logger } from './logger';
 import { captureException } from './observability';
+import { claimSession, endedBody, endedReason } from './account-sessions';
+import { localHit } from './local-limit';
+import { createTtlCache } from './ttl-cache';
 import {
   ADMIN_MODULES,
   ADMIN_MODULE_KEYS,
@@ -57,7 +60,7 @@ export function jsonError(status: number, publicMessage: string, error?: any) {
   logger[level](publicMessage, { status, ...(error != null ? { err: error } : {}) });
   // Report server faults to Sentry (no-op unless a DSN is configured).
   if (status >= 500) {
-    captureException(error ?? new Error(publicMessage), { tags: { status } });
+    captureException(error ?? new Error(publicMessage), { tags: { status }, extra: { publicMessage } });
   }
   return NextResponse.json({ error: publicMessage }, { status });
 }
@@ -377,6 +380,90 @@ export function callerClient(req: Request) {
   );
 }
 
+// ── Who is calling, without asking twice ─────────────────────────────────────
+/**
+ * Opening one screen fires several reads at once, and each one used to ask the
+ * auth server who the token belongs to and then the database for the role: two
+ * trips in a row before any work started. For READS the verified answer is
+ * reused for 30 seconds.
+ *
+ * Writes always check again, and so does everything under withAdmin (which
+ * needs the current second-factor state), so a revoked login can at most keep
+ * reading its own data for half a minute. A refusal is never remembered.
+ */
+const IDENTITY_TTL_MS = 30_000;
+const identityCache = createTtlCache<{ user: User; role: UserRole }>({ ttlMs: IDENTITY_TTL_MS, max: 5000 });
+
+/** Test seam. Never called in application code. */
+export function __resetIdentityCache(): void {
+  identityCache.clear();
+}
+
+class AuthRefused extends Error {
+  constructor(readonly res: NextResponse) {
+    super('auth refused');
+  }
+}
+
+/** Claims of a bearer token WITHOUT checking its signature. Proves nothing alone. */
+function unverifiedClaims(authHeader: string): { sub?: string; exp?: number } {
+  try {
+    const payload = authHeader.replace(/^Bearer\s+/i, '').split('.')[1];
+    return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Verify the token and read the role. Throws AuthRefused with the response to send. */
+async function loadIdentity(
+  supabase: any,
+  req: Request,
+  authHeader: string,
+): Promise<{ user: User; role: UserRole }> {
+  const readRole = (id: string) =>
+    supabase
+      .from('profiles')
+      // Only columns `authenticated` holds a SELECT grant on — one ungranted
+      // column fails the whole query and locks every user out.
+      .select('role')
+      .eq('id', id)
+      .single();
+
+  // Ask both at once. The id is only a guess until the auth server confirms it;
+  // if the two disagree the role is read again for the confirmed user.
+  const guessedId = unverifiedClaims(authHeader).sub;
+  const [auth, guessedRole] = await Promise.all([
+    supabase.auth.getUser(),
+    guessedId ? readRole(guessedId) : null,
+  ]);
+
+  const user = auth.data?.user as User | null;
+  if (auth.error || !user) {
+    throw new AuthRefused(NextResponse.json(endedBody(await endedReason(req)), { status: 401 }));
+  }
+
+  const { data: profile, error } = guessedRole && guessedId === user.id ? guessedRole : await readRole(user.id);
+  if (error || !profile) throw new AuthRefused(jsonError(403, 'Profile not found', error));
+  return { user, role: profile.role as UserRole };
+}
+
+/**
+ * A ceiling on every signed-in endpoint, for the many that set none of their
+ * own. Far above what a person can do by tapping: it stops a runaway client or
+ * a script, and costs no network call.
+ */
+const PER_USER_LIMITS = { read: 600, write: 180 } as const;
+
+function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
+  const kind = isRead ? 'read' : 'write';
+  const hit = localHit(`user:${kind}:${userId}`, PER_USER_LIMITS[kind], 60_000);
+  if (hit.ok) return null;
+  const res = jsonError(429, 'Too many requests — please slow down and try again shortly.');
+  res.headers.set('Retry-After', String(Math.max(1, Math.ceil((hit.resetAt - Date.now()) / 1000))));
+  return res;
+}
+
 export async function withAuth(
   req: Request,
   opts?: { role?: UserRole }
@@ -403,24 +490,22 @@ export async function withAuth(
       }
     );
 
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
-      return { ok: false, res: jsonError(401, 'Unauthorized', userError) };
+    const isRead = req.method === 'GET' || req.method === 'HEAD';
+    const load = () => loadIdentity(supabase, req, authHeader);
+    const expired = (unverifiedClaims(authHeader).exp ?? 0) * 1000 <= Date.now() + IDENTITY_TTL_MS;
+    const { user, role: userRole } =
+      isRead && !expired && opts?.role !== 'admin' ? await identityCache.get(authHeader, load) : await load();
+
+    const tooMany = overUserLimit(user.id, isRead);
+    if (tooMany) return { ok: false, res: tooMany };
+
+    // One phone and one browser per account, unless allowed more (migration 210).
+    const client = parseClientHeader(req);
+    const ended = await claimSession(supabase, req, client);
+    if (ended) {
+      identityCache.delete(authHeader);
+      return { ok: false, res: NextResponse.json(endedBody(ended), { status: 401 }) };
     }
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      // Only columns `authenticated` holds a SELECT grant on — one ungranted
-      // column fails the whole query and locks every user out.
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile) {
-      return { ok: false, res: jsonError(403, 'Profile not found', profileError) };
-    }
-
-    const userRole = profile.role as UserRole;
 
     if (opts?.role && userRole !== opts.role) {
       return { ok: false, res: jsonError(403, `Forbidden: Requires ${opts.role} role`) };
@@ -430,10 +515,13 @@ export async function withAuth(
     // nudge job (migration 142). Fire-and-forget and throttled in-process to
     // once/hour/user, so an active session doesn't write on every request; the
     // RPC itself also no-ops if the column was touched in the last 30 min.
-    touchLastActive(supabase, user.id, parseClientHeader(req));
+    touchLastActive(supabase, user.id, client);
 
     return { ok: true, supabase, user, role: userRole };
   } catch (error) {
+    // Several requests may be waiting on the same refused check; a response
+    // body can only be sent once, so each gets its own copy.
+    if (error instanceof AuthRefused) return { ok: false, res: error.res.clone() as NextResponse };
     return { ok: false, res: jsonError(500, 'Internal server error', error) };
   }
 }

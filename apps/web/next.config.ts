@@ -20,6 +20,11 @@ const nextConfig: NextConfig = {
     "@influnet/tokens",
     "@influnet/types",
   ],
+  // The longest a prerendered page may be served after it was made; past this a
+  // visitor waits for a fresh one. Next's default is a year, which would show a
+  // hidden or deleted profile to the next person who opened it. Only
+  // app/public-profile uses timed prerendering.
+  expireTime: 60,
   images: {
     remotePatterns: [
       {

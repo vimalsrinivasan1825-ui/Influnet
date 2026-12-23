@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/lib/supabase/client';
+import { removeWebActive } from '@/lib/web-accounts';
 import { captureBrowserError } from '@/lib/observability-client';
 
 // Single source of truth for the API bearer token: the live Supabase session.
@@ -10,6 +11,23 @@ export async function getAuthToken(): Promise<string | null> {
   const sb = createClient();
   const { data: { session } } = await sb.auth.getSession();
   return session?.access_token ?? null;
+}
+
+let leaving = false;
+async function leaveEndedSession(token: string, code: string) {
+  // Many requests fail together; only the first acts. A late answer for a
+  // session that was already replaced by a new sign-in here is ignored.
+  if (leaving || typeof window === 'undefined' || token !== (await getAuthToken()) || leaving) return;
+  leaving = true;
+  try {
+    // Local only: the server side is already gone, and a global sign-out would
+    // end the login that is meant to stay.
+    await createClient().auth.signOut({ scope: 'local' });
+  } finally {
+    removeWebActive();
+    localStorage.removeItem('influnet_user');
+    window.location.assign(`/login?ended=${code === 'session_removed' ? 'removed' : 'replaced'}`);
+  }
 }
 
 // fetch() wrapper for /api/* calls: injects the bearer token and parses JSON
@@ -43,6 +61,12 @@ export async function apiFetch<T = any>(
     data = await res.json();
   } catch {
     // empty or non-JSON body — leave data null
+  }
+
+  // This browser's login was ended by a newer one, or from the account's own
+  // device list. Nothing on this page can work any more, so say why and leave.
+  if (res.status === 401 && token && (data?.code === 'session_replaced' || data?.code === 'session_removed')) {
+    void leaveEndedSession(token, data.code);
   }
 
   // A 5xx is a server fault the user cannot act on and nobody would otherwise

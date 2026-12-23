@@ -7,7 +7,8 @@ import { serviceRoleClient } from '@/lib/supabase/service';
 export async function GET(req: Request) {
   const limited = await enforceRateLimit(req, {
     bucket: 'auth:check-phone',
-    limit: 30,
+    // Shared by everyone behind one mobile-carrier address.
+    limit: 90,
     windowMs: 60_000,
   });
   if (limited) return limited;

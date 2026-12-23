@@ -1,8 +1,7 @@
 /**
- * The signed-in person's avatar, top-right on every tab root.
+ * The signed-in person's avatar in Home's greeting.
  *
- * Replaces the old Profile tab: a tap goes to /profile, a long-press opens the
- * account switcher (the gesture that used to live on the Profile tab button).
+ * A tap goes to the Profile tab, a long-press opens the account switcher.
  * The switcher sheet itself is mounted once in app/(tabs)/_layout.tsx and
  * summoned through useAccountSheet, so this works from any tab.
  */

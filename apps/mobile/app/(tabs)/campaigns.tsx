@@ -21,51 +21,29 @@
  * below now teaches that vocabulary instead of requiring it.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Image } from 'expo-image';
 import { Pressable, View, RefreshControl } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, X } from 'lucide-react-native';
-import { NICHES } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
-import { formatCount } from '@/lib/format';
+import { ART, campaignArt } from '@/lib/topic-art';
 import {
-  Badge,
   Button,
-  Chip,
-  ChipRail,
   Screen,
   ScreenScroll,
-  CoverArt,
   Field,
   Txt,
   EmptyState,
+  PressableScale,
   ErrorState,
   SkeletonCard,
-  Scrim,
 } from '@/components/ui';
+import { CampaignTile, budgetLabel, daysLeft } from '@/components/campaign-tile';
+import { TopicRail } from '@/components/topic-rail';
 import { AppHeader } from '@/components/app-header';
 import { PlatformMark } from '@/components/platform-mark';
-
-/**
- * Nominal width for the cover generator. CoverArt places its blobs in real
- * pixels — an SVG has no intrinsic size to take a percentage of — and the
- * `width: '100%'` on the view stretches the result to the card. The art is
- * abstract, so a fixed nominal beats a layout pass per card.
- */
-const COVER_WIDTH = 360;
-
-/**
- * The keyword rail under the search box.
- *
- * These are the real category tags brands pick from when publishing
- * (@influnet/core NICHES, the same list campaigns/new.tsx renders), so a tap is
- * guaranteed to be a term the board actually contains. They go into `q` rather
- * than `category` on purpose: as a query they also match titles and
- * descriptions, so "Food & Cooking" finds the restaurant campaign nobody
- * remembered to tag.
- */
-const SUGGESTIONS = NICHES;
 
 interface Campaign {
   id: string;
@@ -83,19 +61,6 @@ interface Campaign {
   business_user?: { id: string; name: string | null } | null;
 }
 
-function daysUntil(dateStr: string | null): number | null {
-  if (!dateStr) return null;
-  return Math.ceil((new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-}
-
-function budgetLabel(c: Campaign): string | null {
-  if (c.budget_min == null && c.budget_max == null) return null;
-  if (c.budget_min != null && c.budget_max != null && c.budget_max !== c.budget_min) {
-    return `₹${formatCount(c.budget_min)}–${formatCount(c.budget_max)}`;
-  }
-  return `₹${formatCount((c.budget_min ?? c.budget_max) as number)}+`;
-}
-
 export default function CampaignsScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -109,6 +74,14 @@ export default function CampaignsScreen() {
   // find it again once they've navigated away from where they created it.
   const [view, setView] = useState<'browse' | 'mine'>('browse');
   const [query, setQuery] = useState('');
+  // A topic tapped on Home. `at` changes on every tap, so the same topic twice
+  // still applies after the box was cleared here.
+  const { q: linkedQuery, at } = useLocalSearchParams<{ q?: string; at?: string }>();
+  useEffect(() => {
+    if (!linkedQuery) return;
+    setView('browse');
+    setQuery(linkedQuery);
+  }, [linkedQuery, at]);
 
   /** Bumped per request so a slow response can't overwrite a newer one. */
   const requestId = useRef(0);
@@ -117,7 +90,9 @@ export default function CampaignsScreen() {
     const id = ++requestId.current;
     const res = await endpoints.campaigns<{ campaigns: Campaign[] }>({
       mine: v === 'mine',
-      q: q.trim() || undefined,
+      // A topic such as "Fashion & Beauty" is two tags. The search reads the
+      // words as AND, so a campaign tagged only "beauty" would never match.
+      q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
     });
     if (id !== requestId.current) return; // a newer keystroke already won
     if (res.ok && res.data) {
@@ -147,14 +122,14 @@ export default function CampaignsScreen() {
 
   const header = (
     <>
-      <AppHeader title="Campaigns" showBell={false} />
+      <AppHeader title="Campaigns" />
 
       <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.xs }}>
         {/* The header runs full-bleed (ScreenScroll cancels its gutter for it),
             and ChipRail pads itself — everything else here needs the gutter. */}
         <View style={{ paddingHorizontal: t.spacing.screen }}>
           <Field
-            placeholder="Search campaigns — food, tech, fitness…"
+            placeholder="Search campaigns"
             value={query}
             onChangeText={setQuery}
             autoCorrect={false}
@@ -175,18 +150,14 @@ export default function CampaignsScreen() {
           />
         </View>
 
-        {/* The vocabulary, offered rather than assumed. Tapping one runs it as
-            a real query, so the box always shows what produced the results. */}
-        <ChipRail>
-          {SUGGESTIONS.map((s) => (
-            <Chip
-              key={s}
-              label={s}
-              selected={trimmed.toLowerCase() === s.toLowerCase()}
-              onPress={() => setQuery(trimmed.toLowerCase() === s.toLowerCase() ? '' : s)}
-            />
-          ))}
-        </ChipRail>
+        {/* Tapping a topic runs it as a real query, so the box always shows
+            what produced the results. */}
+        <View style={{ paddingHorizontal: t.spacing.screen }}>
+          <TopicRail
+            selected={trimmed}
+            onSelect={(s) => setQuery(trimmed.toLowerCase() === s.toLowerCase() ? '' : s)}
+          />
+        </View>
 
         {isBusiness ? (
           <View
@@ -248,7 +219,7 @@ export default function CampaignsScreen() {
   );
 
   return (
-    <Screen padded={false}>
+    <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll
         header={header}
         refreshing={refreshing}
@@ -264,6 +235,7 @@ export default function CampaignsScreen() {
           <ErrorState message={error} onRetry={reload} />
         ) : campaigns.length === 0 ? (
           <EmptyState
+            art={searching ? ART.search : ART.megaphone}
             title={
               searching
                 ? `Nothing matches “${trimmed}”`
@@ -280,130 +252,72 @@ export default function CampaignsScreen() {
             }
           />
         ) : (
-          campaigns.map((c, i) =>
-            // v2: the first result leads as one big card; the rest are a quiet
-            // list. One thing to look at first beats a column of equal cards.
-            i === 0 ? (
-              <FeaturedCampaign
-                key={c.id}
-                c={c}
-                mine={view === 'mine'}
-                onPress={() => router.push(`/campaigns/${c.id}` as any)}
-              />
-            ) : (
-              <CampaignRow
-                key={c.id}
-                c={c}
-                mine={view === 'mine'}
-                onPress={() => router.push(`/campaigns/${c.id}` as any)}
-              />
-            ),
-          )
+          <>
+            {/* One big card first, then two columns: one thing to look at
+                before a board to scan. */}
+            <FeaturedCampaign
+              c={campaigns[0]}
+              mine={view === 'mine'}
+              onPress={() => router.push(`/campaigns/${campaigns[0].id}` as any)}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22, marginTop: t.spacing.md }}>
+              {campaigns.slice(1).map((c) => (
+                <View key={c.id} style={{ width: '48%' }}>
+                  <CampaignTile c={c} showBrand={view !== 'mine'} onPress={() => router.push(`/campaigns/${c.id}` as any)} />
+                </View>
+              ))}
+            </View>
+          </>
         )}
       </ScreenScroll>
     </Screen>
   );
 }
 
-/** The lead campaign: full-width cover, the brand and title over it, one action. */
+/** The lead campaign: its object large on the ink card, title above, pay and action below. */
 function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; onPress: () => void }) {
   const t = useTheme();
-  const daysLeft = daysUntil(c.expires_at);
-  const budget = budgetLabel(c);
+  const art = campaignArt(c.categories, c.id);
+  const days = daysLeft(c.expires_at);
+  const budget = budgetLabel(c.budget_min, c.budget_max);
   const brand = c.business_user?.name || 'Brand';
-  const pill = (label: string) => (
-    <View style={{ height: 28, paddingHorizontal: 11, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center' }}>
-      <Txt style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{label}</Txt>
-    </View>
-  );
+  const draft = mine && c.status !== 'live' ? c.status : null;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${c.title} by ${brand}${budget ? `, ${budget}` : ''}`}
+    <PressableScale
       onPress={onPress}
-      style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }], marginBottom: t.spacing.md })}
+      accessibilityRole="button"
+      accessibilityLabel={[c.title, brand, budget].filter(Boolean).join(', ')}
     >
-      <View style={{ height: 340, borderRadius: 30, overflow: 'hidden', ...t.shadows.raised }}>
-        <CoverArt seed={c.id} width={COVER_WIDTH} height={340} style={{ width: '100%', height: '100%' }}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {(c.platforms ?? []).slice(0, 3).map((pl) => (
-              <PlatformMark key={pl} platform={pl} size={30} />
-            ))}
-          </View>
-        </CoverArt>
-        <Scrim from={0.3} />
-        {daysLeft !== null && daysLeft > 0 ? (
-          <View style={{ position: 'absolute', top: 14, left: 14, height: 28, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#fff', justifyContent: 'center' }}>
-            <Txt style={{ fontSize: 12, fontWeight: '700', color: '#111114' }}>
-              {daysLeft === 1 ? 'Closes tomorrow' : `Closes in ${daysLeft} days`}
-            </Txt>
-          </View>
-        ) : null}
-        {mine && c.status !== 'live' ? (
-          <View style={{ position: 'absolute', top: 14, right: 14 }}>
-            <Badge label={c.status} tone="neutral" />
-          </View>
-        ) : null}
-        <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 10 }}>
-          <Txt style={{ color: '#fff', fontSize: 14, fontWeight: '700' }} numberOfLines={1}>{brand}</Txt>
-          <Txt style={{ color: '#fff', fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.9 }} numberOfLines={3}>
-            {c.title}
+      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Txt variant="footnote" numberOfLines={1} style={{ flex: 1, fontWeight: '700', color: 'rgba(255,255,255,0.72)' }}>
+            {draft ? 'Not published yet' : brand}
           </Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {budget ? pill(budget) : null}
-            {c.categories.slice(0, 2).map((cat) => <View key={cat}>{pill(cat)}</View>)}
+          {(c.platforms ?? []).slice(0, 3).map((p) => (
+            <PlatformMark key={p} platform={p} size={26} />
+          ))}
+        </View>
+        <Txt variant="title1" numberOfLines={3} style={{ marginTop: 8, color: t.color.white }}>
+          {c.title}
+        </Txt>
+        <View style={{ marginVertical: 16, borderRadius: 22, backgroundColor: t.color.white, padding: 14 }}>
+          <Image source={art} contentFit="contain" accessible={false} style={{ width: '100%', height: 152 }} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            {budget ? (
+              <Txt variant="title2" numberOfLines={1} style={{ color: t.color.white, fontVariant: ['tabular-nums'] }}>{budget}</Txt>
+            ) : null}
+            {days != null ? (
+              <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.72)' }}>{days === 1 ? 'Last day to apply' : `${days} days left to apply`}</Txt>
+            ) : null}
           </View>
-          <View style={{ height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
-            <Txt style={{ fontSize: 15, fontWeight: '700', color: '#111114' }}>View brief</Txt>
+          <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: t.color.brand, justifyContent: 'center' }}>
+            <Txt variant="callout" style={{ fontWeight: '700', color: t.color.white }}>{mine ? 'Open' : 'View brief'}</Txt>
           </View>
         </View>
       </View>
-    </Pressable>
-  );
-}
-
-/** Everything after the lead: a compact row — cover chip, title, brand, budget. */
-function CampaignRow({ c, mine, onPress }: { c: Campaign; mine: boolean; onPress: () => void }) {
-  const t = useTheme();
-  const daysLeft = daysUntil(c.expires_at);
-  const budget = budgetLabel(c);
-  const brand = c.business_user?.name || 'Brand';
-  const closingSoon = daysLeft !== null && daysLeft <= 7 && daysLeft > 0;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${c.title} by ${brand}${budget ? `, ${budget}` : ''}`}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        backgroundColor: t.color.surfaceCard,
-        borderRadius: 24,
-        padding: 10,
-        paddingRight: 16,
-        marginBottom: t.spacing.sm,
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <View style={{ width: 64, height: 64, borderRadius: 18, overflow: 'hidden' }}>
-        <CoverArt seed={c.id} width={64} height={64} />
-      </View>
-      <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
-        <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '700' }}>{c.title}</Txt>
-        <Txt variant="footnote" tone="muted" numberOfLines={1}>
-          {brand}
-          {closingSoon ? ` · ${daysLeft}d left` : ''}
-          {mine && c.status !== 'live' ? ` · ${c.status}` : ''}
-        </Txt>
-      </View>
-      {budget ? (
-        <Txt style={{ fontSize: 14.5, fontWeight: '800', fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-          {budget}
-        </Txt>
-      ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }

@@ -1,10 +1,10 @@
 /**
  * What a project looks like, classified from what it is called.
  *
- * ── KEEP IN SYNC WITH WEB ─────────────────────────────────────────────
+ * ── KEEP KEYWORDS IN SYNC WITH WEB ─────────────────────────────────────────────
  *
- * `apps/web/src/lib/project-icon.ts` is a verbatim mirror of this file so a
- * project wears the same face on web and on the phone. This module is pure
+ * `apps/web/src/lib/project-icon.ts` mirrors the classifier so a project
+ * gets the same subject on web and on the phone; only the colours differ. This module is pure
  * (no React / RN), so the copy is deliberate — edit the keyword list in both.
  *
  * ── WHY A PROJECT NEEDS A FACE ────────────────────────────────────────
@@ -27,9 +27,8 @@
  * worth showing; hashing them would have made them differ for no reason and
  * taught the user that the icon means nothing.
  *
- * The colour rides with the category for the same reason. It is not the role
- * accent: a screen of projects all in the signed-in user's pink is one pink
- * smear, and the accent's job on that screen is the buttons.
+ * Colour says nothing here: the app is white, ink and pink, so every project
+ * sits on one neutral ground and the object alone tells them apart.
  *
  * ── WHEN IT DOESN'T MATCH ─────────────────────────────────────────────
  *
@@ -41,14 +40,9 @@
  * But ONE shared fallback is its own failure — every unmatched project drew the
  * identical slate folder, so eight generically-titled projects were eight
  * identical rows, which is exactly the unreadable list the icon exists to
- * prevent. So the fallback is a neutral GRID: six palettes crossed with six
- * subject-free glyphs, indexed by a hash of the project's id.
- *
- * Six of each rather than one list of six because the two are chosen
- * INDEPENDENTLY: a single list gives six possible looks and collides constantly
- * on a list of eight, while crossing them gives 36 and collides rarely. Nothing
- * in the grid claims a subject — a folder, a briefcase, a crate are all "some
- * piece of work" — so no fact is asserted that the title didn't support.
+ * prevent. So the fallback is one of six subject-free glyphs, picked by a hash
+ * of the project's id. A folder, a briefcase and a crate are all "some piece of
+ * work", so no fact is asserted that the title didn't support.
  *
  * That is the one place a hash is correct here, and the distinction is worth
  * keeping straight: a MATCHED project's look is meaning (two skincare campaigns
@@ -133,41 +127,8 @@ const KEYWORDS: readonly (readonly [ProjectCategory, readonly string[]])[] = [
   ['video', ['reel', 'video', 'shoot', 'film', 'vlog', 'youtube', 'short', 'unboxing', 'review']],
 ] as const;
 
-/**
- * Palettes per recognised category.
- *
- * Each `bg`/`fg` pair clears 4.5:1 — these carry a glyph that has to be
- * identifiable, not merely visible. `cover` is a saturated pair for the detail
- * hero, which carries white artwork instead and wants the opposite contrast.
- */
-const CATEGORY_PALETTE: Record<Exclude<ProjectCategory, 'general'>, Palette> = {
-  video: { bg: '#FFE4EC', fg: '#C2185B', cover: ['#C2185B', '#F26E59'] },
-  beauty: { bg: '#E8E4FF', fg: '#5B34C7', cover: ['#6D28D9', '#A855F7'] },
-  fashion: { bg: '#FFE3D6', fg: '#C2410C', cover: ['#C2410C', '#F97316'] },
-  footwear: { bg: '#FFF0D6', fg: '#B45309', cover: ['#B45309', '#F59E0B'] },
-  food: { bg: '#FDE8D8', fg: '#9A3412', cover: ['#9A3412', '#EA580C'] },
-  travel: { bg: '#DCEEFF', fg: '#1D4ED8', cover: ['#1D4ED8', '#38BDF8'] },
-  tech: { bg: '#E2E8F0', fg: '#334155', cover: ['#334155', '#64748B'] },
-  fitness: { bg: '#D6F5EA', fg: '#0F766E', cover: ['#0F766E', '#14B8A6'] },
-  jewellery: { bg: '#FFF4D6', fg: '#A16207', cover: ['#A16207', '#EAB308'] },
-  home: { bg: '#E2F0D9', fg: '#3F6212', cover: ['#3F6212', '#84CC16'] },
-};
-
-/**
- * The neutral half of the grid: colours that carry no category meaning.
- *
- * Deliberately more muted than the category palettes above. On a mixed list
- * that reads correctly — the projects we actually know something about are the
- * ones that stand out, and the rest are told apart without shouting.
- */
-const NEUTRAL_PALETTE: readonly Palette[] = [
-  { bg: '#EDF0F5', fg: '#475569', cover: ['#475569', '#94A3B8'] },
-  { bg: '#E4EEFF', fg: '#3B5BA9', cover: ['#3B5BA9', '#7DA0DC'] },
-  { bg: '#EDE7FB', fg: '#5B4B9C', cover: ['#5B4B9C', '#9585CE'] },
-  { bg: '#E2F1EE', fg: '#3B6F66', cover: ['#3B6F66', '#79AFA5'] },
-  { bg: '#F7E9E4', fg: '#8C5340', cover: ['#8C5340', '#C08B76'] },
-  { bg: '#F1ECE0', fg: '#6B6042', cover: ['#6B6042', '#A99C79'] },
-];
+/** One neutral ground for every project. The object tells them apart, not a colour. */
+const GROUND: Palette = { bg: '#F3F3F5', fg: '#111114', cover: ['#111114', '#3B3B44'] };
 
 /** The neutral glyphs. Every one means "a piece of work" and nothing narrower. */
 const NEUTRAL_GLYPH: readonly ProjectGlyph[] = [
@@ -221,19 +182,15 @@ export function lookForProject(
 
   for (const [category, words] of KEYWORDS) {
     if (words.some((w) => haystack.includes(` ${w} `))) {
-      return { category, glyph: category, ...CATEGORY_PALETTE[category as Exclude<ProjectCategory, 'general'>] };
+      return { category, glyph: category, ...GROUND };
     }
   }
 
   const key = seed == null ? '' : String(seed);
   if (!key) {
-    return { category: 'general', glyph: 'general', ...NEUTRAL_PALETTE[0] };
+    return { category: 'general', glyph: 'general', ...GROUND };
   }
 
-  // Colour and glyph off different parts of the same hash, so they vary
-  // independently and the grid is 36 cells rather than 6.
-  const h = hash(key);
-  const palette = NEUTRAL_PALETTE[h % NEUTRAL_PALETTE.length];
-  const glyph = NEUTRAL_GLYPH[Math.floor(h / NEUTRAL_PALETTE.length) % NEUTRAL_GLYPH.length];
-  return { category: 'general', glyph, ...palette };
+  const glyph = NEUTRAL_GLYPH[hash(key) % NEUTRAL_GLYPH.length];
+  return { category: 'general', glyph, ...GROUND };
 }

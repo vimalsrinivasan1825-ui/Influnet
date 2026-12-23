@@ -1,39 +1,79 @@
 /**
- * The one solid pink card on Home: the single most pressing thing that's
- * waiting on you. Two lighter cards peek out behind it — a quiet "there's more
- * in the stack" without a second badge — and its whole job is one tap into
- * the project where the step actually happens.
+ * The one thing to do next — Home's lead card (mobile v3).
  *
- * Only the FIRST of the "your move" projects gets this; the rest stay as rows
- * below, so pink keeps meaning "this one, now".
+ * White, with an ink progress bar and exactly one accent button, which is the
+ * only accent button on the screen. The previous version was a solid pink
+ * block with two more pink cards stacked behind it: the accent covered a third
+ * of the screen, so nothing inside the card could stand out from it.
+ *
+ * Two callers:
+ *  - a project whose next step is yours (`YourMoveHero`)
+ *  - with no such project, the most pressing item from the inbox — a request, a
+ *    proposal, an unread message (`NextUpHero`)
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
-import { SlideToConfirm, Txt } from '@/components/ui';
+import { ProjectIcon } from '@/components/project-cover';
+import { Button, ProgressBar, SlideToConfirm, Txt } from '@/components/ui';
+
+function HeroShell({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: t.color.surfaceCard,
+          borderRadius: t.radii.xl,
+          borderWidth: 1,
+          borderColor: t.color.hairline,
+          padding: 20,
+          gap: 18,
+        },
+        t.shadows.card,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+function HeroTag({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.color.brand2 }} />
+      <Txt variant="footnote" style={{ fontWeight: '700' }}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
 
 export function YourMoveHero({
+  projectId,
   action,
   title,
   partner,
   stageLabel,
   stageIndex,
   stageTotal,
-  more,
+  idleDays,
   onPress,
   onSignOff,
   theirSignoffAt,
 }: {
+  projectId: string;
   action: string;
   title: string;
   partner: string;
   stageLabel: string;
   stageIndex: number;
   stageTotal: number;
-  /** How many other projects are also waiting on you. */
-  more: number;
+  /** Days with no activity, when that is long enough to be worth saying. */
+  idleDays?: number;
   onPress: () => void;
   /**
    * Present only when the pending step IS a sign-off (a mutual sign-off stage
@@ -48,109 +88,149 @@ export function YourMoveHero({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTheme();
-  const initials = partner
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('') || '•';
+
+  const signedNote =
+    onSignOff && theirSignoffAt
+      ? `${partner.split(/\s+/)[0] || partner} signed ${timeAgo(theirSignoffAt)}. Your turn.`
+      : null;
 
   return (
-    <View style={{ paddingTop: more > 0 ? 18 : 0 }}>
-      {more > 0 ? (
-        <>
-          <View style={{ position: 'absolute', top: 0, left: 24, right: 24, height: 60, borderRadius: 28, backgroundColor: '#f8b5d6' }} />
-          <View style={{ position: 'absolute', top: 8, left: 12, right: 12, height: 60, borderRadius: 28, backgroundColor: '#f06aae' }} />
-        </>
-      ) : null}
-      {/* With a slider inside, the card itself is NOT a tap target — a finished
-          drag must never also count as "open the project". The link below does
-          that job instead. */}
+    <HeroShell>
       <Pressable
-        onPress={onSignOff ? undefined : onPress}
-        disabled={!!onSignOff}
-        accessible={!onSignOff}
-        accessibilityRole={onSignOff ? undefined : 'button'}
-        accessibilityLabel={onSignOff ? undefined : `Your move: ${action}. ${title} with ${partner}.`}
-        style={({ pressed }) => ({
-          backgroundColor: t.color.brand,
-          borderRadius: 28,
-          padding: 20,
-          gap: 14,
-          transform: [{ scale: pressed && !onSignOff ? 0.985 : 1 }],
-          shadowColor: t.color.brand,
-          shadowOpacity: 0.28,
-          shadowRadius: 22,
-          shadowOffset: { width: 0, height: 12 },
-          elevation: 8,
-        })}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Your move: ${action}. ${title} with ${partner}. Stage ${stageIndex + 1} of ${stageTotal}.`}
+        style={({ pressed }) => ({ gap: 18, opacity: pressed ? 0.7 : 1 })}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.22)', justifyContent: 'center' }}>
-            <Txt style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{`${stageLabel} · ${stageIndex + 1} of ${stageTotal}`}</Txt>
-          </View>
-          {more > 0 ? (
-            <Txt style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '700' }}>{`+${more} more`}</Txt>
-          ) : null}
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center' }}>
-            <Txt style={{ color: t.color.brand, fontSize: 13, fontWeight: '800' }}>{initials}</Txt>
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <Txt numberOfLines={1} style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{partner}</Txt>
-            <Txt numberOfLines={1} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>{title}</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
+          <ProjectIcon title={title} seed={projectId} size={60} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <HeroTag label="Your move" />
+            <Txt variant="title2" numberOfLines={3}>
+              {action}
+            </Txt>
+            <Txt variant="footnote" tone="muted" numberOfLines={1}>
+              {partner} · {title}
+            </Txt>
           </View>
         </View>
 
-        <Txt style={{ color: '#fff', fontSize: 27, lineHeight: 31, fontWeight: '800', letterSpacing: -0.9 }}>{action}</Txt>
-
-        {/* The design's social proof: the other side has already put their name
-            to this stage, so the slider is the last thing it needs. */}
-        {onSignOff && theirSignoffAt ? (
-          <Txt style={{ color: 'rgba(255,255,255,0.95)', fontSize: 13.5, fontWeight: '600' }}>
-            {`${partner.split(/\s+/)[0] || partner} signed ${timeAgo(theirSignoffAt)} — your turn`}
-          </Txt>
-        ) : null}
-
-        {onSignOff ? (
-          <View style={{ gap: 10 }}>
-            <SlideToConfirm
-              tone="onBrand"
-              label={`Slide to sign off ${stageLabel}`}
-              busy={busy}
-              onConfirm={async () => {
-                setBusy(true);
-                setError(null);
-                const message = await onSignOff();
-                setBusy(false);
-                if (message) setError(message);
-              }}
-            />
-            {error ? (
-              <View style={{ backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 14, padding: 10 }}>
-                <Txt style={{ color: '#fff', fontSize: 13, lineHeight: 18 }}>{error}</Txt>
-              </View>
-            ) : null}
-            <Pressable
-              onPress={onPress}
-              hitSlop={10}
-              accessibilityRole="link"
-              accessibilityLabel={`Open ${title}`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+            <Txt variant="caption" tone="soft" numberOfLines={1} style={{ flex: 1 }}>
+              {stageLabel}
+            </Txt>
+            <Txt
+              variant="caption"
+              style={{ color: idleDays ? t.color.warn : t.color.contentMuted }}
             >
-              <Txt style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13.5, fontWeight: '700' }}>Open project</Txt>
-              <ArrowRight size={15} color="rgba(255,255,255,0.9)" />
-            </Pressable>
+              {idleDays ? `${idleDays} days quiet` : `Stage ${stageIndex + 1} of ${stageTotal}`}
+            </Txt>
           </View>
-        ) : (
-          <View style={{ height: 52, borderRadius: 26, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Txt style={{ color: t.color.brand, fontSize: 15.5, fontWeight: '700' }}>Open project</Txt>
-            <ArrowRight size={18} color={t.color.brand} />
-          </View>
-        )}
+          <ProgressBar
+            progress={(stageIndex + 1) / stageTotal}
+            color={t.color.content}
+            style={{ height: 6, backgroundColor: t.color.hairline }}
+          />
+        </View>
       </Pressable>
-    </View>
+
+      {onSignOff ? (
+        <View style={{ gap: 12 }}>
+          {signedNote ? (
+            <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>
+              {signedNote}
+            </Txt>
+          ) : null}
+          <SlideToConfirm
+            label="Slide to sign off"
+            busy={busy}
+            onConfirm={async () => {
+              setBusy(true);
+              setError(null);
+              const message = await onSignOff();
+              setBusy(false);
+              if (message) setError(message);
+            }}
+          />
+          {error ? (
+            <Txt variant="footnote" tone="danger">
+              {error}
+            </Txt>
+          ) : null}
+          {/* The card opens the project too, but nothing on it says so while the
+              slider is the visible action. */}
+          <Pressable
+            onPress={onPress}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${title}`}
+            style={({ pressed }) => ({ alignSelf: 'center', paddingVertical: 4, opacity: pressed ? 0.5 : 1 })}
+          >
+            <Txt variant="footnote" style={{ fontWeight: '700' }}>
+              Open project
+            </Txt>
+          </Pressable>
+        </View>
+      ) : (
+        <Button
+          variant="brand"
+          label="Open project"
+          onPress={onPress}
+          icon={<ArrowRight size={18} color={t.color.white} />}
+          iconPosition="right"
+        />
+      )}
+    </HeroShell>
+  );
+}
+
+export function NextUpHero({
+  title,
+  body,
+  icon,
+  button,
+  onPress,
+}: {
+  title: string;
+  body: string;
+  icon: ReactNode;
+  button: string;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <HeroShell>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View
+          style={{
+            width: 60,
+            height: 60,
+            borderRadius: 18,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: t.color.brandSoft,
+          }}
+        >
+          {icon}
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <HeroTag label="Next up" />
+          <Txt variant="title2" numberOfLines={2}>
+            {title}
+          </Txt>
+          <Txt variant="footnote" tone="muted">
+            {body}
+          </Txt>
+        </View>
+      </View>
+      <Button
+        variant="brand"
+        label={button}
+        onPress={onPress}
+        icon={<ArrowRight size={18} color={t.color.white} />}
+        iconPosition="right"
+      />
+    </HeroShell>
   );
 }

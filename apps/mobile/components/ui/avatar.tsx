@@ -30,14 +30,10 @@ function initialsOf(name?: string | null) {
  * carry initials, so they have to be read, not just seen.
  */
 const AVATAR_COLORS: readonly (readonly [string, string])[] = [
-  ['#FFE4EC', '#C2185B'], // rose
-  ['#E8E4FF', '#5B34C7'], // violet
-  ['#DCEEFF', '#1D4ED8'], // blue
-  ['#D6F5EA', '#0F766E'], // teal
-  ['#FFF0D6', '#B45309'], // amber
-  ['#F0E2FF', '#7E22CE'], // purple
-  ['#FFE3D6', '#C2410C'], // clay
-  ['#E2F0D9', '#3F6212'], // olive
+  ['#ECECF0', '#111114'],
+  ['#111114', '#FFFFFF'],
+  ['#FFE6F3', '#B8086A'],
+  ['#D9D9E0', '#111114'],
 ] as const;
 
 export function Avatar({

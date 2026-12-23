@@ -78,6 +78,19 @@ export interface Entitlements {
   /** True for an admin-granted plan (migration 208) — it has a real start date. */
   manual?: boolean;
   startsAt?: string | null;
+  /**
+   * Where the current plan came from (migration 212): `google_play` and
+   * `razorpay` renew by themselves, `manual` is a grant or a request the team
+   * approved. Null on Free.
+   */
+  provider?: 'razorpay' | 'google_play' | 'manual' | null;
+  /** True while the store will charge again at the period end. */
+  autoRenewing?: boolean | null;
+  /**
+   * The Google Play subscription product to buy on Android, when the server
+   * can verify Play purchases. Null hides the Play button.
+   */
+  playProductId?: string | null;
   graceUntil: string | null;
   cancelAtPeriodEnd: boolean;
   limits: {

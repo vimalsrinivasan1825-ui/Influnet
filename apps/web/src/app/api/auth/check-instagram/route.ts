@@ -6,7 +6,8 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 export async function GET(req: Request) {
   const limited = await enforceRateLimit(req, {
     bucket: 'auth:check-instagram',
-    limit: 60,
+    // Shared by everyone behind one mobile-carrier address.
+    limit: 120,
     windowMs: 60_000,
   });
   if (limited) return limited;

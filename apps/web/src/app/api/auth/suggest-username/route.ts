@@ -7,7 +7,8 @@ import { UsernameSchema } from '@/lib/validators';
 export async function GET(req: Request) {
   const limited = await enforceRateLimit(req, {
     bucket: 'auth:suggest-username',
-    limit: 20,
+    // Shared by everyone behind one mobile-carrier address.
+    limit: 90,
     windowMs: 60_000,
   });
   if (limited) return limited;

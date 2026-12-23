@@ -166,6 +166,14 @@ export function createEndpoints(api: ApiClient) {
      * when the signed webhook confirms the capture.
      */
     startProCheckout: <T = unknown>() => api.post<T>('/api/billing/checkout'),
+    /** Android: confirm a Google Play subscription purchase (migration 212). */
+    verifyPlayPurchase: <T = unknown>(body: { purchaseToken: string; productId: string }) =>
+      api.post<T>('/api/billing/google-play/verify', body),
+    /** Manual subscription request: `{ request }` (null when there is none). */
+    getSubscriptionRequest: <T = unknown>() => api.get<T>('/api/billing/requests'),
+    createSubscriptionRequest: <T = unknown>(body: { months?: number; contactPhone?: string; note?: string }) =>
+      api.post<T>('/api/billing/requests', body),
+    cancelSubscriptionRequest: <T = unknown>() => api.del<T>('/api/billing/requests'),
 
     // ── Saved items (favourites) ──────────────────────────────────
     listSavedItems: <T = unknown>() => api.get<T>('/api/saved-items'),
@@ -281,6 +289,18 @@ export function createEndpoints(api: ApiClient) {
     createReview: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/reviews`, body),
 
+    // ── Social accounts and devices (209, 210) ─────────────────────
+    listSocials: <T = unknown>() => api.get<T>('/api/profile/socials'),
+    saveSocial: <T = unknown>(body: { platform: string; handle: string; followers?: number | null }) =>
+      api.put<T>('/api/profile/socials', body),
+    /** Reads the count from the network. Can outlast the client's 15s limit (status 0). */
+    countSocial: <T = unknown>(platform: string) => api.post<T>('/api/profile/socials', { platform }),
+    removeSocial: <T = unknown>(platform: string) => api.del<T>('/api/profile/socials', { platform }),
+    getAccess: <T = unknown>() => api.get<T>('/api/access'),
+    renameDevice: <T = unknown>(sessionId: string, label: string) =>
+      api.patch<T>('/api/access', { session_id: sessionId, label }),
+    signOutDevice: <T = unknown>(sessionId: string) => api.del<T>('/api/access', { session_id: sessionId }),
+
     // ── Notifications ──────────────────────────────────────────────
     listNotifications: <T = unknown>() => api.get<T>('/api/notifications'),
     markNotificationsRead: <T = unknown>(body: unknown) => api.patch<T>('/api/notifications', body),
@@ -299,6 +319,14 @@ export function createEndpoints(api: ApiClient) {
     updatePersonalProject: <T = unknown>(id: string, body: unknown) =>
       api.patch<T>(`/api/personal-projects/${id}`, body),
     deletePersonalProject: <T = unknown>(id: string) => api.del<T>(`/api/personal-projects/${id}`),
+    /** One external project with its tasks, deliverables, payments and notes (migration 213). */
+    getPersonalProject: <T = unknown>(id: string) => api.get<T>(`/api/personal-projects/${id}`),
+    createProjectEntry: <T = unknown>(id: string, body: unknown) =>
+      api.post<T>(`/api/personal-projects/${id}/entries`, body),
+    updateProjectEntry: <T = unknown>(id: string, entryId: string, body: unknown) =>
+      api.patch<T>(`/api/personal-projects/${id}/entries/${entryId}`, body),
+    deleteProjectEntry: <T = unknown>(id: string, entryId: string) =>
+      api.del<T>(`/api/personal-projects/${id}/entries/${entryId}`),
     listReminders: <T = unknown>() => api.get<T>('/api/reminders'),
     createReminder: <T = unknown>(body: unknown) => api.post<T>('/api/reminders', body),
     updateReminder: <T = unknown>(id: string, body: unknown) => api.patch<T>(`/api/reminders/${id}`, body),

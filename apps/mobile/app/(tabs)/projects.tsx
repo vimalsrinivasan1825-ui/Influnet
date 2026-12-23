@@ -10,8 +10,9 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AlarmClock, ChevronRight, FolderKanban, Plus, Trash2, Users } from 'lucide-react-native';
+import { AlarmClock, ChevronRight, Plus, Trash2, Users } from 'lucide-react-native';
 import { dealStateOf, STAGES, flowOf, otherParticipant, type Stage } from '@influnet/core';
+import { ART } from '@/lib/topic-art';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -76,7 +77,7 @@ interface OtherProject {
   title: string;
   customer_name: string | null;
   budget: number | null;
-  status: 'active' | 'completed' | 'cancelled';
+  status: 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled';
   due_date: string | null;
 }
 
@@ -91,39 +92,41 @@ function OtherProjects() {
   );
   const all = data?.projects ?? [];
   const rows = all.filter((p) =>
-    filter === 'ongoing' ? p.status === 'active' : p.status === filter,
+    filter === 'ongoing' ? ['planning', 'active', 'on_hold'].includes(p.status) : p.status === filter,
   );
 
   return (
     <>
       <Button
-        label="New project for another customer"
+        label="New external project"
         icon={<Plus size={18} color={t.color.white} />}
         onPress={() => router.push('/personal-project')}
       />
+      <View style={{ marginHorizontal: -t.spacing.screen }}>
       <ChipRail>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
         ))}
       </ChipRail>
+      </View>
       {loading ? (
         <SkeletonCard />
       ) : error ? (
         <ErrorState message={error} onRetry={refresh} />
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={<FolderKanban size={24} color={t.color.brand} />}
+          art={ART.briefcase}
           title={all.length === 0 ? 'No projects of your own yet' : `No ${filter} projects`}
-          body={all.length === 0 ? 'Track work for customers who are not on Influnet: budget, dates and shoot reminders in one place.' : ''}
+          body={all.length === 0 ? 'Run work for customers outside Influnet: tasks, deliverables, payments received and notes in one place.' : ''}
         />
       ) : (
         <View style={{ gap: t.spacing.md }}>
           {rows.map((p) => (
-            <Pressable key={p.id} onPress={() => router.push({ pathname: '/personal-project', params: { id: p.id } })}>
+            <Pressable key={p.id} onPress={() => router.push({ pathname: '/external-project', params: { id: p.id } })}>
               <Card style={{ gap: 4 }}>
                 <Txt variant="callout" style={{ fontWeight: '700' }}>{p.title}</Txt>
                 <Txt variant="footnote" tone="soft">
-                  {[p.customer_name, p.budget != null ? formatCurrency(p.budget) : null].filter(Boolean).join(' · ') || 'Other customer'}
+                  {[p.customer_name, p.budget != null ? formatCurrency(p.budget) : null].filter(Boolean).join(' · ') || 'External customer'}
                 </Txt>
                 {p.due_date ? (
                   <Txt variant="caption" tone="muted">
@@ -221,8 +224,6 @@ export default function ProjectsScreen() {
             p.counterparty,
           ).name,
           statusLabel: s.label,
-          statusFg: s.fg,
-          statusBg: s.bg,
           yourMove,
         }}
         onPress={() => router.push(`/projects/${p.id}`)}
@@ -239,18 +240,17 @@ export default function ProjectsScreen() {
     groups.cancelled;
 
   return (
-    <Screen padded={false}>
+    <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll
-        header={<AppHeader title="Projects" showBell={false} />}
+        header={<AppHeader title="Projects" />}
         refreshing={refreshing}
         onRefresh={refresh}
-        centerShort={isEmpty && !(isCreator && source === 'other')}
       >
         {isCreator ? (
           <SegmentedControl
             segments={[
               { value: 'influnet', label: 'Influnet customer' },
-              { value: 'other', label: 'Other customer' },
+              { value: 'other', label: 'External' },
             ]}
             value={source}
             onChange={setSource}
@@ -267,7 +267,7 @@ export default function ProjectsScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : isEmpty ? (
           <EmptyState
-            icon={<FolderKanban size={24} color={t.color.brand} />}
+            art={ART.briefcase}
             title="No projects yet"
             body="Once you and a partner agree terms in chat, the project you create together shows up here."
           />
@@ -283,6 +283,7 @@ export default function ProjectsScreen() {
             ) : null}
 
             {/* Filter tabs */}
+            <View style={{ marginHorizontal: -t.spacing.screen }}>
             <ChipRail>
               {FILTERS.map((f) => {
                 const count =
@@ -299,6 +300,7 @@ export default function ProjectsScreen() {
                 );
               })}
             </ChipRail>
+            </View>
 
             {/* Only once there is something to summarise — see the note in
                 projects-overview.tsx. */}
@@ -317,7 +319,7 @@ export default function ProjectsScreen() {
 
             {visibleItems.length === 0 ? (
               <EmptyState
-                icon={<FolderKanban size={24} color={t.color.brand} />}
+                art={ART.briefcase}
                 title={`No ${filter} projects`}
                 body=""
               />

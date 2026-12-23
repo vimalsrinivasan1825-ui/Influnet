@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useTheme } from '@/lib/theme';
 import { useKeyboard } from '@/lib/use-keyboard';
+import { reportTabScroll, useTabBarVisibility } from '@/lib/tab-bar-visibility';
 import { Txt } from './text';
 import { GradientBackground } from './gradient';
 import {
@@ -149,13 +150,19 @@ export function ScreenScroll({
     if (kb.shown) reveal(kb.duration + 60);
   }, [kb.shown, kb.top, kb.duration, reveal]);
 
-  const { onScroll: onScrollProp, ...scrollProps } = rest;
+  const { onScroll: onScrollProp, onContentSizeChange: onContentSizeProp, onLayout: onLayoutProp, ...scrollProps } = rest;
+  // Only a tab root moves the bar; pushed screens have none.
+  const inTabs = tabBarHeight > 0;
+  const trackRef = useRef({ anchor: 0, last: 0 });
+  const viewportHeight = useRef(0);
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offsetRef.current = e.nativeEvent.contentOffset.y;
+      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+      offsetRef.current = contentOffset.y;
+      if (inTabs) reportTabScroll(trackRef.current, contentOffset.y, layoutMeasurement.height, contentSize.height);
       onScrollProp?.(e);
     },
-    [onScrollProp],
+    [onScrollProp, inTabs],
   );
 
   return (
@@ -220,6 +227,16 @@ export function ScreenScroll({
       // it rather than replacing it.
       onScroll={onScroll}
       scrollEventThrottle={16}
+      onLayout={(e) => {
+        viewportHeight.current = e.nativeEvent.layout.height;
+        onLayoutProp?.(e);
+      }}
+      // A filter can shrink a long page to one that no longer scrolls. With the
+      // bar hidden there would be no way to bring it back.
+      onContentSizeChange={(w, h) => {
+        if (inTabs && h <= viewportHeight.current) useTabBarVisibility.getState().setShown(true);
+        onContentSizeProp?.(w, h);
+      }}
     >
       {/* The header carries its own screen gutter, so cancel the container's
           padding for it and let it run full-bleed. */}

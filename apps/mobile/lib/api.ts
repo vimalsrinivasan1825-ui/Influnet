@@ -11,7 +11,7 @@ import Constants from 'expo-constants';
 import { createApiClient, createEndpoints } from '@influnet/api';
 import { API_BASE_URL, supabase } from './supabase';
 
-type UnauthorizedHandler = (token: string) => void;
+type UnauthorizedHandler = (token: string, reason?: { code?: string; error?: string }) => void;
 
 let onUnauthorizedHandler: UnauthorizedHandler | null = null;
 
@@ -32,7 +32,7 @@ export const api = createApiClient({
     const { data } = await supabase.auth.getSession();
     return data.session?.access_token ?? null;
   },
-  onUnauthorized: (token) => onUnauthorizedHandler?.(token),
+  onUnauthorized: (token, reason) => onUnauthorizedHandler?.(token, reason),
   // Analytics label for the admin's platform / app-version split (152).
   clientLabel: `${Platform.OS}/${Constants.expoConfig?.version ?? 'unknown'}`,
 });
