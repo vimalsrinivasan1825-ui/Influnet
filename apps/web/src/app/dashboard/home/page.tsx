@@ -652,7 +652,7 @@ export default function HomePage() {
                         {compact(attention.business_viewers) ?? attention.business_viewers}
                       </span>
                       <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-content-muted group-hover:text-brand">
-                        Brands who looked →
+                        Brands who looked, all time →
                       </p>
                     </Link>
                   )}

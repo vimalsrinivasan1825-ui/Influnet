@@ -41,3 +41,6 @@ tests/e2e/screenshots/freemium/
 # the sources beside them (render-v2.mjs); too heavy to keep in git.
 docs/operations/play-store/mockups/out-v2/
 /play_store_icon.png
+
+# Screenshots from tests/e2e/ui-sweep.mjs
+tests/e2e/results/ui-sweep/

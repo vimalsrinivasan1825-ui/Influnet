@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
+import { fetchStreamToken } from "@/lib/stream-token";
 import { StreamChat } from "stream-chat";
 import {
   Chat,
@@ -66,9 +67,7 @@ function useStreamConnect(userId: string | null) {
         }
         if (c.userID) await c.disconnectUser();
 
-        const res = await apiFetch<{ token: string; name?: string }>("/api/stream/token", {
-          method: "POST",
-        });
+        const res = await fetchStreamToken(userId);
         if (!res.ok || !res.data) throw new Error(res.error || "Failed to get Stream token");
         const data = res.data;
 

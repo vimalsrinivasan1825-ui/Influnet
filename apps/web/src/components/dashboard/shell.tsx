@@ -8,6 +8,7 @@ import { Clock, XCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { StreamChat } from "stream-chat";
 import { apiFetch } from "@/lib/api-client";
+import { fetchStreamToken } from "@/lib/stream-token";
 import DashboardSidebar from "@/components/dashboard/sidebar";
 import DashboardHeader from "@/components/dashboard/header";
 import { GuideRoot } from "@/components/guides/guide-root";
@@ -276,11 +277,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         // attach the listeners and do an initial read below, so the badge stays
         // live even when the connection was opened elsewhere.
         if (streamClient.userID !== user.id) {
-          const res = await apiFetch<{ token: string }>("/api/stream/token", {
-            method: "POST",
-          });
+          const res = await fetchStreamToken(user.id);
           if (!res.ok || !res.data?.token) return;
-          if (streamClient.userID) await streamClient.disconnectUser();
+          // The Messages page may have connected this same person meanwhile;
+          // dropping that connection would break its open chat.
+          if (streamClient.userID && streamClient.userID !== user.id) await streamClient.disconnectUser();
           await streamClient.connectUser({ id: user.id }, res.data.token);
         }
         if (cancelled) return;
