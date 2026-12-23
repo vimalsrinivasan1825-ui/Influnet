@@ -1,41 +1,21 @@
 /**
- * One project in a list.
+ * One project in a list: its object, what it is, who with and for how much, then
+ * how far along and whose move.
  *
- * ── WHAT THE CARD ANSWERS, IN ORDER ───────────────────────────────────
+ * Pass both the title and the id: this card and the project's own screen must
+ * feed lib/project-icon.ts the same way, or one project wears two faces.
  *
- * What is it (icon + title), who with (partner), how far (step + bar +
- * percentage), when is it due, and how much. That order is the order someone
- * scans, and it is why the percentage sits on the right of the step line
- * rather than under the bar: the eye lands on the title, tracks right along
- * the same line, and gets the answer before it reaches the bar at all. The bar
- * then confirms it rather than being the only place to find it.
- *
- * The icon does the work no text can: `campaign_projects` has no image, so
- * without it a list of projects is three lines of grey type repeated. See
- * lib/project-icon.ts — it is classified from the title, and where the title
- * says nothing classifiable the project's id picks one of several neutral
- * looks so two such projects still differ.
- *
- * Pass BOTH the title and the id. This screen and the project's own screen
- * have to feed the classifier identically or the same project wears two
- * different faces one tap apart, which is precisely the recognition the icon
- * exists to provide.
- *
- * ── DUE DATES ARE A WARNING OR THEY ARE NOTHING ───────────────────────
- *
- * The footer shows the deadline in the accent normally, in `warn` once it is
- * inside three days or the move is yours, and not at all when the project has
- * no `due_date`. An "overdue" project whose deadline nobody set is a scolding
- * for something that never happened.
+ * A date shows only when one was set, and turns amber inside three days. An
+ * "overdue" label on a deadline nobody chose would be a scolding for nothing.
  */
 import { View } from 'react-native';
-import { CalendarDays, ChevronRight, TriangleAlert } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { flowOf } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { formatCurrency } from '@/lib/format';
 import { lookForProject } from '@/lib/project-icon';
 import { ProjectIcon } from '@/components/project-cover';
-import { Badge, Card, PressableScale, Txt } from '@/components/ui';
+import { Badge, Card, PressableScale, ProgressBar, Txt } from '@/components/ui';
 
 export interface ProjectCardData {
   id: string;
@@ -73,19 +53,6 @@ function dueLabel(days: number | null): string | null {
   return `Due in ${days} days`;
 }
 
-/** "Started 18 Aug" — short, and only carries a year once it is not this one. */
-function startedLabel(iso?: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return `Started ${d.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  })}`;
-}
-
 export function ProjectCard({ data, onPress }: { data: ProjectCardData; onPress: () => void }) {
   const t = useTheme();
 
@@ -101,8 +68,7 @@ export function ProjectCard({ data, onPress }: { data: ProjectCardData; onPress:
 
   const days = daysUntil(data.due_date);
   const due = dueLabel(days);
-  const urgent = data.yourMove || (days !== null && days <= 3);
-  const started = startedLabel(data.created_at);
+  const late = days !== null && days <= 3;
 
   return (
     <PressableScale
@@ -112,137 +78,39 @@ export function ProjectCard({ data, onPress }: { data: ProjectCardData; onPress:
         step ? ` Step ${step} of ${flow.stages.length}.` : ''
       }${due ? ` ${due}.` : ''}`}
     >
-      <Card>
-        <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'flex-start' }}>
-          <ProjectIcon look={look} size={56} />
-
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm }}>
-              <Txt variant="title3" numberOfLines={2} style={{ flex: 1 }}>
-                {data.title}
-              </Txt>
-              <Badge label={data.statusLabel} fg={data.statusFg} bg={data.statusBg} />
-            </View>
-
-            <Txt
-              variant="footnote"
-              numberOfLines={1}
-              style={{ color: t.color.brand, fontWeight: '600', marginTop: 1 }}
-            >
-              {data.partner}
+      <Card style={{ borderRadius: 28, padding: 16, gap: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <ProjectIcon look={look} size={68} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Txt variant="title3" numberOfLines={2}>
+              {data.title}
             </Txt>
-
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: t.spacing.sm,
-                marginTop: 6,
-              }}
-            >
-              {step ? (
-                <View
-                  style={{
-                    backgroundColor: t.color.surface,
-                    borderRadius: 6,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                  }}
-                >
-                  <Txt variant="caption" tone="soft" style={{ fontWeight: '600' }}>
-                    Step {step} of {flow.stages.length}
-                  </Txt>
-                </View>
-              ) : null}
-              {started ? (
-                <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                  {started}
-                </Txt>
-              ) : (
-                <View style={{ flex: 1 }} />
-              )}
-              {known ? (
-                <Txt
-                  style={{
-                    fontSize: 19,
-                    lineHeight: 23,
-                    fontWeight: '800',
-                    letterSpacing: -0.4,
-                    color: t.color.brand,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {Math.round(progress * 100)}%
-                </Txt>
-              ) : null}
-            </View>
+            <Txt variant="footnote" tone="muted" numberOfLines={1}>
+              {[data.partner, data.budget ? formatCurrency(data.budget) : null].filter(Boolean).join(' · ')}
+            </Txt>
           </View>
+          <ChevronRight size={18} color={t.color.contentMuted} />
         </View>
 
-        {/* One capsule per stage — done in ink, the current one pink. Reads as
-            "where in the deal" at a glance, which a bare percentage bar can't. */}
         {known ? (
-          <View style={{ flexDirection: 'row', gap: 3, marginTop: t.spacing.md }}>
-            {flow.stages.map((s, i) => (
-              <View
-                key={s}
-                style={{
-                  flex: i === index ? 1.6 : 1,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: i < index ? t.color.content : i === index ? t.color.brand : t.color.hairline,
-                }}
-              />
-            ))}
-          </View>
+          <ProgressBar progress={progress} color={t.color.content} style={{ backgroundColor: t.color.hairline }} />
         ) : null}
 
-        {/* Only when there is something to say. A footer rule above an empty
-            row is a divider separating nothing from nothing. */}
-        {due || data.budget ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: t.spacing.sm,
-              marginTop: t.spacing.md,
-              paddingTop: t.spacing.md,
-              borderTopWidth: 1,
-              borderTopColor: t.color.hairline,
-            }}
-          >
-            {due ? (
-              <>
-                {urgent ? (
-                  <TriangleAlert size={15} color={t.color.warn} />
-                ) : (
-                  <CalendarDays size={15} color={t.color.brand} />
-                )}
-                <Txt
-                  variant="footnote"
-                  numberOfLines={1}
-                  style={{
-                    flex: 1,
-                    fontWeight: '600',
-                    color: urgent ? t.color.warn : t.color.brand,
-                  }}
-                >
-                  {due}
-                  {data.yourMove ? ' · your move' : ''}
-                </Txt>
-              </>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
-
-            {data.budget ? (
-              <Txt variant="bodyStrong" style={{ fontSize: 14 }}>
-                {formatCurrency(data.budget)}
-              </Txt>
-            ) : null}
-            <ChevronRight size={16} color={t.color.contentMuted} />
-          </View>
-        ) : null}
+        {/* One line under the bar: where it stands, and the date only when
+            someone set one. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, marginTop: known ? -6 : 0 }}>
+          <Badge label={data.yourMove ? 'Your move' : data.statusLabel} fg={data.yourMove ? t.color.white : data.statusFg} bg={data.yourMove ? t.color.content : data.statusBg} />
+          <View style={{ flex: 1 }} />
+          {due ? (
+            <Txt variant="caption" numberOfLines={1} style={{ fontWeight: '700', color: late ? t.color.warn : t.color.contentSoft }}>
+              {due}
+            </Txt>
+          ) : step ? (
+            <Txt variant="caption" tone="muted">
+              Step {step} of {flow.stages.length}
+            </Txt>
+          ) : null}
+        </View>
       </Card>
     </PressableScale>
   );

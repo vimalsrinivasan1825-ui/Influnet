@@ -80,7 +80,7 @@ export function AppHeader({
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center' }}
         >
           <ArrowLeft size={21} color={t.color.content} />
         </Pressable>
@@ -112,7 +112,7 @@ export function AppHeader({
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Search for a creator"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center' }}
         >
           <Search size={20} color={t.color.content} />
         </Pressable>
@@ -126,7 +126,7 @@ export function AppHeader({
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, alignItems: 'center', justifyContent: 'center' }}
         >
           <Bell size={20} color={t.color.content} />
           {/* A number, not a 9px dot. The dot was easy to miss entirely next to

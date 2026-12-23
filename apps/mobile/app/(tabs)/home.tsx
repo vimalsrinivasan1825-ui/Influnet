@@ -55,7 +55,7 @@ import {
 } from '@/lib/format';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
-import { HomeHeader } from '@/components/home-header';
+import { FirstRunHeadline, HomeHeader } from '@/components/home-header';
 import {
   HomeBrowseCampaigns,
   HomeSetupCard,
@@ -66,6 +66,7 @@ import { HomeCampaignsRail, type RailCampaign } from '@/components/home-campaign
 import { ApprovalBanner } from '@/components/approval-banner';
 import { HomeSkeleton } from '@/components/home-skeleton';
 import { PlatformMark, platformColor, platformLabel } from '@/components/platform-mark';
+import { TopicRail } from '@/components/topic-rail';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeInsights, type InsightFact } from '@/components/home-insights';
@@ -585,7 +586,6 @@ export default function HomeScreen() {
       <HomeHeader
         name={home?.profile.name ?? profile?.name ?? null}
         greeting={greeting()}
-        firstRun={firstRun}
         isCreator={isCreator}
         unread={unreadNotifications}
       />
@@ -614,6 +614,8 @@ export default function HomeScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : (
           <>
+            {firstRun ? <FirstRunHeadline isCreator={isCreator} /> : null}
+
             {/* ── The first time something happened ─────────────────── */}
             {/* Above everything, including the setup card: this is news, and
                 the setup card is a chore. Fires at most four times in an
@@ -630,7 +632,7 @@ export default function HomeScreen() {
                 See the note at the top of home-setup-card.tsx. */}
             {showSetup ? (
               <Appear index={nextStep()}>
-                <HomeSetupCard steps={setupSteps} name={home?.profile.name ?? profile?.name} />
+                <HomeSetupCard steps={setupSteps} isCreator={isCreator} />
               </Appear>
             ) : null}
 
@@ -831,6 +833,16 @@ export default function HomeScreen() {
             {/* No match score on these cards: nothing in this product can
                 compute one. See the note in home-campaigns-rail.tsx. */}
             <HomeCampaignsRail campaigns={railCampaigns} isCreator={isCreator} />
+
+            {isCreator ? (
+              <Appear index={nextStep()}>
+                <HomeSection title="Browse by topic" />
+                <TopicRail
+                  // `at` makes a second tap on the same topic a new search.
+                  onSelect={(topic) => router.push({ pathname: '/campaigns', params: { q: topic, at: String(Date.now()) } } as never)}
+                />
+              </Appear>
+            ) : null}
           </>
         )}
       </ScreenScroll>

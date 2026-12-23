@@ -33,6 +33,11 @@
  * holds; the pink fills over 250ms; the label fades in 150ms after the tab
  * starts to open. Only width, colour, opacity and a 1.5pt nudge animate.
  *
+ * Scrolling down slides the whole bar off the bottom; scrolling up, or reaching
+ * the end of the page, slides it back (lib/tab-bar-visibility.ts). It only
+ * moves, never fades: iOS drops the Liquid Glass effect from a view whose
+ * parent is transparent.
+ *
  * ── WHY IT IS ABSOLUTELY POSITIONED ───────────────────────────────────
  *
  * In normal flow the bar is a sibling of the scene container in the
@@ -70,6 +75,7 @@ import {
   type BottomTabBarProps,
 } from 'expo-router/js-tabs';
 import { useTheme } from '@/lib/theme';
+import { useTabBarVisibility } from '@/lib/tab-bar-visibility';
 import { Txt } from '@/components/ui';
 
 const SLOT = 48;
@@ -187,6 +193,12 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const insets = useSafeAreaInsets();
   const reportHeight = useContext(BottomTabBarHeightCallbackContext);
   const [innerW, setInnerW] = useState(0);
+  const [barH, setBarH] = useState(0);
+  const shown = useTabBarVisibility((s) => s.shown);
+  // A tab always opens with its bar, wherever the last one was left.
+  useEffect(() => {
+    useTabBarVisibility.getState().setShown(true);
+  }, [state.index]);
   const n = state.routes.length;
   const extra = Math.max(0, innerW - n * SLOT - (n - 1) * GAP);
 
@@ -200,9 +212,12 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   }, [innerW, animate]);
 
   return (
-    <View
-      pointerEvents="box-none"
-      onLayout={(e) => reportHeight?.(e.nativeEvent.layout.height)}
+    <Animated.View
+      pointerEvents={shown ? 'box-none' : 'none'}
+      onLayout={(e) => {
+        setBarH(e.nativeEvent.layout.height);
+        reportHeight?.(e.nativeEvent.layout.height);
+      }}
       style={{
         position: 'absolute',
         left: 0,
@@ -214,6 +229,11 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         // The home-indicator gap on a notched phone (a fixed cushion
         // elsewhere), plus the lift.
         paddingBottom: (insets.bottom > 0 ? insets.bottom : t.spacing.md) + LIFT,
+        // Its own height, plus room for the shadow above it.
+        transform: [{ translateY: shown ? 0 : barH + 24 }],
+        transitionProperty: 'transform',
+        transitionDuration: shown ? 320 : 240,
+        transitionTimingFunction: shown ? cubicBezier(0.22, 1, 0.36, 1) : 'ease-in',
       }}
     >
       <View
@@ -265,7 +285,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -36,8 +36,11 @@ import { Alert, Pressable, View } from 'react-native';
 // Gesture-handler ScrollView so the faces row keeps its horizontal drags from
 // the tab-swipe gesture (components/tab-swipe.tsx).
 import { ScrollView } from 'react-native-gesture-handler';
+import { Image } from 'expo-image';
+import { ProjectIcon } from '@/components/project-cover';
+import { ART, PASTEL } from '@/lib/topic-art';
 import { useRouter } from 'expo-router';
-import { FolderKanban, MessageSquare, Pin, Search, UserPlus, X } from 'lucide-react-native';
+import { Pin, Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -180,9 +183,9 @@ export default function MessagesScreen() {
   const noResults = !!q && chats.length === 0 && projects.length === 0;
 
   return (
-    <Screen padded={false}>
+    <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       {/* Pinned. Outside the scroller on purpose — see the note at the top. */}
-      <View style={{ backgroundColor: t.color.surface }}>
+      <View style={{ backgroundColor: t.color.surfaceCard }}>
         <AppHeader
           title="Messages"
           subtitle={
@@ -235,7 +238,7 @@ export default function MessagesScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : !hasAnything ? (
           <EmptyState
-            icon={<MessageSquare size={24} color={t.color.brand} />}
+            art={ART.chat}
             title="No conversations yet"
             body="Accepting a collaboration request opens a chat. That's where you agree the terms."
           />
@@ -329,21 +332,8 @@ export default function MessagesScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Start a chat about ${p.title}`}
                   >
-                    <Card
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}
-                    >
-                      <View
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 24,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: t.color.brandSoft,
-                        }}
-                      >
-                        <FolderKanban size={20} color={t.color.brand} />
-                      </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7 }}>
+                      <ProjectIcon title={p.title} seed={String(p.project_id)} size={56} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Txt variant="bodyStrong" numberOfLines={1}>
                           {p.partner?.company_name || p.partner?.name || 'Partner'}
@@ -352,7 +342,7 @@ export default function MessagesScreen() {
                           {opening === p.project_id ? 'Opening…' : p.title}
                         </Txt>
                       </View>
-                    </Card>
+                    </View>
                   </PressableScale>
                 ))}
               </>
@@ -367,40 +357,17 @@ export default function MessagesScreen() {
             <PressableScale
               onPress={() => router.push(isCreator ? '/requests' : '/search')}
               accessibilityRole="button"
-              accessibilityLabel="Start a new conversation"
+              accessibilityLabel={isCreator ? 'See your requests' : 'Find a creator'}
             >
-              <Card
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: t.spacing.md,
-                  backgroundColor: t.color.brandSoft,
-                  borderColor: t.color.brandRing,
-                }}
-              >
-                <View
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 24,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: t.color.surfaceCard,
-                  }}
-                >
-                  <UserPlus size={20} color={t.color.brand} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Txt variant="bodyStrong" style={{ fontSize: 15 }}>
-                    Start a new conversation
-                  </Txt>
-                  <Txt variant="caption" tone="muted">
-                    {isCreator
-                      ? 'Reply to a brand or follow up on a campaign'
-                      : 'Connect with creators and start collaborating'}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: PASTEL.lilac, borderRadius: 26, padding: 14, paddingRight: 20 }}>
+                <Image source={ART.chat} contentFit="contain" accessible={false} style={{ width: 64, height: 64 }} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt variant="bodyStrong">{isCreator ? 'See your requests' : 'Find a creator'}</Txt>
+                  <Txt variant="footnote" tone="soft">
+                    {isCreator ? 'Accept one and a chat opens with the brand.' : 'Send a request to start a chat.'}
                   </Txt>
                 </View>
-              </Card>
+              </View>
             </PressableScale>
           </>
         )}
@@ -410,13 +377,8 @@ export default function MessagesScreen() {
 }
 
 /**
- * One conversation.
- *
- * The tint is the whole point of the card shape. Rows on a shared surface can
- * only mark unread with type weight; a card can change colour, and a colour
- * change is the only unread signal that survives being scrolled past at speed.
- * It uses the ROLE accent — pink for a brand, purple for a creator — so it is
- * the same "this concerns you" colour the rest of the app uses.
+ * One conversation: a plain row on the page. Unread is said three ways that do
+ * not need a box: a darker preview, a bolder name and the count.
  */
 function ConversationCard({
   row,
@@ -454,17 +416,17 @@ function ConversationCard({
         unreadCount > 0 ? `, ${unreadCount} unread` : unread ? ', unread' : ''
       }. ${preview}`}
     >
-      <Card
+      <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: t.spacing.md,
-          backgroundColor: unread ? t.color.brandSoft : t.color.surfaceCard,
+          gap: 14,
+          paddingVertical: 7,
         }}
       >
         <View>
           {/* Seeded on the user id so this person is this colour everywhere. */}
-          <Avatar name={row.name} seed={row.otherUserId} size={50} />
+          <Avatar name={row.name} seed={row.otherUserId} size={56} />
           {state?.online ? (
             <View
               style={{
@@ -478,7 +440,7 @@ function ConversationCard({
                 // Ringed in the card's own colour so it reads as a cut-out
                 // rather than as a sticker floating over the avatar.
                 borderWidth: 2.5,
-                borderColor: unread ? t.color.brandSoft : t.color.surfaceCard,
+                borderColor: t.color.surfaceCard,
               }}
             />
           ) : null}
@@ -542,7 +504,7 @@ function ConversationCard({
             ) : null}
           </View>
         </View>
-      </Card>
+      </View>
     </PressableScale>
   );
 }

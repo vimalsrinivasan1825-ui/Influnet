@@ -10,8 +10,9 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AlarmClock, ChevronRight, FolderKanban, Plus, Trash2, Users } from 'lucide-react-native';
+import { AlarmClock, ChevronRight, Plus, Trash2, Users } from 'lucide-react-native';
 import { dealStateOf, STAGES, flowOf, otherParticipant, type Stage } from '@influnet/core';
+import { ART } from '@/lib/topic-art';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -101,18 +102,20 @@ function OtherProjects() {
         icon={<Plus size={18} color={t.color.white} />}
         onPress={() => router.push('/personal-project')}
       />
+      <View style={{ marginHorizontal: -t.spacing.screen }}>
       <ChipRail>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
         ))}
       </ChipRail>
+      </View>
       {loading ? (
         <SkeletonCard />
       ) : error ? (
         <ErrorState message={error} onRetry={refresh} />
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={<FolderKanban size={24} color={t.color.brand} />}
+          art={ART.briefcase}
           title={all.length === 0 ? 'No projects of your own yet' : `No ${filter} projects`}
           body={all.length === 0 ? 'Run work for customers outside Influnet: tasks, deliverables, payments received and notes in one place.' : ''}
         />
@@ -239,12 +242,11 @@ export default function ProjectsScreen() {
     groups.cancelled;
 
   return (
-    <Screen padded={false}>
+    <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll
         header={<AppHeader title="Projects" />}
         refreshing={refreshing}
         onRefresh={refresh}
-        centerShort={isEmpty && !(isCreator && source === 'other')}
       >
         {isCreator ? (
           <SegmentedControl
@@ -267,7 +269,7 @@ export default function ProjectsScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : isEmpty ? (
           <EmptyState
-            icon={<FolderKanban size={24} color={t.color.brand} />}
+            art={ART.briefcase}
             title="No projects yet"
             body="Once you and a partner agree terms in chat, the project you create together shows up here."
           />
@@ -283,6 +285,7 @@ export default function ProjectsScreen() {
             ) : null}
 
             {/* Filter tabs */}
+            <View style={{ marginHorizontal: -t.spacing.screen }}>
             <ChipRail>
               {FILTERS.map((f) => {
                 const count =
@@ -299,6 +302,7 @@ export default function ProjectsScreen() {
                 );
               })}
             </ChipRail>
+            </View>
 
             {/* Only once there is something to summarise — see the note in
                 projects-overview.tsx. */}
@@ -317,7 +321,7 @@ export default function ProjectsScreen() {
 
             {visibleItems.length === 0 ? (
               <EmptyState
-                icon={<FolderKanban size={24} color={t.color.brand} />}
+                art={ART.briefcase}
                 title={`No ${filter} projects`}
                 body=""
               />

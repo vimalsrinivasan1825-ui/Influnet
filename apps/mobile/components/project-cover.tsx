@@ -41,8 +41,8 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react-native';
+import { PROJECT_ART } from '@/lib/topic-art';
 import { lookForProject, type ProjectGlyph, type ProjectLook } from '@/lib/project-icon';
-import { useTheme } from '@/lib/theme';
 import { CoverArt } from '@/components/ui';
 
 /**
@@ -92,9 +92,7 @@ export function ProjectIcon({
   /** Pass a look already computed by the caller rather than recomputing it. */
   look?: ProjectLook;
 }) {
-  const t = useTheme();
   const resolved = look ?? lookForProject(title, seed);
-  const Icon = GLYPH_ICON[resolved.glyph];
 
   return (
     <View
@@ -104,13 +102,18 @@ export function ProjectIcon({
         // Squircle rather than a circle: a circle is a person in this app, and
         // a project is not a person. The shape is the first thing that says
         // which kind of thing you are looking at.
-        borderRadius: Math.round(size * 0.26),
+        borderRadius: Math.round(size * 0.32),
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: resolved.bg,
       }}
     >
-      <Icon size={Math.round(size * 0.46)} color={resolved.fg} strokeWidth={1.8} />
+      <Image
+        source={PROJECT_ART[resolved.glyph]}
+        contentFit="contain"
+        accessible={false}
+        style={{ width: Math.round(size * 0.68), height: Math.round(size * 0.68) }}
+      />
     </View>
   );
 }

@@ -23,14 +23,11 @@ import { ProfileAvatarButton } from '@/components/profile-avatar-button';
 export function HomeHeader({
   name,
   greeting,
-  firstRun,
   isCreator,
   unread,
 }: {
   name: string | null;
   greeting: string;
-  /** Nothing has ever happened on this account yet. */
-  firstRun: boolean;
   isCreator: boolean;
   unread?: number;
 }) {
@@ -42,12 +39,6 @@ export function HomeHeader({
   // full string is what used to force AppHeader down a type size and onto two
   // lines.
   const firstName = (name ?? '').trim().split(/\s+/)[0] || null;
-  // Day one only. Once there is work on the screen, the next-move card is the
-  // headline and a sentence above it only pushes it down.
-  const [lead, accent] = isCreator
-    ? ["Let's land your", 'first collab']
-    : ["Let's find your", 'first creator'];
-
   return (
     <View
       style={{
@@ -148,23 +139,25 @@ export function HomeHeader({
           ) : null}
         </Pressable>
       </View>
-
-      {/* ── The headline ─────────────────────────────────────────────
-          `allowFontScaling` stays on (accessibility), but the whole block is
-          allowed to grow rather than being clamped to two lines — someone at
-          200% text size gets four lines of readable headline instead of two
-          lines of clipped one. */}
-      {firstRun ? (
-      <Appear distance={10}>
-        <Txt variant="hero" style={{ marginTop: t.spacing.xs }}>
-          {lead}
-          {'\n'}
-          <Txt variant="hero" style={{ color: t.color.brand }}>
-            {accent}
-          </Txt>
-        </Txt>
-      </Appear>
-      ) : null}
     </View>
+  );
+}
+
+/** Day one only. It scrolls with the page; the greeting row above stays. */
+export function FirstRunHeadline({ isCreator }: { isCreator: boolean }) {
+  const t = useTheme();
+  const [lead, accent] = isCreator
+    ? ["Let's land your", 'first collab']
+    : ["Let's find your", 'first creator'];
+  return (
+    <Appear distance={10}>
+      <Txt variant="hero" style={{ marginBottom: t.spacing.xs }}>
+        {lead}
+        {'\n'}
+        <Txt variant="hero" style={{ color: t.color.brand }}>
+          {accent}
+        </Txt>
+      </Txt>
+    </Appear>
   );
 }
