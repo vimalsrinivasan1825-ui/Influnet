@@ -28,7 +28,14 @@ vi.mock('react-native', () => ({
   },
 }));
 
-const load = () => import('../../../mobile/lib/meta');
+// Held in a variable so the web type check does not follow it into the mobile app,
+// whose React Native types clash with the web's.
+const META = '../../../mobile/lib/meta';
+const load = () =>
+  import(/* @vite-ignore */ META) as Promise<{
+    initMeta: () => void;
+    forwardToMeta: (event: string) => void;
+  }>;
 
 describe('Meta SDK at app start', () => {
   beforeEach(() => {
