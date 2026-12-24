@@ -8079,7 +8079,7 @@
           "verification"
         ],
         "operationId": "post_verification_ownership",
-        "summary": "Issue or confirm an Instagram ownership code.",
+        "summary": "Start (action: initiate) or check (action: confirm) proof that an Instagram, YouTube, Facebook, X or LinkedIn account is the caller's. Confirm answers { verified, message? }.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `ownership:action` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/verification/ownership/route.ts`",
         "security": [
           {

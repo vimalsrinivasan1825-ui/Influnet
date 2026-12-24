@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { profileOrigin } from "@influnet/core";
+import { WHY_VERIFY, followerRank, followerRankLabel, profileOrigin, socialNetwork } from "@influnet/core";
 import {
   AlertTriangle,
   ArrowRight,
@@ -25,7 +25,10 @@ import {
   Play,
   Heart,
 
+  Share2,
+  ShieldAlert,
   Star,
+  Trophy,
   Users,
   CheckCircle2,
 } from "lucide-react";
@@ -236,6 +239,20 @@ export default function HomePage() {
 
   const isCreator = data.role === "influencer";
   const pp = data.public_profile;
+  const rank = followerRank(pp.follower_rank);
+  const unverified: string[] = pp.unverified_socials ?? [];
+  const shareRank = async () => {
+    if (!rank || !data.public_path) return;
+    const url = `${profileOrigin(window.location.origin)}${data.public_path}`;
+    const text = `I'm in the ${followerRankLabel(rank).toLowerCase().replace("influnet", "Influnet")}!`;
+    if (navigator.share) {
+      // Closing the share sheet rejects; that is a choice, not a failure.
+      await navigator.share({ text, url }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast.success("Copied. Paste it anywhere to share.");
+  };
   const handle = pp.username ? `@${pp.username}` : null;
   const needsMe = data.counts.awaiting_me + data.counts.pending_requests;
 
@@ -360,9 +377,47 @@ export default function HomePage() {
         </Card>
       </Reveal>
 
+      {rank && (
+        <Reveal>
+          <Card className="flex flex-col gap-3 border-brand/20 bg-brand-soft p-4 sm:flex-row sm:items-center sm:p-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+              <Trophy className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold text-content">You&apos;re in the {followerRankLabel(rank).replace("Top", "top")}</p>
+              <p className="text-xs text-content-soft">
+                Ranked by Instagram followers. Brands see this badge on your public profile.
+              </p>
+            </div>
+            <Button variant="brand" size="sm" className="shrink-0" onClick={() => void shareRank()}>
+              <Share2 /> Share
+            </Button>
+          </Card>
+        </Reveal>
+      )}
+
+      {isCreator && unverified.length > 0 && (
+        <Reveal>
+          <Card className="flex flex-col gap-3 border-warn/30 bg-warn-soft p-4 sm:flex-row sm:items-center sm:p-5">
+            <ShieldAlert className="size-5 shrink-0 text-warn" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-content">
+                {unverified.length === 1
+                  ? `Verify your ${socialNetwork(unverified[0])?.label ?? "account"} so brands can see it`
+                  : `Verify ${unverified.length} accounts so brands can see them`}
+              </p>
+              <p className="text-xs text-content-soft">{WHY_VERIFY.short}</p>
+            </div>
+            <ButtonLink href="/dashboard/settings#social-accounts" variant="brand" size="sm" className="shrink-0">
+              Verify now <ArrowRight />
+            </ButtonLink>
+          </Card>
+        </Reveal>
+      )}
+
       {/* Without a captured snapshot there are no numbers and no posts, which
           otherwise reads as a broken page rather than an unconnected account. */}
-      {isCreator && !social && (
+      {isCreator && !social && unverified.length === 0 && (
         <Reveal>
           <Card className="flex flex-col gap-3 border-warn/30 bg-warn-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div>
@@ -597,7 +652,7 @@ export default function HomePage() {
                         {compact(attention.business_viewers) ?? attention.business_viewers}
                       </span>
                       <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-content-muted group-hover:text-brand">
-                        Brands who looked →
+                        Brands who looked, all time →
                       </p>
                     </Link>
                   )}

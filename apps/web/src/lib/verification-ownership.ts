@@ -199,6 +199,22 @@ export function profileLinksToUsername(links: string[] | null | undefined, usern
 }
 
 /**
+ * Does this live profile prove it belongs to `username`?
+ *
+ * Instagram counts the clickable links field only (see above). The other
+ * networks have one short, owner-only text (Facebook intro, X bio, YouTube
+ * description, LinkedIn About) where a link IS usable, so it counts there too.
+ */
+export function profileProvesUsername(
+  platform: string,
+  profile: { links?: string[] | null; biography?: string | null },
+  username: string,
+): boolean {
+  if (profileLinksToUsername(profile.links, username)) return true;
+  return platform !== 'instagram' && !!profile.biography && bioLinksToUsername(profile.biography, username);
+}
+
+/**
  * Instagram sometimes hands back its own click-tracker rather than the link the
  * creator typed: `l.instagram.com/?u=<url-encoded target>&e=...`. The actor we
  * use returns the clean form too, so this is belt-and-braces — but it costs

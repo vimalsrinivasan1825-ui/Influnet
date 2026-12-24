@@ -29,7 +29,7 @@ const ALL_NETWORKS: SocialNetworkInfo[] = [
   { key: 'youtube', label: 'YouTube', unit: 'subscribers', placeholder: '@channel or link', counted: true, column: 'youtube_handle', countColumn: 'youtube_subscribers', hosts: ['youtube.com'] },
   { key: 'facebook', label: 'Facebook', unit: 'followers', placeholder: 'Page name or link', counted: true, column: 'facebook_handle', countColumn: 'facebook_followers', hosts: ['facebook.com', 'fb.com'] },
   { key: 'twitter', label: 'X', unit: 'followers', placeholder: '@username', counted: true, column: 'twitter_handle', countColumn: 'twitter_followers', hosts: ['x.com', 'twitter.com'] },
-  { key: 'linkedin', label: 'LinkedIn', unit: 'followers', placeholder: 'Profile name or link', counted: false, column: 'linkedin_handle', hosts: ['linkedin.com'] },
+  { key: 'linkedin', label: 'LinkedIn', unit: 'followers', placeholder: 'Profile name or link', counted: true, column: 'linkedin_handle', hosts: ['linkedin.com'] },
   { key: 'tiktok', label: 'TikTok', unit: 'followers', placeholder: '@username', counted: false, column: 'tiktok_handle', hosts: ['tiktok.com'] },
   { key: 'snapchat', label: 'Snapchat', unit: 'subscribers', placeholder: 'username', counted: false, column: 'snapchat_handle', hosts: ['snapchat.com'] },
   { key: 'threads', label: 'Threads', unit: 'followers', placeholder: '@username', counted: false, column: 'threads_handle', hosts: ['threads.net', 'threads.com'] },
@@ -134,6 +134,11 @@ export interface CreatorSocial {
   /** platform = read from the network; self = typed by the creator. */
   source: 'platform' | 'self' | null;
   updated_at: string | null;
+  /**
+   * Proven to belong to this creator (migration 215). Public lists hold proven
+   * accounts only; the creator's own list holds both.
+   */
+  verified?: boolean;
 }
 
 export function totalFollowers(list: Pick<CreatorSocial, 'followers'>[]): number {

@@ -20,6 +20,10 @@ import { logger } from '@/lib/logger';
 /**
  * A creator's social accounts and their audience counts (migration 209).
  *
+ * Saving an account here does NOT make it public. It is listed to its owner with
+ * `verified: false` until they prove it is theirs through
+ * /api/verification/ownership (migration 215); brands see proven ones only.
+ *
  * GET                                  → { socials, total }
  * PUT    { platform, handle, followers? } → add or change one; same envelope
  * POST   { platform }                  → read the count from the network now;
@@ -54,10 +58,11 @@ async function creatorAuth(req: Request) {
 }
 
 async function answer(admin: any, userId: string, extra: Record<string, unknown> = {}) {
-  const { data, error } = await admin.rpc('get_creator_socials', { p_user_id: userId });
+  const { data, error } = await admin.rpc('get_own_creator_socials', { p_user_id: userId });
   if (error) return jsonError(500, 'Could not load your social accounts', error);
   const socials = ((data ?? []) as CreatorSocial[]).filter((s) => socialNetwork(s.platform));
-  return NextResponse.json({ socials, total: totalFollowers(socials), ...extra });
+  // The total is what brands see, so it counts proven accounts only.
+  return NextResponse.json({ socials, total: totalFollowers(socials.filter((s) => s.verified)), ...extra });
 }
 
 export async function GET(req: Request) {
@@ -100,6 +105,8 @@ export async function PUT(req: Request) {
     if (changed && before) {
       // The old account's captured posts and numbers leave the public page too.
       await admin.from('social_snapshots').delete().eq('user_id', user.id).eq('platform', net.key);
+      // Let go of the old account, so whoever holds it now can prove it.
+      await admin.from('social_account_claims').delete().eq('user_id', user.id).eq('platform', net.key).neq('handle', handle.toLowerCase());
     }
 
     if (parsed.data.followers != null) {
@@ -130,7 +137,7 @@ async function measure(userId: string, platform: SocialNetwork, handle: string):
       return ig ? await captureInstagramSnapshot(userId, ig) : false;
     }
     const profile = await handler.fetchProfile(handle);
-    return profile && profile.followerCount != null ? await captureSocialSnapshot(userId, profile) : false;
+    return profile && profile.followerCount != null ? await captureSocialSnapshot(userId, { ...profile, handle: handle.toLowerCase() }) : false;
   } catch (err) {
     logger.warn('socials: count lookup failed', { userId, platform, error: String(err) });
     return false;
@@ -151,6 +158,12 @@ export async function POST(req: Request) {
       .from('influencer_profiles').select(net.column).eq('user_id', user.id).maybeSingle();
     const handle = normalizeSocialHandle(net.key, row?.[net.column]);
     if (!handle) return jsonError(400, `Add your ${net.label} account first`);
+
+    const { data: claim } = await admin
+      .from('social_account_claims').select('id')
+      .eq('user_id', user.id).eq('platform', net.key).eq('handle', handle.toLowerCase()).eq('status', 'verified')
+      .maybeSingle();
+    if (!claim) return jsonError(409, `Verify that this ${net.label} account is yours first. We read the count as part of that.`);
 
     // Every lookup but YouTube's is billed, so it is counted per account and network.
     const limited = await enforceRateLimit(req, {
@@ -182,6 +195,8 @@ export async function DELETE(req: Request) {
     await admin.from('creator_social_counts').delete().eq('user_id', user.id).eq('platform', net.key);
     // The captured numbers go with it, or the public page keeps showing them.
     await admin.from('social_snapshots').delete().eq('user_id', user.id).eq('platform', net.key);
+    // The proof too: an account nobody lists is free for its owner to claim.
+    await admin.from('social_account_claims').delete().eq('user_id', user.id).eq('platform', net.key);
     return await answer(admin, user.id);
   } catch (error) {
     return jsonError(500, 'Internal server error', error);

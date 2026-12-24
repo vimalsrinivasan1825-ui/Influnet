@@ -20,7 +20,6 @@ import { BlockedAccountsPanel } from "@/components/dashboard/blocked-accounts-pa
 import { DevicesPanel } from "@/components/dashboard/devices-panel";
 import { SocialAccountsPanel } from "@/components/dashboard/social-accounts-panel";
 import { EmailPreferencesPanel } from "@/components/dashboard/email-preferences-panel";
-import { InstagramOwnershipPanel } from "@/components/dashboard/instagram-ownership-panel";
 import { GuideReplayControl } from "@/components/guides/guide-replay-control";
 import { PortfolioEditor } from "@/components/dashboard/portfolio-editor";
 import { ProfileVisibilityEditor } from "@/components/dashboard/profile-visibility-editor";
@@ -424,13 +423,7 @@ export default function SettingsPage() {
 
       {isBusiness && <BusinessEmailPanel onVerified={() => setVerifyTick((t) => t + 1)} />}
 
-      {isInfluencer && profile?.instagram_handle && (
-        <InstagramOwnershipPanel
-          handle={profile.instagram_handle}
-          username={username || profile?.username}
-          name={name || profile?.name}
-        />
-      )}
+      {isInfluencer && <SocialAccountsPanel onVerified={() => setVerifyTick((t) => t + 1)} />}
 
       <SectionCard title="Profile information">
         <div className="flex flex-col gap-4">
@@ -577,8 +570,6 @@ export default function SettingsPage() {
           </div>
         </SectionCard>
       )}
-
-      {isInfluencer && <SocialAccountsPanel />}
 
       {/* Above the media-kit fields: this is what the public profile now leads
           with, so it should be what a creator meets first here too. */}

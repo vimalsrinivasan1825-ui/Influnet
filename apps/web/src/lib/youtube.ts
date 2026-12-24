@@ -285,6 +285,72 @@ export async function resolveChannel(
   };
 }
 
+/** What a channel says about itself, and the links its owner added. */
+export interface YouTubeAbout {
+  title: string | null;
+  description: string;
+  links: string[];
+}
+
+/**
+ * Read the owner's links off a channel's About page HTML.
+ *
+ * Only two places count: the About panel's own link list and the header link.
+ * Everything else on the page can belong to another channel. YouTube wraps each
+ * link in a /redirect?q= address, so the target is taken from there; the visible
+ * text is shortened for long links.
+ */
+export function parseChannelAbout(html: string): YouTubeAbout | null {
+  const data = extractInlineJson(html, 'var ytInitialData = ');
+  const meta = data?.metadata?.channelMetadataRenderer;
+  if (!meta) return null;
+
+  const links = new Set<string>();
+  const add = (url: unknown) => {
+    if (typeof url !== 'string' || !url) return;
+    try {
+      const u = new URL(/^https?:/i.test(url) ? url : `https://${url}`);
+      links.add(u.pathname === '/redirect' ? u.searchParams.get('q') ?? url : u.toString());
+    } catch {
+      /* not a link */
+    }
+  };
+  const targetsIn = (node: any): void => {
+    if (!node || typeof node !== 'object') return;
+    if (node.urlEndpoint?.url) add(node.urlEndpoint.url);
+    for (const v of Object.values(node)) targetsIn(v);
+  };
+  const findAbout = (node: any): any => {
+    if (!node || typeof node !== 'object') return null;
+    if (node.aboutChannelViewModel) return node.aboutChannelViewModel;
+    for (const v of Object.values(node)) {
+      const hit = findAbout(v);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  targetsIn(data.header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.attribution);
+  for (const l of findAbout(data.onResponseReceivedEndpoints)?.links ?? []) {
+    add(l?.channelExternalLinkViewModel?.link?.content);
+    targetsIn(l);
+  }
+  return {
+    title: typeof meta.title === 'string' ? meta.title : null,
+    description: typeof meta.description === 'string' ? meta.description : '',
+    links: [...links],
+  };
+}
+
+/** Null when the channel page could not be read or does not exist. */
+export async function fetchChannelAbout(rawHandle: string): Promise<YouTubeAbout | null> {
+  const handle = normalizeYouTubeHandle(rawHandle);
+  if (!handle) return null;
+  const path = isChannelId(handle) ? `channel/${handle}` : `@${encodeURIComponent(handle)}`;
+  const html = await fetchText(`https://www.youtube.com/${path}/about?hl=en&gl=US`, 'channel-about');
+  return html ? parseChannelAbout(html) : null;
+}
+
 const attr = (xml: string, name: string): string | null => {
   const m = xml.match(new RegExp(`${name}="([^"]*)"`));
   return m ? m[1] : null;

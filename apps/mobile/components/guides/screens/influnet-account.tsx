@@ -182,7 +182,7 @@ export function InfBilling({ ctx }: { ctx: GuideContext }) {
             </TT>
           </View>
           <Tap id="bill-feature">
-            <TT size={9}>✓ Unlimited projects & requests</TT>
+            <TT size={9}>✓ Unlimited applications</TT>
           </Tap>
           <TT size={9}>✓ Priority in brand search</TT>
           <TT size={9}>✓ Full audience analytics</TT>

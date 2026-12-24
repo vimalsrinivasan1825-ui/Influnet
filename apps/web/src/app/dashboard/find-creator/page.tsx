@@ -169,7 +169,7 @@ export default function FindCreatorPage() {
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="mx-auto w-full max-w-2xl space-y-5 pt-2 sm:pt-6">
+      <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pt-6 sm:px-6">
         <div className="text-center">
           <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-surface-muted text-content-soft">
             <UserRoundSearch className="size-5" />

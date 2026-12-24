@@ -14,7 +14,7 @@ export const connectInstagram: GuideScript = {
   roles: ['influencer'],
   // Auto-runs only on the dedicated verification route — the profile page
   // already has its own wired-up "Show me how" panel
-  // (components/dashboard/instagram-ownership-panel.tsx). Still in the launcher.
+  // (components/dashboard/verify-account-steps.tsx). Still in the launcher.
   routes: ['/verification', '/verification-guide'],
   beats: [
     { ms: 2600, screen: 'inf-verify', focus: 'link-card', caption: 'Find your profile link' },

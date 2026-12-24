@@ -83,15 +83,14 @@ export default function CampaignsPage() {
             .single();
           if (profile) setRole((profile as any).role);
         }
-        await fetchCampaigns();
-      } finally {
-        setLoading(false);
+      } catch {
+        // Only decides which buttons show; the list loads on its own below.
       }
     })();
   }, []);
 
   useEffect(() => {
-    fetchCampaigns();
+    void fetchCampaigns().finally(() => setLoading(false));
   }, [sort, categoryFilter, view]);
 
   const fetchCampaigns = async () => {

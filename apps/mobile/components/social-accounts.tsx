@@ -1,8 +1,8 @@
 /**
  * A creator's social accounts: every network, with its audience count.
  *
- * Counts we read from the network are plain numbers; a number the creator typed
- * says "added by you", here and on the public profile. The full list is its own
+ * Adding an account is two steps: name it, then prove it is yours. Until the
+ * second is done only its owner sees it, marked as hidden. The full list is its own
  * screen (app/social-accounts.tsx); the Profile tab shows the short one.
  */
 import { useRef, useState } from 'react';
@@ -10,8 +10,8 @@ import { Alert, Pressable, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import {
   SOCIAL_NETWORKS,
+  WHY_VERIFY,
   normalizeSocialHandle,
-  parseCount,
   shortCount,
   socialNetwork,
   type CreatorSocial,
@@ -19,7 +19,9 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
+import { useSession } from '@/lib/session';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
+import { VerifyAccountSteps } from '@/components/verify-account-steps';
 import { NetworkIcon } from '@/components/social-icons';
 import { Button, ErrorState, Field, ListGroup, ListRow, Sheet, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 
@@ -52,6 +54,8 @@ export function useSocialAccounts() {
       fetched.setData(next);
       invalidateFetchCache('profile-public');
       invalidateFetchCache('profile-full');
+      // The Verification screen reads the Instagram name from the session.
+      void useSession.getState().loadProfile();
     },
   };
 }
@@ -62,6 +66,7 @@ export function SocialAccountsList({ state }: { state: State }) {
   const { list } = state;
   if (!list) return state.error ? <ErrorState message={state.error} onRetry={state.refresh} /> : <SkeletonCard />;
 
+  const hidden = list.socials.filter((s) => s.verified === false).length;
   const byKey = new Map(list.socials.map((s) => [s.platform, s]));
   // Linked accounts first, in the server's biggest-first order, then the rest.
   const order = [...list.socials.map((s) => s.platform), ...SOCIAL_NETWORKS.map((n) => n.key).filter((k) => !byKey.has(k))];
@@ -72,6 +77,14 @@ export function SocialAccountsList({ state }: { state: State }) {
         <Txt variant="footnote" tone="soft" style={{ paddingHorizontal: 4 }}>
           {shortCount(list.total)} people follow you across your accounts.
         </Txt>
+      ) : null}
+      {hidden > 0 ? (
+        <View style={{ backgroundColor: t.color.warnSoft, borderRadius: t.radii.lg, padding: t.spacing.md, gap: 2 }}>
+          <Txt variant="bodyStrong">
+            {hidden === 1 ? '1 account is hidden from brands' : `${hidden} accounts are hidden from brands`}
+          </Txt>
+          <Txt variant="footnote" tone="soft">Tap it to verify. {WHY_VERIFY.short}</Txt>
+        </View>
       ) : null}
       <ListGroup>
         {order.map((key) => {
@@ -84,7 +97,7 @@ export function SocialAccountsList({ state }: { state: State }) {
             <ListRow
               key={key}
               title={net.label}
-              subtitle={s ? `${s.handle} · ${count}` : 'Not added'}
+              subtitle={!s ? 'Not added' : s.verified === false ? `${s.handle} · Not verified` : `${s.handle} · ${count}`}
               left={<NetworkIcon network={key} size={22} />}
               right={s ? undefined : <Plus size={18} color={t.color.brand} />}
               showChevron={!!s}
@@ -106,11 +119,9 @@ const HEADLINE: SocialNetwork[] = ['instagram', 'youtube', 'facebook'];
  */
 export function ProfileSocials({
   known,
-  verified,
   onManage,
 }: {
   known: Partial<Record<SocialNetwork, { handle: string | null; count: string | null }>>;
-  verified: boolean;
   onManage: () => void;
 }) {
   const t = useTheme();
@@ -151,7 +162,9 @@ export function ProfileSocials({
                 {handle ? (key === 'instagram' || key === 'youtube' ? `@${handle.replace(/^@/, '')}` : handle) : net.label}
               </Txt>
               <Txt variant="footnote" tone="muted" numberOfLines={1}>
-                {handle
+                {row?.verified === false
+                  ? 'Hidden from brands until verified'
+                  : handle
                   ? count
                     ? `${count} ${net.unit}${row?.source === 'self' ? ', added by you' : ''}`
                     : 'Linked, no count yet'
@@ -162,9 +175,13 @@ export function ProfileSocials({
               <View style={{ height: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: t.color.hairline, justifyContent: 'center' }}>
                 <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '700' }}>Link</Txt>
               </View>
-            ) : key === 'instagram' && verified ? (
+            ) : row?.verified === false ? (
+              <View style={{ height: 36, paddingHorizontal: 16, borderRadius: 999, backgroundColor: t.color.brand, justifyContent: 'center' }}>
+                <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: t.color.white }}>Verify</Txt>
+              </View>
+            ) : row?.verified ? (
               <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.color.verifiedSoft, justifyContent: 'center' }}>
-                <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.color.verified }}>Owner verified</Txt>
+                <Txt style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.color.verified }}>Verified</Txt>
               </View>
             ) : null}
           </Pressable>
@@ -204,7 +221,7 @@ function Editor({ state, network }: { state: State; network: SocialNetwork }) {
   const net = socialNetwork(network)!;
   const current = state.list?.socials.find((s) => s.platform === network);
   const [handle, setHandle] = useState(current?.handle ?? '');
-  const [followers, setFollowers] = useState(current?.source === 'self' && current.followers != null ? String(current.followers) : '');
+  const [step, setStep] = useState<'edit' | 'verify'>(current?.verified === false ? 'verify' : 'edit');
   const [busy, setBusy] = useState<'save' | 'count' | 'remove' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -215,12 +232,7 @@ function Editor({ state, network }: { state: State; network: SocialNetwork }) {
     if (res.ok && res.data) {
       state.saved(res.data);
       if (res.data.counted) return state.sheet.current?.close();
-      return setError(`We couldn't read ${net.label} just now. Add your count yourself, or try again later.`);
-    }
-    if (res.status === 0) {
-      // The network can take longer than one request may wait; the server finishes anyway.
-      state.refresh();
-      return setError('This is taking a while. Your count will show here once it is ready.');
+      return setError(`We couldn't read ${net.label} just now. Please try again later.`);
     }
     setError(res.error);
   }
@@ -229,19 +241,23 @@ function Editor({ state, network }: { state: State; network: SocialNetwork }) {
     setError(null);
     const clean = normalizeSocialHandle(network, handle);
     if (!clean) return setError(`Enter your ${net.label} name or link`);
-    const n = followers.trim() ? parseCount(followers) : null;
-    if (followers.trim() && n === null) return setError('Enter the count as a number, like 12500 or 12.5K');
     setBusy('save');
-    const changed = clean.toLowerCase() !== current?.handle.toLowerCase();
-    const res = await endpoints.saveSocial<Socials>({ platform: network, handle: clean, followers: n });
-    if (!res.ok || !res.data) {
-      setBusy(null);
-      return setError(res.error);
-    }
-    state.saved(res.data);
-    if (changed && net.counted) return count();
+    const res = await endpoints.saveSocial<Socials>({ platform: network, handle: clean });
     setBusy(null);
+    if (!res.ok || !res.data) return setError(res.error);
+    state.saved(res.data);
+    const saved = res.data.socials.find((s) => s.platform === network);
+    if (saved?.verified === false) setStep('verify');
+    else state.sheet.current?.close();
+  }
+
+  function proven() {
+    // Instagram proof also feeds the Verified badge, so let that check run.
+    if (network === 'instagram') void endpoints.startVerification({}).catch(() => {});
+    invalidateFetchCache('profile-public');
+    state.refresh();
     state.sheet.current?.close();
+    Alert.alert(`${net.label} is verified`, 'Brands can see it on your profile now.');
   }
 
   async function remove() {
@@ -253,29 +269,34 @@ function Editor({ state, network }: { state: State; network: SocialNetwork }) {
     state.sheet.current?.close();
   }
 
+  if (step === 'verify' && current) {
+    return (
+      <View style={{ gap: t.spacing.sm }}>
+        <VerifyAccountSteps
+          platform={network}
+          handle={current.handle}
+          onVerified={proven}
+          onLater={() => state.sheet.current?.close()}
+        />
+        <Button label={`Change or remove ${current.handle}`} variant="ghost" size="md" onPress={() => setStep('edit')} />
+      </View>
+    );
+  }
+
   return (
     <View style={{ gap: t.spacing.md }}>
       <Field label="Name or link" value={handle} onChangeText={setHandle} placeholder={net.placeholder} autoCapitalize="none" autoCorrect={false} />
-      <Field
-        label={`${net.unit[0].toUpperCase()}${net.unit.slice(1)} (optional)`}
-        value={followers}
-        onChangeText={setFollowers}
-        placeholder="e.g. 12.5K"
-        autoCapitalize="none"
-        hint={
-          net.counted
-            ? `We read this from ${net.label} when we can. Your number is used only when we can't.`
-            : `${net.label} doesn't share this number, so it shows as added by you.`
-        }
-      />
+      <Txt variant="footnote" tone="muted">
+        Next you add your Influnet link to this account to show it&apos;s yours. {WHY_VERIFY.points[0]}
+      </Txt>
       {error ? <Txt variant="footnote" tone="danger">{error}</Txt> : null}
       <Button
-        label={busy === 'count' ? `Reading ${net.label}…` : current ? 'Save' : `Add ${net.label}`}
+        label={busy === 'count' ? `Reading ${net.label}…` : 'Continue'}
         onPress={save}
         loading={busy === 'save' || busy === 'count'}
         disabled={!!busy}
       />
-      {current && net.counted ? (
+      {current && current.verified !== false ? (
         <Button label="Refresh count" variant="secondary" onPress={() => { setError(null); void count(); }} disabled={!!busy} />
       ) : null}
       {current ? (

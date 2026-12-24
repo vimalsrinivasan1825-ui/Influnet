@@ -1,7 +1,13 @@
 /**
  * Swipe between tabs, like Instagram: swipe left for the next tab, right for
- * the previous one. Paired with the tabs' `shift` scene animation, so the new
- * screen slides in from the side you swiped toward.
+ * the previous one, and the new screen slides in from the side it sits on.
+ *
+ * The slide lives here, not in the navigator's `animation` option, because the
+ * navigator's `shift` and `fade` hold a tab at opacity 0 until a native
+ * animation finishes. When a redraw landed mid-animation the tab stayed at 0: a
+ * blank page with only the tab bar, seen on Profile on an iPhone (2026-12-24).
+ * This one only ever moves the page, never fades it, and the focused tab's own
+ * style is always "in place, fully visible". Do not add opacity here.
  *
  * It is a fling, not a page you drag with your finger — a live-dragging pager
  * needs react-native-pager-view, a native module this binary doesn't have.
@@ -14,24 +20,36 @@
  *    movement — well before this needs 28pt — so a rail keeps its own drags.
  */
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
+import Animated, { cubicBezier, runOnJS } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
 export const TAB_ORDER = ['home', 'campaigns', 'messages', 'projects', 'profile'] as const;
 
+const tabIndex = (name?: string) => TAB_ORDER.indexOf(name as (typeof TAB_ORDER)[number]);
+
+/** How far to the side a tab waits while another one is open. */
+const REST_OFFSET = 24;
+const SLIDE = cubicBezier(0.22, 1, 0.36, 1);
+
 export function TabSwipe({
   routeName,
+  activeRouteName,
   onNavigate,
   children,
 }: {
   routeName: string;
+  /** The open tab: decides which side this one waits on. */
+  activeRouteName?: string;
   onNavigate: (name: string) => void;
   children: ReactNode;
 }) {
+  const focused = useIsFocused();
+  const side = Math.sign(tabIndex(routeName) - tabIndex(activeRouteName));
+
   const go = (dir: 1 | -1) => {
-    const i = TAB_ORDER.indexOf(routeName as (typeof TAB_ORDER)[number]);
+    const i = tabIndex(routeName);
     const next = TAB_ORDER[i + dir];
     if (i < 0 || !next) return;
     void Haptics.selectionAsync();
@@ -49,9 +67,19 @@ export function TabSwipe({
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={{ flex: 1 }} collapsable={false}>
+      <Animated.View
+        collapsable={false}
+        style={{
+          flex: 1,
+          transform: [{ translateX: focused ? 0 : side * REST_OFFSET }],
+          transitionProperty: 'transform',
+          // Only the way in is animated; a tab goes to its side unseen.
+          transitionDuration: focused ? 280 : 0,
+          transitionTimingFunction: SLIDE,
+        }}
+      >
         {children}
-      </View>
+      </Animated.View>
     </GestureDetector>
   );
 }

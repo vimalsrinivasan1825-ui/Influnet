@@ -252,21 +252,22 @@ export const emailChangeEmail = define({
 export const verificationCodeEmail = define({
   id: 'verification_code',
   label: 'Social ownership link',
-  description: 'The profile link a creator puts in their Instagram/YouTube bio to prove ownership.',
+  description: 'The profile link a creator adds to a social account to prove it is theirs.',
   tier: 'account',
   category: 'account',
   sample: {
     name: 'Ananya',
     platform: 'Instagram',
     handle: '@ananya.creates',
-    code: 'https://influnet.io/c/ananya',
+    place: 'Instagram links',
+    code: 'https://influnet.io/ananya',
     expiresInMinutes: 60,
-    dashboardUrl: '/dashboard/verify',
+    dashboardUrl: '/dashboard/settings#social-accounts',
   },
   subject: (d) => `Verify ${d.handle} on ${d.platform}`,
   render: (d) =>
     renderEmail({
-      preheader: `Add your Influnet profile link to your ${d.platform} bio to get verified.`,
+      preheader: `Add your Influnet profile link to your ${d.place}.`,
       heading: 'Verify your account',
       kicker: `To verify ${d.handle} on ${d.platform}.`,
       reason: REASON.account,
@@ -275,14 +276,14 @@ export const verificationCodeEmail = define({
       // telling someone to remove it afterwards would undo the one thing we
       // actually want left in their bio.
       body: [
-        p(`Hi ${esc(d.name)}, add this link anywhere in your ${esc(d.platform)} bio, keep the account public, then come back and hit Check.`),
+        p(`Hi ${esc(d.name)}, add this link to your ${esc(d.place)}, keep the account public, then come back and tap Verify.`),
         code(d.code),
-        p(`You can leave it there for good — it is the page you want brands landing on anyway, and it keeps your verified badge from lapsing.`),
+        p(`You can leave it there for good — it is the page you want brands landing on anyway.`),
         // The window is 24h, so "1440 minutes" is technically right and useless.
         fineprint(`This verification window stays open for ${duration(d.expiresInMinutes)}. If it closes before you finish, just start it again from the dashboard — there is no limit.`),
-        button('Check my bio', d.dashboardUrl),
+        button('Verify my account', d.dashboardUrl),
         divider(),
-        fineprint(`We never ask for your ${esc(d.platform)} password. Verification only ever reads your public bio, and nothing is ever posted to your account.`),
+        fineprint(`We never ask for your ${esc(d.platform)} password. The link is how we know the account is yours, so nobody else can add it to their profile. We only read your public page, and nothing is ever posted.`),
       ].join(''),
     }),
 });

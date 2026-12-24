@@ -5,7 +5,7 @@ import { Check, Loader2, Lock, Sparkles, TrendingUp } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { formatPrice, type Entitlements } from '@influnet/core';
+import { formatPrice, planFeatures, planMeters, type Entitlements } from '@influnet/core';
 
 declare global {
   interface Window {
@@ -27,44 +27,6 @@ function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
-/**
- * What each plan includes, written as bullet lists rather than a table row by
- * row — the two cards ARE the comparison now, so a capability only needs to
- * appear once, on the side it belongs to.
- *
- * Built from the SERVER's limits, never from constants. The numbers live in
- * `billing_settings` precisely so they can be changed without a deploy — a
- * hardcoded "2 projects" here would start lying the first time anybody tuned
- * them, while the usage meters above kept telling the truth. Same reason
- * packages/core carries no numbers.
- */
-function freeFeatures(limits: Entitlements['limits']): string[] {
-  const n = (v: number | null) => (v === null ? 'Unlimited' : v);
-  return [
-    'Run campaigns end to end',
-    // Requests are unlimited on every plan (migration 117) — what's capped
-    // is turning one into a project, not sending it.
-    'Unlimited collaboration requests',
-    'Messaging, sign-off and payments',
-    `${n(limits.activeProjects)} active project${limits.activeProjects === 1 ? '' : 's'} at once`,
-    limits.projectConversions === null
-      ? 'Unlimited project conversions'
-      : `${limits.projectConversions} project${limits.projectConversions === 1 ? '' : 's'} converted from a request, ever`,
-    'Look up a creator by handle',
-    limits.analyticsDays === null ? 'Full analytics history' : `${limits.analyticsDays}-day analytics history`,
-  ];
-}
-
-const PRO_FEATURES = [
-  'Unlimited active projects',
-  'Unlimited project conversions',
-  'Browse & filter creators by niche, location, reach',
-  'Audience demographics & engagement data',
-  'Creator contact details & rates',
-  'Full analytics history, with export',
-  'Gold verified badge',
-];
-
 /** A usage bar. Turns amber at 75% and red once the ceiling is reached. */
 function UsageMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
@@ -77,7 +39,7 @@ function UsageMeter({ label, used, limit }: { label: string; used: number; limit
         <span className="text-sm text-content-soft">{label}</span>
         <span
           className={cn(
-            'text-sm font-semibold tabular-nums',
+            'whitespace-nowrap text-sm font-semibold tabular-nums',
             atCap ? 'text-danger' : near ? 'text-warn' : 'text-content',
           )}
         >
@@ -125,7 +87,7 @@ export function UpgradeCard({
   if (!entitlements.subscriptionsEnabled) return null;
 
   const isPro = entitlements.tier === 'pro';
-  const { limits, usage } = entitlements;
+    const features = planFeatures(entitlements.freeLimits);
 
   async function startUpgrade() {
     setBusy(true);
@@ -192,7 +154,7 @@ export function UpgradeCard({
         />
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E0C99B] bg-white/70 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[#8A5A08] shadow-[0_0_10px_-2px_rgba(224,165,38,0.7)]">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E0C99B] bg-white/70 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[#8A5A08] shadow-[0_0_10px_-2px_rgba(224,165,38,0.7)]">
               <Sparkles className="size-3" /> Influnet Pro
             </span>
             <h3 className="mt-3 text-xl font-semibold tracking-tight text-[#4A3405]">
@@ -211,7 +173,7 @@ export function UpgradeCard({
         </div>
 
         <ul className="relative z-10 mt-6 grid gap-x-6 gap-y-2.5 border-t border-[#E0C99B]/60 pt-6 sm:grid-cols-2">
-          {PRO_FEATURES.map((f) => (
+          {features.pro.map((f) => (
             <li key={f} className="flex items-start gap-2 text-sm text-[#5B3E05]">
               <Check className="mt-0.5 size-3.5 shrink-0 text-[#8A5A08]" aria-hidden />
               {f}
@@ -223,9 +185,8 @@ export function UpgradeCard({
   }
 
   // ── Free ─────────────────────────────────────────────────────────────────
-  const atAnyCap =
-    (limits.activeProjects !== null && usage.activeProjects >= limits.activeProjects) ||
-    (limits.projectConversions !== null && usage.projectConversions >= limits.projectConversions);
+  const meters = planMeters(entitlements);
+  const atAnyCap = meters.some((m) => m.used >= m.limit);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
@@ -245,29 +206,11 @@ export function UpgradeCard({
           )}
         </div>
 
-        {(limits.activeProjects !== null || limits.projectConversions !== null) && (
+        {meters.length > 0 && (
           <div className="mt-5 space-y-4">
-            {limits.activeProjects !== null && (
-              <UsageMeter label="Active projects" used={usage.activeProjects} limit={limits.activeProjects} />
-            )}
-            {limits.projectConversions !== null && (
-              <UsageMeter
-                label="Projects converted, ever"
-                used={usage.projectConversions}
-                limit={limits.projectConversions}
-              />
-            )}
-            {/* Both meters count what YOU own as a business. A creator
-                account never owns a project — see get_entitlements() — so
-                these stay at 0 for that role, on every plan. That is the
-                mechanism working, not stale data. Requests themselves are
-                never limited (migration 117); it's only converting one into
-                a running project that's capped. */}
-            <p className="text-xs leading-relaxed text-content-muted">
-              Active projects counts campaigns you're running right now.
-              Projects converted is a lifetime count and never resets —
-              sending requests is always unlimited.
-            </p>
+            {meters.map((m) => (
+              <UsageMeter key={m.label} label={m.label} used={m.used} limit={m.limit} />
+            ))}
           </div>
         )}
 
@@ -276,7 +219,7 @@ export function UpgradeCard({
             What&apos;s included
           </p>
           <ul className="mt-3 space-y-2.5">
-            {freeFeatures(limits).map((f) => (
+            {features.free.map((f) => (
               <li key={f} className="flex items-start gap-2 text-sm text-content-soft">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
                 {f}
@@ -295,11 +238,11 @@ export function UpgradeCard({
 
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E0C99B] bg-white/70 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[#8A5A08] shadow-[0_0_10px_-2px_rgba(224,165,38,0.7)]">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E0C99B] bg-white/70 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-[#8A5A08] shadow-[0_0_10px_-2px_rgba(224,165,38,0.7)]">
               <Sparkles className="size-3" /> Influnet Pro
             </span>
             <h3 className="mt-3 text-2xl font-semibold tracking-tight text-[#4A3405] sm:text-3xl">
-              Find creators, not just look them up
+              Reach more brands
             </h3>
           </div>
           <p className="shrink-0 text-[#6B4A05] sm:text-right">
@@ -311,7 +254,7 @@ export function UpgradeCard({
         </div>
 
         <ul className="relative z-10 mt-10 grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          {PRO_FEATURES.map((f) => (
+          {features.pro.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-base font-medium text-[#5B3E05]">
               <Check className="mt-0.5 size-4 shrink-0 text-[#8A5A08]" aria-hidden />
               {f}

@@ -30,6 +30,28 @@ export interface UseEntitlements {
   refresh: () => void;
 }
 
+/**
+ * One request for everything that mounts together: a dashboard page has six or
+ * more components asking, and each used to send its own. Forgotten a few seconds
+ * after it answers, so the next page still asks the server afresh and a
+ * different account signing in never sees the last one's plan.
+ */
+let shared: ReturnType<typeof apiFetch<Entitlements>> | null = null;
+const SHARE_MS = 3_000;
+
+function fetchEntitlements(force: boolean) {
+  if (shared && !force) return shared;
+  // `no-store` belt to the route's braces: a cached answer right after a
+  // payment would show the Free plan they just paid to leave.
+  const mine = apiFetch<Entitlements>('/api/billing/entitlements', { cache: 'no-store' });
+  shared = mine;
+  const forget = () => setTimeout(() => {
+    if (shared === mine) shared = null;
+  }, SHARE_MS);
+  mine.then(forget, forget);
+  return mine;
+}
+
 export function useEntitlements(): UseEntitlements {
   const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,12 +62,8 @@ export function useEntitlements(): UseEntitlements {
 
     (async () => {
       setLoading(true);
-      // `no-store` belt to the route's braces. `refresh()` is called the moment
-      // a payment succeeds, and it has to reach the server — a cached response
-      // at that instant shows the user the Free plan they just paid to leave.
-      const res = await apiFetch<Entitlements>('/api/billing/entitlements', {
-        cache: 'no-store',
-      });
+      // `refresh()` is called the moment a payment succeeds, so it always asks again.
+      const res = await fetchEntitlements(nonce > 0);
       if (cancelled) return;
       // On failure we leave entitlements null, which reads as "not Pro" and
       // "cannot do the gated thing" everywhere below. Rendering the free view

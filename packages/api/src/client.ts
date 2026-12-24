@@ -83,10 +83,18 @@ export type ApiClient = ReturnType<typeof createApiClient>;
  */
 const REQUEST_TIMEOUT_MS = 15_000;
 
+/**
+ * For the few calls where the server reads a live social profile. That lookup
+ * alone takes 10 to 40 seconds, so at 15s the app reported "No connection" while
+ * the server was still working.
+ */
+const SLOW_TIMEOUT_MS = 65_000;
+
 export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel }: ApiClientOptions) {
   async function request<T = unknown>(
     path: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<ApiResult<T>> {
     const rawToken = await getToken();
     const token = rawToken?.replace(/[\r\n\s]+/g, '') ?? null;
@@ -103,7 +111,7 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
     if (clientLabel && !headers['X-Influnet-Client']) headers['X-Influnet-Client'] = clientLabel;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     let res: Response;
     try {
@@ -158,6 +166,10 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
   return {
     request,
     get: <T = unknown>(path: string) => request<T>(path),
+    /** GET / POST that wait for a live social lookup. */
+    getSlow: <T = unknown>(path: string) => request<T>(path, {}, SLOW_TIMEOUT_MS),
+    postSlow: <T = unknown>(path: string, body?: unknown) =>
+      request<T>(path, { method: 'POST', ...(body === undefined ? {} : json(body)) }, SLOW_TIMEOUT_MS),
     post: <T = unknown>(path: string, body?: unknown) =>
       request<T>(path, { method: 'POST', ...(body === undefined ? {} : json(body)) }),
     patch: <T = unknown>(path: string, body?: unknown) =>

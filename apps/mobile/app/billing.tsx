@@ -24,7 +24,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { useFocusEffect } from 'expo-router';
 import { BadgeCheck, Check, Sparkles } from 'lucide-react-native';
-import { formatPrice, type Entitlements } from '@influnet/core';
+import { formatPrice, planFeatures, planMeters, type Entitlements } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
@@ -57,21 +57,6 @@ function fmtDate(iso: string | null): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 }
-
-interface MeterDef {
-  key: keyof Entitlements['usage'];
-  limitKey: keyof Entitlements['limits'];
-  label: string;
-}
-
-// Only meters whose limit is a real number AND whose usage is > 0-relevant get
-// drawn — a creator account has 0 of everything project-shaped by design
-// (billing-meters-business-only), so an all-zero list is just hidden.
-const METERS: MeterDef[] = [
-  { key: 'activeProjects', limitKey: 'activeProjects', label: 'Active projects' },
-  { key: 'projectConversions', limitKey: 'projectConversions', label: 'Projects converted, ever' },
-  { key: 'liveCampaigns', limitKey: 'liveCampaigns', label: 'Live campaigns' },
-];
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const t = useTheme();
@@ -108,31 +93,6 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
     </View>
   );
 }
-
-function freeList(limits: Entitlements['freeLimits']): string[] {
-  const n = (v: number | null) => (v === null ? 'Unlimited' : v);
-  return [
-    'Run campaigns end to end',
-    'Unlimited collaboration requests',
-    'Messaging, sign-off and payments',
-    `${n(limits.activeProjects)} active project${limits.activeProjects === 1 ? '' : 's'} at once`,
-    limits.projectConversions === null
-      ? 'Unlimited project conversions'
-      : `${limits.projectConversions} projects converted from a request, ever`,
-    limits.analyticsDays === null
-      ? 'Full analytics history'
-      : `${limits.analyticsDays}-day analytics history`,
-  ];
-}
-
-const PRO_LIST = [
-  'Unlimited active projects & conversions',
-  'Browse & filter creators by niche, location, reach',
-  'Audience demographics & engagement data',
-  'Creator contact details & rates',
-  'Full analytics history, with export',
-  'Gold verified badge',
-];
 
 /**
  * A gold surface with a slow one-pass sheen — the mobile answer to the web's
@@ -386,8 +346,8 @@ export default function BillingScreen() {
     );
   }
 
-  const { limits, usage } = entitlements;
-  const meters = METERS.filter((m) => typeof limits[m.limitKey] === 'number');
+  const features = planFeatures(entitlements.freeLimits);
+  const meters = planMeters(entitlements);
 
   return (
     <ScreenScroll
@@ -410,18 +370,18 @@ export default function BillingScreen() {
           </View>
           <Txt tone="soft" variant="footnote">
             {HIDE_PRO_PURCHASE
-              ? "You're on the Free plan. Pro adds unlimited projects, creator discovery and audience data."
-              : "You're on the Free plan. Upgrade for unlimited projects, creator discovery and audience data."}
+              ? "You're on the Free plan. Pro lifts the limits below and turns your verified badge gold."
+              : "You're on the Free plan. Upgrade to lift the limits below and turn your verified badge gold."}
           </Txt>
 
           {meters.length > 0 && (
             <View style={{ gap: t.spacing.md, marginTop: 4 }}>
               {meters.map((m) => (
                 <Meter
-                  key={m.key}
+                  key={m.label}
                   label={m.label}
-                  used={Number(usage[m.key] ?? 0)}
-                  limit={Number(limits[m.limitKey])}
+                  used={m.used}
+                  limit={m.limit}
                 />
               ))}
             </View>
@@ -476,7 +436,7 @@ export default function BillingScreen() {
       <View style={{ gap: t.spacing.sm }}>
         <SectionLabel>What Free includes</SectionLabel>
         <Card style={{ gap: 10 }}>
-          {freeList(entitlements.freeLimits).map((f) => (
+          {features.free.map((f) => (
             <View key={f} style={{ flexDirection: 'row', gap: 8 }}>
               <Check size={15} color={t.color.ok} style={{ marginTop: 3 }} />
               <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>{f}</Txt>
@@ -489,7 +449,7 @@ export default function BillingScreen() {
       <View style={{ gap: t.spacing.sm }}>
         <SectionLabel>{isPro ? 'Your Pro benefits' : 'What Pro adds'}</SectionLabel>
         <GoldPanel style={{ gap: 10, padding: 16 }}>
-          {PRO_LIST.map((f) => (
+          {features.pro.map((f) => (
             <View key={f} style={{ flexDirection: 'row', gap: 8 }}>
               <Check size={15} color={PLAN.accent} style={{ marginTop: 3 }} />
               <Txt variant="footnote" style={{ flex: 1, color: PLAN.inkSoft }}>{f}</Txt>

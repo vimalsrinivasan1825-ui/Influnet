@@ -145,6 +145,7 @@
 }
 .logo {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   font-family: var(--display);
@@ -167,6 +168,8 @@
   color: inherit;
   font: 600 14px var(--sans);
   cursor: pointer;
+  /* A long name is cut here, never drawn over the logo. */
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   opacity: 0.92;
@@ -317,6 +320,9 @@
 .statusPending {
   color: var(--amber);
 }
+.statusRank {
+  font-weight: 700;
+}
 .statusVerified {
   color: var(--verified);
 }
@@ -463,6 +469,10 @@
 .chipPending {
   background: var(--amber-tint);
   color: var(--amber);
+}
+.chipRank {
+  background: var(--ink);
+  color: var(--paper, #fff);
 }
 .chipVerified {
   background: var(--verified-tint);

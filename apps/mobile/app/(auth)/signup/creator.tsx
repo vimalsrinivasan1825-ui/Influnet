@@ -284,7 +284,7 @@ export default function CreatorSignup() {
     {
       title: 'Claim your',
       accent: 'influnet link.',
-      subtitle: "It's the link you'll put in your bio.",
+      subtitle: "It's the link you'll add to your social profiles.",
       valid: usernameOk,
       body: (
         <View style={{ gap: t.spacing.lg }}>
@@ -456,7 +456,7 @@ export default function CreatorSignup() {
             }
           />
           <SocialDisclosure
-            subtitle="Optional — tap a logo to add that account. Brands see every one you connect."
+            subtitle="Optional. After signup you verify each one with your Influnet link, and brands see it once it is verified."
             items={[
               {
                 platform: 'youtube',

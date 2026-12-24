@@ -19,8 +19,8 @@ import { useGuides } from "./use-guides";
 
 /** Per-guide "now do it" shortcut into the real product. */
 const CTA: Record<string, { label: string; href: string }> = {
-  "connect-instagram": { label: "Verify now", href: "/dashboard/profile#instagram-ownership" },
-  "connect-socials": { label: "Open profile editor", href: "/dashboard/profile" },
+  "connect-instagram": { label: "Verify now", href: "/dashboard/settings#social-accounts" },
+  "connect-socials": { label: "Open social accounts", href: "/dashboard/settings#social-accounts" },
   "discover-people": { label: "Open discover", href: "/dashboard" },
   "edit-profile": { label: "Edit my profile", href: "/dashboard/profile" },
   "send-message": { label: "Open messages", href: "/dashboard/messages" },

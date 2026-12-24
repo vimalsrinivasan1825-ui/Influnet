@@ -1,17 +1,29 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { privileged } from '@/lib/service-client';
 import { withAuth, jsonError } from '@/lib/api';
 import { captureServer } from '@/lib/analytics-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { fetchInstagramProfile, normalizeHandle, InstagramProviderError } from '@/lib/instagram';
+import { fetchInstagramProfile, InstagramProviderError } from '@/lib/instagram';
+import { getSocialHandler, SocialProviderError } from '@/lib/social';
+import { captureInstagramSnapshot, captureSocialSnapshot } from '@/lib/social-snapshot';
+import { fetchChannelAbout, refreshYouTubeSnapshot } from '@/lib/youtube';
+import { serviceRoleClient } from '@/lib/supabase/service';
+import { logger } from '@/lib/logger';
 import { originFromHeaders } from '@/lib/site';
-import { profileOrigin } from '@influnet/core';
+import {
+  normalizeSocialHandle,
+  ownershipGuide,
+  profileOrigin,
+  socialHandleKey,
+  socialNetwork,
+  type SocialNetwork,
+} from '@influnet/core';
 import { deliverEmail } from '@/lib/email/policy';
 import { profileNames, nameOf } from '@/lib/email/context';
 import {
   OWNERSHIP_TTL_SECONDS,
-  profileLinksToUsername,
   profileMarker,
+  profileProvesUsername,
   rescoreAfterOwnership,
 } from '@/lib/verification-ownership';
 import type { Role } from '@/lib/verification';
@@ -30,9 +42,46 @@ const TTL_SECONDS = OWNERSHIP_TTL_SECONDS;
 const MAX_ATTEMPTS = 12; // confirm attempts per challenge
 const MIN_ATTEMPT_GAP_MS = 8_000; // cooldown between confirm attempts
 
-// V1 supports Instagram (scrapable bio). linkedin/website are schema-ready but
-// not yet confirmable server-side (see docs §2.12).
-const CONFIRMABLE_PLATFORMS = new Set(['instagram']);
+/** What the live profile said, plus how to keep its numbers once it is proven. */
+interface LiveProfile {
+  links: string[];
+  biography: string | null;
+  isPrivate: boolean;
+  /** Saves the numbers and posts. Slow for Instagram, so it runs after the answer. */
+  capture: (userId: string, handleKey: string) => Promise<unknown>;
+}
+
+async function readLive(platform: SocialNetwork, handle: string): Promise<LiveProfile | null> {
+  if (platform === 'instagram') {
+    const ig = await fetchInstagramProfile(handle);
+    return ig && {
+      links: ig.externalUrls ?? [],
+      biography: null,
+      isPrivate: !!ig.isPrivate,
+      capture: (userId) => captureInstagramSnapshot(userId, ig),
+    };
+  }
+  if (platform === 'youtube') {
+    const about = await fetchChannelAbout(handle);
+    return about && {
+      links: about.links,
+      biography: about.description,
+      isPrivate: false,
+      capture: (userId) => refreshYouTubeSnapshot(userId, handle),
+    };
+  }
+  const profile = await getSocialHandler(platform)?.fetchProfile(handle);
+  return profile
+    ? {
+        links: profile.links ?? [],
+        biography: profile.biography,
+        isPrivate: profile.isPrivate,
+        // Saved under the name that was proven, or the public page would not
+        // recognise the numbers as belonging to it.
+        capture: (userId, handleKey) => captureSocialSnapshot(userId, { ...profile, handle: handleKey }),
+      }
+    : null;
+}
 
 // GET: current ownership-claim status for the caller's handle (drives the UI).
 export async function GET(req: Request) {
@@ -43,7 +92,8 @@ export async function GET(req: Request) {
 
     const url = new URL(req.url);
     const platform = (url.searchParams.get('platform') || 'instagram').toLowerCase();
-    const handle = normalizeHandle(url.searchParams.get('handle'))?.toLowerCase();
+    const net = socialNetwork(platform);
+    const handle = net && socialHandleKey(net.key, url.searchParams.get('handle'));
     if (!handle) return NextResponse.json({ status: 'none' });
 
     const { data: claim } = await supabase
@@ -73,13 +123,13 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const action = body?.action as string | undefined;
     const platform = (body?.platform as string | undefined)?.toLowerCase() || 'instagram';
-    const handle = normalizeHandle(body?.handle);
-
+    const net = socialNetwork(platform);
+    const guide = net && ownershipGuide(net.key);
+    if (!net || !guide) return jsonError(400, `Ownership verification for ${platform} is not available yet`);
+    // Case kept for the lookup (a YouTube channel id is case-sensitive)...
+    const handle = normalizeSocialHandle(net.key, body?.handle);
     if (!handle) return jsonError(400, 'A handle is required');
-    if (!CONFIRMABLE_PLATFORMS.has(platform)) {
-      return jsonError(400, `Ownership verification for ${platform} is not available yet`);
-    }
-    // Instagram handles are case-insensitive — store lowercased for stable matching.
+    // ...and one lowercase spelling for the claim.
     const normHandle = handle.toLowerCase();
 
     // The marker is derived from the caller's own username, so it is resolved
@@ -95,7 +145,7 @@ export async function POST(req: Request) {
     if (!username) {
       return jsonError(
         400,
-        'Set your Influnet username first — your public profile link is what we look for on your Instagram.',
+        'Set your Influnet username first — your public profile link is what we look for on your account.',
       );
     }
     const origin = profileOrigin(originFromHeaders(req.headers));
@@ -103,7 +153,7 @@ export async function POST(req: Request) {
 
     // ── INITIATE ────────────────────────────────────────────────────────────
     if (action === 'initiate') {
-      const { error } = await supabase.rpc('initiate_social_claim', {
+      const { data: started, error } = await supabase.rpc('initiate_social_claim', {
         p_platform: platform,
         p_handle: normHandle,
         p_code: marker,
@@ -112,12 +162,17 @@ export async function POST(req: Request) {
       if (error) {
         // The DB raises a friendly message when the handle is owned by someone else.
         const already = /already verified/i.test(error.message || '');
-        return jsonError(already ? 409 : 500, already ? error.message : 'Could not start verification', error);
+        return jsonError(
+          already ? 409 : 500,
+          already ? `This ${net.label} account is already verified by another Influnet account.` : 'Could not start verification',
+          error,
+        );
       }
+      const alreadyVerified = (started as { status?: string } | null)?.status === 'verified';
       // Mail the marker too. Verification is a two-device job — you start it on
       // the desktop dashboard and finish it in the Instagram app on your phone —
       // so the link needs to exist somewhere reachable from the phone.
-      try {
+      if (!alreadyVerified) try {
         const names = await profileNames([user.id]);
         await deliverEmail({
           userId: user.id,
@@ -128,18 +183,19 @@ export async function POST(req: Request) {
           dedupeKey: `ownership:${platform}:${normHandle}:${user.id}`,
           data: {
             name: nameOf(names, user.id),
-            platform: platform.charAt(0).toUpperCase() + platform.slice(1),
+            platform: net.label,
             handle: `@${normHandle}`,
+            place: guide.place,
             code: marker,
             expiresInMinutes: Math.round(TTL_SECONDS / 60),
-            dashboardUrl: '/dashboard/verify',
+            dashboardUrl: '/dashboard/settings#social-accounts',
           },
         });
       } catch (emailErr) {
         console.error('[ownership] verification email failed:', emailErr);
       }
 
-      captureServer('ownership_code_issued', user.id, { network: 'instagram' }, req);
+      captureServer('ownership_code_issued', user.id, { network: net.key }, req);
 
       return NextResponse.json({
         code: marker,
@@ -148,8 +204,8 @@ export async function POST(req: Request) {
         verify_url: marker,
         display_url: marker.replace(/^https?:\/\//, ''),
         expires_in: TTL_SECONDS,
-        instructions:
-          `Add your Influnet profile link to your Instagram links (Edit profile → Links), keep your account public, then tap Verify. Nothing is posted to your account — and you can leave the link there, it is the page you want brands to land on anyway.`,
+        already_verified: alreadyVerified,
+        instructions: `${guide.steps.join('. ')}. Then come back and tap Verify. Nothing is posted to your account, and you can leave the link there.`,
       });
     }
 
@@ -163,6 +219,7 @@ export async function POST(req: Request) {
         .eq('handle', normHandle)
         .maybeSingle();
       if (claimErr) return jsonError(500, 'Could not load your verification', claimErr);
+      if (claim?.status === 'verified') return NextResponse.json({ verified: true, profile_url: marker });
       if (!claim || claim.status !== 'pending' || new Date(claim.expires_at).getTime() < Date.now()) {
         return jsonError(400, 'This verification expired — start it again');
       }
@@ -174,28 +231,36 @@ export async function POST(req: Request) {
         return jsonError(429, 'Please wait a few seconds before retrying');
       }
 
-      // Server-side proof: scrape the LIVE bio and look for the profile link.
+      // Each lookup is billed (YouTube's is not), and restarting a claim resets
+      // its own attempt counter, so there is a daily ceiling as well.
+      const daily = await enforceRateLimit(req, {
+        bucket: `ownership:confirm:${net.key}`,
+        limit: net.key === 'youtube' ? 40 : 15,
+        windowMs: 24 * 60 * 60_000,
+        key: user.id,
+      });
+      if (daily) return jsonError(429, `That's a lot of checks for ${net.label} today. Please try again tomorrow.`);
+
+      // Server-side proof: read the LIVE profile and look for the profile link.
       // Match against the marker we would issue RIGHT NOW, not the one stored on
-      // the claim — a creator who renamed themselves mid-flow should verify with
+      // the claim: a creator who renamed themselves mid-flow should verify with
       // their current link, and a stale stored link must never keep working.
-      let links: string[] = [];
-      let found = false;
+      let live: LiveProfile | null;
       try {
-        const profile = await fetchInstagramProfile(normHandle);
-        if (!profile) {
-          return jsonError(404, "We couldn't find that public Instagram account. Make sure the handle is correct and the account is public.");
-        }
-        links = profile.externalUrls ?? [];
-        // ONLY the clickable links field counts. Instagram renders a URL in the
-        // bio TEXT as plain text — nobody can tap it — so accepting one would
-        // keep granting the badge for a link that sends nobody anywhere, which
-        // is the whole reason this moved off the bio.
-        found = profileLinksToUsername(links, username);
+        live = await readLive(net.key, handle);
       } catch (err) {
-        const providerKind = err instanceof InstagramProviderError ? err.kind : 'unknown';
-        // Provider hiccup — do not consume an attempt on our side beyond the RPC bump.
-        return jsonError(503, `We couldn't check your profile right now (${providerKind}). Please try again in a moment.`);
+        const kind = err instanceof InstagramProviderError || err instanceof SocialProviderError ? err.kind : 'unknown';
+        logger.warn('ownership: live lookup failed', { platform: net.key, kind, error: String(err) });
+        // Provider hiccup: it does not use up one of the creator's attempts.
+        return jsonError(503, `We couldn't check ${net.label} just now. Your link is fine where it is. Please try again in a minute.`);
       }
+      if (!live) {
+        return jsonError(404, `We couldn't find a public ${net.label} account called ${handle}. Check the name and that the account is public.`);
+      }
+      const links = live.links;
+      // Which places count differs per network; Instagram takes the clickable
+      // links field only. See profileProvesUsername.
+      const found = profileProvesUsername(net.key, live, username);
 
       // Record WHICH username's link matched. If a username is ever freed and
       // re-registered, this is what lets an admin tell a genuine claim from a
@@ -203,7 +268,7 @@ export async function POST(req: Request) {
       const proof = found
         ? {
             scraped_at: new Date().toISOString(),
-            proof_source: 'external_url',
+            proof_source: profileProvesUsername(net.key, { links }, username) ? 'external_url' : 'bio',
             snippet: links.join(' ').slice(0, 280),
             marker,
             username,
@@ -219,16 +284,34 @@ export async function POST(req: Request) {
       });
       if (confErr) {
         const taken = /already verified/i.test(confErr.message || '');
-        return jsonError(taken ? 409 : 500, taken ? confErr.message : 'Could not record verification', confErr);
+        return jsonError(
+          taken ? 409 : 500,
+          taken ? `This ${net.label} account was just verified by another Influnet account.` : 'Could not record verification',
+          confErr,
+        );
       }
 
       if (!found) {
         return NextResponse.json({
           verified: false,
-          message:
-            "We couldn't find your profile link. It has to be in your Instagram LINKS (Edit profile → Links), not in the bio text — a link typed into the bio isn't clickable, so it doesn't count. Make sure it's saved and your account is public, then try again.",
+          message: live.isPrivate
+            ? `This ${net.label} account is private, so we can't see your link. Make it public, then try again.`
+            : `We couldn't find your Influnet link yet. ${guide.missing}`,
         });
       }
+      if (auth.role === 'influencer') {
+        const keep = live.capture;
+        const admin = serviceRoleClient() as any;
+        // A link pasted before we cleaned names up is still stored as typed; the
+        // public page compares names, so store the proven spelling.
+        const { error: nameErr } = await admin
+          .from('influencer_profiles').update({ [net.column]: handle }).eq('user_id', user.id);
+        if (nameErr) logger.warn('ownership: could not store the proven name', { platform: net.key, error: nameErr.message });
+        // Instagram's capture copies pictures, so the creator does not wait for it.
+        if (net.key === 'instagram') after(() => keep(user.id, normHandle));
+        else await keep(user.id, normHandle);
+      }
+
       // Ownership is a signal in the confidence score, and the checklist the
       // user is staring at renders from the STORED signals of the last check.
       // Without this the item they just satisfied keeps reading "not met"
@@ -236,12 +319,12 @@ export async function POST(req: Request) {
       // panel immediately, so in practice it read as broken. Re-scoring here
       // also releases anyone the anti-impersonation gate was holding in
       // review for exactly the reason they have now fixed.
-      const rescored = await rescoreAfterOwnership(supabase, {
-        userId: user.id,
-        role: auth.role as Role,
-      });
+      // Only Instagram feeds the badge score.
+      const rescored = net.key === 'instagram'
+        ? await rescoreAfterOwnership(supabase, { userId: user.id, role: auth.role as Role })
+        : null;
 
-      captureServer('ownership_confirmed', user.id, { network: 'instagram' }, req);
+      captureServer('ownership_confirmed', user.id, { network: net.key }, req);
 
       return NextResponse.json({ verified: true, result, profile_url: marker, verification: rescored });
     }

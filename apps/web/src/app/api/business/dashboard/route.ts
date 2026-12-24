@@ -1,7 +1,8 @@
 import { jsonError, withAuth } from '@/lib/api';
 import { NextResponse } from 'next/server';
 import { bucketByCounterparty, bucketWindows, parseEarningsRange } from '@/lib/earnings-buckets';
-import { participantView } from '@influnet/core';
+import { participantView, socialNetwork } from '@influnet/core';
+import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 
 export async function GET(req: Request) {
   try {
@@ -144,19 +145,10 @@ export async function GET(req: Request) {
       .order('created_at', { ascending: false })
       .limit(5);
 
-    const recent_collabs = [];
-    if (recentCollabData) {
-      for (const c of recentCollabData) {
-        const collab = c as any;
-        const { data: inflProf } = await supabase
-          .from('influencer_profiles')
-          .select('instagram_followers, youtube_subscribers, instagram_handle')
-          .eq('user_id', collab.influencer?.id)
-          .maybeSingle();
-
-        const reachVal = inflProf
-          ? Math.max(inflProf.instagram_followers || 0, inflProf.youtube_subscribers || 0)
-          : 0;
+    // Reach is what the creator has proven, the same figures as their public page.
+    const recent_collabs = await Promise.all(
+      ((recentCollabData ?? []) as any[]).map(async (collab) => {
+        const top = collab.influencer?.id ? (await getCreatorSocials(supabase, collab.influencer.id))[0] : undefined;
 
         const matchingProj = (projects || []).find((p: any) => p.counterparty_user_id === collab.influencer?.id);
         let displayStatus = collab.status === 'pending' ? 'Awaiting reply'
@@ -169,16 +161,16 @@ export async function GET(req: Request) {
           else if (matchingProj.status === 'pending_acceptance') displayStatus = 'Terms Proposed';
         }
 
-        recent_collabs.push({
+        return {
           id: collab.id,
           name: collab.influencer?.name || 'Creator',
           amount: collab.budget ? `₹${Number(collab.budget).toLocaleString()}` : 'TBD',
           status: displayStatus,
-          platform: inflProf?.instagram_handle ? 'Instagram' : 'Creator',
-          reach: reachVal > 0 ? reachVal.toLocaleString() : '—',
-        });
-      }
-    }
+          platform: top ? socialNetwork(top.platform)?.label ?? 'Creator' : 'Creator',
+          reach: top?.followers ? top.followers.toLocaleString() : '—',
+        };
+      }),
+    );
 
     return NextResponse.json({
       profile: {
