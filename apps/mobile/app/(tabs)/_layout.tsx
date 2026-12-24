@@ -29,10 +29,14 @@ import { useAccountSheet } from '@/lib/use-account-sheet';
 import { AccountSwitcher } from '@/components/account-switcher';
 import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
-import { Easing } from 'react-native';
 import { startRealtime, stopRealtime } from '@/lib/realtime';
 import { endpoints } from '@/lib/api';
 import { syncShootReminders, type ShootReminder } from '@/lib/shoot-reminders';
+
+/** Name of the open tab. */
+function activeTab(state?: { index: number; routes: { name: string }[] }): string | undefined {
+  return state?.routes[state.index]?.name;
+}
 
 export default function TabsLayout() {
   const role = useSession((s) => s.profile?.role);
@@ -109,17 +113,21 @@ export default function TabsLayout() {
         // Swipe left/right anywhere on a tab to move to the next/previous one.
         screenLayout={({ children, route, navigation }) => (
           <TabBlurTarget routeKey={route.key}>
-            <TabSwipe routeName={route.name} onNavigate={(name) => navigation.navigate(name)}>
+            <TabSwipe
+              routeName={route.name}
+              activeRouteName={activeTab(navigation.getState())}
+              onNavigate={(name) => navigation.navigate(name)}
+            >
               {children}
             </TabSwipe>
           </TabBlurTarget>
         )}
         screenOptions={{
           headerShown: false,
-          // The new tab slides in from the side it sits on, so a tap on the
-          // bar and a swipe on the screen read as the same movement.
-          animation: 'shift',
-          transitionSpec: { animation: 'timing', config: { duration: 280, easing: Easing.out(Easing.cubic) } },
+          // Never 'shift' or 'fade': both keep a tab invisible until their
+          // animation finishes, which left Profile blank on iPhones. The slide
+          // is in components/tab-swipe.tsx.
+          animation: 'none',
         }}
       >
         <Tabs.Screen

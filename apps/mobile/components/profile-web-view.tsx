@@ -96,9 +96,27 @@ function NativeProfileWebView({
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const ref = useRef<any>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Changing the key builds a new web view: the only way back once the phone
+  // has killed the old one's process.
+  const [attempt, setAttempt] = useState(0);
+  const kills = useRef(0);
+
+  /**
+   * Phones shut a web page's process down when memory runs low. Unhandled, iOS
+   * leaves a blank white page and Android closes the whole app. Reload quietly,
+   * and stop after two so a page that keeps dying shows Retry instead of looping.
+   */
+  function onProcessGone() {
+    kills.current += 1;
+    if (kills.current > 2) {
+      setLoading(false);
+      setFailed(true);
+    } else {
+      setAttempt((n) => n + 1);
+    }
+  }
 
   const origin = API_BASE_URL.replace(/\/$/, "");
   const startUrl = `${origin}/${encodeURIComponent(username)}?app=1${query ? `&${query}` : ""}`;
@@ -166,7 +184,7 @@ function NativeProfileWebView({
 
       <View style={{ flex: 1 }}>
         <WebViewComponent
-          ref={ref}
+          key={attempt}
           source={{ uri: startUrl }}
           onLoadStart={() => setLoading(true)}
           onLoadEnd={() => setLoading(false)}
@@ -174,6 +192,8 @@ function NativeProfileWebView({
             setLoading(false);
             setFailed(true);
           }}
+          onContentProcessDidTerminate={onProcessGone}
+          onRenderProcessGone={onProcessGone}
           onShouldStartLoadWithRequest={allowNavigation}
           allowsBackForwardNavigationGestures={false}
           setSupportMultipleWindows={false}
@@ -200,8 +220,10 @@ function NativeProfileWebView({
             </Txt>
             <PressableScale
               onPress={() => {
+                kills.current = 0;
                 setFailed(false);
-                ref.current?.reload?.();
+                setLoading(true);
+                setAttempt((n) => n + 1);
               }}
             >
               <Txt variant="footnote" tone="brand">
