@@ -486,11 +486,12 @@ export default function AdminUserDetailPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-hairline pt-4 text-sm sm:grid-cols-4">
-          <div className="flex items-center gap-1.5 text-content-soft"><Mail className="size-3.5" /> {user.email}</div>
-          <div className="flex items-center gap-1.5 text-content-soft"><Phone className="size-3.5" /> {user.phone || "—"}</div>
-          <div className="flex items-center gap-1.5 text-content-soft"><MapPin className="size-3.5" /> {user.location || "—"}</div>
-          <div className="flex items-center gap-1.5 text-content-soft"><Calendar className="size-3.5" /> Joined {new Date(user.created_at).toLocaleDateString()}</div>
+        {/* Sized by content, not equal columns: a long email used to run over the phone number. */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-hairline pt-4 text-sm">
+          <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><Mail className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span></div>
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Phone className="size-3.5 shrink-0" /> {user.phone || "—"}</div>
+          <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><MapPin className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.location || "—"}</span></div>
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Calendar className="size-3.5 shrink-0" /> Joined {new Date(user.created_at).toLocaleDateString()}</div>
         </div>
         <div className="text-xs text-content-muted">
           Last sign-in: {timeAgo(user.last_sign_in_at)}
