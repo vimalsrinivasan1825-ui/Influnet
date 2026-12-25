@@ -22,6 +22,7 @@
  * email, phone, name, user id or free text goes to Meta.
  */
 import { requireOptionalNativeModule } from 'expo';
+import * as Updates from 'expo-updates';
 import { AppState, NativeModules, Platform } from 'react-native';
 import type { AnalyticsEvent, AnalyticsProps } from './analytics';
 
@@ -39,10 +40,27 @@ type FbSdk = {
 let sdk: FbSdk | null = null;
 let started = false;
 
-/** The package builds an event emitter on FBAccessToken as it loads. */
-const HAS_FB_SDK = Boolean(
-  NativeModules.FBAccessToken && NativeModules.FBSettings && NativeModules.FBAppEventsLogger,
-);
+/**
+ * Is there a Meta SDK here that is safe to touch?
+ *
+ * Containing it is not enough. Only the `production` build profile carries the
+ * Meta app ID (app.config.js). Without the ID, Android throws the moment
+ * NativeModules.FBAppEventsLogger is READ, and React Native then waits forever
+ * for that half-created module when the app restarts. Reading it here
+ * unguarded made every dev update fail to start on 2026-12-23, and the phone
+ * went back to the design built into the binary.
+ *
+ * So the channel is checked first, and anything that still throws means "no".
+ */
+function hasFbSdk(): boolean {
+  if (Updates.channel !== 'production') return false;
+  try {
+    return Boolean(NativeModules.FBAccessToken && NativeModules.FBSettings && NativeModules.FBAppEventsLogger);
+  } catch {
+    return false;
+  }
+}
+const HAS_FB_SDK = hasFbSdk();
 const HAS_TRACKING = requireOptionalNativeModule('ExpoTrackingTransparency') != null;
 
 function load(): FbSdk | null {
