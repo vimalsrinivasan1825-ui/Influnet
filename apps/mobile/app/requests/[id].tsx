@@ -5,6 +5,7 @@ import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
 import { formatCurrency, formatDate, timeAgo } from '@/lib/format';
 import { lookForProject } from '@/lib/project-icon';
@@ -110,6 +111,8 @@ export default function RequestDetail() {
       setActionError(res.error);
       return;
     }
+    // A creator's answer can earn stars; a polite no counts the same.
+    if (isIncoming) void refreshLevelUp();
 
     // Accepting opens a conversation — the deal gets negotiated there before
     // anyone commits to a project. Take the user straight to it.

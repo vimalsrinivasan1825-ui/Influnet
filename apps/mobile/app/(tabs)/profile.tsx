@@ -76,6 +76,7 @@ import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from 
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
 import { followerRank, isSectionVisible } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
+import { LevelCard } from '@/components/level-up/level-card';
 import {
   toConversationRows,
   type RawConversation,
@@ -553,6 +554,8 @@ export default function ProfileScreen() {
           ) : null}
         </Card>
         ) : null}
+
+        {isCreator ? <LevelCard /> : null}
 
         {rank ? <RankCard rank={rank} username={username} /> : null}
 

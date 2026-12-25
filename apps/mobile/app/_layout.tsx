@@ -21,6 +21,7 @@ import { NotificationToastHost } from '@/components/notification-toast-host';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
+import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
@@ -251,6 +252,9 @@ export default function RootLayout() {
               <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
+              {/* Owns its header: round buttons over the medal. */}
+              <Stack.Screen name="level/index" options={{ headerShown: false }} />
+              <Stack.Screen name="level/stars" options={{ title: 'Your stars', ...whiteScreen }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
             </Stack>
           </ErrorBoundary>
@@ -272,6 +276,10 @@ export default function RootLayout() {
           {/* Only after the intro has played — a download nudge fighting the
               splash animation for attention is the wrong first impression. */}
           <AppUpdateBanner enabled={introDone} />
+
+          {/* Level, stars and badges: the daily star, "+5 stars" and the
+              celebrations (migration 216). Under the notification card. */}
+          <LevelUpHost enabled={introDone} />
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from

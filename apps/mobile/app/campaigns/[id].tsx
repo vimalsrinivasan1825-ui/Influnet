@@ -12,6 +12,8 @@
  * conversation everything downstream (terms, project, payments) already
  * knows how to run.
  */
+import type { PublicLevelUp } from '@influnet/core';
+import { CreatorProof } from '@/components/level-up/creator-proof';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
@@ -67,6 +69,8 @@ interface Application {
   proposed_rate: number | null;
   status: string;
   creator?: { id: string; name: string | null } | null;
+  /** Level, badges, rating and reply time. Null when Level Up is off. */
+  level_up?: PublicLevelUp | null;
 }
 
 const PLATFORM_NAME: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X' };
@@ -425,6 +429,7 @@ export default function CampaignDetailScreen() {
                       tone={app.status === 'shortlisted' || app.status === 'accepted' ? 'ok' : app.status === 'declined' ? 'danger' : 'neutral'}
                     />
                   </View>
+                  <CreatorProof levelUp={app.level_up} />
                   <Txt variant="footnote" tone="soft">{app.pitch}</Txt>
                   {app.proposed_rate ? (
                     <Txt variant="caption" tone="muted">Rate: ₹{app.proposed_rate.toLocaleString('en-IN')}</Txt>
