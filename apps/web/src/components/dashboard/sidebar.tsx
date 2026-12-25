@@ -57,6 +57,7 @@ import {
   BadgeIndianRupee,
   HandCoins,
   KeyRound,
+  MessageSquareMore,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
@@ -120,6 +121,8 @@ const ADMIN_GROUPS: NavGroup[] = [
       { label: "Manual payments", href: "/dashboard/admin/manual-payments", icon: HandCoins },
       { label: "Payment history", href: "/dashboard/admin/payments", icon: CreditCard },
       { label: "Premium subscribers", href: "/dashboard/admin/subscribers", icon: Crown },
+      // Broadcasts (below, under Engagement) with the pop-up composer already open.
+      { label: "In-app pop-up", href: "/dashboard/admin/broadcasts?compose=popup", icon: MessageSquareMore },
     ],
   },
   {
@@ -196,7 +199,7 @@ function visibleAdminGroups(access: AdminAccess | null): NavGroup[] {
   if (!access) return [];
   if (access.tier === "super") return [...ADMIN_GROUPS, TEAM_GROUP, ...DEV_GROUPS];
   return [...ADMIN_GROUPS, TEAM_GROUP]
-    .map((g) => ({ ...g, items: g.items.filter((i) => canOpenPage(access, i.href)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => canOpenPage(access, i.href.split("?")[0])) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -469,6 +472,9 @@ export default function DashboardSidebar({
   const meta = ROLE_META[role] ?? ROLE_META.influencer;
   const navItems = meta.nav;
   const adminGroups = visibleAdminGroups(adminAccess);
+  // The nav reads which sections start open once, on mount. Remount it when the
+  // access arrives, or it reads an empty list and every section starts closed.
+  const navKey = adminAccess ? "ready" : "loading";
 
   return (
     <>
@@ -502,7 +508,7 @@ export default function DashboardSidebar({
 
         <RolePill role={role} adminTier={adminAccess?.tier} collapsed={collapsed} />
         {role === "admin" ? (
-          <GroupedNavList groups={adminGroups} collapsed={collapsed} pendingRequests={pendingRequests} />
+          <GroupedNavList key={navKey} groups={adminGroups} collapsed={collapsed} pendingRequests={pendingRequests} />
         ) : (
           <NavList
             items={navItems}
@@ -551,6 +557,7 @@ export default function DashboardSidebar({
           <RolePill role={role} adminTier={adminAccess?.tier} collapsed={false} />
           {role === "admin" ? (
             <GroupedNavList
+              key={navKey}
               groups={adminGroups}
               collapsed={false}
               pendingRequests={pendingRequests}

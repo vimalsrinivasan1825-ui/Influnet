@@ -11,8 +11,9 @@
  * promotional until 9am IST.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Megaphone, Plus, Send, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import {
@@ -27,12 +28,30 @@ const STATUS_VARIANT: Record<string, any> = {
   draft: "neutral", scheduled: "info", sending: "warning", sent: "success", paused: "warning", cancelled: "neutral", failed: "danger",
 };
 
+// useSearchParams() needs a Suspense boundary, or the build bails out of
+// prerendering this route.
 export default function BroadcastsPage() {
+  return (
+    <Suspense>
+      <BroadcastsView />
+    </Suspense>
+  );
+}
+
+function BroadcastsView() {
+  // The sidebar's "In-app pop-up" link lands here with the composer set up for one.
+  const popup = useSearchParams().get("compose") === "popup";
   const [rows, setRows] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [composing, setComposing] = useState(false);
+
+  const closeComposer = () => {
+    setComposing(false);
+    // Drop the parameter, so the same link opens the composer again.
+    if (popup) window.history.replaceState(null, "", "/dashboard/admin/broadcasts");
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,7 +90,9 @@ export default function BroadcastsPage() {
         ]}
       />
 
-      {composing && <Composer onClose={() => setComposing(false)} onSaved={() => { setComposing(false); void load(); }} />}
+      {(composing || popup) && (
+        <Composer key={popup ? "popup" : "new"} popup={popup} onClose={closeComposer} onSaved={() => { closeComposer(); void load(); }} />
+      )}
 
       <SectionCard eyebrow={`${rows.length} broadcasts`} title="All broadcasts" bodyClassName="px-0 sm:px-0">
         <DataTable
@@ -134,7 +155,7 @@ const AUDIENCE_PRESETS: { key: string; label: string; audience: Record<string, u
   { key: "android", label: "Android users", audience: { role: "both", platforms: ["android"] } },
 ];
 
-function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({
     name: "",
     kind: "announcement",
@@ -143,8 +164,8 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
     image_url: "",
     deep_link: "",
     cta_label: "",
-    channels: ["push", "in_app"] as string[],
-    in_app_style: "banner",
+    channels: (popup ? ["in_app"] : ["push", "in_app"]) as string[],
+    in_app_style: popup ? "modal" : "banner",
     preset: "creators",
     frequency: "once",
     send_at: "",
@@ -220,7 +241,7 @@ function Composer({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
   return (
     <SectionCard
       eyebrow="New"
-      title="Compose a broadcast"
+      title={popup ? "Compose an in-app pop-up" : "Compose a broadcast"}
       action={<Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>}
     >
       {err && <div className="mb-3"><ErrorBanner message={err} /></div>}
