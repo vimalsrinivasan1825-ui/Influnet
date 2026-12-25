@@ -33,7 +33,7 @@ import {
 import { useTheme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { stageArt } from '@/lib/topic-art';
-import { PressableScale, SlideToConfirm, TopBlush, Txt } from '@/components/ui';
+import { PressableScale, SlideToConfirm, Txt } from '@/components/ui';
 
 /** One side's mark on the handshake row: a tick and a time, or a wait. */
 function Signer({ who, at, mine }: { who: string; at?: string | null; mine: boolean }) {
@@ -111,7 +111,6 @@ export function CurrentStageCard({
   return (
     <View style={{ gap: t.spacing.md }}>
       <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 18, gap: 14 }, t.shadows.card]}>
-        <TopBlush radius={28} />
         <PressableScale onPress={onOpenStage} accessibilityRole="button" accessibilityLabel={`Open ${label}`}>
           <View style={{ gap: 4 }}>
             <Txt style={{ fontSize: 13, fontWeight: '700', color: t.color.brand }}>

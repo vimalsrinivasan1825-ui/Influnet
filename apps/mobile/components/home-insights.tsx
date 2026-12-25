@@ -38,7 +38,7 @@ export function HomeInsights({
   const verdict = metricState({ total: views?.total ?? null, series: views?.series, lifetime: views?.prior });
 
   return (
-    <View style={{ gap: 20 }}>
+    <View style={[{ gap: 20, backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 18 }, t.shadows.card]}>
       {views ? (
         verdict.state === 'dormant' ? (
           <View style={{ gap: 2 }}>

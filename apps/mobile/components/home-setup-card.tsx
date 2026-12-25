@@ -37,7 +37,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { ArrowRight, Check } from 'lucide-react-native';
 import { liftShadow, tileShadow, useTheme } from '@/lib/theme';
 import { ART } from '@/lib/topic-art';
-import { Button, TopBlush, Txt } from '@/components/ui';
+import { Button, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
 
 export interface SetupStep {
@@ -258,7 +258,6 @@ export function HomeBrowseCampaigns({ isCreator }: { isCreator: boolean }) {
       style={{ marginTop: t.spacing.xl }}
     >
       <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center' }, t.shadows.card]}>
-        <TopBlush radius={28} />
         <View style={{ width: '60%', gap: 5 }}>
           <Txt variant="title2">{isCreator ? 'Find paid work' : 'Let creators come to you'}</Txt>
           <Txt variant="footnote" tone="soft">

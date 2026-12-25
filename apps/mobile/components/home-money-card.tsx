@@ -1,5 +1,5 @@
 /**
- * Home's money: the one ink surface on the screen.
+ * Home's money: a white card like every other.
  *
  * One figure for the current month, its change against last month, six months
  * of bars, and what is still to come. It absorbed the separate "Pipeline value"
@@ -21,13 +21,12 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { liftShadow, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { formatCompactCurrency, formatCurrency } from '@/lib/format';
 import { Txt, useCountUp, type TrendPoint } from '@/components/ui';
 
 const COIN = require('../assets/home/coin.png');
 const PLOT = 64;
-const SOFT = 'rgba(255,255,255,0.64)';
 
 export function HomeMoneyCard({
   months,
@@ -70,7 +69,7 @@ export function HomeMoneyCard({
   ].filter((f) => f !== null);
 
   return (
-    <View style={[{ backgroundColor: t.color.content, borderRadius: t.radii.xl, padding: 22 }, liftShadow('17,17,20', 2)]}>
+    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 22 }, t.shadows.card]}>
       <Image
         source={COIN}
         contentFit="contain"
@@ -79,7 +78,7 @@ export function HomeMoneyCard({
       />
 
       <View style={{ paddingRight: 84, gap: 4 }}>
-        <Txt variant="footnote" style={{ color: SOFT, fontWeight: '600' }}>
+        <Txt variant="footnote" style={{ color: t.color.contentMuted, fontWeight: '600' }}>
           {label}
         </Txt>
         <Txt
@@ -88,7 +87,7 @@ export function HomeMoneyCard({
           adjustsFontSizeToFit
           minimumFontScale={0.6}
           style={{
-            color: t.color.white,
+            color: t.color.content,
             fontSize: 38,
             lineHeight: 44,
             fontWeight: '800',
@@ -101,8 +100,8 @@ export function HomeMoneyCard({
         {hasTrend && previous ? (
           <Txt
             variant="footnote"
-            // Brighter for earning more. Spending more is not good news.
-            style={{ color: isCreator && delta > 0 ? t.color.white : SOFT, fontWeight: '600' }}
+            // Green for earning more. Spending more is not good news.
+            style={{ color: isCreator && delta > 0 ? t.color.ok : t.color.contentMuted, fontWeight: '600' }}
           >
             {delta === 0
               ? `Same as ${monthLong(previous.label)}`
@@ -125,7 +124,7 @@ export function HomeMoneyCard({
                 <View style={{ height: PLOT, justifyContent: 'flex-end' }}>
                   <GrowBar
                     height={m.value > 0 ? Math.max((m.value / max) * PLOT, 8) : 4}
-                    color={isCurrent ? t.color.brand2 : 'rgba(255,255,255,0.2)'}
+                    color={isCurrent ? t.color.brand : '#dcdce2'}
                     delay={i * 50}
                   />
                 </View>
@@ -133,7 +132,7 @@ export function HomeMoneyCard({
                   variant="caption"
                   center
                   numberOfLines={1}
-                  style={{ color: isCurrent ? t.color.white : SOFT }}
+                  style={{ color: isCurrent ? t.color.content : t.color.contentMuted }}
                 >
                   {m.label}
                 </Txt>
@@ -151,7 +150,7 @@ export function HomeMoneyCard({
             marginTop: 20,
             paddingTop: 16,
             borderTopWidth: 1,
-            borderTopColor: 'rgba(255,255,255,0.12)',
+            borderTopColor: t.color.hairline,
           }}
         >
           {facts.map((f) => (
@@ -159,11 +158,11 @@ export function HomeMoneyCard({
               <Txt
                 variant="bodyStrong"
                 numberOfLines={1}
-                style={{ color: t.color.white, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}
               >
                 {formatCurrency(f.value)}
               </Txt>
-              <Txt variant="caption" numberOfLines={1} style={{ color: SOFT }}>
+              <Txt variant="caption" numberOfLines={1} style={{ color: t.color.contentMuted }}>
                 {f.label}
               </Txt>
             </View>
@@ -172,7 +171,7 @@ export function HomeMoneyCard({
       ) : null}
 
       {!settled ? (
-        <Txt variant="caption" style={{ color: SOFT, marginTop: 16, fontWeight: '500' }}>
+        <Txt variant="caption" style={{ color: t.color.contentMuted, marginTop: 16, fontWeight: '500' }}>
           Agreed deal value. No payment has gone through Influnet yet.
         </Txt>
       ) : null}

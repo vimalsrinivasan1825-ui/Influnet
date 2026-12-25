@@ -48,7 +48,7 @@ export function PortfolioPrompt({
   }, [projectId]);
 
   return (
-    <Card style={{ gap: t.spacing.sm, backgroundColor: t.color.brandSoft, borderColor: t.color.brand + '30' }}>
+    <Card style={{ gap: t.spacing.sm, borderWidth: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
         <Sparkles size={18} color={t.color.brand} />
         <Txt variant="bodyStrong">Show this work off</Txt>

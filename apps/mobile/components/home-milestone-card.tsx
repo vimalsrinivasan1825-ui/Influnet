@@ -75,7 +75,7 @@ export function HomeMilestoneCard({
   };
 
   const goButton = (
-    <Button label={milestone.cta} size="md" onPress={goToThing} style={{ flex: 1 }} />
+    <Button label={milestone.cta} size="md" onPress={goToThing} style={{ flex: 1.6 }} />
   );
   const gotItButton = (
     <Button
@@ -101,11 +101,7 @@ export function HomeMilestoneCard({
     return (
       <Card
         raised
-        style={{
-          gap: t.spacing.lg,
-          backgroundColor: t.color.brandSoft,
-          borderColor: t.color.brandRing,
-        }}
+        style={{ gap: t.spacing.lg, borderWidth: 0 }}
       >
         {/* Bleeds off the bottom-right; the Card's inner view already clips to
             the radius. Behind the content and non-interactive. */}
@@ -117,8 +113,8 @@ export function HomeMilestoneCard({
             position: 'absolute',
             right: -18,
             bottom: -14,
-            width: 146,
-            height: 146 / WALLET_RATIO,
+            width: 118,
+            height: 118 / WALLET_RATIO,
           }}
         />
         {/* A couple of floating dots, in the role accent — the reference has
@@ -172,7 +168,7 @@ export function HomeMilestoneCard({
         </View>
 
         {/* Kept off the full width so the wallet stays visible to their right. */}
-        <View style={{ maxWidth: '74%' }}>{actions}</View>
+        <View style={{ maxWidth: '80%' }}>{actions}</View>
       </Card>
     );
   }
@@ -212,9 +208,8 @@ function MilestoneSparklesCard({
   const shimmer = useSharedValue(0);
 
   useEffect(() => {
-    // A single overshoot on arrival — the card is already new, so this only has
-    // to point at where to look first.
-    pop.value = withTiming(1, { duration: 420, easing: Easing.bezier(0.34, 1.56, 0.64, 1) });
+    // Grows into place once; nothing in this app bounces.
+    pop.value = withTiming(1, { duration: 420, easing: Easing.bezier(0.22, 1, 0.36, 1) });
     // Then a slow, twice-only breath. An indefinite pulse on a static screen is
     // a distraction with no end state; twice reads as alive and then settles.
     shimmer.value = withDelay(
@@ -243,14 +238,7 @@ function MilestoneSparklesCard({
   return (
     <Card
       raised
-      style={{
-        gap: t.spacing.lg,
-        // The role accent at its softest, with a real border rather than a
-        // hairline. This is the one card that should look different from every
-        // other card on the screen.
-        backgroundColor: t.color.brandSoft,
-        borderColor: t.color.brandRing,
-      }}
+      style={{ gap: t.spacing.lg, borderWidth: 0 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg }}>
         <View style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>

@@ -49,16 +49,16 @@ export function TopicRail({ selected, onSelect }: { selected?: string; onSelect:
                 width: TILE,
                 height: TILE,
                 borderRadius: 24,
-                backgroundColor: on ? t.color.content : t.color.surfaceCard,
+                backgroundColor: t.color.surfaceCard,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderWidth: 2,
+                borderWidth: 2.5,
                 borderColor: on ? t.color.brand : t.color.surfaceCard,
               }, tileShadow()]}
             >
               <Image source={art} contentFit="contain" accessible={false} style={{ width: 48, height: 48 }} />
             </View>
-            <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '800' : '600', color: on ? t.color.content : t.color.contentSoft }}>
+            <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '800' : '600', color: on ? t.color.brand : t.color.contentSoft }}>
               {SHORT[topic] ?? topic}
             </Txt>
           </PressableScale>

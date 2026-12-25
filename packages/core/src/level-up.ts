@@ -335,3 +335,17 @@ export function openCardDue(lastShown: string | null, today: string, hasLevel: b
 export const STAR_TINT: [string, string] = ['#FEF6DF', '#D99A06'];
 
 export const STARS_NOTE = 'Stars have no cash value today. Rewards for them may come later.';
+
+/**
+ * Days in a row the app was opened, counted back from today. Before today's star
+ * arrives the count runs from yesterday, so a streak never reads as broken in
+ * the second before the app has checked in. `week` holds seven days, so 7 means
+ * "seven or more".
+ */
+export function starStreak(week: LevelUp['week']): number {
+  const days = week.map((d) => d.opened);
+  if (days.length && !days[days.length - 1]) days.pop();
+  let n = 0;
+  while (n < days.length && days[days.length - 1 - n]) n++;
+  return n;
+}

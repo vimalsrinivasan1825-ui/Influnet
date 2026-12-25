@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BADGES, BADGE_KEYS, LEVELS, badgeProgress, earnRows, levelCount, levelCountUp, levelForFollowers,
-  levelProgress, levelRange, nextCelebration, openCardDue, replyBand, starReason, type LevelUp,
+  levelProgress, levelRange, nextCelebration, openCardDue, replyBand, starReason, starStreak, type LevelUp,
 } from '@influnet/core';
 
 const ROOT = join(__dirname, '..', '..', '..', '..');
@@ -133,5 +133,19 @@ describe('stars', () => {
     expect(rows).toHaveLength(6);
     expect(rows.filter((r) => r.done).map((r) => r.title)).toEqual(['Open the app', 'Verify your Instagram']);
     expect(rows.find((r) => r.action === 'portfolio')!.status).toBe('0 of 5 added');
+  });
+});
+
+describe('starStreak', () => {
+  const week = (marks: string) => [...marks].map((m, i) => ({ day: `2026-12-${19 + i}`, opened: m === 'x' }));
+  it('counts back from today and stops at the first missed day', () => {
+    expect(starStreak(week('xx-xxxx'))).toBe(4);
+    expect(starStreak(week('xxxxxxx'))).toBe(7);
+    expect(starStreak(week('------x'))).toBe(1);
+  });
+  it('keeps yesterday\'s streak until today\'s star arrives', () => {
+    expect(starStreak(week('---xxx-'))).toBe(3);
+    expect(starStreak(week('--xxx--'))).toBe(0);
+    expect(starStreak([])).toBe(0);
   });
 });
