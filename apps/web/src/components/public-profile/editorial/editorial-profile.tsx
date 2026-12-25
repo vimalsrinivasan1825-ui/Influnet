@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { resolveProfileLayout, type ResolvedProfileLayout } from '@influnet/core';
+import { resolveProfileLayout, type PublicLevelUp, type ResolvedProfileLayout } from '@influnet/core';
 import type { RenderableProfileView } from '@/lib/public-profile/tier-projection';
 import { groupBookedBrands, otherBrands, pickHeroPost, pickWork } from '@/lib/public-profile/profile-layout-view';
 import { apiFetch } from '@/lib/api-client';
@@ -14,6 +14,7 @@ import {
   BrandsSection,
   CloserSection,
   HeroSection,
+  LevelStrip,
   RatesSection,
   SocialsStrip,
   StatsSection,
@@ -37,6 +38,7 @@ export interface EditorialProfileProps {
   ctaHref: string;
   ctaLabel: string;
   collaborationStats?: CollaborationStats | null;
+  levelUp?: PublicLevelUp | null;
   /** Inside the mobile app's WebView: no site chrome, CTAs or owner controls. */
   embedded?: boolean;
   /** Open the Customize panel on arrival (`?customize=1`, e.g. from a notification). */
@@ -60,6 +62,7 @@ export default function EditorialProfile({
   ctaHref,
   ctaLabel,
   collaborationStats = null,
+  levelUp = null,
   embedded = false,
   inline = false,
   startCustomizing = false,
@@ -177,6 +180,7 @@ export default function EditorialProfile({
       ctaHref: shownCtaHref,
       ctaLabel: shownCtaLabel,
       collaborationStats,
+      levelUp,
       work,
       picked: active.featured.length > 0 && work.length > 0,
       heroPost: pickHeroPost(data.showcase, active.heroPost),
@@ -189,7 +193,7 @@ export default function EditorialProfile({
     };
     // copyUrl/trackLink are stable enough for render; `copied` drives the label.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, active, isPro, embedded, inline, shownCtaHref, shownCtaLabel, collaborationStats, copied]);
+  }, [data, active, isPro, embedded, inline, shownCtaHref, shownCtaLabel, collaborationStats, levelUp, copied]);
 
   const v = active.sections;
 
@@ -231,6 +235,7 @@ export default function EditorialProfile({
       <div ref={heroRef}>
         <HeroSection ctx={ctx} variant={v.hero} />
       </div>
+      <LevelStrip ctx={ctx} />
       <SocialsStrip ctx={ctx} />
       <StatsSection ctx={ctx} variant={v.stats} />
       <WorkSection ctx={ctx} variant={v.work} />

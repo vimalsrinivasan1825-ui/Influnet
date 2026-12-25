@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { followerRankLabel, shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections } from '@influnet/core';
+import { badgeInfo, followerRankLabel, levelByNumber, replyBand, shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections, type PublicLevelUp } from '@influnet/core';
 import { NetworkMark } from '@/components/icons/social';
 import { VerifiedMark } from '@/components/icons/verified-mark';
 import type { ShowcaseItem } from '@/lib/public-profile/creator-profile';
@@ -34,6 +34,8 @@ export interface ProfileContext {
   ctaHref: string;
   ctaLabel: string;
   collaborationStats: CollaborationStats | null;
+  /** Migration 216. Null while Level Up is switched off. */
+  levelUp: PublicLevelUp | null;
   work: ShowcaseItem[];
   picked: boolean;
   heroPost: ShowcaseItem | null;
@@ -163,6 +165,57 @@ export function TopBar({ ctx, tone = 'ink', className }: { ctx: ProfileContext; 
 // ── Networks ───────────────────────────────────────────────────────────
 
 /** Every connected account with its count. A count the creator typed says so. */
+/**
+ * Level, badges, rating and usual reply time: what Influnet itself measured, so
+ * a brand can judge the creator before writing. Nothing here is self-reported.
+ */
+export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
+  const up = ctx.levelUp;
+  const level = levelByNumber(up?.level);
+  if (!up || !level) return null;
+  const badges = up.badges.map(badgeInfo).filter((b) => b !== null);
+  const reply = replyBand(up.reply_minutes);
+  return (
+    <section
+      className={cx(s.wrap, s.level)}
+      aria-label={`${ctx.firstName} on Influnet`}
+      style={{ '--lv-tint': level.tint[0], '--lv-ink': level.tint[1] } as CSSProperties}
+    >
+      <div className={s.levelCard}>
+        <Image className={s.levelMedal} src={`/level-up/${level.key}.webp`} alt="" width={112} height={112} />
+        <div className={s.levelText}>
+          <small>Level {level.level} creator</small>
+          <b>{level.name}</b>
+        </div>
+        <dl className={s.levelFacts}>
+          {up.rating != null && up.rating_count > 0 && (
+            <div>
+              <dt>{up.rating_count === 1 ? 'From 1 brand rating' : `From ${up.rating_count} brand ratings`}</dt>
+              <dd>{up.rating} of 5</dd>
+            </div>
+          )}
+          {reply && (
+            <div>
+              <dt>Usual reply</dt>
+              <dd>{reply}</dd>
+            </div>
+          )}
+        </dl>
+        {badges.length > 0 && (
+          <ul className={s.levelBadges}>
+            {badges.map((b) => (
+              <li key={b.key} title={b.earned}>
+                <Image src={`/level-up/${b.key}.webp`} alt="" width={56} height={56} />
+                <span>{b.name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function SocialsStrip({ ctx }: { ctx: ProfileContext }) {
   const rows = ctx.data.socials ?? [];
   if (rows.length === 0) return null;

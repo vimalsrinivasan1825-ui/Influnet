@@ -21,6 +21,7 @@ import { profileOrigin } from '@influnet/core';
 import { canSee, subscriptionsEnabled } from '@/lib/entitlements';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { settleAll } from '@/lib/settle';
+import { creatorLevelUp } from '@/lib/level-up';
 import { captureServer } from '@/lib/analytics-server';
 import { captureException } from '@/lib/observability';
 
@@ -198,6 +199,8 @@ export async function GET(
     ctaProjectId,
     userId: profile.userId,
     isPro: Boolean(ownerIsPro),
+    /** Migration 216: level, badges, rating, usual reply time. Null while Level Up is off. */
+    levelUp: await creatorLevelUp(profile.userId),
     /** Migration 173. Resolved: every section has a design. */
     layout: layout ?? resolveProfileLayout({}),
     /** False when the viewer got the Free projection — drives the locked panels. */

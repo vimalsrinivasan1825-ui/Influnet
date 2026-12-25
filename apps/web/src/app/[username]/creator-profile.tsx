@@ -214,7 +214,7 @@ export async function CreatorProfile({
   const origin = profileOrigin(originFromHeaders(hdrs));
 
   const extras = await loadPublicCreatorExtras(profile.userId, embedded);
-  const { layout, collaborationStats, ownerIsPro } = extras;
+  const { layout, collaborationStats, ownerIsPro, levelUp } = extras;
 
   const view = creatorView(profile, extras, { origin, useMock: resolveMockMode(sp.mock) });
 
@@ -256,6 +256,7 @@ export async function CreatorProfile({
         ctaHref={ctaHref}
         ctaLabel={ctaLabel}
         collaborationStats={collaborationStats}
+        levelUp={levelUp}
         embedded={embedded}
       />
       {/* Profile views (migration 205). Not the owner, and not the mobile app's

@@ -57,7 +57,7 @@ type Result = {
 /** What /api/creators/[username] returns — the props the profile needs. */
 type CreatorPayload = Pick<
   EditorialProfileProps,
-  "data" | "layout" | "isOwner" | "isPro" | "ctaHref" | "ctaLabel" | "collaborationStats"
+  "data" | "layout" | "isOwner" | "isPro" | "ctaHref" | "ctaLabel" | "collaborationStats" | "levelUp"
 >;
 
 type Outcome =
@@ -282,6 +282,7 @@ export default function FindCreatorPage() {
               ctaHref={profile.ctaHref}
               ctaLabel={profile.ctaLabel}
               collaborationStats={profile.collaborationStats}
+              levelUp={profile.levelUp}
               inline
             />
           )}

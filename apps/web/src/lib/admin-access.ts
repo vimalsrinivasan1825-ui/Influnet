@@ -81,6 +81,8 @@ export const ADMIN_MODULES: AdminModule[] = [
     pages: ['/dashboard/admin/early-access'], api: ['early-access'], insights: ['early_access'] },
   { key: 'events', label: 'Events', group: 'Engagement', description: 'Event registrations and the event survey.',
     pages: ['/dashboard/admin/event-registrations', '/dashboard/admin/event-survey'], api: ['event-registrations', 'event-survey'], insights: ['event_registrations'] },
+  { key: 'level_up', label: 'Level Up', group: 'Engagement', description: 'Creator levels, stars and badges: the on/off switch and every star given.',
+    pages: ['/dashboard/admin/level-up'], api: ['level-up'], insights: ['level_up'] },
   // ── People & support ─────────────────────────────────────────────────────
   { key: 'approvals', label: 'Approvals', group: 'People & support', description: 'Business approvals and creator verification.',
     pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: [] },
