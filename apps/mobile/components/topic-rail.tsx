@@ -4,8 +4,8 @@ import { Image } from 'expo-image';
 // gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
 import { ScrollView } from 'react-native-gesture-handler';
 import { NICHES } from '@influnet/core';
-import { useTheme } from '@/lib/theme';
-import { TILE_BG, topicArt } from '@/lib/topic-art';
+import { tileShadow, useTheme } from '@/lib/theme';
+import { topicArt } from '@/lib/topic-art';
 import { PressableScale, Txt } from '@/components/ui';
 
 /** Short names, so every label fits its tile on one line. */
@@ -28,8 +28,9 @@ export function TopicRail({ selected, onSelect }: { selected?: string; onSelect:
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -t.spacing.screen }}
-      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 10 }}
+      // The padding is room for the tiles' shadows, which a ScrollView cuts off.
+      style={{ marginHorizontal: -t.spacing.screen, marginTop: -6 }}
+      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 12, paddingTop: 6 }}
     >
       {NICHES.map((topic) => {
         const art = topicArt(topic);
@@ -44,16 +45,16 @@ export function TopicRail({ selected, onSelect }: { selected?: string; onSelect:
             style={{ width: TILE }}
           >
             <View
-              style={{
+              style={[{
                 width: TILE,
                 height: TILE,
                 borderRadius: 24,
-                backgroundColor: on ? t.color.content : TILE_BG,
+                backgroundColor: on ? t.color.content : t.color.surfaceCard,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: 2,
-                borderColor: on ? t.color.brand : TILE_BG,
-              }}
+                borderColor: on ? t.color.brand : t.color.surfaceCard,
+              }, tileShadow()]}
             >
               <Image source={art} contentFit="contain" accessible={false} style={{ width: 48, height: 48 }} />
             </View>

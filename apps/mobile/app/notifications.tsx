@@ -18,6 +18,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { countsAsUpdate, inboxBucket, type InboxBucket } from '@influnet/core';
+import { useOpenHref } from '@/lib/open-href';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
@@ -51,6 +52,7 @@ interface ViewerSummary {
 export default function NotificationsScreen() {
   const t = useTheme();
   const router = useRouter();
+  const openHref = useOpenHref();
   const isCreator = useSession((s) => s.profile?.role) === 'influencer';
 
   // /api/notifications returns the rows as a bare array, not an envelope.
@@ -106,7 +108,7 @@ export default function NotificationsScreen() {
       <Pressable
         key={n.id}
         disabled={!href}
-        onPress={href ? () => router.push(href) : undefined}
+        onPress={href ? () => openHref(href) : undefined}
         accessibilityRole={href ? 'button' : undefined}
         accessibilityLabel={`${unread ? 'New. ' : ''}${n.title ?? 'Update'}${n.body ? `. ${n.body}` : ''}`}
         style={({ pressed }) => ({
@@ -149,16 +151,19 @@ export default function NotificationsScreen() {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${body}`}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        padding: 14,
-        paddingRight: 18,
-        borderRadius: 26,
-        backgroundColor: TILE_BG,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          padding: 14,
+          paddingRight: 18,
+          borderRadius: 26,
+          backgroundColor: t.color.surfaceCard,
+          opacity: pressed ? 0.7 : 1,
+        },
+        t.shadows.card,
+      ]}
     >
       <Image source={art} contentFit="contain" accessible={false} style={{ width: 54, height: 54 }} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -205,8 +210,8 @@ export default function NotificationsScreen() {
       {tab === 'primary' ? (
         <View style={{ gap: 6 }}>
           {isCreator
-            ? door(ART.plane, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.push('/requests'))
-            : door(ART.plane, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.push('/requests'))}
+            ? door(ART.plane, 'Requests', requests ? `${requests} waiting for your answer` : 'From brands', requests, () => router.dismissTo('/requests'))
+            : door(ART.plane, 'Sent requests', requests ? `${requests} waiting on creators` : 'What you sent to creators', 0, () => router.dismissTo('/requests'))}
         </View>
       ) : null}
 

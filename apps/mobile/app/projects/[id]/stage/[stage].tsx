@@ -39,7 +39,7 @@ import {
   Txt,
 } from '@/components/ui';
 
-const outlined = (t: Theme) => ({ borderWidth: 1, borderColor: t.color.hairline, borderRadius: 24, padding: 18, shadowOpacity: 0, elevation: 0 });
+const roomy = { borderRadius: 24, padding: 18 };
 
 /** A checklist row for a stage, from /api/projects/[id]/stage-items. */
 interface StageItem {
@@ -401,7 +401,7 @@ export default function StageScreen() {
             })() : null}
 
             {stageItems.length > 0 ? (
-              <Card style={{ ...outlined(t), gap: t.spacing.md }}>
+              <Card style={{ ...roomy, gap: t.spacing.md }}>
                 <Txt variant="title3">
                   Checklist
                 </Txt>
@@ -493,7 +493,7 @@ export default function StageScreen() {
             ) : null}
 
             {usesSignoff ? (
-              <Card style={{ ...outlined(t), gap: t.spacing.md }}>
+              <Card style={{ ...roomy, gap: t.spacing.md }}>
                 <Txt variant="title3">
                   Sign-off
                 </Txt>
@@ -525,7 +525,7 @@ export default function StageScreen() {
                 </Txt>
               </Card>
             ) : isReviewFork ? (
-              <Card style={outlined(t)}>
+              <Card style={roomy}>
                 <Txt variant="footnote" tone="muted">
                   {iAmReviewer
                     ? 'This stage doesn’t use a two-sided confirmation — it’s a decision. Send the draft back for changes, or approve it to move on.'
@@ -533,7 +533,7 @@ export default function StageScreen() {
                 </Txt>
               </Card>
             ) : isResubmit ? (
-              <Card style={outlined(t)}>
+              <Card style={roomy}>
                 <Txt variant="footnote" tone="muted">
                   {iAmActor
                     ? 'No confirmation needed here — the changes were already asked for. Make them, then send the draft back for review.'
@@ -541,7 +541,7 @@ export default function StageScreen() {
                 </Txt>
               </Card>
             ) : (
-              <Card style={outlined(t)}>
+              <Card style={roomy}>
                 <Txt variant="footnote" tone="muted">
                   This stage has its own controls rather than a two-sided
                   confirmation — handle it from the project chat.
@@ -549,7 +549,7 @@ export default function StageScreen() {
               </Card>
             )}
 
-            <Card style={{ ...outlined(t), gap: t.spacing.sm }}>
+            <Card style={{ ...roomy, gap: t.spacing.sm }}>
               <Txt variant="title3">
                 What you do
               </Txt>
@@ -565,7 +565,7 @@ export default function StageScreen() {
               ))}
             </Card>
 
-            <Card style={{ ...outlined(t), gap: t.spacing.sm }}>
+            <Card style={{ ...roomy, gap: t.spacing.sm }}>
               <Txt variant="title3">
                 What {partner} does
               </Txt>
@@ -581,7 +581,7 @@ export default function StageScreen() {
               ))}
             </Card>
 
-            <Card style={{ ...outlined(t), gap: t.spacing.lg }}>
+            <Card style={{ ...roomy, gap: t.spacing.lg }}>
               <Txt variant="title3">
                 Updates
               </Txt>

@@ -297,7 +297,7 @@ export default function CampaignDetailScreen() {
 
         {/* This creator's own application, as steps rather than a status word. */}
         {myApplication ? (
-          <View style={{ borderRadius: 26, borderWidth: 1, borderColor: t.color.hairline, padding: 18, gap: 14 }}>
+          <View style={[{ borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }, t.shadows.card]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Image source={ART.plane} contentFit="contain" accessible={false} style={{ width: 58, height: 58 }} />
               <View style={{ flex: 1, gap: 2 }}>

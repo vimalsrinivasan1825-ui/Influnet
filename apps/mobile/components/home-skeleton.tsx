@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui';
 
 export function HomeSkeleton() {
   const t = useTheme();
-  const outline = { borderWidth: 1, borderColor: t.color.hairline, backgroundColor: t.color.surfaceCard } as const;
+  const outline = { backgroundColor: t.color.surfaceCard, ...t.shadows.card };
   // Blocks sitting on the ink card.
   const onInk = 'rgba(255,255,255,0.14)';
 

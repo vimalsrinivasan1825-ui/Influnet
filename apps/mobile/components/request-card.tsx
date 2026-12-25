@@ -58,7 +58,7 @@ export function RequestCard({
   // The buttons sit beside the pressable part, not inside it: a screen reader
   // treats a pressable card as one element and would never reach them.
   return (
-    <View style={{ borderRadius: 28, borderWidth: 1, borderColor: t.color.hairline, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }}>
+    <View style={[{ borderRadius: 28, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }, t.shadows.card]}>
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"

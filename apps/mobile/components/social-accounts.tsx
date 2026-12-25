@@ -131,7 +131,7 @@ export function ProfileSocials({
   const keys = [...HEADLINE, ...linked.map((s) => s.platform).filter((k) => !HEADLINE.includes(k))];
 
   return (
-    <View style={{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }}>
+    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }, t.shadows.card]}>
       {keys.map((key) => {
         const net = socialNetwork(key);
         if (!net) return null;

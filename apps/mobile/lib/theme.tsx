@@ -101,6 +101,18 @@ export function liftShadow(rgb = '17,17,20', strength = 1): ViewStyle {
   };
 }
 
+/**
+ * The same lift for something small: a picture tile, a topic. Tighter, because a
+ * card's wide falloff under a 76pt tile runs into the label below it.
+ */
+export function tileShadow(): ViewStyle {
+  if (Platform.OS === 'android' && Number(Platform.Version) < 28) return shadows.thumb;
+  return {
+    boxShadow:
+      '0px 0px 0px 1px rgba(17,17,20,0.035), 0px 2px 4px rgba(17,17,20,0.05), 0px 8px 16px -6px rgba(17,17,20,0.16)',
+  };
+}
+
 /** Signed-in screens only: the entry screens keep the shared, flatter shadows. */
 const appShadows: Theme['shadows'] = { ...shadows, card: liftShadow(), raised: liftShadow('17,17,20', 1.15) };
 

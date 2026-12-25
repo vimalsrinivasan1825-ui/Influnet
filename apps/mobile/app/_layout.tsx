@@ -203,9 +203,9 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* Opened from the bell. Owns its header (AppHeader with a back
-                  chevron), so no native bar. */}
-              <Stack.Screen name="requests/index" options={{ headerShown: false }} />
+              {/* Opened from the avatar on every tab. Owns its header, back
+                  button included, so no native bar. */}
+              <Stack.Screen name="profile" options={{ headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications', ...whiteScreen }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
               <Stack.Screen name="connections" options={{ title: 'Connections' }} />

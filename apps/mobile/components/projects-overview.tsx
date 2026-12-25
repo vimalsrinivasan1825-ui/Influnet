@@ -22,7 +22,7 @@
  */
 import { View } from 'react-native';
 import { Activity, CheckCircle2, Clock, XCircle } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { liftShadow, useTheme } from '@/lib/theme';
 import { Card, Txt, useCountUp } from '@/components/ui';
 import { formatCurrency } from '@/lib/format';
 
@@ -136,7 +136,7 @@ export function ProjectsSummaryCard({
   const n = budgets.length;
 
   return (
-    <View style={{ backgroundColor: '#111114', borderRadius: 28, padding: 20, gap: 14 }}>
+    <View style={[{ backgroundColor: '#111114', borderRadius: 28, padding: 20, gap: 14 }, liftShadow('17,17,20', 2)]}>
       <View style={{ gap: 6 }}>
         <Txt style={{ color: '#a9a9b4', fontSize: 13.5, fontWeight: '600' }}>In progress</Txt>
         <Txt style={{ color: '#fff', fontSize: 38, lineHeight: 42, fontWeight: '800', letterSpacing: -1.4, fontVariant: ['tabular-nums'] }}>

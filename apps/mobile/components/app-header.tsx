@@ -19,7 +19,7 @@ export function AppHeader({
   // v2: the big title carries the screen; a mark beside it was a second
   // headline. Kept as an option for screens that have no other identity.
   showLogo = false,
-  showAvatar = false,
+  showAvatar = true,
   showBack = false,
 }: {
   title: string;
@@ -34,10 +34,7 @@ export function AppHeader({
   showSearch?: boolean;
   /** The mark on the left. On by default — it's how the app signs its screens. */
   showLogo?: boolean;
-  /**
-   * The profile avatar on the right. Off by default: Profile is a tab again
-   * (2026-12-21), and the bell is the way to Requests.
-   */
+  /** The profile avatar on the right, on every tab. Off on Profile itself. */
   showAvatar?: boolean;
   /**
    * A back chevron on the far left, for screens pushed over the tabs that own
@@ -50,6 +47,7 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const isCreator = useIsCreator();
   const unread = useInboxCount();
+  const search = showSearch && !isCreator;
 
   return (
     <View
@@ -69,7 +67,7 @@ export function AppHeader({
         paddingHorizontal: t.spacing.screen,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: t.spacing.md,
+        gap: 8,
         // Deliberately transparent. An opaque fill here cut a grey band
         // straight through the screen's gradient wash.
       }}
@@ -90,7 +88,7 @@ export function AppHeader({
 
       <View style={{ flex: 1, gap: 2 }}>
         {subtitle ? (
-          <Txt variant="footnote" tone="muted">
+          <Txt variant="footnote" tone="muted" numberOfLines={1}>
             {subtitle}
           </Txt>
         ) : null}
@@ -99,14 +97,18 @@ export function AppHeader({
             in the largest type on the screen is the most conspicuous thing on
             it — two lines costs a little height and reads correctly. */}
         <Txt
-          variant={title.length > 16 ? 'title1' : 'hero'}
-          numberOfLines={2}
+          // A brand's row holds one more button, so its title is a size down.
+          // One word never breaks across lines: it shrinks to fit instead.
+          variant={title.length > 16 || (search && showAvatar) ? 'title1' : 'hero'}
+          numberOfLines={title.includes(' ') ? 2 : 1}
+          adjustsFontSizeToFit={!title.includes(' ')}
+          minimumFontScale={0.75}
         >
           {title}
         </Txt>
       </View>
 
-      {showSearch && !isCreator ? (
+      {search ? (
         <Pressable
           onPress={() => router.push('/search')}
           hitSlop={10}

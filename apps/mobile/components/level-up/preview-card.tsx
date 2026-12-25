@@ -5,7 +5,7 @@
  */
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
 import { format } from 'date-fns';
 import { Check, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -14,6 +14,7 @@ import {
   badgeProgress, earnRows, levelCount, levelCountUp, levelRange, STAR_TINT,
   type BadgeInfo, type BadgeKey, type EarnRow, type Level, type LevelUp, type StarAction,
 } from '@influnet/core';
+import { useOpenHref } from '@/lib/open-href';
 import { useTheme } from '@/lib/theme';
 import { STAR_ICON } from '@/lib/level-up-art';
 import { Button, Txt } from '@/components/ui';
@@ -123,7 +124,7 @@ function WithColour({ wait, children }: { wait: boolean; children: ReactNode }) 
 
 export function PreviewCard({ item, levelUp, onClose }: { item: PreviewItem; levelUp: LevelUp; onClose: () => void }) {
   const t = useTheme();
-  const router = useRouter();
+  const openHref = useOpenHref();
   const still = useReducedMotion();
   const s = describe(item, levelUp);
   const star = 'star' in s.medal;
@@ -208,7 +209,7 @@ export function PreviewCard({ item, levelUp, onClose }: { item: PreviewItem; lev
         label={s.step?.label ?? 'OK'}
         onPress={() => {
           onClose();
-          if (s.step) router.push(s.step.href as never);
+          if (s.step) openHref(s.step.href as Href);
         }}
       />
     </MedalPopup>
