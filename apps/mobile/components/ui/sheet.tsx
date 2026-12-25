@@ -48,10 +48,8 @@ export const Sheet = forwardRef<
     /** Fractions or points, e.g. ['50%'] — omit for content-height sizing. */
     snapPoints?: (string | number)[];
     onClose?: () => void;
-    /** The handle floats over the content, for a sheet that opens with a picture. */
-    flush?: boolean;
   }
->(function Sheet({ title, children, snapPoints, onClose, flush }, ref) {
+>(function Sheet({ title, children, snapPoints, onClose }, ref) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const inner = useRef<BottomSheet>(null);
@@ -106,7 +104,6 @@ export const Sheet = forwardRef<
       enableDynamicSizing={!snapPoints}
       onClose={handleClose}
       backdropComponent={Backdrop}
-      handleStyle={flush ? { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 } : undefined}
       handleIndicatorStyle={{ backgroundColor: t.color.hairlineStrong, width: 40 }}
       backgroundStyle={{
         backgroundColor: t.color.surfaceCard,

@@ -2,14 +2,14 @@
  * Your level: the medal and how far to the next one, stars, badges, how to earn
  * more, and all ten levels. Everything on it comes from lib/level-up.ts.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, ChevronRight, FolderPlus, MessageCircle, Plus, Share2, Smartphone, Star, BadgeCheck } from 'lucide-react-native';
 import {
   earnRows, levelByNumber, levelCount, levelCountUp, levelProgress, networkName, STARS_NOTE,
-  type BadgeInfo, type EarnRow, type StarAction,
+  type EarnRow, type StarAction,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -17,12 +17,12 @@ import { refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { shareLevelUp } from '@/lib/share-level';
 import { RoundButton } from '@/components/detail-screen';
 import { HomeSection } from '@/components/home-section';
-import { Appear, Button, EmptyState, ScreenScroll, Txt, useCountUp, type SheetRef } from '@/components/ui';
+import { Appear, Button, EmptyState, ScreenScroll, Txt, useCountUp } from '@/components/ui';
 import { BadgeGrid } from '@/components/level-up/badge-grid';
-import { BadgeSheet } from '@/components/level-up/badge-sheet';
 import { LevelBar } from '@/components/level-up/level-bar';
 import { LevelRail } from '@/components/level-up/level-rail';
 import { Medal } from '@/components/level-up/medal';
+import { PreviewCard, type PreviewItem } from '@/components/level-up/preview-card';
 import { StarWeek } from '@/components/level-up/star-week';
 import { TintGround } from '@/components/level-up/tint-ground';
 
@@ -68,8 +68,8 @@ export default function LevelScreen() {
   const username = useSession((s) => s.profile?.username);
   const [refreshing, setRefreshing] = useState(false);
   const [past, setPast] = useState(false);
-  const [badge, setBadge] = useState<BadgeInfo | null>(null);
-  const sheet = useRef<SheetRef>(null);
+  const [open, setOpen] = useState<PreviewItem | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const followers = useCountUp(l?.followers ?? 0, 900);
 
   useFocusEffect(useCallback(() => void refreshLevelUp(), []));
@@ -119,7 +119,16 @@ export default function LevelScreen() {
                         <Txt variant="title1" style={{ fontVariant: ['tabular-nums'] }}>{levelCount(followers)}</Txt>
                         <Txt variant="footnote" tone="muted">followers</Txt>
                       </View>
-                      {progress.next ? <Medal level={progress.next.key} size={46} locked /> : null}
+                      {progress.next ? (
+                        <Pressable
+                          onPress={() => setOpen({ level: progress.next! })}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Next level, ${progress.next.name}`}
+                        >
+                          <Medal level={progress.next.key} size={46} locked />
+                        </Pressable>
+                      ) : null}
                     </View>
                     <LevelBar fraction={progress.fraction} colors={[here.tint[1], (progress.next ?? here).tint[1]]} height={14} />
                     {progress.next ? (
@@ -151,13 +160,7 @@ export default function LevelScreen() {
 
               <Appear index={2}>
                 <HomeSection title={`Your badges, ${l.badges.length} of 6`} />
-                <BadgeGrid
-                  levelUp={l}
-                  onOpen={(b) => {
-                    setBadge(b);
-                    sheet.current?.expand();
-                  }}
-                />
+                <BadgeGrid levelUp={l} onOpen={(badge) => setOpen({ badge })} />
               </Appear>
 
               <Appear index={3}>
@@ -168,7 +171,7 @@ export default function LevelScreen() {
 
               <Appear index={4}>
                 <HomeSection title="All levels" />
-                <LevelRail level={l.level} />
+                <LevelRail level={l.level} onOpen={(level) => setOpen({ level })} />
               </Appear>
             </View>
           </>
@@ -198,7 +201,7 @@ export default function LevelScreen() {
         )}
       </View>
 
-      {l ? <BadgeSheet ref={sheet} badge={badge} levelUp={l} /> : null}
+      {l && open ? <PreviewCard item={open} levelUp={l} onClose={close} /> : null}
     </View>
   );
 }

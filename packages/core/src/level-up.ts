@@ -105,6 +105,8 @@ export type BadgeKey = (typeof BADGE_KEYS)[number];
 export interface BadgeInfo {
   key: BadgeKey;
   name: string;
+  /** What the badge is for, said to somebody who does not have it yet. */
+  about: string;
   /** The rule, said to somebody who does not have it yet. */
   how: string;
   /** What it says about them once they do. */
@@ -113,12 +115,12 @@ export interface BadgeInfo {
 }
 
 export const BADGES: BadgeInfo[] = [
-  { key: 'verified', name: 'Verified creator', how: 'Verify that your Instagram is yours.', earned: 'You proved this Instagram belongs to you, so brands know who they are talking to.', tint: ['#EAF2FE', '#2563EB'] },
-  { key: 'fast_replier', name: 'Fast replier', how: 'Usually answer brands within 1 hour, over at least 5 requests.', earned: 'You usually answer brands within the hour. They notice.', tint: ['#FEF6DF', '#D99A06'] },
-  { key: 'first_collab', name: 'First collab', how: 'Finish your first project with a brand on Influnet.', earned: 'Your first project on Influnet is finished. The first of many.', tint: ['#FDEEF1', '#D65A7A'] },
-  { key: 'top_rated', name: 'Top rated', how: 'Get rated 4.5 or more, on average, by at least 3 brands.', earned: 'Brands who worked with you rate you 4.5 or more.', tint: ['#F3EDFD', '#7C3AED'] },
-  { key: 'everywhere', name: 'Everywhere', how: 'Verify 3 of your social accounts.', earned: 'You have proven three or more social accounts are yours.', tint: ['#E8F6EE', '#0F9F6E'] },
-  { key: 'portfolio_pro', name: 'Portfolio pro', how: 'Show 5 pieces of work in your portfolio.', earned: 'Five or more pieces of work, ready for any brand to see.', tint: ['#FEF0EA', '#E8683F'] },
+  { key: 'verified', name: 'Verified creator', about: 'Shows brands that this Instagram belongs to you.', how: 'Verify that your Instagram is yours.', earned: 'You proved this Instagram belongs to you, so brands know who they are talking to.', tint: ['#EAF2FE', '#2563EB'] },
+  { key: 'fast_replier', name: 'Fast replier', about: "Shows brands they won't be left waiting for an answer.", how: 'Usually answer brands within 1 hour, over at least 5 requests.', earned: 'You usually answer brands within the hour. They notice.', tint: ['#FEF6DF', '#D99A06'] },
+  { key: 'first_collab', name: 'First collab', about: 'Marks the first project you finish with a brand here.', how: 'Finish your first project with a brand on Influnet.', earned: 'Your first project on Influnet is finished. The first of many.', tint: ['#FDEEF1', '#D65A7A'] },
+  { key: 'top_rated', name: 'Top rated', about: 'Shows brands that others liked working with you.', how: 'Get rated 4.5 or more, on average, by at least 3 brands.', earned: 'Brands who worked with you rate you 4.5 or more.', tint: ['#F3EDFD', '#7C3AED'] },
+  { key: 'everywhere', name: 'Everywhere', about: 'Shows brands you are active in more than one place.', how: 'Verify 3 of your social accounts.', earned: 'You have proven three or more social accounts are yours.', tint: ['#E8F6EE', '#0F9F6E'] },
+  { key: 'portfolio_pro', name: 'Portfolio pro', about: 'Shows brands plenty of your work before they write to you.', how: 'Show 5 pieces of work in your portfolio.', earned: 'Five or more pieces of work, ready for any brand to see.', tint: ['#FEF0EA', '#E8683F'] },
 ];
 
 export const badgeInfo = (key: string): BadgeInfo | null => BADGES.find((b) => b.key === key) ?? null;

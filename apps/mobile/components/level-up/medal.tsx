@@ -1,6 +1,7 @@
 /**
  * A Level Up medal or badge: the picture, slowly turning in the light, with a few
  * glints that come and go. With `spins`, a tap turns it once all the way round.
+ * With `reveals` it starts grey and turns over into its colours.
  *
  * `alive` is for the one medal a screen is about. Everything in a list or a grid
  * stays still, both because twenty moving things is noise and because a phone has
@@ -24,6 +25,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { BadgeKey } from '@influnet/core';
 import { BADGE_ART, BADGE_ART_LOCKED, LEVEL_ART, LEVEL_ART_LOCKED } from '@/lib/level-up-art';
+
+/** When a `reveals` medal is edge-on and its colours take over, in ms. */
+export const REVEAL_AT = 1000;
+const REVEAL_TURN = 1000;
 
 /** Where the glints sit, as shares of the picture, and when each one comes. */
 const GLINTS = [
@@ -69,6 +74,7 @@ export function Medal({
   locked,
   alive,
   spins,
+  reveals,
   style,
 }: {
   /** A LEVELS key. Give this or `badge`. */
@@ -79,12 +85,30 @@ export function Medal({
   alive?: boolean;
   /** Leave off inside something that is itself a button. */
   spins?: boolean;
+  /** Not earned yet, but shown as it will look. Needs `alive`; not with `locked`. */
+  reveals?: boolean;
   style?: ViewStyle;
 }) {
   const still = useReducedMotion();
   const sway = useSharedValue(0);
   const spin = useSharedValue(0);
   const moving = !!alive && !locked && !still;
+  const grey = useSharedValue(reveals && !still ? 1 : 0);
+
+  useEffect(() => {
+    if (!reveals || !moving) return;
+    // Half way through the first half turn it is edge-on and nobody can see the
+    // swap: with this easing that is 0.397 of the way through the turn.
+    const start = REVEAL_AT - REVEAL_TURN * 0.397;
+    spin.value = withDelay(start, withTiming(1, { duration: REVEAL_TURN, easing: Easing.inOut(Easing.cubic) }, (done) => {
+      if (done) spin.value = 0;
+    }));
+    grey.value = withDelay(REVEAL_AT, withTiming(0, { duration: 1 }));
+    return () => {
+      cancelAnimation(spin);
+      cancelAnimation(grey);
+    };
+  }, [reveals, moving, spin, grey]);
 
   useEffect(() => {
     if (!moving) return;
@@ -107,20 +131,28 @@ export function Medal({
     ],
   }));
 
-  const source = badge
-    ? (locked ? BADGE_ART_LOCKED : BADGE_ART)[badge]
-    : level
-      ? (locked ? LEVEL_ART_LOCKED : LEVEL_ART)[level]
-      : undefined;
+  const greyed = useAnimatedStyle(() => ({ opacity: grey.value }));
+  const coloured = useAnimatedStyle(() => ({ opacity: 1 - grey.value }));
+
+  const art = (off: boolean) =>
+    badge ? (off ? BADGE_ART_LOCKED : BADGE_ART)[badge] : level ? (off ? LEVEL_ART_LOCKED : LEVEL_ART)[level] : undefined;
+  const source = art(!!locked);
   if (!source) return null;
   const picture = <Image source={source} contentFit="contain" accessible={false} style={{ width: size, height: size }} />;
 
   if (!moving) return <View style={[{ width: size, height: size }, style]}>{picture}</View>;
   const medal = (
     <Animated.View style={turning}>
-      {picture}
+      {reveals ? (
+        <>
+          <Animated.View style={coloured}>{picture}</Animated.View>
+          <Animated.View style={[{ position: 'absolute' }, greyed]}>
+            <Image source={art(true)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
+          </Animated.View>
+        </>
+      ) : picture}
       {GLINTS.map((g) => (
-        <Glint key={g.delay} {...g} box={size} />
+        <Glint key={g.delay} {...g} delay={g.delay + (reveals ? REVEAL_AT : 0)} box={size} />
       ))}
     </Animated.View>
   );

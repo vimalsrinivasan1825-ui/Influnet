@@ -1,8 +1,8 @@
 /** All ten levels as cards you swipe through, opened on the creator's own. */
 import { useRef } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Check, Lock } from 'lucide-react-native';
-import { LEVELS, levelRange } from '@influnet/core';
+import { LEVELS, levelRange, type Level } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
 import { Medal } from './medal';
@@ -10,7 +10,7 @@ import { TintGround } from './tint-ground';
 
 const GAP = 12;
 
-export function LevelRail({ level }: { level: number | null }) {
+export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l: Level) => void }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const card = Math.min(260, width * 0.62);
@@ -34,11 +34,12 @@ export function LevelRail({ level }: { level: number | null }) {
         const reached = level != null && l.level <= level;
         const mine = l.level === level;
         return (
-          <View
+          <Pressable
             key={l.key}
-            accessible
+            onPress={() => onOpen(l)}
+            accessibilityRole="button"
             accessibilityLabel={`Level ${l.level}, ${l.name}, ${levelRange(l)} followers. ${mine ? 'You are here.' : reached ? 'Reached.' : 'Not reached yet.'}`}
-            style={{ width: card, height: card * 1.18, borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, justifyContent: 'space-between' }}
+            style={({ pressed }) => ({ width: card, height: card * 1.18, borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}
           >
             <TintGround tint={reached ? l.tint : [t.color.surfaceMuted, t.color.hairlineStrong]} glow={{ x: 0.5, y: 0.42 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -58,7 +59,7 @@ export function LevelRail({ level }: { level: number | null }) {
               <Txt variant="title2" tone={reached ? 'default' : 'soft'}>{l.name}</Txt>
               <Txt variant="footnote" tone="muted">{levelRange(l)}</Txt>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </ScrollView>
