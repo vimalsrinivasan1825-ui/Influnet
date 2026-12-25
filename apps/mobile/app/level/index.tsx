@@ -4,17 +4,18 @@
  */
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronLeft, ChevronRight, FolderPlus, MessageCircle, Plus, Share2, Smartphone, Star, BadgeCheck } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Plus, Share2 } from 'lucide-react-native';
 import {
   earnRows, levelByNumber, levelCount, levelCountUp, levelProgress, networkName, STARS_NOTE,
-  type EarnRow, type StarAction,
+  type EarnRow,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { shareLevelUp } from '@/lib/share-level';
+import { STAR_ICON } from '@/lib/level-up-art';
 import { RoundButton } from '@/components/detail-screen';
 import { HomeSection } from '@/components/home-section';
 import { Appear, Button, EmptyState, ScreenScroll, Txt, useCountUp } from '@/components/ui';
@@ -26,20 +27,13 @@ import { PreviewCard, type PreviewItem } from '@/components/level-up/preview-car
 import { StarWeek } from '@/components/level-up/star-week';
 import { TintGround } from '@/components/level-up/tint-ground';
 
-const ICON: Record<StarAction, typeof Star> = { open: Smartphone, reply: MessageCircle, verify: BadgeCheck, portfolio: FolderPlus, rated: Star };
-/** Where each way to earn is done. Opening the app and being rated have no screen. */
-const GO: Partial<Record<StarAction, string>> = { reply: '/requests', verify: '/social-accounts', portfolio: '/portfolio/add' };
-
-function Earn({ row, first }: { row: EarnRow; first: boolean }) {
+function Earn({ row, first, onOpen }: { row: EarnRow; first: boolean; onOpen: () => void }) {
   const t = useTheme();
-  const router = useRouter();
-  const Icon = ICON[row.action];
-  const href = row.done ? undefined : GO[row.action];
+  const Icon = STAR_ICON[row.action];
   return (
     <Pressable
-      disabled={!href}
-      onPress={() => href && router.push(href as never)}
-      accessibilityRole={href ? 'button' : undefined}
+      onPress={onOpen}
+      accessibilityRole="button"
       accessibilityLabel={`${row.title}, ${row.points} stars. ${row.detail}. ${row.status ?? ''}`}
       style={({ pressed }) => ({
         flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: 14,
@@ -55,7 +49,7 @@ function Earn({ row, first }: { row: EarnRow; first: boolean }) {
         {row.status ? <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>{row.status}</Txt> : null}
       </View>
       <Txt variant="bodyStrong" tone={row.done ? 'muted' : 'default'}>{row.points}</Txt>
-      {href ? <ChevronRight size={16} color={t.color.contentMuted} /> : null}
+      <ChevronRight size={16} color={t.color.contentMuted} />
     </Pressable>
   );
 }
@@ -66,9 +60,11 @@ export default function LevelScreen() {
   const insets = useSafeAreaInsets();
   const l = useLevelUp((s) => s.levelUp);
   const username = useSession((s) => s.profile?.username);
+  /** `stars` when the star count on the Home card was tapped. */
+  const { show } = useLocalSearchParams<{ show?: string }>();
   const [refreshing, setRefreshing] = useState(false);
   const [past, setPast] = useState(false);
-  const [open, setOpen] = useState<PreviewItem | null>(null);
+  const [open, setOpen] = useState<PreviewItem | null>(show === 'stars' ? { stars: true } : null);
   const close = useCallback(() => setOpen(null), []);
   const followers = useCountUp(l?.followers ?? 0, 900);
 
@@ -156,7 +152,7 @@ export default function LevelScreen() {
                 style={{ marginTop: t.spacing.sm }}
               />
 
-              <Appear index={1}><StarWeek levelUp={l} onHistory={() => router.push('/level/stars' as never)} /></Appear>
+              <Appear index={1}><StarWeek levelUp={l} onOpen={() => setOpen({ stars: true })} onHistory={() => router.push('/level/stars' as never)} /></Appear>
 
               <Appear index={2}>
                 <HomeSection title={`Your badges, ${l.badges.length} of 6`} />
@@ -165,7 +161,7 @@ export default function LevelScreen() {
 
               <Appear index={3}>
                 <HomeSection title="Earn stars" />
-                {earnRows(l).map((row, i) => <Earn key={row.title} row={row} first={i === 0} />)}
+                {earnRows(l).map((row, i) => <Earn key={row.title} row={row} first={i === 0} onOpen={() => setOpen({ earn: row })} />)}
                 <Txt variant="footnote" tone="muted" style={{ marginTop: 6 }}>{STARS_NOTE}</Txt>
               </Appear>
 

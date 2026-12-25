@@ -254,7 +254,7 @@ export default function RootLayout() {
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
               {/* Owns its header: round buttons over the medal. */}
               <Stack.Screen name="level/index" options={{ headerShown: false }} />
-              <Stack.Screen name="level/stars" options={{ title: 'Your stars', ...whiteScreen }} />
+              <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
             </Stack>
           </ErrorBoundary>

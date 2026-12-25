@@ -1,11 +1,11 @@
 /**
  * The creator's level on Home and Profile: medal, name, how far to the next one,
- * and their stars. The whole card opens "Your level".
+ * and their stars. The card opens "Your level"; the star count opens the stars.
  *
  * Draws nothing when the game is off. With no proven account there is no level to
  * show, so it invites them to verify one instead.
  */
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -77,9 +77,15 @@ export function LevelCard({ hideInvite }: { hideInvite?: boolean }) {
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>Level {here.level}</Txt>
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: t.radii.pill, paddingLeft: 7, paddingRight: 11, paddingVertical: 4 }}>
+              <Pressable
+                onPress={() => router.push('/level?show=stars' as never)}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={`${l.stars.total} stars`}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: t.radii.pill, paddingLeft: 7, paddingRight: 11, paddingVertical: 4 })}
+              >
                 <StarCount total={l.stars.total} />
-              </View>
+              </Pressable>
             </View>
             <Txt variant="title1" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 24, lineHeight: 28 }}>{here.name}</Txt>
             <Txt variant="footnote" tone="soft">{levelCount(l.followers)} followers</Txt>

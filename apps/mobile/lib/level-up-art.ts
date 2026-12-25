@@ -3,7 +3,8 @@
  * also has a grey twin for "not yet": iOS cannot desaturate an image at runtime.
  */
 import type { ImageSourcePropType } from 'react-native';
-import type { BadgeKey } from '@influnet/core';
+import { BadgeCheck, FolderPlus, MessageCircle, Smartphone, Star } from 'lucide-react-native';
+import type { BadgeKey, StarAction } from '@influnet/core';
 
 export const LEVEL_ART: Record<string, ImageSourcePropType> = {
   debut: require('../assets/level-up/debut.webp'),
@@ -50,3 +51,6 @@ export const BADGE_ART_LOCKED: Record<BadgeKey, ImageSourcePropType> = {
 };
 
 export const STAR_ART: ImageSourcePropType = require('../assets/level-up/star.webp');
+
+/** One sign for each way a star is earned. */
+export const STAR_ICON: Record<StarAction, typeof Star> = { open: Smartphone, reply: MessageCircle, verify: BadgeCheck, portfolio: FolderPlus, rated: Star };

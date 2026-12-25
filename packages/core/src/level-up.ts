@@ -216,13 +216,20 @@ export function starReason(s: Pick<StarRow, 'action' | 'detail'>): string {
 export interface EarnRow {
   action: StarAction;
   title: string;
+  /** One line for the list. */
   detail: string;
-  /** "+5", "+1 a day". */
+  /** Up close: what to do, and what it gives. */
+  about: string;
+  /** "+5", "+1 each". */
   points: string;
   /** Used up, so there is nothing left to do here (for now). */
   done: boolean;
   /** "3 of 5 added". */
   status: string | null;
+  /** How much of it is used, where it has an end. */
+  used?: { done: number; of: number };
+  /** Where doing it better gives more. */
+  tiers?: { label: string; stars: number }[];
 }
 
 export const REPLIES_PAID_A_MONTH = 30;
@@ -236,13 +243,42 @@ export function earnRows(l: LevelUp): EarnRow[] {
   const others = l.stars.verified.filter((p) => p !== 'instagram').length;
   const otherMax = VERIFIABLE.length - 1;
   const replies = l.stars.replies_this_month;
+  const works = Math.min(l.stars.works, WORKS_PAID);
   return [
-    { action: 'open', title: 'Open the app', detail: 'Once a day', points: '+1', done: l.stars.opened_today, status: l.stars.opened_today ? 'Collected today' : null },
-    { action: 'reply', title: 'Reply to a brand', detail: '5 stars within 1 hour, 3 within 5 hours, 1 within 12. A polite no counts the same. One per brand a day.', points: 'Up to +5', done: replies >= REPLIES_PAID_A_MONTH, status: `${Math.min(replies, REPLIES_PAID_A_MONTH)} of ${REPLIES_PAID_A_MONTH} this month` },
-    { action: 'verify', title: 'Verify your Instagram', detail: 'Once', points: '+10', done: ig, status: ig ? 'Done' : null },
-    { action: 'verify', title: 'Verify another account', detail: 'YouTube, Facebook, X or LinkedIn', points: '+10 each', done: others >= otherMax, status: `${others} of ${otherMax} verified` },
-    { action: 'portfolio', title: 'Add work to your portfolio', detail: 'Your first five pieces', points: '+1 each', done: l.stars.works >= WORKS_PAID, status: `${Math.min(l.stars.works, WORKS_PAID)} of ${WORKS_PAID} added` },
-    { action: 'rated', title: 'Get rated by a brand', detail: 'After a finished project. 5 out of 5 gives 10 stars.', points: 'Up to +10', done: false, status: null },
+    {
+      action: 'open', title: 'Open the app', detail: 'Once a day', points: '+1',
+      about: 'Come back each day. Your star is added by itself.',
+      done: l.stars.opened_today, status: l.stars.opened_today ? 'Collected today' : null,
+      used: { done: l.week.filter((d) => d.opened).length, of: l.week.length },
+    },
+    {
+      action: 'reply', title: 'Reply to a brand', detail: 'Faster replies give more', points: 'Up to +5',
+      about: 'A polite no counts the same as a yes. One reply per brand a day.',
+      done: replies >= REPLIES_PAID_A_MONTH, status: `${Math.min(replies, REPLIES_PAID_A_MONTH)} of ${REPLIES_PAID_A_MONTH} this month`,
+      used: { done: Math.min(replies, REPLIES_PAID_A_MONTH), of: REPLIES_PAID_A_MONTH },
+      tiers: [{ label: 'Within 1 hour', stars: 5 }, { label: 'Within 5 hours', stars: 3 }, { label: 'Within 12 hours', stars: 1 }],
+    },
+    {
+      action: 'verify', title: 'Verify your Instagram', detail: 'Once', points: '+10',
+      about: 'Prove the account is yours. It also counts towards your level.',
+      done: ig, status: ig ? 'Done' : null, used: { done: ig ? 1 : 0, of: 1 },
+    },
+    {
+      action: 'verify', title: 'Verify another account', detail: 'YouTube, Facebook, X or LinkedIn', points: '+10 each',
+      about: 'YouTube, Facebook, X or LinkedIn. Each one gives you 10 stars.',
+      done: others >= otherMax, status: `${others} of ${otherMax} verified`, used: { done: others, of: otherMax },
+    },
+    {
+      action: 'portfolio', title: 'Add portfolio work', detail: 'Your first five pieces', points: '+1 each',
+      about: 'Show brands what you can do. Your first five pieces give a star each.',
+      done: l.stars.works >= WORKS_PAID, status: `${works} of ${WORKS_PAID} added`, used: { done: works, of: WORKS_PAID },
+    },
+    {
+      action: 'rated', title: 'Get rated by a brand', detail: 'After a finished project', points: 'Up to +10',
+      about: 'Finish a project and the brand can rate you. Their first rating counts.',
+      done: false, status: null,
+      tiers: [{ label: '5 out of 5', stars: 10 }, { label: '4 out of 5', stars: 8 }, { label: '3 out of 5', stars: 6 }],
+    },
   ];
 }
 
@@ -294,5 +330,8 @@ export function openCardDue(lastShown: string | null, today: string, hasLevel: b
   const days = Math.round((Date.parse(today) - Date.parse(lastShown)) / 86_400_000);
   return days < 0 || days >= (hasLevel ? 1 : 3);
 }
+
+/** Behind the star, wherever it is shown up close. */
+export const STAR_TINT: [string, string] = ['#FEF6DF', '#D99A06'];
 
 export const STARS_NOTE = 'Stars have no cash value today. Rewards for them may come later.';

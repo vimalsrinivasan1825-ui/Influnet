@@ -24,7 +24,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import type { BadgeKey } from '@influnet/core';
-import { BADGE_ART, BADGE_ART_LOCKED, LEVEL_ART, LEVEL_ART_LOCKED } from '@/lib/level-up-art';
+import { BADGE_ART, BADGE_ART_LOCKED, LEVEL_ART, LEVEL_ART_LOCKED, STAR_ART } from '@/lib/level-up-art';
 
 /** When a `reveals` medal is edge-on and its colours take over, in ms. */
 export const REVEAL_AT = 1000;
@@ -70,6 +70,7 @@ function Glint({ x, y, size, delay, box }: (typeof GLINTS)[number] & { box: numb
 export function Medal({
   level,
   badge,
+  star,
   size,
   locked,
   alive,
@@ -80,6 +81,8 @@ export function Medal({
   /** A LEVELS key. Give this or `badge`. */
   level?: string;
   badge?: BadgeKey;
+  /** The gold star instead of a medal. It has no grey twin. */
+  star?: boolean;
   size: number;
   locked?: boolean;
   alive?: boolean;
@@ -135,7 +138,7 @@ export function Medal({
   const coloured = useAnimatedStyle(() => ({ opacity: 1 - grey.value }));
 
   const art = (off: boolean) =>
-    badge ? (off ? BADGE_ART_LOCKED : BADGE_ART)[badge] : level ? (off ? LEVEL_ART_LOCKED : LEVEL_ART)[level] : undefined;
+    star ? STAR_ART : badge ? (off ? BADGE_ART_LOCKED : BADGE_ART)[badge] : level ? (off ? LEVEL_ART_LOCKED : LEVEL_ART)[level] : undefined;
   const source = art(!!locked);
   if (!source) return null;
   const picture = <Image source={source} contentFit="contain" accessible={false} style={{ width: size, height: size }} />;
