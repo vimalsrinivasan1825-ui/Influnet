@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 import { BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { badgeInfo, levelByNumber, levelCount, levelCountUp, levelProgress, type Celebration, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Button, Txt } from '@/components/ui';
@@ -38,21 +38,19 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
   const tint = (level ?? badge)?.tint ?? ['#FFFFFF', t.color.brand];
   const more = item.kind === 'badge' ? item.badges.length - 1 : 0;
 
-  // The medal arrives from far away, turning, and lands with a thud.
+  // The medal arrives from far away, turning, and settles without a bounce.
   const land = useSharedValue(still ? 1 : 0);
-  const thud = useSharedValue(1);
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const ring = setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), still ? 0 : 420);
     if (!still) {
-      land.value = withDelay(120, withSpring(1, { damping: 11, stiffness: 120 }));
-      thud.value = withDelay(480, withSequence(withTiming(1.06, { duration: 90 }), withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) })));
+      land.value = withDelay(120, withTiming(1, { duration: 900, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
     }
     return () => clearTimeout(ring);
-  }, [land, thud, still]);
+  }, [land, still]);
   const landing = useAnimatedStyle(() => ({
     opacity: Math.min(1, land.value * 2),
-    transform: [{ perspective: 900 }, { scale: (0.2 + land.value * 0.8) * thud.value }, { rotateY: `${(1 - land.value) * -540}deg` }],
+    transform: [{ perspective: 900 }, { scale: 0.2 + land.value * 0.8 }, { rotateY: `${(1 - land.value) * -540}deg` }],
   }));
 
   useEffect(() => {

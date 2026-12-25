@@ -10,8 +10,11 @@ import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeOut, runOnJS, SlideInDown, SlideOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, runOnJS, SlideInDown, SlideOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
+
+/** Fast, then settling, and never past the end: nothing here bounces. */
+const GLIDE = Easing.bezier(0.22, 1, 0.36, 1);
 
 /** How much of the medal rises above the card. */
 const RISE = 104;
@@ -45,7 +48,7 @@ export function MedalPopup({ medal, ground, head, children, onClose }: {
     })
     .onEnd((e) => {
       if (e.translationY > 90 || e.velocityY > 800) runOnJS(onClose)();
-      else drag.value = still ? withTiming(0) : withSpring(0, { damping: 18, stiffness: 220 });
+      else drag.value = withTiming(0, { duration: 260, easing: GLIDE });
     });
   const moved = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
 
@@ -55,8 +58,8 @@ export function MedalPopup({ medal, ground, head, children, onClose }: {
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(12,12,18,0.45)' }} />
       </Animated.View>
       <Animated.View
-        entering={still ? FadeIn : SlideInDown.springify().damping(17).stiffness(170)}
-        exiting={still ? FadeOut : SlideOutDown.duration(220)}
+        entering={still ? FadeIn : SlideInDown.duration(560).easing(GLIDE)}
+        exiting={still ? FadeOut : SlideOutDown.duration(260).easing(Easing.in(Easing.cubic))}
         style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 14 }}
       >
         <GestureDetector gesture={pan}>

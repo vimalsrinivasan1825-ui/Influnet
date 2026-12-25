@@ -32,7 +32,7 @@ export function StarWeek({ levelUp, onHistory }: { levelUp: LevelUp; onHistory: 
               style={{ flex: 1, alignItems: 'center', gap: 6 }}
             >
               <Animated.View
-                entering={still || !d.opened ? undefined : ZoomIn.delay(200 + i * 60).springify().damping(12)}
+                entering={still || !d.opened ? undefined : ZoomIn.delay(200 + i * 60).duration(260)}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: d.opened ? t.color.content : t.color.surface }}
               >
                 {d.opened ? <Check size={16} strokeWidth={3} color={t.color.white} /> : null}

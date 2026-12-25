@@ -9,7 +9,7 @@ import { Image } from 'expo-image';
 import { usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { nextCelebration } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -37,7 +37,7 @@ function StarPill({ toast }: { toast: StarToast }) {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!still) {
       turn.value = withTiming(1, { duration: 900 });
-      pop.value = withDelay(160, withSequence(withSpring(1.35, { damping: 8, stiffness: 260 }), withSpring(1, { damping: 10 })));
+      pop.value = withDelay(160, withSequence(withTiming(1.2, { duration: 220 }), withTiming(1, { duration: 320 })));
     }
     const timer = setTimeout(() => clear(toast.id), TOAST_MS);
     return () => clearTimeout(timer);
@@ -48,7 +48,7 @@ function StarPill({ toast }: { toast: StarToast }) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 92, alignItems: 'center' }}>
       <Animated.View
-        entering={still ? undefined : ZoomIn.springify().damping(14)}
+        entering={still ? undefined : FadeInDown.duration(320)}
         exiting={FadeOutDown.duration(220)}
         accessibilityLiveRegion="polite"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '86%', backgroundColor: t.color.content, borderRadius: t.radii.pill, paddingLeft: 10, paddingRight: 20, paddingVertical: 9, ...t.shadows.pop }}

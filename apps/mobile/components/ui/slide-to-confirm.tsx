@@ -17,7 +17,6 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -61,7 +60,7 @@ export function SlideToConfirm({
   // Back to the start once the request settles (success re-renders the screen
   // anyway; failure needs the knob home so the person can try again).
   useEffect(() => {
-    if (!busy) x.value = withSpring(0, { damping: 18, stiffness: 180 });
+    if (!busy) x.value = withTiming(0, { duration: 260 });
   }, [busy, x]);
 
   const pan = Gesture.Pan()
@@ -75,7 +74,7 @@ export function SlideToConfirm({
         x.value = withTiming(max, { duration: 120 });
         runOnJS(fire)();
       } else {
-        x.value = withSpring(0, { damping: 18, stiffness: 180 });
+        x.value = withTiming(0, { duration: 260 });
       }
     });
 
