@@ -10,13 +10,16 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { levelByNumber, levelCount, levelCountUp, levelProgress } from '@influnet/core';
-import { useTheme } from '@/lib/theme';
+import { liftShadow, useTheme } from '@/lib/theme';
 import { useLevelUp } from '@/lib/level-up';
 import { STAR_ART } from '@/lib/level-up-art';
 import { PressableScale, Txt, useCountUp } from '@/components/ui';
 import { LevelBar } from './level-bar';
 import { Medal } from './medal';
 import { TintGround } from './tint-ground';
+
+/** '#2F6BE4' → '47,107,228'. */
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
 
 export function StarCount({ total, size = 'md' }: { total: number; size?: 'md' | 'lg' }) {
   const shown = useCountUp(total);
@@ -46,7 +49,7 @@ export function LevelCard({ hideInvite }: { hideInvite?: boolean }) {
         accessibilityRole="button"
         accessibilityLabel="Find out your level. Verify an account to get it."
       >
-        <View style={{ borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, backgroundColor: t.color.surfaceMuted }}>
+        <View style={[{ borderRadius: t.radii.xl, padding: t.spacing.lg, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
           <Medal level="debut" size={76} locked />
           <View style={{ flex: 1, gap: 3 }}>
             <Txt variant="title2">Find out your level</Txt>
@@ -65,6 +68,8 @@ export function LevelCard({ hideInvite }: { hideInvite?: boolean }) {
       accessibilityRole="button"
       accessibilityLabel={`Level ${here.level}, ${here.name}. ${next ? `${levelCountUp(toGo)} more followers to ${next.name}.` : ''} ${l.stars.total} stars. Open your level.`}
     >
+      {/* Shadow outside, clip inside: one view cannot do both on iOS. */}
+      <View style={[{ borderRadius: t.radii.xl, backgroundColor: here.tint[0] }, liftShadow(rgbOf(here.tint[1]), 1.5)]}>
       <View style={{ borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, gap: t.spacing.md }}>
         <TintGround tint={here.tint} glow={{ x: 0.2, y: 0.35 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
@@ -92,6 +97,7 @@ export function LevelCard({ hideInvite }: { hideInvite?: boolean }) {
             )}
           </Txt>
         </View>
+      </View>
       </View>
     </PressableScale>
   );

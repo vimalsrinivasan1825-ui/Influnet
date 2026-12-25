@@ -40,8 +40,10 @@ export function HomeProjectsRail({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -t.spacing.screen }}
-      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.md, paddingBottom: 6 }}
+      // Room for the cards' shadows, which a ScrollView would cut off, taken
+      // back by the margins so nothing around it moves.
+      style={{ marginHorizontal: -t.spacing.screen, marginTop: -10, marginBottom: -38 }}
+      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.md, paddingTop: 10, paddingBottom: 44 }}
     >
       {projects.map((p) => {
         const status = p.idleDays
@@ -58,15 +60,7 @@ export function HomeProjectsRail({
             style={{ width: CARD_WIDTH }}
           >
             <View
-              style={{
-                flex: 1,
-                backgroundColor: t.color.surfaceCard,
-                borderRadius: t.radii.lg,
-                borderWidth: 1,
-                borderColor: t.color.hairline,
-                padding: 16,
-                gap: 14,
-              }}
+              style={[{ flex: 1, backgroundColor: t.color.surfaceCard, borderRadius: t.radii.lg, padding: 16, gap: 14 }, t.shadows.card]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <ProjectIcon title={p.title} seed={p.id} size={42} />

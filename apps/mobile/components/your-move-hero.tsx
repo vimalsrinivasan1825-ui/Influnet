@@ -27,8 +27,6 @@ function HeroShell({ children }: { children: ReactNode }) {
         {
           backgroundColor: t.color.surfaceCard,
           borderRadius: t.radii.xl,
-          borderWidth: 1,
-          borderColor: t.color.hairline,
           padding: 20,
           gap: 18,
         },

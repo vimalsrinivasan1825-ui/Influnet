@@ -12,7 +12,7 @@
  * every RN release.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme, type ViewStyle } from 'react-native';
 import {
   accentForRole,
   accents,
@@ -33,7 +33,7 @@ export interface Theme {
   spacing: typeof spacing;
   radii: typeof radii;
   typography: typeof typography;
-  shadows: typeof shadows;
+  shadows: Record<keyof typeof shadows, ViewStyle>;
 }
 
 /**
@@ -87,12 +87,29 @@ export const appStatus = {
   infoSoft: '#ededf0',
 } as const;
 
+/**
+ * Three soft shadows and a hair-thin edge, so a card looks lifted off the page.
+ * `rgb` is the colour it casts: ink under a white card, the card's own colour
+ * under a coloured one. Android draws `boxShadow` from version 9; older phones
+ * keep the plain elevation.
+ */
+export function liftShadow(rgb = '17,17,20', strength = 1): ViewStyle {
+  if (Platform.OS === 'android' && Number(Platform.Version) < 28) return shadows.card;
+  const at = (alpha: number) => `rgba(${rgb},${(alpha * strength).toFixed(3)})`;
+  return {
+    boxShadow: `0px 0px 0px 1px ${at(0.035)}, 0px 2px 4px ${at(0.04)}, 0px 10px 22px -6px ${at(0.1)}, 0px 28px 44px -16px ${at(0.2)}`,
+  };
+}
+
+/** Signed-in screens only: the entry screens keep the shared, flatter shadows. */
+const appShadows: Theme['shadows'] = { ...shadows, card: liftShadow(), raised: liftShadow('17,17,20', 1.15) };
+
 const ThemeContext = createContext<Theme>(defaultTheme);
 
 export function ThemeProvider({ role, children }: { role?: string | null; children: ReactNode }) {
   const theme = useMemo(() => {
     const base = buildTheme(accentForRole(role));
-    return role ? { ...base, color: { ...base.color, ...appStatus } } : base;
+    return role ? { ...base, shadows: appShadows, color: { ...base.color, ...appStatus } } : base;
   }, [role]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }

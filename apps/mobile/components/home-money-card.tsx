@@ -21,7 +21,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { useTheme } from '@/lib/theme';
+import { liftShadow, useTheme } from '@/lib/theme';
 import { formatCompactCurrency, formatCurrency } from '@/lib/format';
 import { Txt, useCountUp, type TrendPoint } from '@/components/ui';
 
@@ -70,7 +70,7 @@ export function HomeMoneyCard({
   ].filter((f) => f !== null);
 
   return (
-    <View style={{ backgroundColor: t.color.content, borderRadius: t.radii.xl, padding: 22, overflow: 'hidden' }}>
+    <View style={[{ backgroundColor: t.color.content, borderRadius: t.radii.xl, padding: 22 }, liftShadow('17,17,20', 2)]}>
       <Image
         source={COIN}
         contentFit="contain"

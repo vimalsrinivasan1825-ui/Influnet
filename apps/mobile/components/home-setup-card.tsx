@@ -35,7 +35,7 @@ import type { ImageSourcePropType } from 'react-native';
 // gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
 import { ScrollView } from 'react-native-gesture-handler';
 import { ArrowRight, Check } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { liftShadow, useTheme } from '@/lib/theme';
 import { ART, TILE_BG } from '@/lib/topic-art';
 import { Button, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
@@ -177,7 +177,7 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
 
   return (
     <View style={{ gap: t.spacing.xl }}>
-      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20, overflow: 'hidden' }}>
+      <View style={[{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }, liftShadow('17,17,20', 2)]}>
         <View
           accessibilityLabel={`${doneCount} of ${steps.length} steps done`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
@@ -257,7 +257,7 @@ export function HomeBrowseCampaigns({ isCreator }: { isCreator: boolean }) {
       accessibilityLabel={isCreator ? 'Browse open campaigns' : 'Post a campaign'}
       style={{ marginTop: t.spacing.xl }}
     >
-      <View style={{ backgroundColor: TILE_BG, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center', overflow: 'hidden' }}>
+      <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center' }, t.shadows.card]}>
         <View style={{ width: '60%', gap: 5 }}>
           <Txt variant="title2">{isCreator ? 'Find paid work' : 'Let creators come to you'}</Txt>
           <Txt variant="footnote" tone="soft">
