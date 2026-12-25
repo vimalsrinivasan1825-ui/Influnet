@@ -1520,7 +1520,7 @@ export default function ConversationScreen() {
               icon={<VerifiedBadge size={13} />}
             />
           ) : (
-            <Card style={{ backgroundColor: t.color.warnSoft, borderColor: t.color.warn, gap: 2 }}>
+            <Card style={{ gap: 2 }}>
               <Txt variant="footnote" style={{ fontWeight: '700', color: t.color.warn }}>
                 Ownership not verified
               </Txt>

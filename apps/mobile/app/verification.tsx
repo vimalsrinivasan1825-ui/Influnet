@@ -403,7 +403,7 @@ export default function VerificationScreen() {
               <Txt variant="bodyStrong">@{profile.instagram_handle}</Txt>
             </Card>
           ) : (
-            <Card style={{ backgroundColor: t.color.warnSoft, borderColor: t.color.warn }}>
+            <Card>
               <Txt variant="footnote" tone="warn">
                 Add your Instagram handle to your profile first — we need to know
                 which account to check.
@@ -479,7 +479,7 @@ export default function VerificationScreen() {
           ) : null}
 
           {message ? (
-            <Card style={{ backgroundColor: t.color.warnSoft, borderColor: t.color.warn }}>
+            <Card>
               <Txt variant="footnote" tone="warn">
                 {message}
               </Txt>

@@ -6,7 +6,6 @@ import { LEVELS, levelRange, type Level } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
 import { Medal } from './medal';
-import { TintGround } from './tint-ground';
 
 const GAP = 12;
 
@@ -27,8 +26,9 @@ export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l:
       // contentOffset is ignored on Android's first layout, so move it there too.
       contentOffset={{ x: start, y: 0 }}
       onContentSizeChange={() => rail.current?.scrollTo({ x: start, animated: false })}
-      style={{ marginHorizontal: -t.spacing.screen }}
-      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: GAP }}
+      // The padding is room for the shadows, which a ScrollView cuts off.
+      style={{ marginHorizontal: -t.spacing.screen, marginTop: -6, marginBottom: -36 }}
+      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: GAP, paddingTop: 6, paddingBottom: 44 }}
     >
       {LEVELS.map((l) => {
         const reached = level != null && l.level <= level;
@@ -39,9 +39,8 @@ export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l:
             onPress={() => onOpen(l)}
             accessibilityRole="button"
             accessibilityLabel={`Level ${l.level}, ${l.name}, ${levelRange(l)} followers. ${mine ? 'You are here.' : reached ? 'Reached.' : 'Not reached yet.'}`}
-            style={({ pressed }) => ({ width: card, height: card * 1.18, borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}
+            style={({ pressed }) => [{ width: card, height: card * 1.18, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard, padding: t.spacing.lg, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] }, t.shadows.card]}
           >
-            <TintGround tint={reached ? l.tint : [t.color.surfaceMuted, t.color.hairlineStrong]} glow={{ x: 0.5, y: 0.42 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>Level {l.level}</Txt>
               {mine ? (

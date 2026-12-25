@@ -591,7 +591,7 @@ export default function ProjectDetailScreen() {
         </Txt>
 
         {paidAmount > 0 ? (
-          <Card style={{ backgroundColor: t.color.warnSoft, borderColor: t.color.warn + '40' }}>
+          <Card>
             <Txt variant="footnote" tone="soft">
               <Txt variant="footnote" style={{ fontWeight: '700' }}>
                 {formatCurrency(paidAmount)}

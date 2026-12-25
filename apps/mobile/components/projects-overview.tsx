@@ -22,7 +22,7 @@
  */
 import { View } from 'react-native';
 import { Activity, CheckCircle2, Clock, XCircle } from 'lucide-react-native';
-import { liftShadow, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { Card, Txt, useCountUp } from '@/components/ui';
 import { formatCurrency } from '@/lib/format';
 
@@ -109,10 +109,10 @@ export function ProjectsOverview({
   );
 }
 
-const SPLIT = ['#ff0b8d', '#ffffff', '#8a8a95', '#ff9dcf', '#55555f'];
+const SPLIT = ['#d90b7c', '#111114', '#8a8a95', '#ff9dcf', '#c9c9d1'];
 
 /**
- * v2 summary: the one dark card on Projects. Money in flight is the headline
+ * v2 summary: the total on Projects. Money in flight is the headline
  * (it is what a person checks this tab for), with how many projects and how
  * many are waiting on you under it, and a bar split by project so one big
  * deal and five small ones don't read the same.
@@ -136,13 +136,13 @@ export function ProjectsSummaryCard({
   const n = budgets.length;
 
   return (
-    <View style={[{ backgroundColor: '#111114', borderRadius: 28, padding: 20, gap: 14 }, liftShadow('17,17,20', 2)]}>
+    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 20, gap: 14 }, t.shadows.card]}>
       <View style={{ gap: 6 }}>
-        <Txt style={{ color: '#a9a9b4', fontSize: 13.5, fontWeight: '600' }}>In progress</Txt>
-        <Txt style={{ color: '#fff', fontSize: 38, lineHeight: 42, fontWeight: '800', letterSpacing: -1.4, fontVariant: ['tabular-nums'] }}>
+        <Txt style={{ color: t.color.contentMuted, fontSize: 13.5, fontWeight: '600' }}>In progress</Txt>
+        <Txt style={{ color: t.color.content, fontSize: 38, lineHeight: 42, fontWeight: '800', letterSpacing: -1.4, fontVariant: ['tabular-nums'] }}>
           {formatCurrency(Math.round(shown))}
         </Txt>
-        <Txt style={{ color: '#a9a9b4', fontSize: 13.5 }}>
+        <Txt style={{ color: t.color.contentMuted, fontSize: 13.5 }}>
           {`across ${n} ${n === 1 ? 'project' : 'projects'}${yourMove > 0 ? ` · ${yourMove} waiting on you` : ''}`}
         </Txt>
       </View>
@@ -155,12 +155,12 @@ export function ProjectsSummaryCard({
       ) : null}
       {completed + cancelled > 0 ? (
         <View style={{ flexDirection: 'row', gap: 16 }}>
-          <Txt style={{ color: '#a9a9b4', fontSize: 12.5 }}>
-            <Txt style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }}>{completed}</Txt> completed
+          <Txt style={{ color: t.color.contentMuted, fontSize: 12.5 }}>
+            <Txt style={{ color: t.color.content, fontSize: 12.5, fontWeight: '800' }}>{completed}</Txt> completed
           </Txt>
           {cancelled > 0 ? (
-            <Txt style={{ color: '#a9a9b4', fontSize: 12.5 }}>
-              <Txt style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }}>{cancelled}</Txt> cancelled
+            <Txt style={{ color: t.color.contentMuted, fontSize: 12.5 }}>
+              <Txt style={{ color: t.color.content, fontSize: 12.5, fontWeight: '800' }}>{cancelled}</Txt> cancelled
             </Txt>
           ) : null}
         </View>

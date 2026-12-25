@@ -7,7 +7,7 @@
  *
  * ── SHAPE (mobile v3, 2026-12-23) ─────────────────────────────────────
  *
- *   next move → everything else waiting → money → projects → profile → campaigns
+ *   today's star → next move → everything else waiting → money → projects → profile → campaigns
  *
  * Rules worth keeping:
  *
@@ -43,7 +43,8 @@ import {
 import { flowOf, followerRank, isMutualSignoffStage, socialNetwork } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
-import { markLevelUpSeen, refreshLevelUp } from '@/lib/level-up';
+import { StreakCard } from '@/components/level-up/streak-card';
+import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -52,7 +53,6 @@ import { useInboxCount } from '@/lib/use-inbox-count';
 import { useFetch } from '@/lib/use-fetch';
 import { HOME_CACHE_KEY, loadHomeData } from '@/lib/home-data';
 import {
-  formatCount,
   humanizeStage,
 } from '@/lib/format';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
@@ -67,7 +67,7 @@ import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsRail, type RailCampaign } from '@/components/home-campaigns-rail';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { HomeSkeleton } from '@/components/home-skeleton';
-import { PlatformMark, platformLabel } from '@/components/platform-mark';
+import { HomeVisitors } from '@/components/home-visitors';
 import { TopicRail } from '@/components/topic-rail';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
@@ -80,12 +80,10 @@ import {
 } from '@/components/verification-status-card';
 import {
   Appear,
-  BarList,
   ErrorState,
   Screen,
   ScreenScroll,
   Txt,
-  type BarListItem,
   type TrendPoint,
 } from '@/components/ui';
 
@@ -305,6 +303,8 @@ export default function HomeScreen() {
   // Drives the count on the header bell. Without this the bell was decorative —
   // HomeHeader accepts `unread`, and nothing ever gave it a number.
   const unreadNotifications = useInboxCount();
+  // Null when the game is off, so the streak card takes no space then.
+  const playing = useLevelUp((s) => !!s.levelUp);
   const unreadMessages = useNotificationSummary((s) => s.summary?.unread_messages_count ?? 0);
 
 
@@ -467,13 +467,6 @@ export default function HomeScreen() {
    * money that arrived with money that was promised.
    */
   const hasSettled = money?.settled_payments_exist ?? false;
-
-  const reachChannels: BarListItem[] = (reach?.channels ?? []).map((c) => ({
-    label: platformLabel(c.link_type),
-    value: c.clicks,
-    color: t.color.content,
-    icon: <PlatformMark platform={c.link_type} size={22} />,
-  }));
 
   const pendingTotal = reviewItems.reduce((sum, i) => sum + i.count, 0);
 
@@ -650,6 +643,13 @@ export default function HomeScreen() {
           <>
             {firstRun ? <FirstRunHeadline isCreator={isCreator} /> : null}
 
+            {/* ── Today's star and the days in a row ───────────────── */}
+            {isCreator && playing ? (
+              <Appear index={nextStep()}>
+                <StreakCard />
+              </Appear>
+            ) : null}
+
             {/* ── The first time something happened ─────────────────── */}
             {/* Above everything, including the setup card: this is news, and
                 the setup card is a chore. Fires at most four times in an
@@ -749,7 +749,7 @@ export default function HomeScreen() {
                 card would be the same request a second time. */}
             {isCreator ? (
               <Appear index={nextStep()}>
-                <LevelCard hideInvite={showSetup || nudge === 'action' || hiddenSocials.length > 0} />
+                <LevelCard hideStars hideInvite={showSetup || nudge === 'action' || hiddenSocials.length > 0} />
               </Appear>
             ) : null}
 
@@ -838,11 +838,9 @@ export default function HomeScreen() {
               <Appear index={nextStep()}>
                 <HomeSection title="Where your visitors go" />
                 <Txt variant="footnote" tone="muted" style={{ marginTop: -8, marginBottom: 14 }}>
-                  {formatCount(reach.clicks)} link {reach.clicks === 1 ? 'tap' : 'taps'} from{' '}
-                  {formatCount(reach.people)} {reach.people === 1 ? 'person' : 'people'} in{' '}
-                  {reach.window_days} days
+                  Taps on your public profile, last {reach.window_days} days
                 </Txt>
-                <BarList data={reachChannels} formatValue={formatCount} />
+                <HomeVisitors clicks={reach.clicks} people={reach.people} days={reach.window_days} channels={reach.channels} />
               </Appear>
             ) : null}
 

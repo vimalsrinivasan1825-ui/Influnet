@@ -15,6 +15,7 @@ import { LevelBar } from './level-bar';
 import { StarCount } from './level-card';
 import { Medal } from './medal';
 import { MedalPopup } from './medal-popup';
+import { StarDays } from './star-days';
 import { TintGround } from './tint-ground';
 
 export function OpenCard({ levelUp, onClose }: { levelUp: LevelUp; onClose: () => void }) {
@@ -51,6 +52,7 @@ export function OpenCard({ levelUp, onClose }: { levelUp: LevelUp; onClose: () =
         </>
       }
     >
+      <StarDays week={levelUp.week} />
       {here ? (
         <View style={{ gap: 9 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
