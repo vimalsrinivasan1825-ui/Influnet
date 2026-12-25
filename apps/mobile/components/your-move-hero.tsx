@@ -17,7 +17,7 @@ import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { ProjectIcon } from '@/components/project-cover';
-import { Button, ProgressBar, SlideToConfirm, Txt } from '@/components/ui';
+import { Button, ProgressBar, SlideToConfirm, TopBlush, Txt } from '@/components/ui';
 
 function HeroShell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -33,6 +33,7 @@ function HeroShell({ children }: { children: ReactNode }) {
         t.shadows.card,
       ]}
     >
+      <TopBlush radius={t.radii.xl} />
       {children}
     </View>
   );
