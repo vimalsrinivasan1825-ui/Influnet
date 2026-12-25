@@ -42,6 +42,8 @@ import {
 } from 'lucide-react-native';
 import { flowOf, followerRank, isMutualSignoffStage, socialNetwork } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
+import { LevelCard } from '@/components/level-up/level-card';
+import { markLevelUpSeen, refreshLevelUp } from '@/lib/level-up';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -621,14 +623,25 @@ export default function HomeScreen() {
       <VerifiedCelebration
         visible={nudge === 'celebrate'}
         name={(home?.profile.name ?? profile?.name ?? '').trim().split(/\s+/)[0] || null}
-        onDismiss={markCelebrated}
+        onDismiss={() => {
+          markCelebrated();
+          // Said here once already; the Verified badge must not say it again.
+          markLevelUpSeen({ badges: ['verified'] });
+        }}
         onSeeProfile={() => {
           markCelebrated();
+          markLevelUpSeen({ badges: ['verified'] });
           router.push('/profile');
         }}
       />
 
-      <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
+      <ScreenScroll
+        refreshing={refreshing}
+        onRefresh={() => {
+          void refreshLevelUp();
+          return refresh();
+        }}
+      >
         {loading ? (
           <HomeSkeleton />
         ) : error ? (
@@ -728,6 +741,15 @@ export default function HomeScreen() {
               <Appear index={nextStep()}>
                 {/* Under a lead card the rows need no title of their own. */}
                 <HomeInbox items={otherItems} />
+              </Appear>
+            ) : null}
+
+            {/* ── Level, stars and badges ───────────────────────────── */}
+            {/* Hidden while something above already asks them to verify: the
+                card would be the same request a second time. */}
+            {isCreator ? (
+              <Appear index={nextStep()}>
+                <LevelCard hideInvite={showSetup || nudge === 'action' || hiddenSocials.length > 0} />
               </Appear>
             ) : null}
 

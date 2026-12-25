@@ -7,6 +7,7 @@
  */
 import { NextResponse } from 'next/server';
 import { hiddenFromViewer } from '@/lib/test-accounts';
+import { creatorsLevelUp } from '@/lib/level-up';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -62,8 +63,12 @@ export async function GET(
     // Applicants who are test accounts (migration 212) stay out of a real brand's list.
     const list = (applications ?? []) as any[];
     const hiddenTest = await hiddenFromViewer(user.id, list.map((a) => a.creator_user_id ?? a.creator?.id));
+    const shown = list.filter((a) => !hiddenTest.has(a.creator_user_id ?? a.creator?.id));
+    // Level, badges, rating and usual reply time beside each applicant, for the
+    // brand choosing between them. `level_up` is absent while the game is off.
+    const levels = isOwner ? await creatorsLevelUp(shown.map((a) => a.creator_user_id)) : new Map();
     return NextResponse.json({
-      applications: list.filter((a) => !hiddenTest.has(a.creator_user_id ?? a.creator?.id)),
+      applications: shown.map((a) => (levels.has(a.creator_user_id) ? { ...a, level_up: levels.get(a.creator_user_id) } : a)),
     });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);

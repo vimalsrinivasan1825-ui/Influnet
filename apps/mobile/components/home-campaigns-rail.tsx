@@ -30,8 +30,9 @@ export function HomeCampaignsRail({ campaigns, isCreator }: { campaigns: RailCam
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -t.spacing.screen }}
-        contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 14 }}
+        // The padding is room for the tiles' shadows, which a ScrollView cuts off.
+        style={{ marginHorizontal: -t.spacing.screen, marginTop: -6 }}
+        contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 14, paddingTop: 6 }}
       >
         {campaigns.map((c) => (
           <CampaignTile key={c.id} c={c} width={172} showBrand={isCreator} onPress={() => router.push(`/campaigns/${c.id}` as never)} />

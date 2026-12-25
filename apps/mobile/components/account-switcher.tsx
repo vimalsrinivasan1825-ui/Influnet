@@ -4,7 +4,7 @@
  *
  * Mounted ONCE (in the tab layout) and driven by `useAccountSheet`, so it can
  * be opened from anywhere: the "Switch account" row in Profile, and a
- * long-press on the Profile tab.
+ * long-press on the avatar at the top right of every tab.
  *
  * Adding a second account is a Pro feature (product decision 2026-08-31): a
  * Free user is sent to the paywall. Switching between accounts you already

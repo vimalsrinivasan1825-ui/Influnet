@@ -33,6 +33,17 @@ export function createEndpoints(api: ApiClient) {
     refreshProfile: <T = unknown>() => api.postSlow<T>('/api/profile/refresh'),
     /** Who viewed your profile. Free sees the most-recent few + a locked count. */
     profileViewers: <T = unknown>() => api.get<T>('/api/profile/viewers'),
+    /**
+     * Level, stars and badges (migration 216) → `{ enabled, levelUp }`. `levelUp`
+     * is null when the game is switched off or the account is a brand.
+     */
+    levelUp: <T = unknown>() => api.get<T>('/api/level-up'),
+    /** The same answer, and collects today's star for opening the app. */
+    levelUpCheckIn: <T = unknown>() => api.post<T>('/api/level-up/check-in'),
+    /** The creator has watched these celebrations. */
+    levelUpSeen: <T = unknown>(body: { level?: number; badges?: string[] }) => api.post<T>('/api/level-up/seen', body),
+    /** Every star with its reason → `{ stars, total }`. */
+    levelUpStars: <T = unknown>(offset = 0) => api.get<T>(`/api/level-up/stars?offset=${offset}`),
     dismissWelcome: <T = unknown>() => api.post<T>('/api/profile/welcome'),
     /** The creator's public-profile layout → `{ layout, username }` (migration 173). */
     profileLayout: <T = unknown>() => api.get<T>('/api/profile/layout'),

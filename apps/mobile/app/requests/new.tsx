@@ -41,7 +41,7 @@ export default function NewRequest() {
     track('collab_request_sent');
     // First-hand proof of why notifications matter: they are now waiting on a reply.
     void maybeAskForPush('request_sent');
-    router.replace('/requests');
+    router.dismissTo('/requests');
   }
 
   return (

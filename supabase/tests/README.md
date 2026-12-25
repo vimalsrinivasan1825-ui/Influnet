@@ -94,3 +94,11 @@ flow logic under test.
   it and ordinary self-edits still go through. Self-contained: it replicates the
   stock grants and re-applies the 083 lockdown itself, and its fixtures reset in
   place so it is safe to re-run.
+
+- `level_up_test.sql` — migration 216, Level Up. Every way to earn a star, and
+  the ways people would try to cheat: delete and re-add a work, reopen and
+  decline a request, one brand sending six requests a day, 45 fast replies in a
+  month, moving the request clock through the REST API, calling the functions
+  directly. Also the switch, once-only celebrations and who on the team may
+  remove a star. Runs in one transaction and rolls back; it needs the real
+  `auth.uid()` (a database from `supabase db start`, not `_harness.sql`).

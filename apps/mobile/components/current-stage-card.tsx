@@ -32,15 +32,15 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
-import { TILE_BG, stageArt } from '@/lib/topic-art';
-import { PressableScale, SlideToConfirm, Txt } from '@/components/ui';
+import { stageArt } from '@/lib/topic-art';
+import { PressableScale, SlideToConfirm, TopBlush, Txt } from '@/components/ui';
 
 /** One side's mark on the handshake row: a tick and a time, or a wait. */
 function Signer({ who, at, mine }: { who: string; at?: string | null; mine: boolean }) {
   const t = useTheme();
   const signed = !!at;
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.color.surfaceCard, borderRadius: 16, padding: 10 }}>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.color.surface, borderRadius: 16, padding: 10 }}>
       <View
         style={{
           width: 30,
@@ -48,7 +48,7 @@ function Signer({ who, at, mine }: { who: string; at?: string | null; mine: bool
           borderRadius: 15,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: signed ? t.color.ok : t.color.surface,
+          backgroundColor: signed ? t.color.ok : t.color.surfaceCard,
         }}
       >
         {signed ? <Check size={15} color={t.color.white} strokeWidth={3} /> : <Clock size={14} color={t.color.contentMuted} />}
@@ -110,7 +110,8 @@ export function CurrentStageCard({
 
   return (
     <View style={{ gap: t.spacing.md }}>
-      <View style={{ backgroundColor: TILE_BG, borderRadius: 28, padding: 18, gap: 14 }}>
+      <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 18, gap: 14 }, t.shadows.card]}>
+        <TopBlush radius={28} />
         <PressableScale onPress={onOpenStage} accessibilityRole="button" accessibilityLabel={`Open ${label}`}>
           <View style={{ gap: 4 }}>
             <Txt style={{ fontSize: 13, fontWeight: '700', color: t.color.brand }}>
@@ -158,7 +159,7 @@ export function CurrentStageCard({
             ) : null}
           </View>
         ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.color.surfaceCard, borderRadius: 16, padding: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.color.surface, borderRadius: 16, padding: 12 }}>
             {turn.turn === 'you' ? (
               <Sparkles size={18} color={t.color.brand} strokeWidth={1.8} />
             ) : (

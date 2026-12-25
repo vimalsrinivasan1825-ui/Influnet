@@ -25,7 +25,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cubicBezier, runOnJS } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
-export const TAB_ORDER = ['home', 'campaigns', 'messages', 'projects', 'profile'] as const;
+export const TAB_ORDER = ['home', 'campaigns', 'requests', 'messages', 'projects'] as const;
 
 const tabIndex = (name?: string) => TAB_ORDER.indexOf(name as (typeof TAB_ORDER)[number]);
 

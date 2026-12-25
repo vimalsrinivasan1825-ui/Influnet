@@ -1,0 +1,67 @@
+/** All ten levels as cards you swipe through, opened on the creator's own. */
+import { useRef } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Check, Lock } from 'lucide-react-native';
+import { LEVELS, levelRange, type Level } from '@influnet/core';
+import { useTheme } from '@/lib/theme';
+import { Txt } from '@/components/ui';
+import { Medal } from './medal';
+import { TintGround } from './tint-ground';
+
+const GAP = 12;
+
+export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l: Level) => void }) {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  const card = Math.min(260, width * 0.62);
+  const rail = useRef<ScrollView>(null);
+  const start = Math.max(0, (level ?? 1) - 1) * (card + GAP);
+
+  return (
+    <ScrollView
+      ref={rail}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={card + GAP}
+      decelerationRate="fast"
+      // contentOffset is ignored on Android's first layout, so move it there too.
+      contentOffset={{ x: start, y: 0 }}
+      onContentSizeChange={() => rail.current?.scrollTo({ x: start, animated: false })}
+      style={{ marginHorizontal: -t.spacing.screen }}
+      contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: GAP }}
+    >
+      {LEVELS.map((l) => {
+        const reached = level != null && l.level <= level;
+        const mine = l.level === level;
+        return (
+          <Pressable
+            key={l.key}
+            onPress={() => onOpen(l)}
+            accessibilityRole="button"
+            accessibilityLabel={`Level ${l.level}, ${l.name}, ${levelRange(l)} followers. ${mine ? 'You are here.' : reached ? 'Reached.' : 'Not reached yet.'}`}
+            style={({ pressed }) => ({ width: card, height: card * 1.18, borderRadius: t.radii.xl, overflow: 'hidden', padding: t.spacing.lg, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}
+          >
+            <TintGround tint={reached ? l.tint : [t.color.surfaceMuted, t.color.hairlineStrong]} glow={{ x: 0.5, y: 0.42 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>Level {l.level}</Txt>
+              {mine ? (
+                <View style={{ backgroundColor: t.color.content, borderRadius: t.radii.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+                  <Txt variant="footnote" tone="inverse" style={{ fontWeight: '700' }}>You</Txt>
+                </View>
+              ) : reached ? (
+                <Check size={18} color={t.color.content} strokeWidth={2.6} />
+              ) : (
+                <Lock size={16} color={t.color.contentMuted} />
+              )}
+            </View>
+            <Medal level={l.key} size={card * 0.58} locked={!reached} style={{ alignSelf: 'center' }} />
+            <View style={{ gap: 1 }}>
+              <Txt variant="title2" tone={reached ? 'default' : 'soft'}>{l.name}</Txt>
+              <Txt variant="footnote" tone="muted">{levelRange(l)}</Txt>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}

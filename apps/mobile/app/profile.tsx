@@ -1,9 +1,8 @@
 /**
  * Profile.
  *
- * Reached from the avatar top-right on every tab root (the Profile tab was
- * removed to make room for Campaigns) — a pushed screen over the tabs, not a
- * tab itself, so it owns its header and shows a back chevron.
+ * Opened from the avatar at the top right of every tab. It is a screen over the
+ * tabs, not a tab, so it owns its header and shows a back button.
  *
  * It used to be an account menu: name, avatar, a share button and three
  * links. Everything a creator's public page shows a brand — the follower and
@@ -76,6 +75,7 @@ import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from 
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
 import { followerRank, isSectionVisible } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
+import { LevelCard } from '@/components/level-up/level-card';
 import {
   toConversationRows,
   type RawConversation,
@@ -152,7 +152,11 @@ export default function ProfileScreen() {
   const myUserId = useSession((s) => s.session?.user.id);
   const { signOut, signingOut } = useSignOutAction();
   const { entitlements, isPro, enabled: billingEnabled } = useEntitlements();
-  const openAccountSheet = useAccountSheet((s) => s.open);
+  // The switcher belongs to the tabs, under this screen, so go back to them first.
+  const openAccountSheet = () => {
+    router.dismissTo('/home');
+    useAccountSheet.getState().open();
+  };
   const [refreshingSocial, setRefreshingSocial] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const { width } = useWindowDimensions();
@@ -438,7 +442,7 @@ export default function ProfileScreen() {
       {isCreator ? (
         focused && !pastHero ? <StatusBar style="light" /> : null
       ) : (
-        <AppHeader title="Profile" />
+        <AppHeader title="Profile" showBack showAvatar={false} />
       )}
 
       <ScreenScroll
@@ -468,6 +472,7 @@ export default function ProfileScreen() {
               subscribers: known(formatCount(data?.youtube?.subscribers ?? pp.youtube_subscribers ?? null)),
             }}
             avatarBusy={avatarBusy}
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
             onNotifications={() => router.push('/notifications')}
             unread={inboxCount}
             onShare={publicUrl ? share : null}
@@ -553,6 +558,8 @@ export default function ProfileScreen() {
           ) : null}
         </Card>
         ) : null}
+
+        {isCreator ? <LevelCard /> : null}
 
         {rank ? <RankCard rank={rank} username={username} /> : null}
 
@@ -931,7 +938,7 @@ export default function ProfileScreen() {
           ) : null}
           <ListRow
             title="Switch account"
-            subtitle="Add or move between accounts — or long-press the Profile tab"
+            subtitle="Add or move between accounts — or hold your picture on any tab"
             left={<Users size={19} color={t.color.contentSoft} />}
             onPress={openAccountSheet}
           />

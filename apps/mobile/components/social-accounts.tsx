@@ -19,6 +19,7 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import { VerifyAccountSteps } from '@/components/verify-account-steps';
@@ -130,7 +131,7 @@ export function ProfileSocials({
   const keys = [...HEADLINE, ...linked.map((s) => s.platform).filter((k) => !HEADLINE.includes(k))];
 
   return (
-    <View style={{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }}>
+    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, paddingVertical: 6 }, t.shadows.card]}>
       {keys.map((key) => {
         const net = socialNetwork(key);
         if (!net) return null;
@@ -255,6 +256,7 @@ function Editor({ state, network }: { state: State; network: SocialNetwork }) {
     // Instagram proof also feeds the Verified badge, so let that check run.
     if (network === 'instagram') void endpoints.startVerification({}).catch(() => {});
     invalidateFetchCache('profile-public');
+    void refreshLevelUp();
     state.refresh();
     state.sheet.current?.close();
     Alert.alert(`${net.label} is verified`, 'Brands can see it on your profile now.');

@@ -9,8 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
@@ -18,8 +17,8 @@ import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useLiveRefresh } from '@/lib/realtime';
 import { splitRequest } from '@/lib/request-text';
-import { ART, TILE_BG } from '@/lib/topic-art';
-import { RoundButton } from '@/components/detail-screen';
+import { ART } from '@/lib/topic-art';
+import { AppHeader } from '@/components/app-header';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { RequestCard, type RequestCardData } from '@/components/request-card';
 import {
@@ -202,7 +201,7 @@ export default function RequestsScreen() {
       <ScreenScroll
         header={
           <>
-            <RequestsHeader isCreator={isCreator} />
+            <AppHeader title="Requests" subtitle={isCreator ? 'Offers from brands' : 'Sent to creators'} />
             <ApprovalBanner />
           </>
         }
@@ -275,31 +274,6 @@ export default function RequestsScreen() {
   );
 }
 
-function RequestsHeader({ isCreator }: { isCreator: boolean }) {
-  const t = useTheme();
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: t.spacing.screen, paddingBottom: t.spacing.lg }}>
-      <Image
-        source={ART.plane}
-        contentFit="contain"
-        accessible={false}
-        style={{ position: 'absolute', right: 14, top: insets.top + 4, width: 132, height: 132 }}
-      />
-      <RoundButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>
-        <ArrowLeft size={21} color={t.color.content} />
-      </RoundButton>
-      <Txt variant="hero" style={{ marginTop: 18 }}>
-        {isCreator ? 'Requests' : 'Sent requests'}
-      </Txt>
-      <Txt variant="callout" tone="muted" style={{ marginTop: 4, maxWidth: 220 }}>
-        {isCreator ? 'Offers from brands.' : 'What you asked creators for.'}
-      </Txt>
-    </View>
-  );
-}
-
 /** The one way off this screen to somewhere new. */
 function CampaignsBanner({ isCreator }: { isCreator: boolean }) {
   const t = useTheme();
@@ -310,7 +284,7 @@ function CampaignsBanner({ isCreator }: { isCreator: boolean }) {
       accessibilityRole="button"
       accessibilityLabel={isCreator ? 'Want more requests? Browse open campaigns' : 'Reach more creators. Open campaigns'}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: TILE_BG, borderRadius: 26, padding: 14, paddingRight: 18 }}>
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.color.surfaceCard, borderRadius: 26, padding: 14, paddingRight: 18 }, t.shadows.card]}>
         <Image source={ART.gift} contentFit="contain" accessible={false} style={{ width: 62, height: 62 }} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="title3">{isCreator ? 'Want more requests?' : 'Reach more creators'}</Txt>

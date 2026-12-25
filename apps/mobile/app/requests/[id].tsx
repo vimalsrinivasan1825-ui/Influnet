@@ -5,11 +5,12 @@ import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
 import { formatCurrency, formatDate, timeAgo } from '@/lib/format';
 import { lookForProject } from '@/lib/project-icon';
 import { splitRequest } from '@/lib/request-text';
-import { PROJECT_ART, TILE_BG } from '@/lib/topic-art';
+import { PROJECT_ART } from '@/lib/topic-art';
 import { ArtBanner, FactList } from '@/components/detail-screen';
 import { ReportLink, ReportSheet } from '@/components/report-sheet';
 import {
@@ -110,6 +111,8 @@ export default function RequestDetail() {
       setActionError(res.error);
       return;
     }
+    // A creator's answer can earn stars; a polite no counts the same.
+    if (isIncoming) void refreshLevelUp();
 
     // Accepting opens a conversation — the deal gets negotiated there before
     // anyone commits to a project. Take the user straight to it.
@@ -158,7 +161,7 @@ export default function RequestDetail() {
             />
 
             {body ? (
-              <View style={{ backgroundColor: TILE_BG, borderRadius: 24, padding: 18, gap: 6 }}>
+              <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 24, padding: 18, gap: 6 }, t.shadows.card]}>
                 <Txt variant="footnote" tone="muted">
                   {isIncoming ? 'Their message' : 'Your message'}
                 </Txt>

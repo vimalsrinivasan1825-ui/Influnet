@@ -18,6 +18,7 @@ export * from './verification-nudge';
 export * from './phone';
 export * from './validators';
 export * from './creator-level';
+export * from './level-up';
 export * from './metric-state';
 export * from './guides';
 export * from './email-domain';

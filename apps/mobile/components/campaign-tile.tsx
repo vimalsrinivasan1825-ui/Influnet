@@ -7,7 +7,7 @@
  */
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { useTheme } from '@/lib/theme';
+import { tileShadow, useTheme } from '@/lib/theme';
 import { formatCount } from '@/lib/format';
 import { TILE_BG, campaignArt } from '@/lib/topic-art';
 import { PlatformMark } from '@/components/platform-mark';
@@ -75,10 +75,10 @@ export function CampaignTile({
       accessibilityLabel={[c.title, brand, budget, note].filter(Boolean).join(', ')}
       style={width ? { width } : undefined}
     >
-      <View style={{ aspectRatio: 0.94, borderRadius: 26, backgroundColor: TILE_BG, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[{ aspectRatio: 0.94, borderRadius: 26, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
         <Image source={art} contentFit="contain" accessible={false} style={{ width: '58%', height: '58%' }} />
         {note ? (
-          <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: '#fff', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: TILE_BG, justifyContent: 'center' }}>
             <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '700', textTransform: draft ? 'capitalize' : 'none' }}>{note}</Txt>
           </View>
         ) : null}

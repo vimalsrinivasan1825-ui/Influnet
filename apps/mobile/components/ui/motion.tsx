@@ -25,7 +25,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
@@ -102,10 +101,10 @@ export function PressableScale({
         // how the stat grid ended up with one tile a thousand points tall.
         style={{ flex: 1 }}
         onPressIn={() => {
-          pressed.value = withSpring(1, { damping: 20, stiffness: 400 });
+          pressed.value = withTiming(1, { duration: 110 });
         }}
         onPressOut={() => {
-          pressed.value = withSpring(0, { damping: 20, stiffness: 300 });
+          pressed.value = withTiming(0, { duration: 200 });
         }}
         {...rest}
       >

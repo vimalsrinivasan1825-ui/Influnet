@@ -1,9 +1,9 @@
 /**
  * Bottom tabs, resolved by role.
  *
- * Home, Campaigns, Messages, Projects, Profile. Requests live behind the bell
- * (app/notifications.tsx, Primary tab) as a pushed screen, and Profile has the
- * slot they left. Long-press Profile for the account switcher.
+ * Home, Campaigns, Requests, Messages, Projects. Profile is not a tab: it is
+ * the avatar at the top right of every one of them (tap to open app/profile.tsx
+ * over the tabs, long-press for the account switcher).
  *
  * The bar itself is components/floating-tab-bar.tsx: a detached glass pill,
  * not a full-width strip. On Android its blur can only see content wrapped in a
@@ -21,11 +21,10 @@ import {
   Home,
   Megaphone,
   MessageSquare,
-  UserRound,
+  Send,
 } from 'lucide-react-native';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
-import { useAccountSheet } from '@/lib/use-account-sheet';
 import { AccountSwitcher } from '@/components/account-switcher';
 import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
@@ -65,6 +64,8 @@ export default function TabsLayout() {
   // down immediately) once there is no session — a poll without a token is a
   // request nobody can answer.
   const unreadMessages = useNotificationSummary((s) => s.summary?.unread_messages_count ?? 0);
+  // Creators only: a brand's pending ones wait on the creator, not on them.
+  const pendingRequests = useNotificationSummary((s) => (isCreator ? s.summary?.pending_requests_count ?? 0 : 0));
   const start = useNotificationSummary((s) => s.start);
   useEffect(() => {
     if (signedOut) return;
@@ -147,6 +148,15 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen
+          name="requests"
+          options={{
+            title: 'Requests',
+            tabBarBadge: pendingRequests > 0 ? (pendingRequests > 99 ? '99+' : String(pendingRequests)) : undefined,
+            tabBarIcon: ({ color, size }) => <Send color={color} size={size} />,
+          }}
+        />
+
+        <Tabs.Screen
           name="messages"
           options={{
             title: 'Messages',
@@ -162,24 +172,10 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, size }) => <FolderKanban color={color} size={size} />,
           }}
         />
-
-        <Tabs.Screen
-          name="profile"
-          listeners={{
-            tabLongPress: () => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              useAccountSheet.getState().open();
-            },
-          }}
-          options={{
-            title: 'Profile',
-            tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
-          }}
-        />
       </Tabs>
 
-      {/* Mounted once, driven by useAccountSheet — opened from the long-press on
-          the Profile tab, Home's avatar (components/profile-avatar-button.tsx) and from the "Switch
+      {/* Mounted once, driven by useAccountSheet: opened by a long-press on the
+          avatar (components/profile-avatar-button.tsx) and from the "Switch
           account" row in Profile. */}
       <AccountSwitcher />
     </>

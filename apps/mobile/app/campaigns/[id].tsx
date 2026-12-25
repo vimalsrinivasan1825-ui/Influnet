@@ -12,6 +12,8 @@
  * conversation everything downstream (terms, project, payments) already
  * knows how to run.
  */
+import type { PublicLevelUp } from '@influnet/core';
+import { CreatorProof } from '@/components/level-up/creator-proof';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
@@ -67,6 +69,8 @@ interface Application {
   proposed_rate: number | null;
   status: string;
   creator?: { id: string; name: string | null } | null;
+  /** Level, badges, rating and reply time. Null when Level Up is off. */
+  level_up?: PublicLevelUp | null;
 }
 
 const PLATFORM_NAME: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X' };
@@ -293,7 +297,7 @@ export default function CampaignDetailScreen() {
 
         {/* This creator's own application, as steps rather than a status word. */}
         {myApplication ? (
-          <View style={{ borderRadius: 26, borderWidth: 1, borderColor: t.color.hairline, padding: 18, gap: 14 }}>
+          <View style={[{ borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }, t.shadows.card]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Image source={ART.plane} contentFit="contain" accessible={false} style={{ width: 58, height: 58 }} />
               <View style={{ flex: 1, gap: 2 }}>
@@ -425,6 +429,7 @@ export default function CampaignDetailScreen() {
                       tone={app.status === 'shortlisted' || app.status === 'accepted' ? 'ok' : app.status === 'declined' ? 'danger' : 'neutral'}
                     />
                   </View>
+                  <CreatorProof levelUp={app.level_up} />
                   <Txt variant="footnote" tone="soft">{app.pitch}</Txt>
                   {app.proposed_rate ? (
                     <Txt variant="caption" tone="muted">Rate: ₹{app.proposed_rate.toLocaleString('en-IN')}</Txt>

@@ -3,7 +3,7 @@
  *
  * The switcher lives once, mounted in the tab layout, so it can be summoned
  * from anywhere: the "Switch account" row in Profile, and a long-press on the
- * Profile tab in the bottom bar.
+ * avatar at the top right of every tab.
  */
 import { create } from 'zustand';
 

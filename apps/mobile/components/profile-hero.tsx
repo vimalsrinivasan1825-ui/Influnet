@@ -12,9 +12,9 @@ import { Alert, Linking, Pressable, View, useWindowDimensions } from 'react-nati
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Camera, Bell, EyeOff, Play, Share } from 'lucide-react-native';
+import { ArrowLeft, Camera, Bell, EyeOff, Play, Share } from 'lucide-react-native';
 import { ProfileSocials } from '@/components/social-accounts';
-import { useTheme } from '@/lib/theme';
+import { tileShadow, useTheme } from '@/lib/theme';
 import { Txt, VerifiedBadge } from '@/components/ui';
 import type { PortfolioItem } from '@/components/portfolio-grid';
 
@@ -54,6 +54,7 @@ export interface ProfileHeroProps {
   instagram: { handle: string | null; followers: string | null };
   youtube: { handle: string | null; subscribers: string | null };
   avatarBusy: boolean;
+  onBack: () => void;
   onNotifications: () => void;
   /** Inbox count on the bell. */
   unread: number;
@@ -157,6 +158,9 @@ export function ProfileHero(p: ProfileHeroProps) {
             gap: 10,
           }}
         >
+          <CircleButton onPress={p.onBack} label="Back">
+            <ArrowLeft size={20} color={t.color.content} />
+          </CircleButton>
           <View style={{ flex: 1 }} />
           <CircleButton onPress={p.onNotifications} label={p.unread ? `Notifications, ${p.unread} new` : 'Notifications'}>
             <Bell size={19} color={p.unread ? t.color.brand : t.color.content} />
@@ -224,7 +228,7 @@ export function ProfileHero(p: ProfileHeroProps) {
             {p.niches.slice(0, 5).map((n) => (
               <View
                 key={n}
-                style={{
+                style={[{
                   height: 36,
                   paddingHorizontal: 14,
                   borderRadius: 999,
@@ -232,7 +236,7 @@ export function ProfileHero(p: ProfileHeroProps) {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 6,
-                }}
+                }, tileShadow()]}
               >
                 {NICHE_EMOJI[n] ? <Txt style={{ fontSize: 15, lineHeight: 19 }}>{NICHE_EMOJI[n]}</Txt> : null}
                 <Txt style={{ fontSize: 14, lineHeight: 18, fontWeight: '600' }}>{n}</Txt>

@@ -54,8 +54,7 @@ export function HomeHeader({
           headline start at the left margin at full width instead of being
           squeezed into whatever the icons leave over — which is the actual
           reason the old header could not run large type. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <ProfileAvatarButton size={46} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, gap: 1 }}>
           <Txt variant="footnote" tone="muted" numberOfLines={1}>
             {greeting}
@@ -138,6 +137,8 @@ export function HomeHeader({
             </View>
           ) : null}
         </Pressable>
+
+        <ProfileAvatarButton size={44} />
       </View>
     </View>
   );

@@ -7,9 +7,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import { captionSteps, guideById } from '@influnet/core';
+import { useOpenHref } from '@/lib/open-href';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
@@ -42,7 +43,7 @@ const CTA: Record<string, { label: string; href: string }> = {
 
 export function GuideModal() {
   const t = useTheme();
-  const router = useRouter();
+  const openHref = useOpenHref();
   const { openId, close } = useGuides();
   const profile = useSession((s) => s.profile);
   const script = openId ? guideById(openId) : undefined;
@@ -151,7 +152,7 @@ export function GuideModal() {
               <Pressable
                 onPress={() => {
                   close();
-                  router.push(cta.href as Href);
+                  openHref(cta.href as Href);
                 }}
                 style={{
                   height: 40,

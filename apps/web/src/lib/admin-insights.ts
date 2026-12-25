@@ -210,6 +210,12 @@ export const MODULES: Record<string, InsightModule> = {
     tier: 'admin',
     args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 10), ...page(q) }),
   },
+  level_up: {
+    rpc: 'admin_level_up_report',
+    tier: 'admin',
+    args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 10), ...page(q) }),
+    csv: (d) => d?.rows ?? [],
+  },
   // ── Comms ────────────────────────────────────────────────────────────────
   push_devices: {
     rpc: 'admin_push_device_stats',

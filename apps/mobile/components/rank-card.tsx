@@ -8,7 +8,7 @@ import { Share2 } from 'lucide-react-native';
 import { followerRankLabel, type FollowerRank } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { publicProfileUrl } from '@/lib/site';
-import { Button, Card, Txt } from '@/components/ui';
+import { Button, Card, TopBlush, Txt } from '@/components/ui';
 
 const TROPHY = require('../assets/home/caught-up.png');
 
@@ -25,7 +25,8 @@ export function RankCard({ rank, username }: { rank: FollowerRank; username: str
   }
 
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, borderWidth: 0 }}>
+      <TopBlush radius={t.radii.lg} />
       <Image source={TROPHY} contentFit="contain" accessible={false} style={{ width: 60, height: 66 }} />
       <View style={{ flex: 1, gap: 6 }}>
         <Txt variant="title2">You&apos;re in the {place}</Txt>

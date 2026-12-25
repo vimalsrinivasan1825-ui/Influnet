@@ -22,6 +22,7 @@ import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
 import {
   Badge,
@@ -225,6 +226,7 @@ export default function VerificationScreen() {
       // "unverified" with nothing queued and no indication anything was
       // outstanding. Fire-and-forget, exactly as web does.
       void endpoints.startVerification({}).catch(() => {});
+      void refreshLevelUp();
       await loadProfile();
       refresh();
       refreshPipeline();

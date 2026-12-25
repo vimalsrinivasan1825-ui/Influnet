@@ -384,7 +384,7 @@ export default function ProjectDetailScreen() {
               ) : null}
             </View>
 
-            <View style={{ borderRadius: 26, borderWidth: 1, borderColor: t.color.hairline, padding: 18, gap: 14 }}>
+            <View style={[{ borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }, t.shadows.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Txt variant="footnote" tone="muted">
                   {project.status === 'active' && project.due_date ? `Due ${shortDate(project.due_date)}` : `Started ${shortDate(project.created_at)}`}

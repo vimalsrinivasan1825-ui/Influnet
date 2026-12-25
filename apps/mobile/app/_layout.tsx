@@ -21,6 +21,7 @@ import { NotificationToastHost } from '@/components/notification-toast-host';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
+import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
@@ -202,9 +203,9 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              {/* Opened from the bell. Owns its header (AppHeader with a back
-                  chevron), so no native bar. */}
-              <Stack.Screen name="requests/index" options={{ headerShown: false }} />
+              {/* Opened from the avatar on every tab. Owns its header, back
+                  button included, so no native bar. */}
+              <Stack.Screen name="profile" options={{ headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications', ...whiteScreen }} />
               <Stack.Screen name="activity" options={{ title: 'My activity' }} />
               <Stack.Screen name="connections" options={{ title: 'Connections' }} />
@@ -251,6 +252,9 @@ export default function RootLayout() {
               <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
+              {/* Owns its header: round buttons over the medal. */}
+              <Stack.Screen name="level/index" options={{ headerShown: false }} />
+              <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
             </Stack>
           </ErrorBoundary>
@@ -272,6 +276,10 @@ export default function RootLayout() {
           {/* Only after the intro has played — a download nudge fighting the
               splash animation for attention is the wrong first impression. */}
           <AppUpdateBanner enabled={introDone} />
+
+          {/* Level, stars and badges: the daily star, "+5 stars" and the
+              celebrations (migration 216). Under the notification card. */}
+          <LevelUpHost enabled={introDone} />
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from

@@ -17,6 +17,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BadgeCheck, Info } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { invalidateFetchCache } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
 import {
@@ -102,6 +103,7 @@ export default function AddPortfolioItemScreen() {
     // Profile reads its portfolio through the same cache key.
     invalidateFetchCache('portfolio');
     invalidateFetchCache('profile-public');
+    void refreshLevelUp();
 
     // Saved fine, but Instagram gave no picture — the item WILL show a plain
     // branded tile on the grid, and that reads as broken unless it's said out

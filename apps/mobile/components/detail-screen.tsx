@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ChevronLeft } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { tileShadow, useTheme } from '@/lib/theme';
 import { TILE_BG } from '@/lib/topic-art';
 import { ScreenScroll, Txt } from '@/components/ui';
 
@@ -156,7 +156,7 @@ export function ArtBanner({ art, height = 168, children }: { art: ImageSourcePro
 export function FactList({ rows }: { rows: { label: string; value: string }[] }) {
   const t = useTheme();
   return (
-    <View style={{ borderRadius: 24, borderWidth: 1, borderColor: t.color.hairline, backgroundColor: t.color.surfaceCard }}>
+    <View style={[{ borderRadius: 24, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
       {rows.map((r, i) => (
         <View
           key={r.label}
@@ -189,7 +189,7 @@ export function FactTiles({ tiles }: { tiles: { label: string; value: string }[]
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       {tiles.map((f) => (
-        <View key={f.label} style={{ flex: 1, borderRadius: 20, backgroundColor: TILE_BG, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }}>
+        <View key={f.label} style={[{ flex: 1, borderRadius: 20, backgroundColor: t.color.surfaceCard, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }, tileShadow()]}>
           <Txt variant="caption" tone="muted">
             {f.label}
           </Txt>

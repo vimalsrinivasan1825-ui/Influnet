@@ -38,7 +38,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { ProjectIcon } from '@/components/project-cover';
-import { ART, TILE_BG } from '@/lib/topic-art';
+import { ART } from '@/lib/topic-art';
 import { useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
@@ -193,7 +193,7 @@ export default function MessagesScreen() {
               ? `${unreadCount} unread`
               : isCreator
                 ? 'Stay in touch with brands'
-                : 'Stay in touch with creators'
+                : 'Chats with creators'
           }
         />
 
@@ -359,7 +359,7 @@ export default function MessagesScreen() {
               accessibilityRole="button"
               accessibilityLabel={isCreator ? 'See your requests' : 'Find a creator'}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: TILE_BG, borderRadius: 26, padding: 14, paddingRight: 20 }}>
+              <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.color.surfaceCard, borderRadius: 26, padding: 14, paddingRight: 20 }, t.shadows.card]}>
                 <Image source={ART.chat} contentFit="contain" accessible={false} style={{ width: 64, height: 64 }} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="bodyStrong">{isCreator ? 'See your requests' : 'Find a creator'}</Txt>

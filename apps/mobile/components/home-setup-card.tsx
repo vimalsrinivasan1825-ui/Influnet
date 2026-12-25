@@ -35,9 +35,9 @@ import type { ImageSourcePropType } from 'react-native';
 // gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
 import { ScrollView } from 'react-native-gesture-handler';
 import { ArrowRight, Check } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
-import { ART, TILE_BG } from '@/lib/topic-art';
-import { Button, Txt } from '@/components/ui';
+import { liftShadow, tileShadow, useTheme } from '@/lib/theme';
+import { ART } from '@/lib/topic-art';
+import { Button, TopBlush, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
 
 export interface SetupStep {
@@ -177,7 +177,7 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
 
   return (
     <View style={{ gap: t.spacing.xl }}>
-      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20, overflow: 'hidden' }}>
+      <View style={[{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }, liftShadow('17,17,20', 2)]}>
         <View
           accessibilityLabel={`${doneCount} of ${steps.length} steps done`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
@@ -213,8 +213,8 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -t.spacing.screen }}
-        contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 12 }}
+        style={{ marginHorizontal: -t.spacing.screen, marginTop: -6 }}
+        contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 12, paddingTop: 6 }}
       >
         {/* What is left first; what is done after it. */}
         {[...steps.filter((s) => !s.done && s !== next), ...steps.filter((s) => s.done)].map((s) => {
@@ -227,7 +227,7 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
               accessibilityLabel={`${s.label}, ${s.done ? 'done' : 'to do'}`}
               style={{ width: 132 }}
             >
-              <View style={{ height: 92, borderRadius: 24, backgroundColor: TILE_BG, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={[{ height: 92, borderRadius: 24, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
                 <Image source={a.object} contentFit="contain" accessible={false} style={{ width: 56, height: 56 }} />
                 {s.done ? (
                   <View style={{ position: 'absolute', top: 9, right: 9, width: 22, height: 22, borderRadius: 11, backgroundColor: t.color.content, alignItems: 'center', justifyContent: 'center' }}>
@@ -257,7 +257,8 @@ export function HomeBrowseCampaigns({ isCreator }: { isCreator: boolean }) {
       accessibilityLabel={isCreator ? 'Browse open campaigns' : 'Post a campaign'}
       style={{ marginTop: t.spacing.xl }}
     >
-      <View style={{ backgroundColor: TILE_BG, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center', overflow: 'hidden' }}>
+      <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 28, padding: 20, minHeight: 148, justifyContent: 'center' }, t.shadows.card]}>
+        <TopBlush radius={28} />
         <View style={{ width: '60%', gap: 5 }}>
           <Txt variant="title2">{isCreator ? 'Find paid work' : 'Let creators come to you'}</Txt>
           <Txt variant="footnote" tone="soft">

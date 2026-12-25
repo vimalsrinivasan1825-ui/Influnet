@@ -65,6 +65,11 @@ export type AdminAction =
   | 'ad_spend_deleted'
   | 'manual_payment_recorded'
   | 'manual_payment_voided'
+  // Level Up (migration 216)
+  | 'level_up_enabled'
+  | 'level_up_disabled'
+  | 'star_removed'
+  | 'star_restored'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 

@@ -76,6 +76,7 @@ export default async function SignedOutProfilePage({ params }: Props) {
         isPro={extras.ownerIsPro}
         {...signedOutCta(profile.userId)}
         collaborationStats={extras.collaborationStats}
+        levelUp={extras.levelUp}
         embedded={false}
       />
       <ProfileVisitBeacon username={username} />

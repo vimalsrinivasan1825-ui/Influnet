@@ -25,7 +25,7 @@ import { Image } from 'expo-image';
 import { Pressable, View, RefreshControl } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, X } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { liftShadow, useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { ART, campaignArt } from '@/lib/topic-art';
@@ -289,7 +289,7 @@ function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; on
       accessibilityRole="button"
       accessibilityLabel={[c.title, brand, budget].filter(Boolean).join(', ')}
     >
-      <View style={{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }}>
+      <View style={[{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }, liftShadow('17,17,20', 2)]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Txt variant="footnote" numberOfLines={1} style={{ flex: 1, fontWeight: '700', color: 'rgba(255,255,255,0.72)' }}>
             {draft ? 'Not published yet' : brand}
