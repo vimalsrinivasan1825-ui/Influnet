@@ -10,6 +10,7 @@ A single-file HTML prototype of the next mobile UI. **It is a design reference, 
 | Sign in, forgot password | Finished |
 | The five tabs (Home creator + business, Campaigns, Requests, Messages, Projects) | **Restyled 2026-12-20** to the onboarding language: tinted hero band, floating 3D object, 22px gutters, 28px cards, ink buttons/bars/badges, one accent button per screen. Filters, Received/Sent, save, decline+undo and chat search really work. The floating nav lives outside the scroll view and hides on scroll down. Pending sign-off. |
 | Deal flow, campaign detail, profile, utility (notifications, settings, search, billing) | **Restyled 2026-12-20** with the same shared `.app` rules as the tabs (ink bars/tags/ticks, 28px cards, one accent button). Notifications, settings and search rows now link to real screens; the push toggle works. Pending sign-off. |
+| Level Up (card on opening the app, your level, celebrations, badge sheets, star history, applicants) | **Added 2026-12-25.** Built in the app from these screens (`apps/mobile/app/level`, `components/level-up`). Medals are in `img/level-up`. |
 | Business sign-up, first-run homes | **Sketches only.** Layout ideas, not signed off. Do not port yet. |
 
 Scope rule while designing: work one flow at a time, finish it, then move on.
