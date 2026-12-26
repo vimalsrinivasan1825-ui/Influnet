@@ -273,7 +273,8 @@ export default function HomePage() {
   // snapshot the public page renders — not a second set of figures.
   const analytics = isCreator
     ? [
-        { label: "Followers", value: compact(social?.followers ?? pp.instagram_followers) },
+        // Every linked account together, not Instagram alone.
+        { label: "Followers", value: compact(pp.total_followers ?? social?.followers ?? pp.instagram_followers) },
         {
           label: "Engagement",
           value: social?.engagement_rate != null ? `${social.engagement_rate}%` : null,

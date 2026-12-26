@@ -8,6 +8,7 @@ import {
   participantView,
   isMutualSignoffStage,
   stageSignoffAt,
+  linkedAudience,
 } from '@influnet/core';
 import { withAuth, jsonError } from '@/lib/api';
 import { settleAll } from '@/lib/settle';
@@ -230,6 +231,11 @@ export async function GET(req: Request) {
         // Prefer the live snapshot; fall back to the self-reported figure.
         instagram_followers: social?.followerCount ?? infl?.instagram_followers ?? null,
         youtube_subscribers: youtube?.subscriberCount ?? infl?.youtube_subscribers ?? null,
+        // Every account they have linked, added up. Their own screens only.
+        total_followers: linkedAudience(ownSocials ?? [], {
+          instagram: infl?.instagram_handle ? social?.followerCount ?? infl.instagram_followers : null,
+          youtube: infl?.youtube_handle ? youtube?.subscriberCount ?? infl.youtube_subscribers : null,
+        }),
         verified_badge: profile?.verified_badge ?? false,
         // 1, 5 or 10: top percent by Instagram followers (migration 215).
         follower_rank: followerRank(rankRes?.data),

@@ -145,6 +145,21 @@ export function totalFollowers(list: Pick<CreatorSocial, 'followers'>[]): number
   return list.reduce((n, s) => n + (s.followers ?? 0), 0);
 }
 
+/**
+ * Followers across every account a creator has linked, for their OWN screens:
+ * unproven accounts count here, while anything a brand sees holds proven ones only.
+ * `known` fills in an account the list has no number for. Null when nothing is known.
+ */
+export function linkedAudience(
+  list: Pick<CreatorSocial, 'platform' | 'followers'>[],
+  known: Partial<Record<SocialNetwork, number | null>> = {},
+): number | null {
+  const by = new Map<string, number>();
+  for (const [k, n] of Object.entries(known)) if (n) by.set(k, n);
+  for (const s of list) if (s.followers) by.set(s.platform, s.followers);
+  return by.size ? [...by.values()].reduce((a, b) => a + b, 0) : null;
+}
+
 /** "12.5K", "3.4M" (and the exact number under 1,000). */
 export function shortCount(n: number): string {
   if (n < 1000) return String(n);
