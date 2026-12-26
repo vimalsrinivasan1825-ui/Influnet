@@ -102,7 +102,8 @@ export async function POST(req: Request) {
     // Idempotent: if already paid, we're done. Checked before the failure
     // branch too — a late `payment.failed` for an order that was ultimately
     // captured on a retry must not tell the business their payment failed.
-    if (payment.status === 'paid') {
+    // A second charge for the same stage is settled too, as a 'duplicate'.
+    if (payment.status === 'paid' || payment.status === 'duplicate') {
       return NextResponse.json({ received: true, already: true });
     }
 
@@ -177,6 +178,7 @@ export async function POST(req: Request) {
     if (result === 'amount-mismatch' || result === 'currency-mismatch') {
       return NextResponse.json({ received: true, warning: result });
     }
+    if (result === 'duplicate') return NextResponse.json({ received: true, recorded: 'duplicate' });
     if (result === 'already') return NextResponse.json({ received: true, already: true });
 
     return NextResponse.json({ received: true, recorded: true });

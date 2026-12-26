@@ -668,7 +668,7 @@ function MoneyTab({ data, onChanged }: { data: UserPageData; onChanged: () => Pr
                 <div className="text-xs text-content-muted">Project #{p.project_id} · {timeAgo(p.paid_at || p.created_at)}</div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={p.status === "paid" ? "info" : p.status === "refunded" ? "warning" : p.status === "failed" ? "danger" : "neutral"} size="sm">
+                <Badge variant={p.status === "paid" ? "info" : p.status === "refunded" || p.status === "duplicate" ? "warning" : p.status === "failed" ? "danger" : "neutral"} size="sm">
                   {p.status}
                 </Badge>
                 <span className="text-xs font-semibold text-content-soft">
