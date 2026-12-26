@@ -35,6 +35,8 @@ interface LevelUpStore {
   /** Today's star is waiting to pop, or is on screen. */
   card: boolean;
   closeCard: () => void;
+  /** Today's check-in has been answered or has failed: the star is up, or is not coming. */
+  asked: boolean;
 }
 
 export const useLevelUp = create<LevelUpStore>((set) => ({
@@ -44,6 +46,7 @@ export const useLevelUp = create<LevelUpStore>((set) => ({
   clearToast: (id) => set((s) => (s.toast?.id === id ? { toast: null } : s)),
   card: false,
   closeCard: () => set({ card: false }),
+  asked: false,
 }));
 
 /** Today in India, where the server's day turns over. */
@@ -95,7 +98,7 @@ export async function setLevelUpUser(userId: string | null): Promise<void> {
   if (useLevelUp.getState().userId === userId) return;
   checkedInDay = null;
   watched = { level: 0, badges: new Set() };
-  useLevelUp.setState({ userId, levelUp: null, toast: null, card: false });
+  useLevelUp.setState({ userId, levelUp: null, toast: null, card: false, asked: false });
   if (!userId) return;
   const saved = await readSnapshot<LevelUp>(userId, SNAPSHOT);
   if (saved && useLevelUp.getState().userId === userId && !useLevelUp.getState().levelUp) {
@@ -105,6 +108,11 @@ export async function setLevelUpUser(userId: string | null): Promise<void> {
 
 /** The app was opened or came back: collect today's star, once a day. */
 export async function checkInLevelUp(): Promise<void> {
+  await checkIn();
+  useLevelUp.setState({ asked: true });
+}
+
+async function checkIn(): Promise<void> {
   const day = indiaDay();
   if (checkedInDay === day) return refreshLevelUp();
   const ok = await ask(() => endpoints.levelUpCheckIn<Answer>());

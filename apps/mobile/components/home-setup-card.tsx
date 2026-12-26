@@ -33,6 +33,7 @@ import { Image } from 'expo-image';
 import type { ImageSourcePropType } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { HOME_SCENE } from '@/lib/home-art';
 import { ART } from '@/lib/topic-art';
 import { Button, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
@@ -148,16 +149,16 @@ export function buildSetupSteps({
 
 /** The scene on the card, by the step it is asking for. */
 const SCENE: Record<string, ImageSourcePropType> = {
-  profile: require('@/assets/onboarding/v3/il-su2.png'),
-  social: require('@/assets/onboarding/v3/il-soc.png'),
-  verify: require('@/assets/onboarding/v3/il-su4.png'),
-  first: require('@/assets/onboarding/v3/illus-collab.png'),
+  profile: HOME_SCENE.profile,
+  social: ART.camera,
+  verify: ART.badge,
+  first: ART.megaphone,
 };
 /** A business sees the brand's side of the same scenes. */
 const BUSINESS_SCENE: Record<string, ImageSourcePropType> = {
-  profile: require('@/assets/onboarding/v3/il-auth-b.png'),
-  approved: require('@/assets/onboarding/v3/il-ob1.png'),
-  first: require('@/assets/onboarding/v3/il-role-b.png'),
+  profile: HOME_SCENE.profile,
+  approved: ART.badge,
+  first: ART.search,
 };
 
 export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCreator: boolean }) {
@@ -188,7 +189,7 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
           <Txt variant="footnote" tone="muted">{next.payoff}</Txt>
         </View>
         {/* The drawings have black line work, so they always sit on white. */}
-        <Image source={scene} contentFit="contain" accessible={false} style={{ width: 96, height: 84 }} />
+        <Image source={scene} contentFit="contain" accessible={false} style={{ width: 100, height: 96 }} />
       </View>
       <Button
         variant="brand"

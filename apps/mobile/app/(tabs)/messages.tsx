@@ -38,10 +38,11 @@
  * back to is a search field people stop using.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Pressable, View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import { ProjectIcon } from '@/components/project-cover';
 import { ART } from '@/lib/topic-art';
+import { HOME_ART } from '@/lib/home-art';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
@@ -59,7 +60,6 @@ import {
   type RawConversationProposal,
 } from '@/lib/conversations';
 import { AppHeader } from '@/components/app-header';
-import { FlatIcon, type FlatIconName } from '@/components/flat-icon';
 import {
   Appear,
   Avatar,
@@ -83,10 +83,10 @@ const SEARCH_LIMIT = 500;
 
 type Tab = 'all' | ChatGroup;
 const TABS: Tab[] = ['all', 'projects', 'requests', 'finished'];
-const GROUPS: { key: ChatGroup; tab: string; title: string; icon: FlatIconName; empty: string }[] = [
-  { key: 'projects', tab: 'Projects', title: 'In a project', icon: 'projects', empty: 'No chats about a live project.' },
-  { key: 'requests', tab: 'Requests', title: 'Requests and proposals', icon: 'proposal', empty: 'No deals being discussed.' },
-  { key: 'finished', tab: 'Finished', title: 'Finished', icon: 'done', empty: 'No finished projects yet.' },
+const GROUPS: { key: ChatGroup; tab: string; title: string; art: ImageSourcePropType; empty: string }[] = [
+  { key: 'projects', tab: 'Projects', title: 'In a project', art: HOME_ART.projects, empty: 'No chats about a live project.' },
+  { key: 'requests', tab: 'Requests', title: 'Requests and proposals', art: HOME_ART.proposal, empty: 'No deals being discussed.' },
+  { key: 'finished', tab: 'Finished', title: 'Finished', art: ART.trophy, empty: 'No finished projects yet.' },
 ];
 
 export default function MessagesScreen() {
@@ -340,7 +340,7 @@ export default function MessagesScreen() {
                   {/* One group on its own is already named by the switch. */}
                   {showing === 'all' ? (
                     <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 6, paddingBottom: 4 }}>
-                      <FlatIcon name={g.icon} size={26} />
+                      <Image source={g.art} contentFit="contain" accessible={false} style={{ width: 34, height: 34 }} />
                       <Txt variant="title3">{g.title}</Txt>
                       <Txt variant="footnote" tone="muted">{g.rows.length}</Txt>
                     </View>

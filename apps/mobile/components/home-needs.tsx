@@ -2,17 +2,16 @@
  * The top of Home: the one thing that needs you first, as a card with its own
  * button, then four small cards that say how much else is waiting and jump there.
  */
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Image } from 'expo-image';
 import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { FlatIcon, type FlatIconName } from '@/components/flat-icon';
 import { Button, PressableScale, Txt } from '@/components/ui';
 
 export interface Need {
   key: string;
-  /** A face, a project's object or an icon, about 52 points. */
-  mark: ReactNode;
+  /** The 3D object for what it is: a contract, a list, a letter. */
+  art: ImageSourcePropType;
   title: string;
   body: string;
   button: string;
@@ -27,14 +26,14 @@ export function NeedsFirstCard({ need }: { need: Need }) {
         onPress={need.onPress}
         accessibilityRole="button"
         accessibilityLabel={`Needs you first: ${need.title}. ${need.body}`}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.6 : 1 })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
       >
-        {need.mark}
-        <View style={{ flex: 1, gap: 1 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>Needs you first</Txt>
-          <Txt variant="title3" numberOfLines={2}>{need.title}</Txt>
-          <Txt variant="footnote" tone="muted" numberOfLines={2}>{need.body}</Txt>
+          <Txt variant="title1" numberOfLines={2}>{need.title}</Txt>
+          <Txt variant="callout" tone="soft" numberOfLines={2}>{need.body}</Txt>
         </View>
+        <Image source={need.art} contentFit="contain" accessible={false} style={{ width: 96, height: 96 }} />
       </Pressable>
       <Button
         variant="brand"
@@ -50,7 +49,7 @@ export function NeedsFirstCard({ need }: { need: Need }) {
 
 export interface Shortcut {
   key: string;
-  icon: FlatIconName;
+  art: ImageSourcePropType;
   label: string;
   count: number;
   onPress: () => void;
@@ -68,8 +67,8 @@ export function NeedShortcuts({ items }: { items: Shortcut[] }) {
           accessibilityLabel={`${s.label}, ${s.count || 'none'} waiting`}
           style={{ flex: 1 }}
         >
-          <View style={[{ alignItems: 'center', gap: 7, paddingTop: 13, paddingBottom: 10, paddingHorizontal: 3, borderRadius: 20, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
-            <FlatIcon name={s.icon} size={32} />
+          <View style={[{ alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10, paddingHorizontal: 3, borderRadius: 20, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
+            <Image source={s.art} contentFit="contain" accessible={false} style={{ width: 52, height: 52 }} />
             <Txt variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700' }}>{s.label}</Txt>
             {s.count > 0 ? (
               <View style={{ position: 'absolute', top: 6, right: 7, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, borderWidth: 1.5, borderColor: t.color.surfaceCard, backgroundColor: t.color.brand, alignItems: 'center', justifyContent: 'center' }}>

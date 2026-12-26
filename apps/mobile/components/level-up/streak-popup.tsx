@@ -12,6 +12,7 @@ import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useRe
 import { STAR_TINT, starStreak, type LevelUp } from '@influnet/core';
 import { STAR_ART } from '@/lib/level-up-art';
 import { streakShown, useLevelUp } from '@/lib/level-up';
+import { useToday } from '@/lib/today';
 import { Appear, Button, Txt } from '@/components/ui';
 import { StarCount } from './level-card';
 import { MedalPopup } from './medal-popup';
@@ -93,6 +94,9 @@ export function StreakPopup({ levelUp, onClose }: { levelUp: LevelUp; onClose: (
   const toast = useLevelUp((s) => s.toast);
   const clearToast = useLevelUp((s) => s.clearToast);
   const earned = levelUp.stars.opened_today;
+  /** On opening the app, the list of what is waiting comes next (today-card.tsx). */
+  const waiting = useToday((s) => (s.due ? s.items.length : 0));
+  const passToday = useToday((s) => s.close);
 
   useEffect(() => {
     if (earned) streakShown();
@@ -104,14 +108,20 @@ export function StreakPopup({ levelUp, onClose }: { levelUp: LevelUp; onClose: (
     onClose();
   }, [toast, clearToast, onClose]);
 
-  const go = (to: string) => {
+  /** Closed rather than followed: the list does not come up behind it. */
+  const dismiss = useCallback(() => {
+    passToday();
     leave();
+  }, [passToday, leave]);
+
+  const go = (to: string) => {
+    dismiss();
     router.push(to as never);
   };
 
   return (
     <MedalPopup
-      onClose={leave}
+      onClose={dismiss}
       medal={<PoppingStar earned={earned} />}
       ground={<TintGround tint={STAR_TINT} curve={22} />}
       head={
@@ -132,8 +142,9 @@ export function StreakPopup({ levelUp, onClose }: { levelUp: LevelUp; onClose: (
         </View>
       </View>
       <View style={{ gap: 4 }}>
-        <Button label="How to get more stars" onPress={() => go('/level?show=stars')} />
-        {levelUp.level ? null : <Button label="Find out your level" variant="ghost" size="md" onPress={() => go('/social-accounts')} />}
+        {waiting ? <Button variant="brand" label={waiting === 1 ? 'See what needs you' : `See ${waiting} things that need you`} onPress={leave} /> : null}
+        <Button label="How to get more stars" variant={waiting ? 'ghost' : 'primary'} size={waiting ? 'md' : undefined} onPress={() => go('/level?show=stars')} />
+        {levelUp.level || waiting ? null : <Button label="Find out your level" variant="ghost" size="md" onPress={() => go('/social-accounts')} />}
       </View>
     </MedalPopup>
   );

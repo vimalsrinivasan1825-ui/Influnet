@@ -22,6 +22,7 @@
  * "Whose move is it" comes from the API (`turn` / `next_action` per project) —
  * see projectTurn() in @influnet/core.
  */
+import { useEffect } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -38,6 +39,8 @@ import { formatCount, formatCurrency } from '@/lib/format';
 import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { publicProfileUrl } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
+import { HOME_ART, SUBJECT } from '@/lib/home-art';
+import { offerToday, useToday } from '@/lib/today';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { RankCard } from '@/components/rank-card';
@@ -54,13 +57,11 @@ import { TopicRail } from '@/components/topic-rail';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
-import { FlatIcon } from '@/components/flat-icon';
-import { ProjectIcon } from '@/components/project-cover';
 import { platformLabel } from '@/components/platform-mark';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { AppRatingPrompt } from '@/components/app-rating-prompt';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
-import { Appear, Avatar, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
+import { Appear, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
 
 const TROPHY = require('../../assets/home/caught-up.png');
 const MEGAPHONE = require('../../assets/home/campaigns.png');
@@ -166,14 +167,6 @@ export default function HomeScreen() {
     router.push({ pathname: '/conversations/[id]', params: { id: w.id, name: w.partner ?? 'Chat' } });
   const who = (w: Waiting | undefined, fallback: string) =>
     w ? [w.budget != null ? formatCurrency(w.budget) : null, w.partner].filter(Boolean).join(' · ') || fallback : fallback;
-  const iconMark = (name: 'proposal' | 'requests' | 'messages') => (
-    <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.color.surface, alignItems: 'center', justifyContent: 'center' }}>
-      <FlatIcon name={name} size={32} />
-    </View>
-  );
-  const face = (w: Waiting | undefined, name: 'proposal' | 'requests') =>
-    w ? <Avatar name={w.partner} seed={w.partner_id} size={52} /> : iconMark(name);
-
   /** Straight to it when there is one, to the list when there are several. */
   const openProposals = () => {
     const one = proposals === 1 ? waiting?.proposals[0] : undefined;
@@ -192,49 +185,66 @@ export default function HomeScreen() {
   const quiet = move ? stalledDays.get(move.id) : undefined;
   const firstProposal = waiting?.proposals[0];
   const firstRequest = waiting?.requests[0];
-  const need: Need | null = proposals
-    ? {
-        key: 'proposal',
-        mark: face(firstProposal, 'proposal'),
-        title: proposals === 1 ? 'New proposal' : `${proposals} new proposals`,
-        body: who(firstProposal, 'Accept the terms or send changes.'),
-        button: proposals === 1 ? 'Review proposal' : 'Review proposals',
-        onPress: openProposals,
-      }
-    : move
-      ? {
-          key: `project-${move.id}`,
-          mark: <ProjectIcon title={move.title} seed={move.id} size={52} />,
-          title: move.next_action,
-          body: [move.partner, move.title, quiet ? `${quiet} days quiet` : null].filter(Boolean).join(' · '),
-          button: 'Open project',
-          onPress: () => router.push(`/projects/${move.id}`),
-        }
-      : requests
-        ? {
-            key: 'request',
-            mark: face(firstRequest, 'requests'),
-            title: requests === 1 ? 'New request' : `${requests} new requests`,
-            body: who(firstRequest, isCreator ? 'A brand wants to work with you.' : 'Waiting for your reply.'),
-            button: requests === 1 ? 'See the request' : 'See requests',
-            onPress: openRequests,
-          }
-        : unreadMessages
-          ? {
-              key: 'messages',
-              mark: iconMark('messages'),
-              title: `${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}`,
-              body: 'Someone is waiting on a reply.',
-              button: 'Open messages',
-              onPress: openMessages,
-            }
-          : null;
+
+  /** Everything waiting, in the order it should be done. The first is the card on
+   *  this screen; all of them are the card that greets them (lib/today.ts). */
+  const needs: Need[] = [];
+  if (proposals) {
+    needs.push({
+      key: 'proposal',
+      art: HOME_ART.proposal,
+      title: proposals === 1 ? 'New proposal' : `${proposals} new proposals`,
+      body: who(firstProposal, 'Accept the terms or send changes.'),
+      button: proposals === 1 ? 'Review proposal' : 'Review proposals',
+      onPress: openProposals,
+    });
+  }
+  if (move) {
+    needs.push({
+      key: `project-${move.id}`,
+      art: HOME_ART.todo,
+      title: move.next_action,
+      body: [move.partner, move.title, quiet ? `${quiet} days quiet` : null].filter(Boolean).join(' · '),
+      button: 'Open project',
+      onPress: () => router.push(`/projects/${move.id}`),
+    });
+  }
+  if (requests) {
+    needs.push({
+      key: 'request',
+      art: HOME_ART.requests,
+      title: requests === 1 ? 'New request' : `${requests} new requests`,
+      body: who(firstRequest, isCreator ? 'A brand wants to work with you.' : 'Waiting for your reply.'),
+      button: requests === 1 ? 'See the request' : 'See requests',
+      onPress: openRequests,
+    });
+  }
+  if (unreadMessages) {
+    needs.push({
+      key: 'messages',
+      art: HOME_ART.messages,
+      title: `${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}`,
+      body: 'Someone is waiting on a reply.',
+      button: 'Open messages',
+      onPress: openMessages,
+    });
+  }
+  const need: Need | undefined = needs[0];
+
+  // The card that greets them reads the same list. Keyed on what it says, not on
+  // the array: that is new on every render, and this would never settle.
+  const saying = home && nudge !== 'celebrate' ? [firstProposal?.id, firstRequest?.id, ...needs.map((n) => `${n.key}|${n.title}|${n.body}`)].join('\n') : null;
+  useEffect(() => {
+    if (saying !== null) offerToday(needs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saying]);
+  const greeted = useToday((s) => s.due && s.items.length > 0);
 
   const shortcuts: Shortcut[] = [
-    { key: 'proposals', icon: 'proposal', label: 'Proposals', count: proposals, onPress: openProposals },
-    { key: 'todo', icon: 'todo', label: 'To do', count: yourMove.length, onPress: openTodo },
-    { key: 'requests', icon: 'requests', label: 'Requests', count: requests, onPress: openRequests },
-    { key: 'messages', icon: 'messages', label: 'Messages', count: unreadMessages, onPress: openMessages },
+    { key: 'proposals', art: HOME_ART.proposal, label: 'Proposals', count: proposals, onPress: openProposals },
+    { key: 'todo', art: HOME_ART.todo, label: 'To do', count: yourMove.length, onPress: openTodo },
+    { key: 'requests', art: HOME_ART.requests, label: 'Requests', count: requests, onPress: openRequests },
+    { key: 'messages', art: HOME_ART.messages, label: 'Messages', count: unreadMessages, onPress: openMessages },
   ];
 
   // Accounts brands cannot see until the creator proves them. Nobody is waiting
@@ -351,7 +361,8 @@ export default function HomeScreen() {
   const dataTiles: Tile[] = [
     {
       key: 'money',
-      icon: 'money',
+      art: HOME_ART.money,
+      wide: true,
       label: hasTrend ? `${verb} in ${thisMonth?.label ?? 'this month'}` : m.inProgress > 0 ? 'In active projects' : verb,
       figure: formatCurrency(hasTrend ? (thisMonth?.value ?? 0) : m.inProgress),
       note:
@@ -362,36 +373,38 @@ export default function HomeScreen() {
             : change === 0
               ? 'Same as last month'
               : `${formatCurrency(Math.abs(change))} ${change > 0 ? 'more' : 'less'}`,
-      chart: hasTrend ? <TileBars values={m.months.map((x) => x.value)} /> : undefined,
+      chart: hasTrend ? <TileBars color={SUBJECT.money} values={m.months.map((x) => x.value)} /> : undefined,
       onPress: insight('money'),
     },
     {
       key: 'projects',
-      icon: 'projects',
+      art: HOME_ART.projects,
       label: 'Projects',
       figure: `${active} active`,
       note: yourMove.length > 0 ? `${yourMove.length} ${yourMove.length === 1 ? 'is' : 'are'} your move` : active > 0 ? 'With your partners' : `${counts?.completed ?? 0} finished`,
-      chart: active > 0 ? <TileShares parts={[yourMove.length, active - yourMove.length]} /> : undefined,
+      chart: active > 0 ? <TileShares color={SUBJECT.projects} parts={[yourMove.length, active - yourMove.length]} /> : undefined,
       onPress: () => router.push('/projects'),
     },
     {
       key: 'profile',
-      icon: 'views',
+      art: HOME_ART.views,
       label: isCreator ? 'Your profile' : 'Your page',
       figure: attention ? `${formatCount(attention.profile_views)} ${attention.profile_views === 1 ? 'view' : 'views'}` : 'Views',
       note: !attention?.profile_views ? 'Share it to get seen' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention.window_days} days`,
-      chart: viewSeries?.some((v) => v > 0) ? <TileLine values={viewSeries} /> : undefined,
+      chart: viewSeries?.some((v) => v > 0) ? <TileLine color={SUBJECT.profile} values={viewSeries} /> : undefined,
       onPress: insight('profile'),
     },
     isCreator
       ? {
           key: 'visitors',
-          icon: 'visitors',
+          art: HOME_ART.visitors,
+          wide: true,
           label: 'Where visitors go',
           figure: `${formatCount(reach?.clicks ?? 0)} ${reach?.clicks === 1 ? 'tap' : 'taps'}`,
           note: channels[0] ? `Most to ${platformLabel(channels[0].link_type)}` : 'No link taps yet',
           chart: channels[0] ? (
             <TileShares
+              color={SUBJECT.visitors}
               networks={channels.map((c) => c.link_type)}
               parts={[channels[0].clicks, channels[1]?.clicks ?? 0, channels.slice(2).reduce((n, c) => n + c.clicks, 0)]}
             />
@@ -400,10 +413,11 @@ export default function HomeScreen() {
         }
       : {
           key: 'awaiting',
-          icon: 'requests',
+          art: HOME_ART.proposal,
+          wide: true,
           label: 'Awaiting reply',
-          figure: `${counts?.awaiting_them ?? 0} ${counts?.awaiting_them === 1 ? 'proposal' : 'proposals'}`,
-          note: 'Sent to creators',
+          figure: `${counts?.awaiting_them ?? 0} sent`,
+          note: 'Proposals with creators',
           onPress: () => router.push(dealsHref),
         },
   ];
@@ -422,14 +436,14 @@ export default function HomeScreen() {
         { key: 'link', label: 'Your channels', figure: `${linked} linked`, note: linked ? 'Add another' : 'Add one', art: ART.camera, onPress: () => router.push('/social-accounts') },
         levelUp
           ? { key: 'badges', label: 'Badges', figure: `${badges} of ${BADGES.length}`, note: 'See them all', art: ART.trophy, onPress: () => router.push('/level') }
-          : { key: 'guides', label: 'Guides', figure: 'How it works', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
+          : { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
         { key: 'share', label: 'Your profile', figure: 'Share it', note: 'Get visitors', art: ART.chat, onPress: shareProfile },
       ]
     : [
         { key: 'find', label: 'Creators', figure: 'Find one', note: 'Send a request', art: ART.search, onPress: () => router.push('/search') },
         { key: 'post', label: 'Campaigns', figure: 'Post one', note: 'Creators apply', art: ART.megaphone, onPress: () => router.push('/campaigns/new') },
         { key: 'page', label: 'Your page', figure: 'Finish it', note: 'Creators check', art: ART.briefcase, onPress: () => router.push('/profile') },
-        { key: 'guides', label: 'Guides', figure: 'How it works', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
+        { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
       ];
 
   // Entrance ordering. One running counter rather than hard-coded indices, so
@@ -470,7 +484,7 @@ export default function HomeScreen() {
         }}
       />
 
-      <AppRatingPrompt blocked={nudge === 'celebrate'} />
+      <AppRatingPrompt blocked={nudge === 'celebrate' || greeted} />
 
       <ScreenScroll
         refreshing={refreshing}
