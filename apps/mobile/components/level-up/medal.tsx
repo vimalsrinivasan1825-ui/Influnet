@@ -1,14 +1,15 @@
 /**
  * A Level Up medal or badge: the picture, slowly turning in the light, with a few
  * glints that come and go. With `spins`, a tap turns it once all the way round.
- * With `reveals` it starts grey and turns over into its colours.
+ * With `reveals` it starts grey and turns over into its colours. With `flies` it
+ * leaves the card it was tapped on and lands here, turning all the way.
  *
  * `alive` is for the one medal a screen is about. Everything in a list or a grid
  * stays still, both because twenty moving things is noise and because a phone has
  * to draw them.
  */
-import { useEffect } from 'react';
-import { Pressable, View, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import Svg, { Path } from 'react-native-svg';
@@ -29,6 +30,50 @@ import { BADGE_ART, BADGE_ART_LOCKED, LEVEL_ART, LEVEL_ART_LOCKED, STAR_ART } fr
 /** When a `reveals` medal is edge-on and its colours take over, in ms. */
 export const REVEAL_AT = 1000;
 const REVEAL_TURN = 1000;
+
+/** How long a `flies` medal takes to land, in ms, and how many turns it makes. */
+const FLIGHT = 1200;
+const FLIGHT_TURNS = 2;
+/** A slow lift, so the start is seen through the screen's fade, then a soft landing. */
+const LAND = Easing.bezier(0.45, 0, 0.15, 1);
+
+/** Where on the screen the tapped medal was, for the next screen to pick up from. */
+export interface MedalSpot { x: number; y: number; size: number }
+let spot: MedalSpot | null = null;
+export const leaveMedalAt = (s: MedalSpot | null) => {
+  spot = s;
+};
+
+/**
+ * Carries a medal from the card it was tapped on to its place on the new screen.
+ * `y` is where its centre lands. Opened any other way, it grows in place.
+ */
+export function MedalFlight({ y, size, children }: { y: number; size: number; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const still = useReducedMotion();
+  const [from] = useState(() => {
+    const s = spot;
+    spot = null;
+    return s;
+  });
+  const dx = from ? from.x - width / 2 : 0;
+  const dy = from ? from.y - y : 0;
+  const small = from ? from.size / size : 0.5;
+  const at = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) return;
+    at.value = withTiming(1, { duration: FLIGHT, easing: LAND });
+    const buzz = setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), FLIGHT * 0.6);
+    return () => {
+      clearTimeout(buzz);
+      cancelAnimation(at);
+    };
+  }, [still, at]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: dx * (1 - at.value) }, { translateY: dy * (1 - at.value) }, { scale: small + (1 - small) * at.value }],
+  }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
 /** Where the glints sit, as shares of the picture, and when each one comes. */
 const GLINTS = [
@@ -76,6 +121,7 @@ export function Medal({
   alive,
   spins,
   reveals,
+  flies,
   style,
 }: {
   /** A LEVELS key. Give this or `badge`. */
@@ -90,6 +136,8 @@ export function Medal({
   spins?: boolean;
   /** Not earned yet, but shown as it will look. Needs `alive`; not with `locked`. */
   reveals?: boolean;
+  /** Turns as it lands. Put it inside a MedalFlight. Needs `alive`. */
+  flies?: boolean;
   style?: ViewStyle;
 }) {
   const still = useReducedMotion();
@@ -112,6 +160,14 @@ export function Medal({
       cancelAnimation(grey);
     };
   }, [reveals, moving, spin, grey]);
+
+  useEffect(() => {
+    if (!flies || !moving) return;
+    spin.value = withTiming(FLIGHT_TURNS, { duration: FLIGHT + 250, easing: LAND }, (done) => {
+      if (done) spin.value = 0;
+    });
+    return () => cancelAnimation(spin);
+  }, [flies, moving, spin]);
 
   useEffect(() => {
     if (!moving) return;

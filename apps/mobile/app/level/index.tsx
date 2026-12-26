@@ -2,11 +2,11 @@
  * Your level: the medal and how far to the next one, stars, badges, how to earn
  * more, and all ten levels. Everything on it comes from lib/level-up.ts.
  */
-import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, View, type ScrollView } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronLeft, ChevronRight, Plus, Share2 } from 'lucide-react-native';
+import { ArrowDown, Check, ChevronLeft, ChevronRight, Plus, Share2 } from 'lucide-react-native';
 import {
   earnRows, levelByNumber, levelCount, levelCountUp, levelProgress, networkName, STARS_NOTE,
   type EarnRow,
@@ -22,7 +22,7 @@ import { Appear, Button, EmptyState, ScreenScroll, Txt, useCountUp } from '@/com
 import { BadgeGrid } from '@/components/level-up/badge-grid';
 import { LevelBar } from '@/components/level-up/level-bar';
 import { LevelRail } from '@/components/level-up/level-rail';
-import { Medal } from '@/components/level-up/medal';
+import { Medal, MedalFlight } from '@/components/level-up/medal';
 import { PreviewCard, type PreviewItem } from '@/components/level-up/preview-card';
 import { StarWeek } from '@/components/level-up/star-week';
 import { TintGround } from '@/components/level-up/tint-ground';
@@ -66,6 +66,11 @@ export default function LevelScreen() {
   const [past, setPast] = useState(false);
   const [open, setOpen] = useState<PreviewItem | null>(show === 'stars' ? { stars: true } : null);
   const close = useCallback(() => setOpen(null), []);
+  const scroller = useRef<ScrollView>(null);
+  /** Where the badges start: the list's own top, plus theirs inside it. */
+  const listY = useRef(0);
+  const badgesY = useRef(0);
+  const seeBadges = () => scroller.current?.scrollTo({ y: listY.current + badgesY.current - insets.top - 58, animated: true });
   const followers = useCountUp(l?.followers ?? 0, 900);
 
   useFocusEffect(useCallback(() => void refreshLevelUp(), []));
@@ -79,6 +84,7 @@ export default function LevelScreen() {
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll
         padded={false}
+        scroller={scroller}
         refreshing={refreshing}
         onScroll={(e) => {
           const next = e.nativeEvent.contentOffset.y > 250;
@@ -96,17 +102,30 @@ export default function LevelScreen() {
           </View>
         ) : (
           <>
-            <View style={{ paddingTop: insets.top + 34, paddingBottom: 44, alignItems: 'center' }}>
+            {/* Above the list, so the medal passes over it on its way in. */}
+            <View style={{ paddingTop: insets.top + 34, paddingBottom: 44, alignItems: 'center', zIndex: 1 }}>
               <TintGround tint={here?.tint ?? [t.color.surfaceMuted, t.color.hairlineStrong]} curve={30} glow={{ x: 0.5, y: 0.5 }} />
-              <Medal level={here?.key ?? 'debut'} size={228} locked={!here} alive spins />
+              <MedalFlight y={insets.top + 34 + 114} size={228}>
+                <Medal level={here?.key ?? 'debut'} size={228} locked={!here} alive spins flies />
+              </MedalFlight>
               <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>{here ? `Level ${here.level} of 10` : 'No level yet'}</Txt>
               <Txt variant="display" center accessibilityRole="header">{here?.name ?? 'Find out your level'}</Txt>
               <Txt variant="body" tone="soft" center style={{ marginTop: 4, paddingHorizontal: t.spacing['3xl'] }}>
                 {here?.line ?? 'Verify an account and your followers there decide your level.'}
               </Txt>
+              <Button
+                label="See all badges"
+                size="md"
+                // One dark button on a screen: with no level yet that is "Verify an account".
+                variant={here ? 'primary' : 'secondary'}
+                icon={<ArrowDown size={17} color={here ? t.color.white : t.color.content} />}
+                iconPosition="right"
+                onPress={seeBadges}
+                style={{ marginTop: t.spacing.lg, alignSelf: 'center' }}
+              />
             </View>
 
-            <View style={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.md }}>
+            <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.md }}>
               {here && progress ? (
                 <Appear index={0}>
                   <View style={{ gap: 10 }}>
@@ -155,15 +174,18 @@ export default function LevelScreen() {
               <Appear index={1}><StarWeek levelUp={l} onOpen={() => setOpen({ stars: true })} onHistory={() => router.push('/level/stars' as never)} /></Appear>
 
               <Appear index={2}>
-                <HomeSection title={`Your badges, ${l.badges.length} of 6`} />
-                <BadgeGrid levelUp={l} onOpen={(badge) => setOpen({ badge })} />
-              </Appear>
-
-              <Appear index={3}>
                 <HomeSection title="Earn stars" />
                 {earnRows(l).map((row, i) => <Earn key={row.title} row={row} first={i === 0} onOpen={() => setOpen({ earn: row })} />)}
                 <Txt variant="footnote" tone="muted" style={{ marginTop: 6 }}>{STARS_NOTE}</Txt>
               </Appear>
+
+              {/* Badges, then levels, last: "See all badges" lands here with both in view. */}
+              <View onLayout={(e) => { badgesY.current = e.nativeEvent.layout.y; }}>
+                <Appear index={3}>
+                  <HomeSection title={`Your badges, ${l.badges.length} of 6`} />
+                  <BadgeGrid levelUp={l} onOpen={(badge) => setOpen({ badge })} />
+                </Appear>
+              </View>
 
               <Appear index={4}>
                 <HomeSection title="All levels" />

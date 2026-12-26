@@ -253,7 +253,15 @@ export default function RootLayout() {
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
               {/* Owns its header: round buttons over the medal. */}
-              <Stack.Screen name="level/index" options={{ headerShown: false }} />
+              {/* Fades when the medal itself travels from the card: a screen
+                  sliding sideways underneath it would break the hand-over. */}
+              <Stack.Screen
+                name="level/index"
+                options={({ route }) => ({
+                  headerShown: false,
+                  animation: (route.params as { from?: string } | undefined)?.from === 'card' ? 'fade' : 'slide_from_right',
+                })}
+              />
               <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
               <Stack.Screen name="insights" options={{ title: '', ...whiteScreen }} />

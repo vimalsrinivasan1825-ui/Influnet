@@ -1,7 +1,7 @@
 /**
  * Screen / Card / SectionCard / Divider — the containers everything sits in.
  */
-import { useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -91,10 +91,13 @@ export function ScreenScroll({
   padded = true,
   centerShort,
   header,
+  scroller,
   contentContainerStyle,
   ...rest
 }: ScrollViewProps & {
   children: ReactNode;
+  /** For a screen that scrolls itself, such as a button that jumps to a section. */
+  scroller?: RefObject<ScrollView | null>;
   onRefresh?: () => void;
   refreshing?: boolean;
   padded?: boolean;
@@ -186,7 +189,10 @@ export function ScreenScroll({
           to measure against. */}
       <View ref={viewportRef} collapsable={false} style={{ flex: 1 }}>
     <ScrollView
-      ref={scrollRef}
+      ref={(node) => {
+        scrollRef.current = node;
+        if (scroller) scroller.current = node;
+      }}
       // Transparent so the Screen's brand wash shows through. The opaque
       // background lives on Screen (and on the Stack's contentStyle for pushed
       // routes), never on the scroller itself.
