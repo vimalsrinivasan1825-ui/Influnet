@@ -4,6 +4,7 @@ import { privileged } from '@/lib/service-client';
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { listLimit } from '@/lib/paginate';
 import { CollabRequestSchema } from '@/lib/validators';
 import { notifyUser } from '@/lib/notify';
 import { profileNames, nameOf } from '@/lib/email/context';
@@ -21,7 +22,9 @@ const PatchCollabSchema = z.object({
 // A request that is still waiting on the recipient: unanswered, or parked on hold.
 const OPEN_STATUSES = new Set(['pending', 'on_hold']);
 
-// GET all collaboration requests for the authenticated user
+// GET the caller's collaboration requests, newest first. ?limit= (default 200,
+// at most 500), plus every one still waiting for an answer; `has_more` says
+// whether older ones exist.
 export async function GET(req: Request) {
   try {
     const auth = await withAuth(req);
@@ -34,28 +37,50 @@ export async function GET(req: Request) {
     });
     if (limited) return limited;
 
-    // Get as sender or receiver
-    const { data: collabs, error } = await supabase
-      .from('collab_requests')
-      .select(`
-        *,
-        sender:profiles!collab_requests_from_user_id_fkey(name, role),
-        receiver:profiles!collab_requests_to_user_id_fkey(name, role)
-      `)
-      .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
-      .order('created_at', { ascending: false });
+    const limit = listLimit(new URL(req.url).searchParams.get('limit'));
 
-    if (error) {
-      return jsonError(500, 'Database query error', error);
+    // Together, not one after the other: neither needs the other's answer.
+    // Each request is annotated below with what actually became of it. Without
+    // that the page shows a long-finished collaboration as a live "Accepted"
+    // request still needing attention.
+    const mine = () =>
+      supabase
+        .from('collab_requests')
+        // The sender's approval status rides along: sending is not gated on
+        // admin approval, so the creator sees an unverified business as a
+        // visible choice rather than a silent block.
+        .select(`
+          id, from_user_id, to_user_id, message, budget, advance_amount, status,
+          created_at, updated_at, first_response_at,
+          sender:profiles!collab_requests_from_user_id_fkey(name, role, business:business_profiles(approval_status)),
+          receiver:profiles!collab_requests_to_user_id_fkey(name, role)
+        `)
+        .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
+        .order('created_at', { ascending: false });
+
+    const [requests, projectRows] = await Promise.all([
+      mine().limit(limit + 1), // one extra row answers "is there more?"
+      supabase
+        .from('campaign_projects')
+        .select('id, title, status, current_stage, flow_key, owner_user_id, counterparty_user_id, collab_request_id, created_at')
+        .or(`owner_user_id.eq.${user.id},counterparty_user_id.eq.${user.id}`),
+    ]);
+    if (requests.error) {
+      return jsonError(500, 'Database query error', requests.error);
     }
-
-    // Annotate each request with what actually became of it. Without this the
-    // page shows a long-finished collaboration as a live "Accepted" request
-    // still needing attention.
-    const { data: projects } = await supabase
-      .from('campaign_projects')
-      .select('id, title, status, current_stage, flow_key, owner_user_id, counterparty_user_id, collab_request_id, created_at')
-      .or(`owner_user_id.eq.${user.id},counterparty_user_id.eq.${user.id}`);
+    const hasMore = (requests.data ?? []).length > limit;
+    const collabs: any[] = (requests.data ?? []).slice(0, limit);
+    // One still waiting for an answer comes however old it is: the screens say
+    // "nothing waiting on you" when they see none.
+    if (hasMore) {
+      const { data: waiting, error } = await mine()
+        .in('status', [...OPEN_STATUSES])
+        .lte('created_at', collabs[collabs.length - 1].created_at);
+      if (error) return jsonError(500, 'Database query error', error);
+      const loaded = new Set(collabs.map((c) => c.id));
+      collabs.push(...(waiting ?? []).filter((c: any) => !loaded.has(c.id)));
+    }
+    const projects = projectRows.data;
 
     // Terms nobody has accepted are NOT this request's outcome. A brand and a
     // creator reuse one request row across successive deals, so a brand-new
@@ -73,41 +98,8 @@ export async function GET(req: Request) {
       byPair.get(key)!.push(p);
     }
 
-    // Sending is no longer gated on admin approval — the creator sees the
-    // sender's approval status instead, so an unverified business is a
-    // visible choice rather than a silent block. One batched query for every
-    // business sender in this list, not per-row.
-    const senderBusinessIds = [
-      ...new Set(
-        (collabs || [])
-          .filter((c: any) => c.sender?.role === 'business_owner')
-          .map((c: any) => c.from_user_id)
-      ),
-    ];
-    const approvalByUserId = new Map<string, string>();
-    if (senderBusinessIds.length > 0) {
-      const { data: senderBiz, error: bizErr } = await supabase
-        .from('business_profiles')
-        .select('user_id, approval_status')
-        .in('user_id', senderBusinessIds);
-      // Reading another business's approval_status needs the GRANT from
-      // migration 094. Until that is applied this errors, and swallowing it was
-      // the worst of both worlds: the approval GATE had already been removed
-      // (an unreviewed business can message creators now), while the precaution
-      // that replaced it silently rendered nothing. Creators got neither.
-      //
-      // Logged rather than 500'd — the request list is far more useful than the
-      // flag — but the flag now fails SAFE, below.
-      if (bizErr) {
-        console.error(
-          '[collabs] could not read sender approval status (is migration 094 applied?):',
-          bizErr.message,
-        );
-      }
-      for (const b of senderBiz || []) approvalByUserId.set(b.user_id, b.approval_status);
-    }
-
-    const annotated = (collabs || []).map((c: any) => {
+    const annotated = collabs.map((c: any) => {
+      const { business, ...sender } = c.sender ?? {};
       const mine = byPair.get(pairKey(c.from_user_id, c.to_user_id)) || [];
       // Prefer the project this exact request produced; fall back to the pair's
       // most recent one, since projects created before collab_request_id
@@ -118,6 +110,7 @@ export async function GET(req: Request) {
       const open = mine.find((p) => p.status !== 'completed' && p.status !== 'cancelled');
       return {
         ...c,
+        sender: c.sender ? sender : c.sender,
         /**
          * `current_stage` and `flow_key` ride along so the request list can
          * draw how far a live collaboration has actually got.
@@ -145,7 +138,7 @@ export async function GET(req: Request) {
         // business as if it had been reviewed.
         sender_business_approval_status:
           c.sender?.role === 'business_owner'
-            ? (approvalByUserId.get(c.from_user_id) ?? 'unknown')
+            ? (business?.approval_status ?? 'unknown')
             : null,
         deal_state:
           c.status !== 'accepted' ? c.status
@@ -156,7 +149,7 @@ export async function GET(req: Request) {
       };
     });
 
-    return NextResponse.json({ collabs: annotated });
+    return NextResponse.json({ collabs: annotated, has_more: hasMore });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
