@@ -8,10 +8,10 @@
  *  - "Your move" / "Waiting on them" sub-labels preserved within Ongoing
  */
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AlarmClock, ChevronRight, Plus, Trash2, Users } from 'lucide-react-native';
-import { dealStateOf, STAGES, flowOf, otherParticipant, type Stage } from '@influnet/core';
+import { AlarmClock, Plus, Trash2, Users } from 'lucide-react-native';
+import { dealStateOf, otherParticipant } from '@influnet/core';
 import { ART } from '@/lib/topic-art';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -19,7 +19,7 @@ import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useLiveRefresh } from '@/lib/realtime';
 import { styleForStatus } from '@/lib/deal-state-style';
-import { formatCurrency, humanizeStage, timeAgo } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { AppHeader } from '@/components/app-header';
 import { ProjectCard } from '@/components/project-card';
 import {
@@ -27,7 +27,7 @@ import {
   ProjectsOverview, ProjectsSummaryCard,
 } from '@/components/projects-overview';
 import {
-  Badge,
+  Appear,
   Card,
   Chip,
   ChipRail,
@@ -35,8 +35,8 @@ import {
   ErrorState,
   ListGroup,
   ListRow,
-  ProgressBar,
   Button,
+  PressableScale,
   Screen,
   SegmentedControl,
   ScreenScroll,
@@ -65,6 +65,11 @@ interface ProjectRow {
 
 type FilterKey = 'ongoing' | 'completed' | 'cancelled';
 
+/** Which side a list glides in from: the side of the choice that was tapped. */
+const sideOf = <T,>(order: T[], now: T, next: T) => (order.indexOf(next) > order.indexOf(now) ? 'right' : 'left') as 'left' | 'right';
+const KEYS: FilterKey[] = ['ongoing', 'completed', 'cancelled'];
+const GLIDE = 32;
+
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'ongoing', label: 'Ongoing' },
   { key: 'completed', label: 'Completed' },
@@ -85,7 +90,8 @@ interface OtherProject {
 function OtherProjects() {
   const t = useTheme();
   const router = useRouter();
-  const [filter, setFilter] = useState<FilterKey>('ongoing');
+  const [{ filter, from }, setFilter] = useState<{ filter: FilterKey; from: 'below' | 'left' | 'right' }>({ filter: 'ongoing', from: 'below' });
+  const pickFilter = (next: FilterKey) => setFilter((now) => ({ filter: next, from: sideOf(KEYS, now.filter, next) }));
   const { data, error, loading, refresh } = useFetch(
     () => endpoints.listPersonalProjects<{ projects: OtherProject[] }>(),
     { cacheKey: 'personal-projects' },
@@ -105,7 +111,7 @@ function OtherProjects() {
       <View style={{ marginHorizontal: -t.spacing.screen }}>
       <ChipRail>
         {FILTERS.map((f) => (
-          <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
+          <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => pickFilter(f.key)} />
         ))}
       </ChipRail>
       </View>
@@ -114,15 +120,18 @@ function OtherProjects() {
       ) : error ? (
         <ErrorState message={error} onRetry={refresh} />
       ) : rows.length === 0 ? (
+        <Appear key={filter} from={from} distance={GLIDE}>
         <EmptyState
           art={ART.briefcase}
           title={all.length === 0 ? 'No projects of your own yet' : `No ${filter} projects`}
           body={all.length === 0 ? 'Run work for customers outside Influnet: tasks, deliverables, payments received and notes in one place.' : ''}
         />
+        </Appear>
       ) : (
-        <View style={{ gap: t.spacing.md }}>
-          {rows.map((p) => (
-            <Pressable key={p.id} onPress={() => router.push({ pathname: '/external-project', params: { id: p.id } })}>
+        <View key={filter} style={{ gap: t.spacing.md }}>
+          {rows.map((p, i) => (
+            <Appear key={p.id} index={Math.min(i, 5)} from={from} distance={GLIDE}>
+            <PressableScale accessibilityRole="button" onPress={() => router.push({ pathname: '/external-project', params: { id: p.id } })}>
               <Card style={{ gap: 4 }}>
                 <Txt variant="callout" style={{ fontWeight: '700' }}>{p.title}</Txt>
                 <Txt variant="footnote" tone="soft">
@@ -134,7 +143,8 @@ function OtherProjects() {
                   </Txt>
                 ) : null}
               </Card>
-            </Pressable>
+            </PressableScale>
+            </Appear>
           ))}
         </View>
       )}
@@ -147,9 +157,10 @@ export default function ProjectsScreen() {
   const router = useRouter();
   const me = useSession((s) => s.profile?.id);
   const isCreator = useSession((s) => s.profile?.role) === 'influencer';
-  const [source, setSource] = useState<'influnet' | 'other'>('influnet');
+  const [{ source, side }, setSource] = useState<{ source: 'influnet' | 'other'; side: 'below' | 'left' | 'right' }>({ source: 'influnet', side: 'below' });
 
-  const [filter, setFilter] = useState<FilterKey>('ongoing');
+  const [{ filter, from }, setFilter] = useState<{ filter: FilterKey; from: 'below' | 'left' | 'right' }>({ filter: 'ongoing', from: 'below' });
+  const pickFilter = (next: FilterKey) => setFilter((now) => ({ filter: next, from: sideOf(KEYS, now.filter, next) }));
 
   const { data, error, loading, refreshing, refresh, revalidate } = useFetch(() =>
     endpoints.listProjects<{ projects: ProjectRow[] }>(), { cacheKey: 'projects' }
@@ -253,11 +264,13 @@ export default function ProjectsScreen() {
               { value: 'other', label: 'External' },
             ]}
             value={source}
-            onChange={setSource}
+            onChange={(next) => setSource({ source: next, side: next === 'other' ? 'right' : 'left' })}
           />
         ) : null}
         {isCreator && source === 'other' ? (
-          <OtherProjects />
+          <Appear key="other" from={side} distance={GLIDE} style={{ gap: t.spacing.md }}>
+            <OtherProjects />
+          </Appear>
         ) : loading ? (
           <>
             <SkeletonCard />
@@ -272,7 +285,7 @@ export default function ProjectsScreen() {
             body="Once you and a partner agree terms in chat, the project you create together shows up here."
           />
         ) : (
-          <>
+          <Appear key="influnet" from={side} distance={GLIDE} style={{ gap: t.spacing.md }}>
             {ongoing.length > 0 ? (
               <ProjectsSummaryCard
                 budgets={ongoing.map((p) => p.budget ?? 0)}
@@ -295,7 +308,7 @@ export default function ProjectsScreen() {
                     key={f.key}
                     label={`${f.label}${count > 0 ? ` (${count})` : ''}`}
                     selected={filter === f.key}
-                    onPress={() => setFilter(f.key)}
+                    onPress={() => pickFilter(f.key)}
                   />
                 );
               })}
@@ -318,13 +331,15 @@ export default function ProjectsScreen() {
             ) : null}
 
             {visibleItems.length === 0 ? (
-              <EmptyState
-                art={ART.briefcase}
-                title={`No ${filter} projects`}
-                body=""
-              />
+              <Appear key={filter} from={from} distance={GLIDE}>
+                <EmptyState
+                  art={ART.briefcase}
+                  title={`No ${filter} projects`}
+                  body=""
+                />
+              </Appear>
             ) : (
-              <>
+              <Appear key={filter} from={from} distance={GLIDE} style={{ gap: t.spacing.md }}>
                 {/* Within Ongoing: show "Your move" sub-label */}
                 {filter === 'ongoing' && groups.yours.length > 0 && groups.active.length > 0 ? (
                   <>
@@ -344,7 +359,7 @@ export default function ProjectsScreen() {
                     )}
                   </View>
                 )}
-              </>
+              </Appear>
             )}
 
             {/* Deleted projects row (always visible) */}
@@ -356,7 +371,7 @@ export default function ProjectsScreen() {
                 onPress={() => router.push('/projects/deleted')}
               />
             </ListGroup>
-          </>
+          </Appear>
         )}
 
         {isCreator ? (

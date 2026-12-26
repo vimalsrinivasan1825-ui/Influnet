@@ -24,6 +24,12 @@
  * unconfigured or unreachable the rows keep their names, previews, times and
  * the from-them bolding, and simply carry no badge and no dot.
  *
+ * ── GROUPED BY WHAT THE CHAT IS ABOUT ─────────────────────────────────
+ *
+ * Live projects, then requests and proposals, then finished work, each newest
+ * first. The switch under the search narrows it to one group. Nothing is ever
+ * hidden by the grouping: All shows every chat, and a search looks through all.
+ *
  * ── THE HEADER DOES NOT SCROLL ────────────────────────────────────────
  *
  * Title and search sit OUTSIDE `ScreenScroll` rather than in its `header`
@@ -33,28 +39,29 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-// Gesture-handler ScrollView so the faces row keeps its horizontal drags from
-// the tab-swipe gesture (components/tab-swipe.tsx).
-import { ScrollView } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { ProjectIcon } from '@/components/project-cover';
 import { ART } from '@/lib/topic-art';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch, invalidateFetchCache } from '@/lib/use-fetch';
-import { formatInboxTime } from '@/lib/format';
+import { formatCurrency, formatInboxTime } from '@/lib/format';
 import { useInboxLive, type InboxLive } from '@/lib/use-inbox-live';
 import {
   toConversationRows,
+  type ChatGroup,
   type ConversationRow,
   type RawConversation,
   type RawConversationProject,
+  type RawConversationProposal,
 } from '@/lib/conversations';
 import { AppHeader } from '@/components/app-header';
+import { FlatIcon, type FlatIconName } from '@/components/flat-icon';
 import {
+  Appear,
   Avatar,
   Button,
   Card,
@@ -65,6 +72,7 @@ import {
   Screen,
   ScreenScroll,
   SectionLabel,
+  SegmentedControl,
   SkeletonCard,
   Txt,
 } from '@/components/ui';
@@ -72,6 +80,14 @@ import {
 /** Chats per page. Searching looks through all of them. */
 const PAGE = 30;
 const SEARCH_LIMIT = 500;
+
+type Tab = 'all' | ChatGroup;
+const TABS: Tab[] = ['all', 'projects', 'requests', 'finished'];
+const GROUPS: { key: ChatGroup; tab: string; title: string; icon: FlatIconName; empty: string }[] = [
+  { key: 'projects', tab: 'Projects', title: 'In a project', icon: 'projects', empty: 'No chats about a live project.' },
+  { key: 'requests', tab: 'Requests', title: 'Requests and proposals', icon: 'proposal', empty: 'No deals being discussed.' },
+  { key: 'finished', tab: 'Finished', title: 'Finished', icon: 'done', empty: 'No finished projects yet.' },
+];
 
 export default function MessagesScreen() {
   const t = useTheme();
@@ -81,6 +97,20 @@ export default function MessagesScreen() {
 
   const [opening, setOpening] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+
+  // `from` is the side the new list glides in from: the side that was tapped.
+  const [{ tab, from }, setTab] = useState<{ tab: Tab; from: 'below' | 'left' | 'right' }>({ tab: 'all', from: 'below' });
+  const pick = (next: Tab) =>
+    setTab((now) => ({ tab: next, from: TABS.indexOf(next) > TABS.indexOf(now.tab) ? 'right' : 'left' }));
+
+  // Home's cards open one group. Read once, so coming back later by the tab bar
+  // does not jump there again.
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  useEffect(() => {
+    if (!show) return;
+    if (TABS.includes(show as Tab)) setTab({ tab: show as Tab, from: 'below' });
+    router.setParams({ show: undefined });
+  }, [show, router]);
 
   const [shown, setShown] = useState(PAGE);
   // Once a search has started, keep the full list: dropping back to a page on
@@ -94,6 +124,7 @@ export default function MessagesScreen() {
       endpoints.listConversations<{
         conversations: RawConversation[];
         projects: RawConversationProject[];
+        proposals?: RawConversationProposal[];
         has_more?: boolean;
       }>(limit),
     { cacheKey: 'conversations' },
@@ -115,7 +146,7 @@ export default function MessagesScreen() {
   // Already newest-first out of toConversationRows. Nothing re-sorts it — an
   // inbox that promotes unread above recent is an inbox where the reply you
   // just got is not where you last saw it.
-  const allChats = toConversationRows(data?.conversations, data?.projects, myUserId);
+  const allChats = toConversationRows(data?.conversations, data?.projects, myUserId, data?.proposals);
 
   // Only projects with no conversation yet. The rest are the same threads
   // `allChats` already lists, and listing a thread twice makes the shorter
@@ -147,9 +178,8 @@ export default function MessagesScreen() {
    * subtitle says the same thing the rows do on every environment rather than
    * reading zero wherever Stream is off.
    */
-  const unreadCount = allChats.filter(
-    (c) => (live.get(c.id)?.unread ?? (c.lastFromThem ? 1 : 0)) > 0,
-  ).length;
+  const isUnread = (c: ConversationRow) => (live.get(c.id)?.unread ?? (c.lastFromThem ? 1 : 0)) > 0;
+  const unreadCount = allChats.filter(isUnread).length;
 
   /** Pin / unpin from a long-press. Free caps at 3 — a 402 says so. */
   async function togglePin(row: ConversationRow) {
@@ -202,6 +232,17 @@ export default function MessagesScreen() {
   }
 
   const hasAnything = allChats.length > 0 || chatlessProjects.length > 0;
+  const openRow = (row: ConversationRow) =>
+    router.push({ pathname: '/conversations/[id]', params: { id: row.id, name: row.name ?? 'Chat' } });
+  // A search ignores the switch: looking for a person should find them.
+  const showing: Tab = q ? 'all' : tab;
+  const pinned = showing === 'all' && !q ? chats.filter((c) => c.pinned) : [];
+  const sections = GROUPS.filter((g) => showing === 'all' || showing === g.key)
+    .map((g) => ({ ...g, rows: chats.filter((c) => c.group === g.key && !pinned.includes(c)) }))
+    .filter((g) => g.rows.length > 0);
+  // Projects nobody has talked in yet belong with the live ones.
+  const startable = showing === 'all' || showing === 'projects' ? projects : [];
+  let order = 0;
   const noResults = !!q && chats.length === 0 && projects.length === 0;
 
   return (
@@ -220,7 +261,7 @@ export default function MessagesScreen() {
         />
 
         {hasAnything ? (
-          <View style={{ paddingHorizontal: t.spacing.screen, paddingBottom: t.spacing.md }}>
+          <View style={{ paddingHorizontal: t.spacing.screen, paddingBottom: t.spacing.md, gap: t.spacing.md }}>
             <Field
               value={query}
               onChangeText={setQuery}
@@ -242,6 +283,16 @@ export default function MessagesScreen() {
                 ) : undefined
               }
             />
+            {q ? null : (
+              <SegmentedControl<Tab>
+                segments={[
+                  { value: 'all', label: 'All' },
+                  ...GROUPS.map((g) => ({ value: g.key, label: g.tab, dot: allChats.some((c) => c.group === g.key && isUnread(c)) })),
+                ]}
+                value={tab}
+                onChange={pick}
+              />
+            )}
           </View>
         ) : null}
       </View>
@@ -274,72 +325,39 @@ export default function MessagesScreen() {
               </Card>
             ) : null}
 
-            {/* v2: recent people as a row of faces, unread ones ringed in pink
-                — the "who's talking to me" glance before reading the list. */}
-            {!q && chats.length > 2 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginHorizontal: -t.spacing.screen }}
-                contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 14, paddingVertical: 4 }}
-              >
-                {chats.slice(0, 10).map((row) => {
-                  const state = live.get(row.id);
-                  const unread = (state?.unread ?? 0) > 0 || (state === undefined && row.lastFromThem);
-                  return (
-                    <Pressable
-                      key={row.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${row.name ?? 'Chat'}${unread ? ', unread' : ''}`}
-                      onPress={() =>
-                        router.push({ pathname: '/conversations/[id]', params: { id: row.id, name: row.name ?? 'Chat' } })
-                      }
-                      style={({ pressed }) => ({ width: 64, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
-                    >
-                      <View
-                        style={{
-                          padding: 3,
-                          borderRadius: 34,
-                          borderWidth: 2.5,
-                          borderColor: unread ? t.color.brand2 : 'transparent',
-                        }}
-                      >
-                        <Avatar name={row.name} seed={row.otherUserId} size={52} />
-                      </View>
-                      <Txt variant="caption" numberOfLines={1} style={{ fontWeight: unread ? '800' : '600', color: unread ? t.color.content : t.color.contentSoft }}>
-                        {(row.name ?? 'Chat').split(/\s+/)[0]}
-                      </Txt>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-
-            {chats.some((c) => c.pinned) && !q ? (
-              <SectionLabel>Pinned</SectionLabel>
-            ) : null}
-            {chats.map((row, i) => {
-              const prev = chats[i - 1];
-              const firstUnpinned = !q && !row.pinned && (i === 0 || prev?.pinned);
-              return (
-                <View key={row.id}>
-                  {firstUnpinned && chats.some((c) => c.pinned) ? (
-                    <SectionLabel>All conversations</SectionLabel>
+            {/* A new key per tab, so the list glides in when the switch moves. */}
+            <View key={q ? 'search' : tab} style={{ gap: t.spacing.md }}>
+              {pinned.length > 0 ? (
+                <Appear index={order++} from={from} distance={28}>
+                  <SectionLabel>Pinned</SectionLabel>
+                  {pinned.map((row) => (
+                    <ConversationCard key={row.id} row={row} live={live} onPress={() => openRow(row)} onLongPress={() => onLongPressRow(row)} />
+                  ))}
+                </Appear>
+              ) : null}
+              {sections.map((g) => (
+                <Appear key={g.key} index={order++} from={from} distance={28}>
+                  {/* One group on its own is already named by the switch. */}
+                  {showing === 'all' ? (
+                    <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 6, paddingBottom: 4 }}>
+                      <FlatIcon name={g.icon} size={26} />
+                      <Txt variant="title3">{g.title}</Txt>
+                      <Txt variant="footnote" tone="muted">{g.rows.length}</Txt>
+                    </View>
                   ) : null}
-                  <ConversationCard
-                    row={row}
-                    live={live}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/conversations/[id]',
-                        params: { id: row.id, name: row.name ?? 'Chat' },
-                      })
-                    }
-                    onLongPress={() => onLongPressRow(row)}
-                  />
-                </View>
-              );
-            })}
+                  {g.rows.map((row) => (
+                    <ConversationCard key={row.id} row={row} live={live} onPress={() => openRow(row)} onLongPress={() => onLongPressRow(row)} />
+                  ))}
+                </Appear>
+              ))}
+              {showing !== 'all' && sections.length === 0 && startable.length === 0 ? (
+                <Appear from={from} distance={28}>
+                  <Txt variant="callout" tone="muted" center style={{ paddingVertical: t.spacing['3xl'] }}>
+                    {GROUPS.find((g) => g.key === showing)?.empty}
+                  </Txt>
+                </Appear>
+              ) : null}
+            </View>
 
             {data?.has_more && !q ? (
               <Button
@@ -352,10 +370,10 @@ export default function MessagesScreen() {
             {/* Projects with nobody talking in them yet. A different action —
                 these CREATE a conversation rather than opening one — so they
                 are named as such rather than mixed into the list above. */}
-            {projects.length > 0 ? (
+            {startable.length > 0 ? (
               <>
                 <SectionLabel>Project chats not started</SectionLabel>
-                {projects.map((p) => (
+                {startable.map((p) => (
                   <PressableScale
                     key={p.project_id}
                     onPress={() => openProject(p)}
@@ -430,6 +448,12 @@ function ConversationCard({
   const unreadCount = state?.unread ?? 0;
   const unread = unreadCount > 0 || (state === undefined && row.lastFromThem);
 
+  // The deal's own line under the message: what this chat is about.
+  const terms = row.proposal ? `Proposal${row.proposal.budget != null ? ` for ${formatCurrency(row.proposal.budget)}` : ''}` : null;
+  const about = terms
+    ? row.proposal!.fromMe ? `${terms}, waiting for them` : `${terms}, waiting for you`
+    : row.preview ? row.projectTitle : null;
+
   const preview = row.preview
     ? `${row.lastFromThem ? '' : 'You: '}${row.preview}`
     : row.projectTitle
@@ -444,7 +468,7 @@ function ConversationCard({
       accessibilityRole="button"
       accessibilityLabel={`${row.name ?? 'Chat'}${row.pinned ? ', pinned' : ''}${
         unreadCount > 0 ? `, ${unreadCount} unread` : unread ? ', unread' : ''
-      }. ${preview}`}
+      }. ${preview}. ${about ?? ''}`}
     >
       <View
         style={{
@@ -533,6 +557,12 @@ function ConversationCard({
               </View>
             ) : null}
           </View>
+
+          {about ? (
+            <Txt variant="caption" numberOfLines={1} style={{ color: row.proposal && !row.proposal.fromMe ? t.color.brand : t.color.contentMuted }}>
+              {about}
+            </Txt>
+          ) : null}
         </View>
       </View>
     </PressableScale>
