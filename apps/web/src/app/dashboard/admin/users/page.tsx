@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, FlaskConical, Loader2, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { HIDDEN_VALUE } from "@/lib/admin-access";
+import { NO_FILTERS, matchesFilters, stateOf, statusOf, type RoleFilter, type UserFilters } from "@/lib/admin-user-filter";
+import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input, InputGroup } from "@/components/ui/input";
+import { Input, InputGroup, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
+import { SegmentedTabs } from "@/components/ui/tabs";
 
 interface PlatformUser {
   id: string;
@@ -24,6 +28,9 @@ interface PlatformUser {
   created_at: string;
   /** From auth.users. null when the account has never signed in. */
   last_sign_in_at: string | null;
+  /** Last use of the app or site, or last sign-in, whichever is later. */
+  last_seen_at?: string | null;
+  verification_status?: string;
   company_name?: string;
   business_industry?: string;
   approval_status?: string;
@@ -55,6 +62,33 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const ROLES: { value: RoleFilter; label: string }[] = [
+  { value: "all", label: "Everyone" },
+  { value: "influencer", label: "Creators" },
+  { value: "business_owner", label: "Businesses" },
+  { value: "admin", label: "Team" },
+];
+
+const FILTERS = [
+  { key: "status", label: "Status", options: [["all", "Any status"], ["verified", "Verified or approved"], ["waiting", "Waiting for review"], ["none", "Not started"], ["rejected", "Rejected"]] },
+  { key: "joined", label: "Joined", options: [["all", "Joined any time"], ["today", "Joined today"], ["7", "Joined in last 7 days"], ["30", "Joined in last 30 days"]] },
+  { key: "seen", label: "Last seen", options: [["all", "Seen any time"], ["today", "Seen today"], ["7", "Seen in last 7 days"], ["away7", "Away 7 days or more"], ["away30", "Away 30 days or more"], ["never", "Never seen"]] },
+] as const;
+
+/** Date over time, in India time. */
+function When({ at, ago }: { at: string; ago?: boolean }) {
+  // After a month timeAgo() gives the date, which is already here.
+  const since = ago ? timeAgo(at) : "";
+  const lead = /(ago|now)$/.test(since) ? since : null;
+  return (
+    <span className="block whitespace-nowrap">
+      {lead && <span className="block font-semibold text-content">{lead}</span>}
+      <span className={lead ? "block text-xs text-content-muted" : "block text-content-soft"}>{dateOnly(at)}</span>
+      <span className="block text-xs text-content-muted">{timeOnly(at)}</span>
+    </span>
+  );
+}
+
 const roleMeta = (role: string) => {
   if (role === "business_owner") return { label: "Business", variant: "brand" as const };
   if (role === "influencer") return { label: "Creator", variant: "info" as const };
@@ -67,7 +101,8 @@ export default function AdminUsersPage() {
   const [orphans, setOrphans] = useState<PlatformUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<UserFilters>(NO_FILTERS);
+  const setFilter = (part: Partial<UserFilters>) => setFilters((f) => ({ ...f, ...part }));
   const [deleting, setDeleting] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>("real");
   const [flagging, setFlagging] = useState<string | null>(null);
@@ -132,14 +167,15 @@ export default function AdminUsersPage() {
 
   const realCount = users.filter((u) => !u.is_test_user && u.role !== "admin").length;
   const testCount = users.filter((u) => u.is_test_user).length;
-  const filtered = users.filter(
-    (u) =>
-      (kind === "test" ? !!u.is_test_user : !u.is_test_user) &&
-      (!search ||
-      u.name?.toLowerCase().includes(search.toLowerCase()) ||
-      u.email?.toLowerCase().includes(search.toLowerCase()) ||
-      u.company_name?.toLowerCase().includes(search.toLowerCase())),
+  const ofKind = useMemo(() => users.filter((u) => !!u.is_test_user === (kind === "test")), [users, kind]);
+  const filtered = ofKind.filter((u) => matchesFilters(u, filters));
+  // How many of each the other filters leave, so the tabs never promise rows that are not there.
+  const roleCount = (role: RoleFilter) => ofKind.filter((u) => matchesFilters(u, { ...filters, role })).length;
+  const states = useMemo(
+    () => [...new Set(ofKind.map((u) => stateOf(u.location)).filter((s): s is string => !!s && s !== HIDDEN_VALUE))].sort(),
+    [ofKind],
   );
+  const filtering = JSON.stringify({ ...filters, role: "all" }) !== JSON.stringify(NO_FILTERS);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
@@ -151,9 +187,10 @@ export default function AdminUsersPage() {
         actions={
           <InputGroup icon={<Search />} className="w-full sm:w-64">
             <Input
-              placeholder="Search users…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search users"
+              placeholder="Name, email, phone…"
+              value={filters.search}
+              onChange={(e) => setFilter({ search: e.target.value })}
             />
           </InputGroup>
         }
@@ -169,7 +206,11 @@ export default function AdminUsersPage() {
             type="button"
             role="tab"
             aria-selected={kind === key}
-            onClick={() => setKind(key)}
+            onClick={() => {
+              setKind(key);
+              // The other list may have nobody from this state, and so no such option.
+              setFilter({ state: "all" });
+            }}
             className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
               kind === key ? "bg-surface text-content shadow-sm" : "text-content-muted hover:text-content"
             }`}
@@ -183,6 +224,37 @@ export default function AdminUsersPage() {
           Test accounts are hidden from real users and left out of every count. They can still see each other.
         </p>
       )}
+
+      <div className="flex flex-col gap-3">
+        {/* Wider than a phone: scroll them rather than wrap. */}
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <SegmentedTabs
+            tabs={ROLES.map((r) => ({ ...r, count: roleCount(r.value) }))}
+            value={filters.role}
+            onValueChange={(role) => setFilter({ role })}
+            className="w-max"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {FILTERS.map((f) => (
+            <Select key={f.key} aria-label={f.label} value={filters[f.key]} onChange={(e) => setFilter({ [f.key]: e.target.value })}>
+              {f.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Select>
+          ))}
+          <Select aria-label="State" value={filters.state} onChange={(e) => setFilter({ state: e.target.value })}>
+            <option value="all">Every state</option>
+            {states.map((s) => <option key={s} value={s}>{s}</option>)}
+          </Select>
+        </div>
+        {filtering && !loading && (
+          <p className="text-sm text-content-soft">
+            {filtered.length} {filtered.length === 1 ? "person" : "people"} found.{" "}
+            <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setFilters({ ...NO_FILTERS, role: filters.role })}>
+              Clear filters
+            </button>
+          </p>
+        )}
+      </div>
 
       {error && (
         <div className="flex items-center gap-3 rounded-2xl border border-danger/20 bg-danger-soft px-5 py-4 text-sm font-semibold text-danger">
@@ -202,7 +274,7 @@ export default function AdminUsersPage() {
           <EmptyState
             icon={<Search />}
             title="No users found"
-            description={kind === "test" ? "No test accounts yet. Flag one from the Real users tab." : "No users match your search."}
+            description={kind === "test" && testCount === 0 ? "No test accounts yet. Flag one from the Real users tab." : "Nobody matches. Try clearing a filter."}
           />
         </Card>
       ) : (
@@ -221,8 +293,7 @@ export default function AdminUsersPage() {
             <TBody>
               {filtered.map((u) => {
                 const rm = roleMeta(u.role);
-                const pending =
-                  u.role === "business_owner" && u.approval_status === "pending_review";
+                const status = u.role === "admin" ? "none" : statusOf(u);
                 return (
                   <TRow
                     key={u.id}
@@ -240,9 +311,9 @@ export default function AdminUsersPage() {
                             <Badge variant={rm.variant} size="sm">
                               {rm.label}
                             </Badge>
-                            {pending && (
-                              <Badge variant="warning" size="sm">
-                                Pending
+                            {status !== "none" && (
+                              <Badge variant={status === "verified" ? "success" : status === "waiting" ? "warning" : "danger"} size="sm">
+                                {status === "waiting" ? "Pending" : status === "rejected" ? "Rejected" : u.role === "influencer" ? "Verified" : "Approved"}
                               </Badge>
                             )}
                           </div>
@@ -263,16 +334,11 @@ export default function AdminUsersPage() {
                       {u.location || "—"}
                     </td>
                     <td className="hidden text-sm text-content-soft sm:table-cell">
-                      {new Date(u.created_at).toLocaleDateString()}
+                      <When at={u.created_at} />
                     </td>
                     <td className="text-sm">
-                      {u.last_sign_in_at ? (
-                        <span
-                          className="text-content-soft"
-                          title={new Date(u.last_sign_in_at).toLocaleString()}
-                        >
-                          {timeAgo(u.last_sign_in_at)}
-                        </span>
+                      {u.last_seen_at ? (
+                        <When at={u.last_seen_at} ago />
                       ) : (
                         // Signed up but never came back — the one row on this
                         // page worth chasing during a tester round.

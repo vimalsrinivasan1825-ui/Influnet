@@ -42,6 +42,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
+import { UserReviewCard } from "@/components/dashboard/admin/verification-queue";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -210,6 +212,7 @@ interface UserDetail {
   location: string | null;
   created_at: string;
   last_sign_in_at: string | null;
+  last_seen_at?: string | null;
   verification_status?: string;
   verified_badge?: boolean;
   company_name?: string;
@@ -495,13 +498,15 @@ export default function AdminUserDetailPage() {
           <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><Mail className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span></div>
           <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Phone className="size-3.5 shrink-0" /> {user.phone || "—"}</div>
           <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><MapPin className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.location || "—"}</span></div>
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Calendar className="size-3.5 shrink-0" /> Joined {new Date(user.created_at).toLocaleDateString()}</div>
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Calendar className="size-3.5 shrink-0" /> Joined {dateOnly(user.created_at)}, {timeOnly(user.created_at)}</div>
         </div>
         <div className="text-xs text-content-muted">
-          Last sign-in: {timeAgo(user.last_sign_in_at)}
+          Last seen: {user.last_seen_at ? `${dateOnly(user.last_seen_at)}, ${timeOnly(user.last_seen_at)} (${timeAgo(user.last_seen_at)})` : "Never"}
           {user.verification_status && ` · Verification: ${user.verification_status}`}
         </div>
       </Card>
+
+      {user.role !== "admin" && <UserReviewCard userId={id} businessPending={pending} onDecided={() => void load()} />}
 
       {data.stats && <StatsCard stats={data.stats} role={user.role} socials={data.socials ?? []} />}
 

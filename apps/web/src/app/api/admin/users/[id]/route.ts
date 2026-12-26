@@ -5,6 +5,7 @@ import { allows } from '@/lib/admin-access';
 import { logger } from '@/lib/logger';
 import { hardDeleteAccount, recordAccountDeletion } from '@/lib/account-deletion';
 import { computeLifecycle } from '@/lib/admin-user-lifecycle';
+import { laterOf } from '@/lib/admin-user-filter';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +43,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       // Non-fatal — same graceful degradation as the users list route.
     }
     enriched.last_sign_in_at = lastSignInAt;
+    enriched.last_seen_at = laterOf((profile as any).last_active_at, lastSignInAt);
 
     if (profile.role === 'business_owner') {
       const { data: biz } = await supabase
@@ -261,8 +263,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       approvalStatus: enriched.approval_status ?? null,
       // last_active_at is stamped by the app on use; last_sign_in_at only on
       // a fresh login, so a long-lived mobile session would read as absent.
-      lastSeenAt:
-        [(profile as any).last_active_at, lastSignInAt].filter(Boolean).sort().pop() ?? null,
+      lastSeenAt: enriched.last_seen_at,
       projects: (projects || []) as any[],
       requests: (requests || []) as any[],
       firstPaidAt: (firstPaid.data as { paid_at?: string } | null)?.paid_at ?? null,

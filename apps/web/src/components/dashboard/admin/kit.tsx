@@ -302,6 +302,11 @@ export function dateOnly(v: string | null | undefined) {
   return new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
+export function timeOnly(v: string | null | undefined) {
+  if (!v) return "—";
+  return new Date(v).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+}
+
 export function ago(v: string | null | undefined) {
   if (!v) return "never";
   const days = Math.floor((Date.now() - new Date(v).getTime()) / 86400_000);
