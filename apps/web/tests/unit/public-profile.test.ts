@@ -291,12 +291,12 @@ describe('buildCreatorProfileView — contact and rate', () => {
     expect(view.tagline).not.toContain('hi@brand.com');
   });
 
-  it('renders a price tier slug as the range it means, never the raw slug', () => {
+  it('renders a price tier slug as the price it starts from, never the raw slug', () => {
     const view = buildCreatorProfileView(
       { ...baseProfile, priceRange: 'pro' },
       { useMock: false },
     );
-    expect(view.priceLabel).toBe('₹25K+');
+    expect(view.priceLabel).toBe('₹25,000');
   });
 
   it('has no rate at all when the creator never set one', () => {
@@ -369,44 +369,35 @@ describe('availability reaches a visiting brand', () => {
   });
 });
 
-describe('rate: a band for Free, exact figures for Pro', () => {
+describe('rate: one starting price for everyone', () => {
   const withRate: RawPublicProfile = {
     ...baseProfile,
     collabTypes: ['Reel'],
     priceRange: 'premium',
     pricingMin: 12_000,
     pricingMax: 18_000,
+    priceNegotiable: true,
   };
 
-  it('gives Pro the creator’s exact figures', () => {
+  it('shows the typed price and never a range', () => {
     const view = buildCreatorProfileView(withRate, { useMock: false });
-    expect(view.packages[0].priceLabel).toBe('₹12,000 – ₹18,000');
+    expect(view.priceLabel).toBe('₹12,000');
+    expect(view.negotiable).toBe(true);
+    expect(JSON.stringify(view)).not.toContain('18,000');
   });
 
-  it('gives Free the band instead, so "in budget?" is still answerable', () => {
+  it('shows Free the same price', () => {
     const free = toFreeProfileView(buildCreatorProfileView(withRate, { useMock: false }));
-    expect(free.packages[0].priceLabel).toBe('₹10K – ₹25K');
-    // The exact figures must not travel in the payload at all — a Free view
-    // that ships them and hides them in CSS is not a paywall.
-    expect(JSON.stringify(free)).not.toContain('12,000');
-    expect(free.lockedSections).toContain('rate');
+    expect(free.priceLabel).toBe('₹12,000');
+    expect(free.negotiable).toBe(true);
   });
 
-  it('derives a band from a typed minimum when no tier was picked', () => {
+  it('never makes up a price, or an answer about negotiating', () => {
     const view = buildCreatorProfileView(
-      { ...withRate, priceRange: null, pricingMax: null, pricingMin: 6_000 },
+      { ...withRate, priceRange: null, pricingMin: null, pricingMax: null, priceNegotiable: undefined },
       { useMock: false },
     );
-    expect(view.priceBand).toBe('₹5K – ₹10K');
-  });
-
-  it('does not advertise a locked rate when the band is all there is', () => {
-    const free = toFreeProfileView(
-      buildCreatorProfileView(
-        { ...withRate, pricingMin: null, pricingMax: null },
-        { useMock: false },
-      ),
-    );
-    expect(free.lockedSections).not.toContain('rate');
+    expect(view.priceLabel).toBeNull();
+    expect(view.negotiable).toBeNull();
   });
 });

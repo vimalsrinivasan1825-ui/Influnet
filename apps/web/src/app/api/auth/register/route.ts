@@ -209,6 +209,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // register_profile only knows the old price tiers. Non-fatal: the account
+    // exists either way, and Settings can set the price.
+    if (payload.role === 'influencer' && (payload.startingPrice != null || payload.priceNegotiable != null)) {
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData?.user?.id) {
+        const { error: priceErr } = await supabase
+          .from('influencer_profiles')
+          .update({
+            ...(payload.startingPrice != null ? { pricing_min: payload.startingPrice, pricing_max: null } : {}),
+            ...(payload.priceNegotiable != null ? { price_negotiable: payload.priceNegotiable } : {}),
+          })
+          .eq('user_id', userData.user.id);
+        if (priceErr) console.error('saving the starting price failed:', priceErr.message);
+      }
+    }
+
     // Stamp phone_verified / phone_verified_at on the fresh profile. Done after
     // register_profile because the row must exist first. Non-fatal: the account
     // is already created, and Settings can re-verify.

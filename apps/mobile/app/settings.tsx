@@ -22,6 +22,7 @@ import {
   ShieldOff,
   Smartphone,
   Sparkles,
+  Star,
   Trash2,
 } from 'lucide-react-native';
 import { useGuides } from '@/components/guides/use-guides';
@@ -32,6 +33,7 @@ import { SUPPORT_EMAIL } from '@influnet/core';
 import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 import { getPushOsStatus, syncPushToken } from '@/lib/push';
+import { rateApp } from '@/lib/app-rating';
 import {
   Button,
   Card,
@@ -293,6 +295,12 @@ export default function SettingsScreen() {
             subtitle="An idea, something confusing, or something we got right"
             left={<MessageSquareHeart size={19} color={t.color.contentSoft} />}
             onPress={() => router.push('/feedback')}
+          />
+          <ListRow
+            title="Rate Influnet"
+            subtitle={Platform.OS === 'ios' ? 'On the App Store' : 'On Google Play'}
+            left={<Star size={19} color={t.color.brand} />}
+            onPress={() => void rateApp()}
           />
         </ListGroup>
 

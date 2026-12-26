@@ -2,7 +2,7 @@
  * Edit profile — mobile parity with the web dashboard's Settings page
  * ("Profile information" + the role-specific section below it). Business
  * owners had no way to edit their profile from the app at all; this closes
- * that gap. Same fields web exposes here, no more — pricing/media-kit
+ * that gap. Same fields web exposes here, no more — the media-kit
  * fields live only in web's fuller settings page.
  */
 import { useEffect, useState } from 'react';
@@ -10,7 +10,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Share2 } from 'lucide-react-native';
-import { sanitizePhoneInput, WORK_CATEGORIES } from '@influnet/core';
+import { MAX_PROFILE_LINKS, MAX_PROFILE_LINK_TITLE, parseStartingPrice, profileLinkProblem, sanitizePhoneInput, WORK_CATEGORIES, type ProfileLink } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -37,6 +37,9 @@ interface ProfileResponse {
   headline?: string | null;
   work_categories?: string[] | null;
   creating_since?: number | null;
+  pricing_min?: number | null;
+  price_negotiable?: boolean | null;
+  profile_links?: ProfileLink[];
   gst_number?: string | null;
 }
 
@@ -71,6 +74,11 @@ export default function EditProfileScreen() {
   const [workCategories, setWorkCategories] = useState<string[]>([]);
   const [creatingSince, setCreatingSince] = useState('');
   const [gstNumber, setGstNumber] = useState('');
+  const [startingPrice, setStartingPrice] = useState('');
+  const [negotiable, setNegotiable] = useState<boolean | null>(null);
+  /** Undefined when the server is too old to know about links; then none are sent. */
+  const [links, setLinks] = useState<ProfileLink[] | undefined>();
+  const editLink = (i: number, part: Partial<ProfileLink>) => setLinks((all) => all?.map((l, n) => (n === i ? { ...l, ...part } : l)));
 
   useEffect(() => {
     (async () => {
@@ -103,6 +111,9 @@ export default function EditProfileScreen() {
       setWorkCategories(Array.isArray(p.work_categories) ? p.work_categories : []);
       setCreatingSince(p.creating_since != null ? String(p.creating_since) : '');
       setGstNumber(p.gst_number ?? '');
+      setStartingPrice(p.pricing_min ? String(p.pricing_min) : '');
+      setNegotiable(p.price_negotiable ?? null);
+      setLinks(p.profile_links);
       setLoading(false);
     })();
   }, []);
@@ -140,6 +151,13 @@ export default function EditProfileScreen() {
   }
 
   async function save() {
+    // A row left empty is not a link.
+    const filledLinks = links?.filter((l) => l.title.trim() || l.url.trim());
+    const linkProblem = isCreator ? filledLinks?.map(profileLinkProblem).find(Boolean) : null;
+    if (linkProblem) {
+      Alert.alert('Check your links', linkProblem);
+      return;
+    }
     setSaving(true);
     const payload: Record<string, unknown> = {
       name: name.trim(),
@@ -170,6 +188,9 @@ export default function EditProfileScreen() {
       // Optional — most creators are not GST-registered; the server validates
       // the format when one is provided.
       payload.gst_number = gstNumber.trim().toUpperCase();
+      payload.pricing_min = parseStartingPrice(startingPrice) ?? undefined;
+      payload.price_negotiable = negotiable ?? undefined;
+      payload.profile_links = filledLinks;
       if (avatarUrl) payload.avatar_url = avatarUrl;
       if (username.trim()) payload.username = username.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '');
     }
@@ -332,6 +353,21 @@ export default function EditProfileScreen() {
               keyboardType="number-pad"
             />
             <Field
+              label="Starting price (₹)"
+              value={startingPrice}
+              onChangeText={(v) => setStartingPrice(v.replace(/[^0-9]/g, '').slice(0, 8))}
+              placeholder="5000"
+              keyboardType="number-pad"
+              hint="The least you charge for one collaboration."
+            />
+            <View style={{ gap: t.spacing.sm }}>
+              <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>Open to negotiation?</Txt>
+              <ChipWrap>
+                <Chip label="Yes" selected={negotiable === true} onPress={() => setNegotiable(true)} />
+                <Chip label="No, fixed price" selected={negotiable === false} onPress={() => setNegotiable(false)} />
+              </ChipWrap>
+            </View>
+            <Field
               label="GST number (optional)"
               value={gstNumber}
               onChangeText={(v) => setGstNumber(v.toUpperCase().slice(0, 15))}
@@ -339,6 +375,29 @@ export default function EditProfileScreen() {
               autoCapitalize="characters"
             />
           </Card>
+
+          {links ? (
+            <>
+              <SectionLabel>Your links</SectionLabel>
+              <Card style={{ gap: t.spacing.md }}>
+                <Txt variant="footnote" tone="muted">Your shop, blog, podcast or course, on your public page.</Txt>
+                {links.map((link, i) => {
+                  const problem = link.title && link.url ? profileLinkProblem(link) : null;
+                  return (
+                    <View key={i} style={{ gap: t.spacing.sm }}>
+                      <Field label={`Link ${i + 1}`} value={link.title} onChangeText={(title) => editLink(i, { title })} placeholder="My shop" maxLength={MAX_PROFILE_LINK_TITLE} />
+                      <Field label="Web address" value={link.url} onChangeText={(url) => editLink(i, { url })} placeholder="https://myshop.in" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+                      {problem ? <Txt variant="footnote" tone="danger">{problem}</Txt> : null}
+                      <Button label="Remove" variant="ghost" onPress={() => setLinks(links.filter((_, n) => n !== i))} />
+                    </View>
+                  );
+                })}
+                {links.length < MAX_PROFILE_LINKS ? (
+                  <Button label="Add a link" variant="secondary" onPress={() => setLinks([...links, { title: '', url: '' }])} />
+                ) : null}
+              </Card>
+            </>
+          ) : null}
         </>
       ) : null}
 

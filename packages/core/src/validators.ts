@@ -1,3 +1,4 @@
+import { MAX_PROFILE_LINKS, cleanProfileLinks, profileLinkProblem } from './profile-links';
 import { z } from 'zod';
 import { isValidIndianPhone, toE164India } from './phone';
 import { WORK_CATEGORIES } from './constants';
@@ -204,6 +205,9 @@ export const RegisterProfileSchema = z.object({
   languages: z.array(z.string()).optional(),
   collabTypes: z.array(z.string()).optional(),
   priceRange: z.string().optional(),
+  // One price and a yes/no (migration 218). Older app versions send priceRange.
+  startingPrice: z.number().int().min(1).max(100_000_000).optional(),
+  priceNegotiable: z.boolean().optional(),
   instagramFollowers: z.number().optional(),
   facebookFollowers: z.number().optional(),
   twitterFollowers: z.number().optional(),
@@ -305,6 +309,18 @@ export const ProfileUpdateSchema = z.object({
   // Media-kit fields collected from settings (not signup — keeps signup light).
   pricing_min: z.number().min(0).max(100_000_000).optional(),
   pricing_max: z.number().min(0).max(100_000_000).optional(),
+  price_negotiable: z.boolean().optional(),
+  // The full list every time; the column is replaced, not merged.
+  profile_links: z
+    .array(
+      z.object({ title: z.string(), url: z.string() }).superRefine((link, ctx) => {
+        const problem = profileLinkProblem(link);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+      }),
+    )
+    .max(MAX_PROFILE_LINKS)
+    .transform(cleanProfileLinks)
+    .optional(),
   past_collaborations: z.array(z.string().min(1).max(80)).max(24).optional(),
   // Always sent as the FULL current 3-key object, never a partial diff — a
   // JSONB column write replaces the whole value, so a partial PATCH would

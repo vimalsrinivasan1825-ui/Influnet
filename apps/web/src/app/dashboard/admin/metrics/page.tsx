@@ -6,7 +6,7 @@
  * Source: /api/admin/insights/daily (migration 158).
  */
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { AreaChart, CHART_COLORS } from "@/components/ui/chart";
 import { SegmentedTabs } from "@/components/ui/tabs";
@@ -14,6 +14,9 @@ import {
   AdminPage, DataTable, DateRangeBar, ExportButton, KpiRow, SectionCard,
   buildQuery, defaultRange, nf, rupees, useInsight,
 } from "@/components/dashboard/admin/kit";
+import { DailyPeopleDialog, type DailyCell } from "@/components/dashboard/admin/daily-people-dialog";
+import { allows } from "@/lib/admin-access";
+import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 
 type Tab = "users" | "marketplace";
 
@@ -21,6 +24,34 @@ export default function DailyMetricsPage() {
   const [range, setRange] = useState(defaultRange(30));
   const [tab, setTab] = useState<Tab>("users");
   const { data, loading, error, reload } = useInsight<any[]>("daily", range);
+
+  // Names and contacts need a section that already shows them; the database
+  // checks the same thing (migration 219).
+  const { access } = useAdminAccess();
+  const canOpen = !!access && (allows(access, "customers", "view") || allows(access, "users", "view"));
+  const [open, setOpen] = useState<DailyCell | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+
+  /** A count that opens the people behind it. */
+  const people = (key: string, label: string) => ({
+    key,
+    label,
+    align: "right" as const,
+    render: (r: any) => {
+      const n = Number(r[key]) || 0;
+      if (!n || !canOpen) return nf.format(n);
+      return (
+        <button
+          type="button"
+          aria-label={`${label}, ${r.day}: ${n}. Show people`}
+          className="font-semibold text-brand underline underline-offset-2 hover:no-underline"
+          onClick={() => setOpen({ day: r.day, metric: key, label })}
+        >
+          {nf.format(n)}
+        </button>
+      );
+    },
+  });
 
   const rows = [...(data ?? [])].reverse();
   const sum = (key: string) => (data ?? []).reduce((acc: number, r: any) => acc + (Number(r[key]) || 0), 0);
@@ -101,7 +132,9 @@ export default function DailyMetricsPage() {
         )}
       </SectionCard>
 
-      <SectionCard eyebrow="Detail" title="Day by day" bodyClassName="px-0 sm:px-0">
+      {open && <DailyPeopleDialog key={`${open.day}${open.metric}`} cell={open} onClose={close} />}
+
+      <SectionCard eyebrow={canOpen ? "Click a number to see the people" : "Detail"} title="Day by day" bodyClassName="px-0 sm:px-0">
         <DataTable
           loading={loading}
           rows={rows}
@@ -109,27 +142,27 @@ export default function DailyMetricsPage() {
             tab === "users"
               ? [
                   { key: "day", label: "Day" },
-                  { key: "signups_creators", label: "New creators", align: "right" },
-                  { key: "signups_businesses", label: "New businesses", align: "right" },
-                  { key: "verified", label: "Verified", align: "right" },
-                  { key: "dau", label: "DAU", align: "right" },
-                  { key: "new_active", label: "First-time active", align: "right" },
-                  { key: "wau", label: "WAU", align: "right" },
-                  { key: "mau", label: "MAU", align: "right" },
-                  { key: "deletions", label: "Deleted", align: "right" },
+                  people("signups_creators", "New creators"),
+                  people("signups_businesses", "New businesses"),
+                  people("verified", "Verified"),
+                  people("dau", "DAU"),
+                  people("new_active", "First-time active"),
+                  people("wau", "WAU"),
+                  people("mau", "MAU"),
+                  people("deletions", "Deleted"),
                 ]
               : [
                   { key: "day", label: "Day" },
-                  { key: "requests_sent", label: "Requests", align: "right" },
-                  { key: "requests_accepted", label: "Accepted", align: "right" },
-                  { key: "proposals_sent", label: "Proposals", align: "right" },
-                  { key: "projects_created", label: "Projects", align: "right" },
-                  { key: "projects_completed", label: "Completed", align: "right" },
-                  { key: "campaigns_published", label: "Campaigns", align: "right" },
-                  { key: "applications", label: "Applications", align: "right" },
-                  { key: "payments_paid", label: "Payments", align: "right" },
+                  people("requests_sent", "Requests"),
+                  people("requests_accepted", "Accepted"),
+                  people("proposals_sent", "Proposals"),
+                  people("projects_created", "Projects"),
+                  people("projects_completed", "Completed"),
+                  people("campaigns_published", "Campaigns"),
+                  people("applications", "Applications"),
+                  people("payments_paid", "Payments"),
                   { key: "gmv", label: "GMV", align: "right", render: (r: any) => rupees(r.gmv_paise) },
-                  { key: "pro_paid", label: "Pro", align: "right" },
+                  people("pro_paid", "Pro"),
                 ]
           }
         />

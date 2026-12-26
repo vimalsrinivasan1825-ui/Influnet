@@ -1,6 +1,7 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { chunk, fetchAllRows, mapLimit } from '@/lib/paginate';
+import { laterOf } from '@/lib/admin-user-filter';
 
 /**
  * Last sign-in time per user id, read from `auth.users`.
@@ -77,7 +78,7 @@ export async function GET(req: Request) {
       fetchAllRows<any>((from, to) =>
         supabase
           .from('profiles')
-          .select('id, role, email, name, phone, location, created_at, updated_at, is_test_user')
+          .select('id, role, email, name, phone, location, created_at, updated_at, is_test_user, last_active_at, verification_status')
           .order('created_at', { ascending: false })
           .order('id')
           .range(from, to),
@@ -109,7 +110,14 @@ export async function GET(req: Request) {
     const enrichedUsers = profiles.map((p: any) => {
       // `undefined` (id absent from auth.users) and `null` (present, never
       // signed in) both render as "Never": the distinction isn't actionable.
-      const enriched: any = { ...p, last_sign_in_at: lastSignIn.get(p.id) ?? null };
+      const signedInAt = lastSignIn.get(p.id) ?? null;
+      const enriched: any = {
+        ...p,
+        last_sign_in_at: signedInAt,
+        // Someone who stays signed in never signs in again, so a sign-in alone
+        // made daily users look absent.
+        last_seen_at: laterOf(p.last_active_at, signedInAt),
+      };
       const biz = bizById.get(p.id);
       if (biz) {
         enriched.company_name = biz.company_name;

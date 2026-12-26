@@ -5,9 +5,11 @@ import { toast } from "sonner";
 // could not auto-approve (medium confidence, suspicious flags, or a provider
 // outage) lands here for a human decision. Consumes /api/admin/verifications.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AtSign, BadgeCheck, CheckCircle2, Clock, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { allows } from "@/lib/admin-access";
+import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import { AdminUserLink } from "@/components/dashboard/admin/user-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -148,14 +150,81 @@ export function VerificationQueue() {
   );
 }
 
+const DECIDED = {
+  verified: "Verified. They have been told.",
+  needs_more_info: "Asked for more information.",
+  rejected: "Rejected. They have been told.",
+  approved: "Approved. They have been told.",
+};
+
+/**
+ * The same decision, on the person's own page: verify, ask for information or
+ * reject a creator; approve or reject a business. Draws nothing when nothing is
+ * waiting, or for someone who does not hold the Approvals section.
+ */
+export function UserReviewCard({ userId, businessPending, onDecided }: { userId: string; businessPending: boolean; onDecided: () => void }) {
+  const { access } = useAdminAccess();
+  const canView = !!access && allows(access, "approvals", "view");
+  const canDecide = !!access && allows(access, "approvals", "manage");
+  const [item, setItem] = useState<QueueItem | null>(null);
+  const [acting, setActing] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await apiFetch<{ queue: QueueItem[] }>(`/api/admin/verifications?user_id=${userId}`);
+    if (res.ok) setItem(res.data?.queue?.[0] ?? null);
+    else toast.error(res.error || "Could not load the verification request");
+  }, [userId]);
+
+  useEffect(() => {
+    if (canView && !businessPending) void load();
+  }, [canView, businessPending, load]);
+
+  const decide = async (path: string, body: object, done: string) => {
+    setActing(true);
+    const res = await apiFetch(path, { method: "PATCH", body: JSON.stringify({ user_id: userId, ...body }) });
+    setActing(false);
+    if (!res.ok) {
+      toast.error(res.error || "Something went wrong");
+      return;
+    }
+    toast.success(done);
+    if (!businessPending) void load();
+    onDecided();
+  };
+
+  if (!canView) return null;
+  if (businessPending) {
+    const approval = (approval_status: "approved" | "rejected") => decide("/api/admin/businesses", { approval_status }, DECIDED[approval_status]);
+    return (
+      <Card className="flex flex-col gap-3 p-5">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-content"><ShieldCheck className="size-4" /> Waiting for your approval</h2>
+        <p className="text-sm text-content-soft">This business cannot publish a campaign until it is approved.</p>
+        {canDecide && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="bg-ok text-white hover:bg-ok/90" disabled={acting} onClick={() => approval("approved")}><BadgeCheck /> Approve</Button>
+            <Button variant="surface" size="sm" className="text-danger" disabled={acting} onClick={() => approval("rejected")}><X /> Reject</Button>
+          </div>
+        )}
+      </Card>
+    );
+  }
+  if (!item) return null;
+  return <QueueRow item={item} acting={acting} onPerson canDecide={canDecide} onDecide={(_, status) => decide("/api/admin/verifications", { status }, DECIDED[status])} />;
+}
+
 function QueueRow({
   item,
   acting,
   onDecide,
+  onPerson = false,
+  canDecide = true,
 }: {
   item: QueueItem;
   acting: boolean;
   onDecide: (userId: string, status: Decision) => void;
+  /** Shown on the person's own page, which already has their name and details. */
+  onPerson?: boolean;
+  canDecide?: boolean;
 }) {
   const name = item.profile?.name || "Unknown user";
   const scorePct = item.ai_score != null ? Math.round(item.ai_score * 100) : null;
@@ -166,13 +235,19 @@ function QueueRow({
   return (
     <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Avatar name={name} size="md" square />
+        {!onPerson && <Avatar name={name} size="md" square />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <AdminUserLink id={item.user_id} showIcon className="text-sm font-bold text-content">{name}</AdminUserLink>
-            <Badge variant={item.role === "influencer" ? "brand" : "neutral"} size="sm">
-              {item.role === "influencer" ? "Creator" : "Business"}
-            </Badge>
+            {onPerson ? (
+              <h2 className="flex items-center gap-2 text-sm font-bold text-content"><ShieldCheck className="size-4" /> Verification request</h2>
+            ) : (
+              <>
+                <AdminUserLink id={item.user_id} showIcon className="text-sm font-bold text-content">{name}</AdminUserLink>
+                <Badge variant={item.role === "influencer" ? "brand" : "neutral"} size="sm">
+                  {item.role === "influencer" ? "Creator" : "Business"}
+                </Badge>
+              </>
+            )}
             {scorePct != null && (
               <Badge variant={scorePct >= 70 ? "success" : scorePct >= 40 ? "warning" : "danger"} size="sm">
                 {scorePct}% confidence
@@ -201,12 +276,12 @@ function QueueRow({
               </Badge>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-content-soft">{item.profile?.email}</p>
+          {!onPerson && <p className="mt-0.5 text-xs text-content-soft">{item.profile?.email}</p>}
         </div>
       </div>
 
       {/* Everything the user submitted at signup — the admin's source of truth. */}
-      <SignupDetails item={item} />
+      {!onPerson && <SignupDetails item={item} />}
 
       {item.ai_reason && <p className="text-xs text-content-muted">{item.ai_reason}</p>}
 
@@ -254,7 +329,7 @@ function QueueRow({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {canDecide && <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
           className="bg-ok text-white hover:bg-ok/90"
@@ -274,7 +349,7 @@ function QueueRow({
         <Button variant="surface" size="sm" className="text-danger" disabled={acting} onClick={() => onDecide(item.user_id, "rejected")}>
           <X /> Reject
         </Button>
-      </div>
+      </div>}
     </Card>
   );
 }

@@ -3,6 +3,8 @@ import { VERIFICATION_NOTIFICATION } from '@/lib/verification';
 import { auditAdmin } from '@/lib/admin-audit';
 import { captureServer } from '@/lib/analytics-server';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // GET: escalation queue — checks awaiting a human decision, both roles, newest
 // first, with the AI score/reason and the person's name.
 //
@@ -19,6 +21,7 @@ import { captureServer } from '@/lib/analytics-server';
 // old one, on purpose, so the AI's reasoning history survives. That is correct for
 // the audit trail; it is wrong for a QUEUE, which showed one card per row and so
 // showed the same person three times over for clicking the button three times.
+// `?user_id=` answers for one person, for the review card on their page.
 // One card per person: dedupe to each user's newest row, and surface how many
 // open attempts are behind it instead of repeating the whole card per attempt.
 export async function GET(req: Request) {
@@ -27,7 +30,10 @@ export async function GET(req: Request) {
     if (!auth.ok) return auth.res;
     const { supabase } = auth;
 
-    const { data: checks, error } = await supabase
+    const onlyUser = new URL(req.url).searchParams.get('user_id');
+    if (onlyUser && !UUID_RE.test(onlyUser)) return jsonError(400, 'user_id is not valid');
+
+    let query = supabase
       .from('verification_checks')
       .select(`
         id, user_id, role, status, ai_score, ai_reason, ai_signals, created_at,
@@ -35,6 +41,8 @@ export async function GET(req: Request) {
       `)
       .in('status', ['pending', 'in_review', 'needs_more_info'])
       .order('created_at', { ascending: false });
+    if (onlyUser) query = query.eq('user_id', onlyUser);
+    const { data: checks, error } = await query;
 
     if (error) throw error;
 

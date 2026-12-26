@@ -11,6 +11,7 @@ import type { ShowcaseItem } from '@/lib/public-profile/creator-profile';
 import { formatCount } from '@/lib/public-profile/creator-profile';
 import type { RenderableProfileView } from '@/lib/public-profile/tier-projection';
 import type { BookedBrand } from '@/lib/public-profile/profile-layout-view';
+import { LEVEL_ART } from '../level-art';
 import { CountUp, Reveal, prefersReducedMotion } from './motion';
 import s from './editorial.module.css';
 
@@ -44,7 +45,7 @@ export interface ProfileContext {
   closingNote: string | null;
   copied: boolean;
   copyUrl: () => void;
-  trackLink: (platform: 'instagram' | 'youtube' | 'other') => void;
+  trackLink: (platform: 'instagram' | 'youtube' | 'website' | 'other') => void;
 }
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -182,7 +183,7 @@ export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
       style={{ '--lv-tint': level.tint[0], '--lv-ink': level.tint[1] } as CSSProperties}
     >
       <div className={s.levelCard}>
-        <Image className={s.levelMedal} src={`/level-up/${level.key}.webp`} alt="" width={112} height={112} />
+        <Image className={s.levelMedal} src={LEVEL_ART[level.key]} alt="" width={112} height={112} unoptimized />
         <div className={s.levelText}>
           <small>Level {level.level} creator</small>
           <b>{level.name}</b>
@@ -205,7 +206,7 @@ export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
           <ul className={s.levelBadges}>
             {badges.map((b) => (
               <li key={b.key} title={b.earned}>
-                <Image src={`/level-up/${b.key}.webp`} alt="" width={56} height={56} />
+                <Image src={LEVEL_ART[b.key]} alt="" width={56} height={56} unoptimized />
                 <span>{b.name}</span>
               </li>
             ))}
@@ -340,8 +341,8 @@ function HeroCard({ ctx }: { ctx: ProfileContext }) {
             </div>
           </div>
         </div>
-        {!ctx.embedded && data.packages.length > 0 && (
-          <p className={s.panelNote}>Brands can send a request right here. Rates start at {data.packages[0].priceLabel.split(/\s*[–-]\s*/)[0]}.</p>
+        {!ctx.embedded && data.priceLabel && (
+          <p className={s.panelNote}>Brands can send a request right here. Rates start at {data.priceLabel}.</p>
         )}
       </div>
 
@@ -433,12 +434,12 @@ function HeroCover({ ctx }: { ctx: ProfileContext }) {
                 </span>
               )}
             </a>
-            {data.packages.length > 0 && (
+            {data.priceLabel && (
               <div className={s.sticker}>
                 <span>₹</span>
                 <div>
-                  <strong>{data.packages[0].priceLabel}</strong>
-                  <small>{data.packages[0].title}</small>
+                  <strong>{data.priceLabel}</strong>
+                  <small>Starting from</small>
                 </div>
               </div>
             )}
@@ -580,6 +581,27 @@ export function StatsSection({ ctx, variant }: { ctx: ProfileContext; variant: P
   );
 }
 
+// ── Links ──────────────────────────────────────────────────────────────
+
+/** The creator's own links, near the top: visitors often come here for one of them. */
+export function LinksStrip({ ctx }: { ctx: ProfileContext }) {
+  const links = ctx.data.links;
+  if (!links.length) return null;
+  return (
+    <nav className={cx(s.wrap, s.links)} aria-label={`${ctx.firstName}'s links`}>
+      {links.map((l, i) => (
+        <a key={`${l.url}-${i}`} href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={() => ctx.trackLink('website')}>
+          <span>
+            <b>{l.title}</b>
+            <small>{l.url.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0]}</small>
+          </span>
+          <i aria-hidden="true">↗</i>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 // ── Work ───────────────────────────────────────────────────────────────
 
 function Tile({ ctx, item, wide }: { ctx: ProfileContext; item: ShowcaseItem; wide?: boolean }) {
@@ -595,7 +617,12 @@ function Tile({ ctx, item, wide }: { ctx: ProfileContext; item: ShowcaseItem; wi
       {item.brandName && <span className={cx(s.tileTag, s.tileBrand)}>{item.brandName}</span>}
       <span className={s.tileCap}>
         <span>{item.title}</span>
-        {item.viewsLabel && <b>▶ {item.viewsLabel}</b>}
+        {(item.viewsLabel || item.likesLabel) && (
+          <b>
+            {item.viewsLabel && <i title={`${item.viewsLabel} views`}>▶ {item.viewsLabel}</i>}
+            {item.likesLabel && <i title={`${item.likesLabel} likes`}>♥ {item.likesLabel}</i>}
+          </b>
+        )}
       </span>
     </>
   );
@@ -975,15 +1002,22 @@ export function TestimonialsSection({
 // ── Rates ──────────────────────────────────────────────────────────────
 
 export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: ProfileLayoutSections['rates'] }) {
-  const packages = ctx.data.packages;
-  if (!packages.length) return null;
+  const { packages, priceLabel, negotiable } = ctx.data;
+  if (!packages.length && !priceLabel) return null;
   const head = (
     <>
       <span className={s.eyebrow}>[ Rates ]</span>
       <h2 className={s.h2}>Work with {ctx.firstName}</h2>
+      {priceLabel && (
+        <p className={s.rateFrom}>
+          <span>Starting from</span>
+          <strong className={s.rateAmt}>{priceLabel}</strong>
+          {negotiable != null && <em>{negotiable ? 'Open to negotiation' : 'Fixed price'}</em>}
+        </p>
+      )}
     </>
   );
-  const note = <p className={s.rateNote}>Starting points. Every campaign is priced together before anything is agreed.</p>;
+  const note = <p className={s.rateNote}>Every campaign is agreed together before any work starts.</p>;
 
   if (variant === 'cards') {
     return (
@@ -994,7 +1028,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
             <Reveal className={s.rateCard} key={p.title}>
               <span className={s.eyebrow}>{p.platform === 'youtube' ? 'YouTube' : p.platform === 'instagram' ? 'Instagram' : 'In person'}</span>
               <h3 className={s.rateTitle}>{p.title}</h3>
-              <span className={s.rateAmt}>{p.priceLabel}</span>
               <ul>
                 {p.perks.map((perk) => (
                   <li key={perk}>{perk}</li>
@@ -1017,8 +1050,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
           {packages.map((p) => (
             <Reveal as="li" key={p.title}>
               <h3 className={s.rateTitle}>{p.title}</h3>
-              <span className={s.dots} />
-              <span className={s.rateAmt}>{p.priceLabel}</span>
               <p className={s.ratePerks}>{p.perks.join(' · ')}</p>
             </Reveal>
           ))}
@@ -1035,7 +1066,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
         {packages.map((p) => (
           <Reveal className={s.rateRow} key={p.title}>
             <h3 className={s.rateTitle}>{p.title}</h3>
-            <span className={s.rateAmt}>{p.priceLabel}</span>
             <p className={s.ratePerks}>
               {p.description} {p.perks.join(' · ')}
             </p>

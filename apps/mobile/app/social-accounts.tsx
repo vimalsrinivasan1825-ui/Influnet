@@ -14,6 +14,7 @@ export default function SocialAccountsScreen() {
         <Txt variant="callout" tone="soft">
           Tap a network to add it, then verify it with your Influnet link. Brands see it once it is verified.
         </Txt>
+        <Txt variant="callout" style={{ fontWeight: '600' }}>Influnet never asks for your social media passwords.</Txt>
         <SocialAccountsList state={socials} />
       </ScreenScroll>
       <SocialAccountSheet state={socials} />

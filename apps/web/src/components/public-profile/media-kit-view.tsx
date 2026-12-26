@@ -258,6 +258,12 @@ export default function MediaKitViewComponent({ data, qrSvg, isOwner, ctaHref, c
             {data.packages && (
               <section className={`${styles.card} ${styles.pad}`}>
                 <div className={styles.chead}><div className={styles.ctitle}>Work With Me</div></div>
+                {data.startingPrice && (
+                  <div className={styles.pfrom}>
+                    Starting from <b>{data.startingPrice}</b>
+                    {data.negotiable != null && ` · ${data.negotiable ? 'Open to negotiation' : 'Fixed price'}`}
+                  </div>
+                )}
                 <div className={styles.prices}>
                   {data.packages.map((p) => (
                     <div className={`${styles.price} ${p.featured ? styles.feat : ''}`} key={p.title}>
@@ -268,7 +274,6 @@ export default function MediaKitViewComponent({ data, qrSvg, isOwner, ctaHref, c
                         {p.title}
                       </div>
                       <div className={styles.pdesc}>{p.description}</div>
-                      <div className={styles.amt}>{p.priceLabel}</div>
                       <ul>{p.perks.map((perk) => <li key={perk}><span className={styles.ck}>✓</span>{perk}</li>)}</ul>
                       <Link className={`${styles.btn} ${p.featured ? styles.accent : ''} ${styles.wide} ${styles.sm}`} href={ctaHref}>Select</Link>
                     </div>

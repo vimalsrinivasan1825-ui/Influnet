@@ -5,6 +5,7 @@ import { allows } from '@/lib/admin-access';
 import { logger } from '@/lib/logger';
 import { hardDeleteAccount, recordAccountDeletion } from '@/lib/account-deletion';
 import { computeLifecycle } from '@/lib/admin-user-lifecycle';
+import { laterOf } from '@/lib/admin-user-filter';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +43,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       // Non-fatal — same graceful degradation as the users list route.
     }
     enriched.last_sign_in_at = lastSignInAt;
+    enriched.last_seen_at = laterOf((profile as any).last_active_at, lastSignInAt);
 
     if (profile.role === 'business_owner') {
       const { data: biz } = await supabase
@@ -91,6 +93,14 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     // or a database without 205 simply gets no card.
     const statsRes = await callerClient(req).rpc('admin_user_stats', { p_user_id: id });
     const stats = statsRes.error ? null : statsRes.data;
+
+    // Every handle the creator typed in, proven or not: the team opens them to
+    // check who the person is. Service role, the only role allowed to ask.
+    const socialsRes =
+      profile.role === 'influencer'
+        ? await (supabase.rpc as any)('get_own_creator_socials', { p_user_id: id })
+        : { data: null, error: null };
+    if (socialsRes.error) console.error('[admin/users/[id]] socials RPC failed:', socialsRes.error.message);
 
     if (activityRes.error) {
       // Read-only enrichment — a broken RPC call shouldn't blank the whole page.
@@ -253,8 +263,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       approvalStatus: enriched.approval_status ?? null,
       // last_active_at is stamped by the app on use; last_sign_in_at only on
       // a fresh login, so a long-lived mobile session would read as absent.
-      lastSeenAt:
-        [(profile as any).last_active_at, lastSignInAt].filter(Boolean).sort().pop() ?? null,
+      lastSeenAt: enriched.last_seen_at,
       projects: (projects || []) as any[],
       requests: (requests || []) as any[],
       firstPaidAt: (firstPaid.data as { paid_at?: string } | null)?.paid_at ?? null,
@@ -288,6 +297,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       blocks: blocks.data,
       devices: devices.data,
       socialClaims: socialClaims.data,
+      socials: socialsRes.data ?? null,
       otpLog: otpLog.data,
       broadcastDeliveries: broadcastDeliveries.data,
       notifications: notifications.data,

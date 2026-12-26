@@ -6,7 +6,7 @@
 // not-yet-available analytics with mock data, controlled by a flag. Flip the flag
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
-import { PRICE_TIERS, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank } from '@influnet/core';
+import { PRICE_TIERS, cleanProfileLinks, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank, type ProfileLink } from '@influnet/core';
 import type { CreatorSocial } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
@@ -99,7 +99,6 @@ export interface ProfilePackage {
   title: string;
   description: string;
   perks: string[];
-  priceLabel: string;
   featured?: boolean;
 }
 
@@ -120,6 +119,8 @@ export interface ShowcaseItem {
   /** Raw count, for ranking. Null when the platform didn't report one. */
   views: number | null;
   viewsLabel: string | null;
+  /** Formatted likes. Null when the platform didn't report any (YouTube never does). */
+  likesLabel: string | null;
   takenAt: string | null;
   isVideo: boolean;
   /** Portfolio entries only. */
@@ -171,15 +172,12 @@ export interface CreatorProfileView {
   portfolio: PublicPortfolioItem[];
   /** The formats this creator takes on, from `collab_types`. */
   collabTypes: string[];
-  /** Human-readable rate, e.g. "₹25K+". Null when the creator hasn't set one. */
+  /** The starting price, e.g. "₹5,000". Null when the creator hasn't set one. */
   priceLabel: string | null;
-  /**
-   * The coarse band a rate falls into, e.g. "₹10K – ₹25K". Free viewers get
-   * this in place of the exact figures so a brand can still tell whether this
-   * creator is in budget without the platform giving the negotiation away.
-   * Null only when the creator set no rate at all.
-   */
-  priceBand: string | null;
+  /** Open to negotiation? Null when the creator was never asked. */
+  negotiable: boolean | null;
+  /** The creator's own extra links: shop, blog, podcast. */
+  links: ProfileLink[];
   /** Sample of the creator's actual work for the collaborate section. */
   postPreview: PostPreview | null;
   /** Recent uploads from the captured YouTube snapshot; null when unconnected. */
@@ -243,6 +241,9 @@ export interface RawPublicProfile {
   priceRange?: string | null;
   pricingMin?: number | null;
   pricingMax?: number | null;
+  /** Migration 218. Null when the creator was never asked. */
+  priceNegotiable?: boolean | null;
+  links?: unknown;
   audienceDemographics?: Record<string, unknown> | null;
   pastCollaborations?: unknown[] | null;
   engagementRate?: number | null;
@@ -633,6 +634,7 @@ function buildShowcase(
       title: p.title,
       views: p.views,
       viewsLabel: p.views != null ? formatCount(p.views) : null,
+      likesLabel: p.likes ? formatCount(p.likes) : null,
       takenAt: p.happenedAt,
       isVideo: p.platform === 'youtube',
       brandName: p.brandName,
@@ -650,6 +652,7 @@ function buildShowcase(
       title: captionTitle(post.caption),
       views: post.views,
       viewsLabel: post.views != null ? formatCount(post.views) : null,
+      likesLabel: post.likes ? formatCount(post.likes) : null,
       takenAt: post.takenAt ?? null,
       isVideo: post.type === 'Video',
     });
@@ -665,6 +668,7 @@ function buildShowcase(
       title: v.title,
       views: v.views,
       viewsLabel: v.views != null ? formatCount(v.views) : null,
+      likesLabel: null,
       takenAt: v.publishedAt,
       isVideo: true,
     });
@@ -845,12 +849,7 @@ export function buildCreatorProfileView(
     (profile.bio || profile.headline || '').trim(),
   );
 
-  // The rate the creator picked at signup is stored as a TIER SLUG ('pro'), not
-  // a number — rendering it raw printed the literal word "pro" where a price
-  // belonged. PRICE_TIERS is the only thing that knows what a slug is worth.
-  const priceLabel =
-    PRICE_TIERS.find((t) => t.value === profile.priceRange)?.range ??
-    (profile.pricingMin ? `₹${formatCount(profile.pricingMin)}+` : null);
+  const priceLabel = startingPriceOf(profile);
 
   // One real post as a sample of the work. Pulled from the same snapshot the
   // Featured strip uses, so it is genuinely this creator's most recent content.
@@ -912,7 +911,8 @@ export function buildCreatorProfileView(
     instagramHandle: cleanHandle(profile.instagramHandle ?? null),
     youtubeHandle: cleanHandle(profile.youtubeHandle ?? (yt as any)?.handle ?? null),
     packages: buildProfilePackages(profile),
-    priceBand: priceBandOf(profile),
+    negotiable: profile.priceNegotiable ?? null,
+    links: cleanProfileLinks(profile.links),
     followerRank: followerRank(profile.followerRank),
     creatorLevel: audienceSize > 0 ? getCreatorLevel(audienceSize, !!(ig || yt)) : null,
     creatingSince: profile.creatingSince ?? null,
@@ -931,7 +931,7 @@ export function buildCreatorProfileView(
   };
 }
 
-const PACKAGE_COPY: Record<string, Omit<ProfilePackage, 'priceLabel' | 'featured'>> = {
+const PACKAGE_COPY: Record<string, Omit<ProfilePackage, 'featured'>> = {
   Post: {
     platform: 'instagram',
     title: 'Instagram Post',
@@ -964,37 +964,14 @@ const PACKAGE_COPY: Record<string, Omit<ProfilePackage, 'priceLabel' | 'featured
   },
 };
 
-const PRICE_RANGE_LABEL: Record<string, string> = {
-  entry: '₹1K – ₹5K',
-  standard: '₹5K – ₹10K',
-  premium: '₹10K – ₹25K',
-  pro: '₹25K+',
-};
-
-function priceLabelOf(profile: RawPublicProfile): string {
-  const min = profile.pricingMin;
-  const max = profile.pricingMax;
-  const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-  if (min != null && max != null) return `${inr(min)} – ${inr(max)}`;
-  if (min != null) return `${inr(min)}+`;
-  const range = (profile.priceRange ?? '').toLowerCase();
-  return PRICE_RANGE_LABEL[range] ?? '₹25,000+';
-}
-
 /**
- * The band an exact rate sits in. Prefers the tier the creator picked at
- * signup; falls back to bucketing their typed minimum into the same ladder, so
- * a creator who gave figures instead of a tier still has a band to show.
+ * The one price a creator shows: what they typed, else the lower end of the
+ * tier they picked at an older signup. Null when they never gave either; a
+ * price nobody set is never made up.
  */
-function priceBandOf(profile: RawPublicProfile): string | null {
-  const tier = PRICE_RANGE_LABEL[(profile.priceRange ?? '').toLowerCase()];
-  if (tier) return tier;
-  const min = profile.pricingMin;
-  if (min == null) return null;
-  if (min < 5_000) return PRICE_RANGE_LABEL.entry;
-  if (min < 10_000) return PRICE_RANGE_LABEL.standard;
-  if (min < 25_000) return PRICE_RANGE_LABEL.premium;
-  return PRICE_RANGE_LABEL.pro;
+export function startingPriceOf(profile: RawPublicProfile): string | null {
+  const from = profile.pricingMin || PRICE_TIERS.find((t) => t.value === (profile.priceRange ?? '').toLowerCase())?.from;
+  return from ? `₹${from.toLocaleString('en-IN')}` : null;
 }
 
 function buildProfilePackages(profile: RawPublicProfile): ProfilePackage[] {
@@ -1003,11 +980,9 @@ function buildProfilePackages(profile: RawPublicProfile): ProfilePackage[] {
   // creator's page that they never set, for work they may not even do.
   const types = (profile.collabTypes ?? []).filter((t) => PACKAGE_COPY[t]);
   if (types.length === 0) return [];
-  const priceLabel = priceLabelOf(profile);
   const featuredIdx = types.length >= 3 ? 1 : types.length - 1;
   return types.slice(0, 3).map((t, i) => ({
     ...PACKAGE_COPY[t],
-    priceLabel,
     featured: i === featuredIdx,
   }));
 }

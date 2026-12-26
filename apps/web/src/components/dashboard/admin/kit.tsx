@@ -196,7 +196,7 @@ export async function downloadCsv(path: string, filename: string) {
   return true;
 }
 
-export function ExportButton({ path, filename }: { path: string; filename: string }) {
+export function ExportButton({ path, filename, label = "CSV" }: { path: string; filename: string; label?: string }) {
   const [busy, setBusy] = React.useState(false);
   return (
     <Button
@@ -209,7 +209,7 @@ export function ExportButton({ path, filename }: { path: string; filename: strin
         setBusy(false);
       }}
     >
-      {busy ? <Loader2 className="animate-spin" /> : <Download />} CSV
+      {busy ? <Loader2 className="animate-spin" /> : <Download />} {label}
     </Button>
   );
 }
@@ -300,6 +300,11 @@ export function dateTime(v: string | null | undefined) {
 export function dateOnly(v: string | null | undefined) {
   if (!v) return "—";
   return new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
+export function timeOnly(v: string | null | undefined) {
+  if (!v) return "—";
+  return new Date(v).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 }
 
 export function ago(v: string | null | undefined) {

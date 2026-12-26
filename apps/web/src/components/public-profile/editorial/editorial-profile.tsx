@@ -13,6 +13,7 @@ import { CustomizePanel } from './customize-panel';
 import {
   BrandsSection,
   CloserSection,
+  LinksStrip,
   HeroSection,
   LevelStrip,
   RatesSection,
@@ -237,6 +238,7 @@ export default function EditorialProfile({
       </div>
       <LevelStrip ctx={ctx} />
       <SocialsStrip ctx={ctx} />
+      <LinksStrip ctx={ctx} />
       <StatsSection ctx={ctx} variant={v.stats} />
       <WorkSection ctx={ctx} variant={v.work} />
       <BrandsSection ctx={ctx} variant={v.brands} />

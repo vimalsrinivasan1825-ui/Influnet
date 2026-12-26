@@ -119,10 +119,10 @@ describe('toFreeProfileView', () => {
       collabTypes: ['reel'],
       usingMock: false,
       snapshotAge: '2d',
-      // The rate card carries the creator's EXACT figures; Free is rewritten
-      // down to `priceBand` rather than losing the section entirely.
-      packages: [{ platform: 'instagram', title: 'Reel', description: '', perks: [], priceLabel: '₹12,000 – ₹18,000' }],
-      priceBand: '₹10K – ₹25K',
+      // One starting price, shown to everyone.
+      packages: [{ platform: 'instagram', title: 'Reel', description: '', perks: [] }],
+      priceLabel: '₹12,000',
+      negotiable: true,
 
       // Premium — none of these may survive the projection.
       audience: {
@@ -132,7 +132,6 @@ describe('toFreeProfileView', () => {
         interests: [{ label: 'Beauty', pct: 30 }],
       },
       contact: [{ kind: 'email', value: 'aditi@example.com' }],
-      priceLabel: '₹25K+',
       postPreview: { url: 'https://x/p/1' },
     };
   }
@@ -145,7 +144,6 @@ describe('toFreeProfileView', () => {
     // CSS property away from being read.
     expect('audience' in free).toBe(false);
     expect('contact' in free).toBe(false);
-    expect('priceLabel' in free).toBe(false);
     expect('postPreview' in free).toBe(false);
   });
 
@@ -171,7 +169,7 @@ describe('toFreeProfileView', () => {
 
   it('advertises only the locked sections that actually have content', () => {
     const free = toFreeProfileView(fullView()) as any;
-    expect(free.lockedSections).toEqual(['audience', 'contact', 'rate']);
+    expect(free.lockedSections).toEqual(['audience', 'contact']);
   });
 
   it('advertises nothing when the creator filled none of it in', () => {
@@ -183,19 +181,18 @@ describe('toFreeProfileView', () => {
       contact: [],
       priceLabel: null,
       packages: [],
-      priceBand: null,
     };
     const free = toFreeProfileView(sparse) as any;
     expect(free.lockedSections).toEqual([]);
   });
 
-  it('shows Free the rate BAND rather than a padlock', () => {
+  it('shows Free the starting price rather than a padlock', () => {
     // "Is this creator in our budget" is the question that decides whether a
     // brand sends a request at all. Locking it sends them back to Instagram
     // DMs, which is the behaviour this product exists to replace.
     const free = toFreeProfileView(fullView()) as any;
-    expect(free.packages[0].priceLabel).toBe('₹10K – ₹25K');
-    expect(JSON.stringify(free)).not.toContain('12,000');
+    expect(free.priceLabel).toBe('₹12,000');
+    expect(free.negotiable).toBe(true);
   });
 });
 

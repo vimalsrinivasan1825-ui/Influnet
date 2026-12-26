@@ -164,6 +164,7 @@ export function objectionableCategory(text: string): TermCategory | null {
 
 /** How each request field reads in the message shown to the person. */
 const LABELS: Record<string, string> = {
+  link_names: 'link names',
   name: 'name',
   bio: 'bio',
   company_name: 'company name',

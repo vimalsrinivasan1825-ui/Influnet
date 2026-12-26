@@ -115,6 +115,8 @@ export async function GET(req: Request) {
           price_range: inf.price_range,
           pricing_min: inf.pricing_min,
           pricing_max: inf.pricing_max,
+          price_negotiable: inf.price_negotiable ?? null,
+          profile_links: inf.profile_links ?? [],
           past_collaborations: inf.past_collaborations,
           audience_demographics: inf.audience_demographics,
           instagram_handle: inf.instagram_handle,
@@ -180,7 +182,8 @@ export async function PATCH(req: Request) {
     }
 
     // Objectionable-content filter (Apple 1.2): refuse, naming the field.
-    const contentProblem = checkContent(validatedData, ['name', 'bio', 'company_name', 'company_description', 'contact_name', 'location', 'city']);
+    const linkNames = (validatedData.profile_links ?? []).map((l: { title: string }) => l.title).join('\n');
+    const contentProblem = checkContent({ ...validatedData, link_names: linkNames }, ['link_names', 'name', 'bio', 'company_name', 'company_description', 'contact_name', 'location', 'city']);
     if (contentProblem) return NextResponse.json(contentProblemBody(contentProblem), { status: contentProblem.status });
 
     // Base profile fields come from the validated payload only

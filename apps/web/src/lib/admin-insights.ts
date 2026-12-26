@@ -20,7 +20,9 @@ export interface InsightModule {
   tier: AdminTier;
   /** Builds the RPC arguments from the query string. */
   args: (q: URLSearchParams, range: DateRange) => Record<string, unknown>;
-  /** Rows for CSV export, when this module supports one. */
+  /** Heading of a PDF export; the module key when absent. */
+  title?: string;
+  /** Rows for a CSV, Excel or PDF export, when this module supports one. */
   csv?: (data: any) => Record<string, unknown>[];
 }
 
@@ -91,6 +93,12 @@ export const MODULES: Record<string, InsightModule> = {
     args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
     csv: (d) => (Array.isArray(d) ? d : []),
   },
+  // The people behind one number of `daily`; metric = that column's key.
+  daily_people: {
+    rpc: 'admin_daily_people',
+    tier: 'admin',
+    args: (q, r) => ({ p_day: r.to, p_metric: strParam(q, 'metric', 40), ...page(q) }),
+  },
   product: {
     rpc: 'admin_product_analytics',
     tier: 'admin',
@@ -107,9 +115,10 @@ export const MODULES: Record<string, InsightModule> = {
       p_city: strParam(q, 'city', 80),
       p_dormant_days: q.get('dormant') ? intParam(q, 'dormant', 14, 1, 365) : null,
       p_sort: strParam(q, 'sort', 20) ?? 'recent',
+      p_platform: strParam(q, 'platform', 10),
       ...page(q),
     }),
-    csv: (d) => d?.rows ?? [],
+    csv: (d) => (d?.rows ?? []).map((r: any) => ({ ...r, platforms: (r.platforms ?? []).join(', ') })),
   },
   incomplete: {
     rpc: 'admin_incomplete_signups',
@@ -184,6 +193,23 @@ export const MODULES: Record<string, InsightModule> = {
       ...page(q),
     }),
     csv: (d) => d?.rows ?? [],
+  },
+  ad_daily: {
+    rpc: 'admin_ad_daily_report',
+    tier: 'admin',
+    title: 'Spent on ads, day by day',
+    args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+    csv: (d) => [...(d?.rows ?? []), ...(d?.rows?.length ? [{ ...d.totals, day: 'Total' }] : [])].map((r: any) => ({
+      Date: r.day,
+      'New users': r.new_users,
+      'Amount spent (INR)': r.spend_paise == null ? null : r.spend_paise / 100,
+      'CPR (INR)': r.cpr_paise == null ? null : r.cpr_paise / 100,
+      'Tamil Nadu': r.tamil_nadu,
+      Kerala: r.kerala,
+      Karnataka: r.karnataka,
+      'Andhra & Telangana': r.andhra_telangana,
+      Others: r.others,
+    })),
   },
   ad_spend: {
     rpc: 'admin_ad_spend_report',

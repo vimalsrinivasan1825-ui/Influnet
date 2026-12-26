@@ -140,7 +140,8 @@
   .price .ph{display:flex;align-items:center;gap:.5rem;font-weight:660;font-size:.9rem;}
   .price .plogo{width:28px;height:28px;border-radius:var(--r-xs);display:grid;place-items:center;color:#fff;}
   .price .pdesc{font-size:.76rem;color:var(--ink-3);margin:.5rem 0;}
-  .price .amt{font-size:1.3rem;font-weight:720;letter-spacing:-.02em;}
+  .pfrom{margin:-.2rem 0 .9rem;font-size:.86rem;color:var(--ink-2);}
+  .pfrom b{font-size:1.3rem;font-weight:720;letter-spacing:-.02em;color:var(--ink);}
   .price ul{list-style:none;margin:.6rem 0 .9rem;padding:0;display:flex;flex-direction:column;gap:.35rem;}
   .price li{font-size:.76rem;color:var(--ink-2);display:flex;align-items:center;gap:.4rem;}
   .price li .ck{color:var(--accent);font-weight:800;}

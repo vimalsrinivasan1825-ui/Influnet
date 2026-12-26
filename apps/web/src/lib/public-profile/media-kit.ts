@@ -9,6 +9,7 @@
 //   - testimonials → real platform reviews
 
 import {
+  startingPriceOf,
   formatCount,
   type InstagramSnapshotView,
   type RawPublicProfile,
@@ -37,7 +38,6 @@ export interface MediaKitPackage {
   platform: 'instagram' | 'youtube' | 'other';
   title: string;
   description: string;
-  priceLabel: string;
   perks: string[];
   featured: boolean;
 }
@@ -71,6 +71,9 @@ export interface MediaKitView {
   pastCollaborations: string[] | null;
   /** Derived from the creator's collab types + pricing; null → section hidden. */
   packages: MediaKitPackage[] | null;
+  /** One price for all of them, e.g. "₹5,000". */
+  startingPrice: string | null;
+  negotiable: boolean | null;
   /** Real reviews; null → section hidden. */
   reviews: MediaKitReview[] | null;
   location: string | null;
@@ -115,14 +118,7 @@ function pick(obj: Record<string, unknown> | null | undefined, keys: string[]): 
 
 // ── pricing packages ───────────────────────────────────────────────────────────
 
-const PRICE_RANGE_LABEL: Record<string, string> = {
-  entry: '₹1K – ₹5K',
-  standard: '₹5K – ₹10K',
-  premium: '₹10K – ₹25K',
-  pro: '₹25K+',
-};
-
-const PACKAGE_COPY: Record<string, Omit<MediaKitPackage, 'priceLabel' | 'featured'>> = {
+const PACKAGE_COPY: Record<string, Omit<MediaKitPackage, 'featured'>> = {
   Post: {
     platform: 'instagram',
     title: 'Instagram Post',
@@ -155,25 +151,13 @@ const PACKAGE_COPY: Record<string, Omit<MediaKitPackage, 'priceLabel' | 'feature
   },
 };
 
-function priceLabelOf(profile: RawPublicProfile): string {
-  const min = profile.pricingMin;
-  const max = profile.pricingMax;
-  const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-  if (min != null && max != null) return `${inr(min)} – ${inr(max)}`;
-  if (min != null) return `${inr(min)}+`;
-  const range = (profile.priceRange ?? '').toLowerCase();
-  return PRICE_RANGE_LABEL[range] ?? 'Ask for pricing';
-}
-
 function buildPackages(profile: RawPublicProfile): MediaKitPackage[] | null {
   const types = (profile.collabTypes ?? []).filter((t) => PACKAGE_COPY[t]);
   if (types.length === 0) return null;
-  const priceLabel = priceLabelOf(profile);
   // Feature the middle card (matches the mockup's emphasized column).
   const featuredIdx = types.length >= 3 ? 1 : types.length - 1;
   return types.slice(0, 3).map((t, i) => ({
     ...PACKAGE_COPY[t],
-    priceLabel,
     featured: i === featuredIdx,
   }));
 }
@@ -275,6 +259,8 @@ export function buildMediaKitView(
     audience,
     pastCollaborations,
     packages: buildPackages(profile),
+    startingPrice: startingPriceOf(profile),
+    negotiable: profile.priceNegotiable ?? null,
     reviews: reviews.length ? reviews.slice(0, 5) : null,
     location: profile.city ? [profile.city, profile.state].filter(Boolean).join(', ') : (profile.location ?? null),
     languages: (profile.languages ?? []).slice(0, 4),
