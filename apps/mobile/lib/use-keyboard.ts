@@ -39,8 +39,16 @@ const HIDDEN: KeyboardMetrics = {
   duration: 250,
 };
 
+/** The keyboard as it is right now. A screen that opens while the keyboard is
+ *  already up gets no event to tell it so. */
+function current(): KeyboardMetrics {
+  const now = Keyboard.isVisible() ? Keyboard.metrics() : undefined;
+  if (!now || now.height <= 0 || now.screenY >= Dimensions.get('window').height) return HIDDEN;
+  return { top: now.screenY, height: now.height, shown: true, duration: HIDDEN.duration };
+}
+
 export function useKeyboard(): KeyboardMetrics {
-  const [metrics, setMetrics] = useState<KeyboardMetrics>(HIDDEN);
+  const [metrics, setMetrics] = useState<KeyboardMetrics>(current);
 
   useEffect(() => {
     // `will` events on iOS only. On Android they either never fire or fire with
@@ -75,7 +83,11 @@ export function useKeyboard(): KeyboardMetrics {
       // A hardware keyboard, or an IME resizing itself (emoji panel, autofill
       // bar appearing) changes the frame without a show/hide pair.
       ...(Platform.OS === 'ios'
-        ? [Keyboard.addListener('keyboardWillChangeFrame', onShow)]
+        ? [
+            Keyboard.addListener('keyboardWillChangeFrame', onShow),
+            // Mounted while the keyboard was on its way out: `will` has gone by.
+            Keyboard.addListener('keyboardDidHide', onHide),
+          ]
         : []),
     ];
 

@@ -1174,7 +1174,8 @@ export default function ConversationScreen() {
   }
 
   return (
-    <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+    <KeyboardAvoider>
       {/*
         The deal bar — the web's side panel, compressed to something you can
         always see while you are negotiating. Pinned above the message list, so
@@ -1566,6 +1567,10 @@ export default function ConversationScreen() {
         </Pressable>
       </View>
 
+    </KeyboardAvoider>
+
+      {/* Outside the avoider: a sheet lifts itself, and inside it would be
+          lifted twice. */}
       <Sheet ref={dealSheet} title="Deal terms">
         {/* Ownership trust signal — only meaningful when the other side is a
             creator, i.e. only a business viewer ever sees this. */}
@@ -2087,6 +2092,6 @@ export default function ConversationScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </KeyboardAvoider>
+    </View>
   );
 }

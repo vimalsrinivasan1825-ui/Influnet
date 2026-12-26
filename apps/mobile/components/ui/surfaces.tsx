@@ -150,7 +150,7 @@ export function ScreenScroll({
   // animation first, or we measure the viewport mid-flight and scroll to where
   // it used to be.
   useEffect(() => {
-    if (kb.shown) reveal(kb.duration + 60);
+    if (kb.shown) reveal(kb.duration + 120);
   }, [kb.shown, kb.top, kb.duration, reveal]);
 
   const { onScroll: onScrollProp, onContentSizeChange: onContentSizeProp, onLayout: onLayoutProp, ...scrollProps } = rest;

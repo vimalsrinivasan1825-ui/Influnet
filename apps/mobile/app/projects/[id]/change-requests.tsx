@@ -15,7 +15,7 @@
  * pressed. See the note at the top of index.tsx for the full explanation.
  */
 import { useState, useRef } from 'react';
-import { Pressable, View, ScrollView } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { otherParticipant } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
@@ -391,7 +391,7 @@ export default function ProjectChangeRequestsScreen() {
           at any time — no negotiation happens here, just the vote.
         </Txt>
 
-        <ScrollView style={{ maxHeight: 400 }} contentContainerStyle={{ gap: t.spacing.md }}>
+        <View style={{ gap: t.spacing.md }}>
           <Field
             label="Title"
             placeholder={project?.title}
@@ -443,7 +443,7 @@ export default function ProjectChangeRequestsScreen() {
             onChangeText={(v) => { setForm((f) => ({ ...f, due_date: v })); if (proposeError) setProposeError(null); }}
             hint="Leave blank to keep the current due date"
           />
-        </ScrollView>
+        </View>
 
         {proposeError ? (
           <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>
