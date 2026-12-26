@@ -596,7 +596,12 @@ function Tile({ ctx, item, wide }: { ctx: ProfileContext; item: ShowcaseItem; wi
       {item.brandName && <span className={cx(s.tileTag, s.tileBrand)}>{item.brandName}</span>}
       <span className={s.tileCap}>
         <span>{item.title}</span>
-        {item.viewsLabel && <b>▶ {item.viewsLabel}</b>}
+        {(item.viewsLabel || item.likesLabel) && (
+          <b>
+            {item.viewsLabel && <i title={`${item.viewsLabel} views`}>▶ {item.viewsLabel}</i>}
+            {item.likesLabel && <i title={`${item.likesLabel} likes`}>♥ {item.likesLabel}</i>}
+          </b>
+        )}
       </span>
     </>
   );

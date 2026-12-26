@@ -28,6 +28,7 @@ const item = (key: string, over: Partial<ShowcaseItem> = {}): ShowcaseItem => ({
   title: key,
   views: 0,
   viewsLabel: null,
+  likesLabel: null,
   takenAt: null,
   isVideo: true,
   ...over,
@@ -129,6 +130,7 @@ describe('groupBookedBrands', () => {
     contentUrl: null,
     thumbnailUrl: null,
     views: null,
+    likes: null,
     happenedAt: at,
   });
 

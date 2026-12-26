@@ -62,7 +62,7 @@ function view(overrides: Partial<RawPublicProfile> = {}) {
     portfolio: [
       {
         id: '1', source: 'platform', verified: true, title: 'x', brandName: 'AuraGold', description: null,
-        platform: 'other', contentUrl: null, thumbnailUrl: null, views: null, happenedAt: '2026-03-26T00:00:00Z',
+        platform: 'other', contentUrl: null, thumbnailUrl: null, views: null, likes: null, happenedAt: '2026-03-26T00:00:00Z',
       },
     ],
   });

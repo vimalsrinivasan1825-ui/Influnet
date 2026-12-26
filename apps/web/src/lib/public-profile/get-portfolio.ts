@@ -21,6 +21,7 @@ export interface PublicPortfolioItem {
   contentUrl: string | null;
   thumbnailUrl: string | null;
   views: number | null;
+  likes: number | null;
   happenedAt: string | null;
 }
 
@@ -65,6 +66,7 @@ export async function getCreatorPortfolio(
       contentUrl: row.content_url ?? null,
       thumbnailUrl: row.thumbnail_url ?? null,
       views: row.views != null ? Number(row.views) : null,
+      likes: row.likes != null ? Number(row.likes) : null,
       happenedAt: row.happened_at ?? null,
       };
     });

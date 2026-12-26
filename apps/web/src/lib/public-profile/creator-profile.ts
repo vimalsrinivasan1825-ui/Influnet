@@ -120,6 +120,8 @@ export interface ShowcaseItem {
   /** Raw count, for ranking. Null when the platform didn't report one. */
   views: number | null;
   viewsLabel: string | null;
+  /** Formatted likes. Null when the platform didn't report any (YouTube never does). */
+  likesLabel: string | null;
   takenAt: string | null;
   isVideo: boolean;
   /** Portfolio entries only. */
@@ -633,6 +635,7 @@ function buildShowcase(
       title: p.title,
       views: p.views,
       viewsLabel: p.views != null ? formatCount(p.views) : null,
+      likesLabel: p.likes ? formatCount(p.likes) : null,
       takenAt: p.happenedAt,
       isVideo: p.platform === 'youtube',
       brandName: p.brandName,
@@ -650,6 +653,7 @@ function buildShowcase(
       title: captionTitle(post.caption),
       views: post.views,
       viewsLabel: post.views != null ? formatCount(post.views) : null,
+      likesLabel: post.likes ? formatCount(post.likes) : null,
       takenAt: post.takenAt ?? null,
       isVideo: post.type === 'Video',
     });
@@ -665,6 +669,7 @@ function buildShowcase(
       title: v.title,
       views: v.views,
       viewsLabel: v.views != null ? formatCount(v.views) : null,
+      likesLabel: null,
       takenAt: v.publishedAt,
       isVideo: true,
     });

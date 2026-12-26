@@ -1008,17 +1008,24 @@
   gap: 8px;
   font-size: 13px;
   line-height: 1.3;
+  flex-wrap: wrap;
 }
 .tileCap span {
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  flex: 1 1 110px;
 }
 .tileCap b {
   font-family: var(--mono);
   font-weight: 500;
   white-space: nowrap;
+  display: flex;
+  gap: 10px;
+}
+.tileCap i {
+  font-style: normal;
 }
 .tileEmpty {
   aspect-ratio: 4 / 5;
