@@ -8,6 +8,37 @@ Builds on [SCALING_PLAN_2026-12-23.md](SCALING_PLAN_2026-12-23.md) (missing
 indexes, campaign board, Home, row rules, Redis, Azure move). Nothing here
 repeats that work; where an item is already listed there it says so.
 
+## Result: built the same day, live on dev
+
+All eight items shipped to `dev` on 2026-12-26 (cbe19d3a to 89ca4ca6, migrations
+220, 221 and 222). Not on staging yet. The text below is the review as written
+before the work.
+
+| Call on dev, median of 15 | Before | After |
+|---|---|---|
+| Messages list, brand | 1,023 ms | 189 ms |
+| Messages list, creator | 1,083 ms | 195 ms |
+| Requests list, brand | 472 ms | 175 ms |
+| Requests list, creator | 492 ms | 178 ms |
+| Home, brand | 377 ms | 343 ms |
+| Home, creator | 528 ms | 492 ms |
+
+Repeat with `tests/e2e/timing-lists.mjs`. The stage, payment and preview rules are
+checked by `tests/e2e/verify-222-stages-payments.mjs` (real API, dev database) and
+`supabase/tests/stage_payment_preview_test.sql`.
+
+Different from the plan below:
+
+- **Profile views are not deleted.** Lifetime view totals count those rows.
+- **The clean-up is built but does not run by itself yet.** The daily maintenance
+  workflow skips itself until the GitHub secrets `MAINTENANCE_ENDPOINT` and
+  `CRON_SECRET` exist.
+- **A second captured payment is kept as `duplicate`**, shown as "Paid twice" in
+  Admin > Payments. The refund is manual.
+- **Payments, account deletion, session management and admin routes still ask
+  Supabase about the login each time.** Everywhere else a banned account keeps
+  working until its token runs out, at most an hour.
+
 ## Short answer
 
 - **Nothing is close to a limit at 100 users.** One open app makes about one
