@@ -19,7 +19,7 @@ import { getPublicReviews } from '@/lib/public-profile/get-reviews';
 import { parseAudience } from '@/lib/public-profile/creator-profile';
 import { hasVerifiedInstagramClaim } from '@/lib/verification-ownership';
 import { getProfileReach } from '@/lib/profile-reach';
-import { dailySeries, getHomeRollup } from '@/lib/home-rollup';
+import { dailySeries, getHomeRollup, getHomeWaiting } from '@/lib/home-rollup';
 import {
   AUTO_APPROVE_THRESHOLD,
   OWNERSHIP_KEY,
@@ -99,7 +99,7 @@ export async function GET(req: Request) {
     // because it needs the project ids.
     const [
       [{ data: profile }, { data: lastCheck }, ownershipVerified, roleProfileRes, { data: projects }],
-      [ig, yt, revs, collabs, rollup, reach, ownSocials, rankRes],
+      [ig, yt, revs, collabs, rollup, reach, ownSocials, rankRes, waiting],
     ] = await Promise.all([
       Promise.all([
         supabase
@@ -159,10 +159,11 @@ export async function GET(req: Request) {
           isCreator ? getProfileReach(supabase) : Promise.resolve(null),
           isCreator ? getOwnCreatorSocials(user.id) : Promise.resolve(null),
           isCreator ? (supabase.rpc as any)('get_creator_rank', { p_user_id: user.id }) : Promise.resolve(null),
+          getHomeWaiting(supabase, user.id),
         ],
         {
           route: '/api/home',
-          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach', 'socials', 'rank'],
+          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach', 'socials', 'rank', 'waiting'],
         },
       ),
     ]);
@@ -620,6 +621,8 @@ export async function GET(req: Request) {
       pipeline,
       reviews,
       ongoing: ongoingRows,
+      // The newest proposals and requests by name and amount; counts are below.
+      waiting,
       // Finished work, for both roles. Completion used to be a number on a tile
       // and nothing else: neither side could see WHAT they had delivered or with
       // whom, which is the half of the record that has any value afterwards.

@@ -24,6 +24,56 @@ export async function getHomeRollup(supabase: any): Promise<HomeRollup | null> {
   return error || !data ? null : (data as HomeRollup);
 }
 
+/** One thing waiting on the caller, with enough to name it on Home. */
+export interface Waiting {
+  /** Opens the conversation for a proposal, the request itself for a request. */
+  id: string;
+  partner: string | null;
+  partner_id: string | null;
+  budget: number | null;
+}
+export interface HomeWaiting { proposals: Waiting[]; requests: Waiting[] }
+
+/** How many Home can name. The counts above are the full totals. */
+const NAMED = 2;
+
+/**
+ * Who is waiting, newest first. RLS already limits both tables to the caller's
+ * own deals. Null means "could not be read": Home then shows the counts alone.
+ */
+export async function getHomeWaiting(supabase: any, userId: string): Promise<HomeWaiting | null> {
+  const [proposals, requests] = await Promise.all([
+    supabase
+      .from('project_proposals')
+      .select(`
+        conversation_id, budget,
+        proposer:profiles!project_proposals_proposed_by_fkey(id, name),
+        request:collab_requests!inner(from_user_id, to_user_id)
+      `)
+      .eq('status', 'pending')
+      .neq('proposed_by', userId)
+      .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`, { referencedTable: 'request' })
+      .order('created_at', { ascending: false })
+      .limit(NAMED),
+    supabase
+      .from('collab_requests')
+      .select('id, budget, sender:profiles!collab_requests_from_user_id_fkey(id, name)')
+      .eq('to_user_id', userId)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(NAMED),
+  ]);
+  if (proposals.error || requests.error) return null;
+  const row = (id: string, who: any, budget: number | null): Waiting => ({
+    id, partner: who?.name ?? null, partner_id: who?.id ?? null, budget: budget ?? null,
+  });
+  return {
+    // Without a conversation there is nothing to open.
+    proposals: (proposals.data ?? []).filter((p: any) => p.conversation_id).map((p: any) => row(p.conversation_id, p.proposer, p.budget)),
+    requests: (requests.data ?? []).map((r: any) => row(r.id, r.sender, r.budget)),
+  };
+}
+
 const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 5.5 * 3_600_000;
 const istDay = (ms: number) => Math.floor((ms + IST_OFFSET_MS) / DAY_MS);

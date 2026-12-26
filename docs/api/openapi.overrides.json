@@ -465,14 +465,14 @@
     "summary": "Mark notifications read (all, by id, or every message notification for one conversation)."
   },
   "GET /api/conversations": {
-    "summary": "The caller's conversations, newest activity first, and their projects. Returns `{conversations, projects, has_more}`. `messages` holds the newest message only.",
+    "summary": "The caller's conversations, newest activity first, their projects (with `status`) and the terms waiting for an answer. Returns `{conversations, projects, proposals, has_more}`. `messages` holds the newest message only.",
     "parameters": [
       { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 500 }, "description": "How many conversations to return. Pinned ones always come as well." },
       { "name": "include", "in": "query", "schema": { "type": "string", "format": "uuid" }, "description": "Also return this conversation when it is older than the page." }
     ],
     "responses": {
       "200": {
-        "description": "`{ conversations, projects, has_more }`.",
+        "description": "`{ conversations, projects, proposals, has_more }`. A proposal is `{ conversation_id, from_me, budget }`.",
         "content": {
           "application/json": {
             "schema": {
