@@ -10,7 +10,6 @@ import {
   ArrowRight,
   BadgeCheck,
   Check,
-  Copy,
   Eye,
   EyeOff,
   Loader2,
@@ -25,6 +24,7 @@ import { NICHES, LANGUAGES, COLLAB_TYPES, INDIAN_STATES, parseStartingPrice } fr
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { CityInput } from "@/components/ui/city-input";
+import { CopyForBio } from "@/components/verification/copy-for-bio";
 import { VerifyGuideModal } from "@/components/verification/verify-guide-modal";
 import {
   useUsernameAvailability,
@@ -90,21 +90,10 @@ function InstagramVerifyStep({
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
 
   const profileUrl = publicProfileUrl(username);
   const displayUrl = publicProfileUrlDisplay(username);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(profileUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // clipboard blocked — the link is also shown as plain text to select.
-    }
-  };
 
   const verify = async () => {
     setBusy(true);
@@ -154,32 +143,14 @@ function InstagramVerifyStep({
         link there afterwards: it&apos;s the page you want brands to see.
       </p>
       <ol className="flex flex-col gap-1.5 text-xs text-content-soft">
-        <li>1. Copy your profile link below.</li>
+        <li>1. Copy your bio text and link below.</li>
         <li>
-          2. Add it to your Instagram <strong>links</strong> — Edit profile → Links → Add external
-          link (keep your account public).
+          2. In Instagram, go to Edit profile → Links → Add external link and paste the{" "}
+          <strong>link only</strong>. Then paste the text in your bio. Keep your account public.
         </li>
         <li>3. Come back and tap Verify.</li>
       </ol>
-      {/* A link in the bio TEXT is not tappable on Instagram, so it earns the
-          creator nothing. The links field is the clickable one — hence the
-          suggestion to spend the bio on a call to action instead. */}
-      <p className="rounded-lg border border-hairline bg-surface-muted/60 px-3 py-2 text-xs text-content-soft">
-        Tip: in your bio itself, write something like{" "}
-        <span className="font-semibold text-content">“Collabs → tap the link below”</span>. A link
-        pasted into the bio text isn’t clickable on Instagram — the links field is.
-      </p>
-      <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface-muted px-3 py-2">
-        <code className="min-w-0 flex-1 truncate text-xs text-content">{displayUrl}</code>
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
-        >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
+      <CopyForBio link={profileUrl} />
       <div className="flex flex-wrap items-center gap-2">
         <a
           href={`https://instagram.com/${encodeURIComponent(handle)}`}

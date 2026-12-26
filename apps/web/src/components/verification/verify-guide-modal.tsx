@@ -8,8 +8,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Pause, Play, ShieldCheck, X } from "lucide-react";
+import { Pause, Play, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CopyForBio } from "./copy-for-bio";
 import { GUIDE_STEPS, VerifyGuideAnimation } from "./verify-guide-animation";
 
 export function VerifyGuideModal({
@@ -31,7 +32,6 @@ export function VerifyGuideModal({
 }) {
   const [playing, setPlaying] = useState(true);
   const [step, setStep] = useState(0);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -44,16 +44,6 @@ export function VerifyGuideModal({
   }, [open, onClose]);
 
   if (!open) return null;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(profileUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* clipboard blocked — the link is on screen to select manually */
-    }
-  };
 
   return (
     <div
@@ -121,11 +111,11 @@ export function VerifyGuideModal({
             else can add it to their profile. Leave it there: it is the page you want brands to see.
           </p>
 
+          <div className="mt-4">
+            <CopyForBio link={profileUrl} />
+          </div>
+
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Button variant="surface" size="sm" className="flex-1" onClick={copy}>
-              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? "Copied" : "Copy my link"}
-            </Button>
             <Button
               variant="brand"
               size="sm"

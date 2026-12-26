@@ -19,10 +19,15 @@ export interface OwnershipGuide {
   editUrl: string;
 }
 
+/** The line we suggest for a creator's bio. Every place that shows it reads this. */
+export const BIO_LINE = 'No DMs - Collab via Influnet 👇';
+/** The same line with their link under it: what the copy button puts on the clipboard. */
+export const bioText = (link: string) => `${BIO_LINE}\n${link}`;
+
 const GUIDES: Partial<Record<SocialNetwork, OwnershipGuide>> = {
   instagram: {
     place: 'Instagram links',
-    steps: ['Open Instagram and tap Edit profile', 'Tap Links, then Add external link', 'Paste your Influnet link and save'],
+    steps: ['Open Instagram and tap Edit profile', 'Tap Links, then Add external link', 'Paste the link only and save', 'Paste the text and link in your Bio'],
     missing: "It has to be in Links (Edit profile, then Links), not typed into the bio text. Keep the account public.",
     editUrl: 'https://www.instagram.com/accounts/edit/',
   },

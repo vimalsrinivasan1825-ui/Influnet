@@ -14,9 +14,8 @@
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { BadgeCheck, Check, ChevronDown, Copy, ExternalLink, PlayCircle, X } from 'lucide-react-native';
+import { BadgeCheck, Check, ChevronDown, ExternalLink, PlayCircle, X } from 'lucide-react-native';
 import { WHY_VERIFY, ownershipGuide } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -24,6 +23,7 @@ import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
 import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
+import { CopyForBio } from '@/components/copy-for-bio';
 import {
   Badge,
   Button,
@@ -113,7 +113,6 @@ export default function VerificationScreen() {
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // The claim is keyed on the handle, so every ownership call needs it. Cleaned
   // the same way the web panel does (strip a leading @) — the server lowercases
@@ -422,40 +421,18 @@ export default function VerificationScreen() {
             <>
               <Card style={{ gap: t.spacing.md }}>
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  Step 1 — copy this
+                  Step 1: copy your bio text and link
                 </Txt>
-                <View
-                  style={{
-                    backgroundColor: t.color.surfaceMuted,
-                    borderRadius: t.radii.md,
-                    padding: t.spacing.lg,
-                    alignItems: 'center',
-                  }}
-                >
-                  <Txt variant="bodyStrong" center>
-                    {verifyUrl}
-                  </Txt>
-                </View>
-
-                <Button
-                  label={copied ? 'Copied' : 'Copy link'}
-                  variant="secondary"
-                  icon={<Copy size={16} color={t.color.content} />}
-                  onPress={async () => {
-                    await Clipboard.setStringAsync(verifyUrl);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                />
+                <CopyForBio link={verifyUrl} />
               </Card>
 
               <Card style={{ gap: t.spacing.md }}>
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  Step 2 — add it to your Instagram links
+                  Step 2: add them to your Instagram
                 </Txt>
                 <Txt variant="callout" tone="soft">
-                  {ownershipGuide('instagram')!.steps.join('. ')}. It has to be in
-                  Links, not typed into the bio text. Keep your account public.
+                  {ownershipGuide('instagram')!.steps.join('. ')}. The link
+                  in Links is the one we check. Keep your account public.
                 </Txt>
                 <Button
                   label="Open Instagram"

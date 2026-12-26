@@ -10,12 +10,12 @@
  */
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Check, Copy, ExternalLink } from 'lucide-react-native';
+import { ExternalLink } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
+import { CopyForBio } from '@/components/copy-for-bio';
 import { Button, Txt } from '@/components/ui';
 import { BioVerifyGuideModal, WatchGuideButton } from '@/components/bio-verify-guide-modal';
 import { BioVerifyCelebration } from '@/components/bio-verify-celebration';
@@ -93,16 +93,8 @@ export function BioVerifyStep({
   onContinue: () => void;
 }) {
   const t = useTheme();
-  const [copied, setCopied] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const link = publicProfileUrl(username);
-
-  async function copy() {
-    await Clipboard.setStringAsync(link);
-    setCopied(true);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTimeout(() => setCopied(false), 2000);
-  }
 
   if (status === 'verified') {
     return <BioVerifyCelebration visible handle={handle} onContinue={onContinue} />;
@@ -121,40 +113,14 @@ export function BioVerifyStep({
 
       <View style={{ gap: t.spacing.sm }}>
         <Txt variant="footnote" tone="soft">
-          1. Copy your profile link
+          1. Copy your bio text and link
         </Txt>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: t.spacing.sm,
-            padding: t.spacing.md,
-            borderRadius: t.radii.md,
-            borderWidth: 1,
-            borderColor: t.color.hairlineStrong,
-            backgroundColor: t.color.surfaceCard,
-          }}
-        >
-          <Txt variant="body" numberOfLines={1} style={{ flex: 1 }}>
-            {publicProfileUrlDisplay(username)}
-          </Txt>
-          {copied ? (
-            <Check size={18} color={t.color.ok} />
-          ) : (
-            <Copy size={18} color={t.color.contentMuted} />
-          )}
-        </View>
-        <Button
-          label={copied ? 'Copied' : 'Copy link'}
-          variant="secondary"
-          size="md"
-          onPress={copy}
-        />
+        <CopyForBio link={link} />
       </View>
 
       <View style={{ gap: t.spacing.sm }}>
         <Txt variant="footnote" tone="soft">
-          2. Add it to your Instagram links (Edit profile → Links)
+          2. In Edit profile, add the link under Links and paste the text in your bio
         </Txt>
         <Button
           label="Open Instagram"

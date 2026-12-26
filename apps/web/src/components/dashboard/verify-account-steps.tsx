@@ -6,10 +6,11 @@
  * from ownershipGuide() so web, app and server errors agree.
  */
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, Loader2, PlayCircle, ShieldCheck } from "lucide-react";
+import { ExternalLink, Loader2, PlayCircle, ShieldCheck } from "lucide-react";
 import { WHY_VERIFY, ownershipGuide, socialNetwork, type SocialNetwork } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
+import { CopyForBio } from "@/components/verification/copy-for-bio";
 import { VerifyGuideModal } from "@/components/verification/verify-guide-modal";
 
 export function VerifyAccountSteps({
@@ -28,7 +29,6 @@ export function VerifyAccountSteps({
   const [link, setLink] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -63,16 +63,6 @@ export function VerifyAccountSteps({
     setError(res?.data?.message || res?.error || "We couldn't check just now. Please try again in a minute.");
   };
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* clipboard blocked: the link is on screen to select */
-    }
-  };
-
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-hairline-strong bg-surface-muted p-4">
       <div className="flex gap-3">
@@ -88,13 +78,8 @@ export function VerifyAccountSteps({
       </div>
 
       <div>
-        <p className="mb-1.5 text-xs font-semibold text-content">1. Copy your Influnet link</p>
-        <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface-card py-1.5 pl-3 pr-1.5">
-          <code className="min-w-0 flex-1 truncate text-xs text-content">{link || "Getting your link…"}</code>
-          <Button type="button" variant="surface" size="sm" disabled={!link} onClick={copy}>
-            {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>
+        <p className="mb-1.5 text-xs font-semibold text-content">1. Copy your bio text and link</p>
+        <CopyForBio link={link} place={guide.place} />
       </div>
 
       <div>

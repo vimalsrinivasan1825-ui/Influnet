@@ -29,6 +29,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
+import { BIO_LINE } from "@influnet/core";
 
 const TOTAL = 19_000;
 
@@ -522,7 +523,7 @@ export function VerifyGuideAnimation({
                 <div className={rowK}>Bio</div>
                 <div className="break-all pt-0.5 text-[10.5px] leading-relaxed text-content">
                   Food &amp; travel creator, Chennai
-                  <span className="block text-[9.5px] text-content-soft">Collabs → tap the link below</span>
+                  <span className="block text-[9.5px] text-content-soft">{BIO_LINE}</span>
                 </div>
               </div>
               {/* The link goes HERE — this is the field Instagram makes
