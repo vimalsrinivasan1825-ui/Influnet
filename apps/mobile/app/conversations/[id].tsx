@@ -585,6 +585,7 @@ export default function ConversationScreen() {
   // Per-account, so a shared device does not hand the second person the first
   // person's text size. See lib/use-chat-display.ts.
   const { display, update, scale } = useChatDisplay(me);
+  const theirs = display.wallpaper ? t.color.surfaceCard : TILE_BG;
 
   const listRef = useRef<FlatList<ListItem>>(null);
   const dealSheet = useRef<SheetRef>(null);
@@ -1261,9 +1262,9 @@ export default function ConversationScreen() {
           if (item.kind === 'separator') {
             return (
               <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
-                <Txt variant="caption" tone="muted">
-                  {item.label}
-                </Txt>
+                <View style={{ borderRadius: t.radii.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: theirs }}>
+                  <Txt variant="caption" tone="soft">{item.label}</Txt>
+                </View>
               </View>
             );
           }
@@ -1290,10 +1291,11 @@ export default function ConversationScreen() {
             >
               <View
                 style={{
-                  // Your messages are ink, theirs grey — pink is kept for
+                  // Your messages are ink, theirs white on the drawn paper (grey
+                  // on the plain ground, where white would vanish). Pink is kept for
                   // the deal cards that need an action, so a wall of your own
                   // bubbles never out-shouts them.
-                  backgroundColor: mine ? t.color.content : TILE_BG,
+                  backgroundColor: mine ? t.color.content : theirs,
                   borderRadius: t.radii.lg,
                   // Tail corner on the sender's side.
                   borderBottomRightRadius: mine ? 6 : t.radii.lg,
@@ -1389,6 +1391,48 @@ export default function ConversationScreen() {
                     {message.deleted ? 'Message deleted' : message.body}
                   </Txt>
                 ) : null}
+
+                {/* Inside the bubble: small grey type on the drawn paper cannot be read. */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                    alignSelf: 'flex-end',
+                    marginTop: -3,
+                  }}
+                >
+                  <Txt
+                    variant="caption"
+                    style={{
+                      color: mine ? 'rgba(255,255,255,0.7)' : t.color.contentMuted,
+                      fontSize: 11 * scale,
+                      lineHeight: 15 * scale,
+                    }}
+                  >
+                    {formatMessageTime(message.created_at)}
+                  </Txt>
+                  {/* Read receipt — only ever on your own bubbles, since seeing a
+                     tick under the other person's message would claim to know
+                     whether THEY have read something, which we have no way to
+                     tell them. Two states, not three — see the otherRead note
+                     above for why there is no separate "delivered" tick. */}
+                  {mine && !message.deleted ? (
+                    otherRead && new Date(message.created_at) <= otherRead ? (
+                      <CheckCheck
+                        size={13}
+                        color={t.color.brand2}
+                        accessibilityLabel="Seen"
+                      />
+                    ) : (
+                      <Check
+                        size={13}
+                        color="rgba(255,255,255,0.7)"
+                        accessibilityLabel="Sent"
+                      />
+                    )
+                  ) : null}
+                </View>
               </View>
 
               {message.reactions.length > 0 ? (
@@ -1426,46 +1470,6 @@ export default function ConversationScreen() {
                   ))}
                 </View>
               ) : null}
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 3,
-                  alignSelf: mine ? 'flex-end' : 'flex-start',
-                }}
-              >
-                <Txt
-                  variant="caption"
-                  tone="muted"
-                  style={{
-                    fontSize: 11 * scale,
-                    lineHeight: 15 * scale,
-                  }}
-                >
-                  {formatMessageTime(message.created_at)}
-                </Txt>
-                {/* Read receipt — only ever on your own bubbles, since seeing a
-                   tick under the other person's message would claim to know
-                   whether THEY have read something, which we have no way to
-                   tell them. Two states, not three — see the otherRead note
-                   above for why there is no separate "delivered" tick. */}
-                {mine && !message.deleted ? (
-                  otherRead && new Date(message.created_at) <= otherRead ? (
-                    <CheckCheck
-                      size={13}
-                      color={t.color.brand}
-                      accessibilityLabel="Seen"
-                    />
-                  ) : (
-                    <Check
-                      size={13}
-                      color={t.color.contentMuted}
-                      accessibilityLabel="Sent"
-                    />
-                  )
-                ) : null}
-              </View>
             </Pressable>
           );
         }}
