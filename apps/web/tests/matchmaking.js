@@ -456,26 +456,37 @@ async function runTests() {
       console.log(`✓ Completed required checklist item: "${requiredItem.label}"`);
     }
 
-    const advanceRes = await fetch(`http://localhost:3000/api/projects/${createdProjectId}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${brandSession.access_token}`
-      },
-      body: JSON.stringify({
-        action: 'advance',
-        stage_key: 'project_discussion'
-      })
-    });
+    const patchProject = async (session, body) => {
+      const res = await fetch(`http://localhost:3000/api/projects/${createdProjectId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify(body)
+      });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    };
 
-    const advanceBody = await advanceRes.json();
-    console.log(`- Response Status: ${advanceRes.status}`);
-    console.log(`- Updated Project Stage: ${advanceBody.project?.current_stage}`);
+    // This stage needs both sides, so one side alone must not move it (222).
+    const alone = await patchProject(brandSession, { action: 'advance', stage_key: 'project_discussion' });
+    if (alone.status !== 409) {
+      throw new Error(`One side moved a stage that needs both (got ${alone.status})`);
+    }
+    console.log("✓ One side alone cannot move the stage (409).");
 
-    if (advanceRes.status === 200 && advanceBody.project?.current_stage === 'project_discussion') {
-      console.log("✓ Project successfully advanced to project_discussion!");
+    const brandSignoff = await patchProject(brandSession, { action: 'signoff' });
+    if (brandSignoff.status !== 200) {
+      throw new Error(`Brand could not sign off: ${brandSignoff.body.error}`);
+    }
+    const creatorSignoff = await patchProject(creatorSession, { action: 'signoff' });
+    console.log(`- Response Status: ${creatorSignoff.status}`);
+    console.log(`- Updated Project Stage: ${creatorSignoff.body.project?.current_stage}`);
+
+    if (creatorSignoff.status === 200 && creatorSignoff.body.project?.current_stage === 'project_discussion') {
+      console.log("✓ Both signed off and the project moved to project_discussion!");
     } else {
-      throw new Error(`Failed to advance stage: ${advanceBody.error}`);
+      throw new Error(`Failed to move the stage: ${creatorSignoff.body.error}`);
     }
 
     console.log("\n=================================================");
