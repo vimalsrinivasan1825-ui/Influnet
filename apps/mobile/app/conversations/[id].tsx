@@ -32,6 +32,7 @@ import {
 } from 'lucide-react-native';
 import type { Channel, LocalMessage, MessageResponse, ReactionResponse } from 'stream-chat';
 import type { Message } from '@influnet/types';
+import { splitRequest } from '@/lib/request-text';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -120,6 +121,8 @@ interface DealPayload {
   other_user_id?: string | null;
   partner?: { id: string; name?: string | null; role?: string | null; verified_badge?: boolean | null } | null;
   request?: { id: string; status: string } | null;
+  /** Every request between the pair, newest first. */
+  requests?: RequestRow[];
   projects?: {
     id: string;
     title: string;
@@ -153,6 +156,15 @@ interface DealPayload {
     /** Terms can go out: they've agreed to talk, nothing pending, no live project. */
     can_propose?: boolean;
   };
+}
+
+interface RequestRow {
+  id: string;
+  from_user_id: string;
+  status: string;
+  message: string | null;
+  budget: number | null;
+  created_at: string;
 }
 
 /** An image or file riding on a message — Stream's own attachment shape. */
@@ -296,24 +308,59 @@ function mergeMessages(legacy: ChatMessage[], live: ChatMessage[]): ChatMessage[
   );
 }
 
-/** A day separator or a message, flattened into one list for the FlatList. */
+/** A day separator, a request or a message, flattened into one list for the FlatList. */
 type ListItem =
   | { kind: 'separator'; id: string; label: string }
+  | { kind: 'request'; id: string; request: RequestRow }
   | { kind: 'message'; id: string; message: ChatMessage };
 
-/** Inserts a day-label pill before the first message of each calendar day. */
-function withDaySeparators(messages: ChatMessage[]): ListItem[] {
+/**
+ * The thread: accepted requests and messages in the order they were sent, with a
+ * day-label pill before each calendar day. The request came before the chat it
+ * opened, so it reads as the first thing said.
+ */
+function buildThread(messages: ChatMessage[], requests: RequestRow[]): ListItem[] {
+  const entries = [
+    ...requests.map((q) => ({ at: q.created_at, item: { kind: 'request', id: `req-${q.id}`, request: q } as ListItem })),
+    ...messages.map((m) => ({ at: m.created_at, item: { kind: 'message', id: m.id, message: m } as ListItem })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
   const items: ListItem[] = [];
   let lastDay: string | null = null;
-  for (const m of messages) {
-    const day = m.created_at.slice(0, 10);
+  for (const { at, item } of entries) {
+    const day = at.slice(0, 10);
     if (day !== lastDay) {
-      items.push({ kind: 'separator', id: `sep-${day}`, label: formatDayLabel(m.created_at) });
+      items.push({ kind: 'separator', id: `sep-${day}`, label: formatDayLabel(at) });
       lastDay = day;
     }
-    items.push({ kind: 'message', id: m.id, message: m });
+    items.push(item);
   }
   return items;
+}
+
+/** What was asked for, in the asker's own words, at the top of the chat it opened. */
+function RequestBubble({ request, mine, scale }: { request: RequestRow; mine: boolean; scale: number }) {
+  const t = useTheme();
+  const { title, body } = splitRequest(request.message);
+  return (
+    <View
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '88%',
+        gap: 6,
+        padding: 15,
+        borderRadius: t.radii.lg,
+        borderWidth: 1,
+        borderColor: t.color.hairline,
+        backgroundColor: t.color.surfaceCard,
+      }}
+    >
+      <Txt variant="caption" tone="brand" style={{ fontWeight: '700' }}>{mine ? 'Your request' : 'Their request'}</Txt>
+      {title ? <Txt variant="body" style={{ fontWeight: '700', fontSize: 16 * scale, lineHeight: 23 * scale }}>{title}</Txt> : null}
+      {body ? <Txt variant="body" style={{ fontSize: 16 * scale, lineHeight: 23 * scale }}>{body}</Txt> : null}
+      {request.budget ? <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>Budget {formatCurrency(request.budget)}</Txt> : null}
+    </View>
+  );
 }
 
 /** What the card renders — folded down from the parts above. */
@@ -557,6 +604,7 @@ export default function ConversationScreen() {
 
   /** Pre-Stream history, read once from Postgres. */
   const [legacy, setLegacy] = useState<ChatMessage[]>([]);
+  const [requests, setRequests] = useState<RequestRow[]>([]);
   /** Live messages from the Stream channel. */
   const [live, setLive] = useState<ChatMessage[]>([]);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -644,7 +692,7 @@ export default function ConversationScreen() {
   }, [navigation, name, partner?.id, t.color.content]);
 
   const messages = useMemo(() => mergeMessages(legacy, live), [legacy, live]);
-  const listItems = useMemo(() => withDaySeparators(messages), [messages]);
+  const listItems = useMemo(() => buildThread(messages, requests), [messages, requests]);
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
 
   /**
@@ -740,6 +788,7 @@ export default function ConversationScreen() {
     if (msgRes.ok) setLegacy((msgRes.data?.messages ?? []).map(fromPostgres));
     if (dealRes.ok) {
       setDeal(summariseDeal(dealRes.data));
+      setRequests((dealRes.data?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()));
       setPartner(dealRes.data?.partner ?? null);
       // other_user_id is the only place the API tells us who to open the
       // channel with, so the chat connection hangs off this response.
@@ -1217,6 +1266,10 @@ export default function ConversationScreen() {
                 </Txt>
               </View>
             );
+          }
+
+          if (item.kind === 'request') {
+            return <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} />;
           }
 
           const message = item.message;
