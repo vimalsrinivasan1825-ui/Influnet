@@ -12,7 +12,7 @@
  * every RN release.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { Platform, useColorScheme, type ViewStyle } from 'react-native';
+import { Platform, useColorScheme, useWindowDimensions, type ViewStyle } from 'react-native';
 import {
   accentForRole,
   accents,
@@ -34,6 +34,8 @@ export interface Theme {
   radii: typeof radii;
   typography: typeof typography;
   shadows: Record<keyof typeof shadows, ViewStyle>;
+  /** 1 on the phone the app is drawn for (390 wide) and up, less on a narrower one. `Txt` applies it. */
+  textScale: number;
 }
 
 /**
@@ -67,8 +69,14 @@ function buildTheme(accent: BrandAccent, scheme: 'light' | 'dark' = 'light'): Th
     radii,
     typography,
     shadows,
+    textScale: 1,
   };
 }
+
+/** The width every screen is drawn at. */
+const DESIGN_WIDTH = 390;
+
+const textScaleFor = (width: number) => Math.min(1, Math.max(0.82, width / DESIGN_WIDTH));
 
 export const defaultTheme = buildTheme(accents.brand);
 
@@ -119,10 +127,11 @@ const appShadows: Theme['shadows'] = { ...shadows, card: liftShadow(), raised: l
 const ThemeContext = createContext<Theme>(defaultTheme);
 
 export function ThemeProvider({ role, children }: { role?: string | null; children: ReactNode }) {
+  const textScale = textScaleFor(useWindowDimensions().width);
   const theme = useMemo(() => {
-    const base = buildTheme(accentForRole(role));
+    const base = { ...buildTheme(accentForRole(role)), textScale };
     return role ? { ...base, shadows: appShadows, color: { ...base.color, ...appStatus } } : base;
-  }, [role]);
+  }, [role, textScale]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 
@@ -138,7 +147,7 @@ export function SchemeThemeProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const parent = useContext(ThemeContext);
   const theme = useMemo(
-    () => buildTheme(
+    () => ({ ...buildTheme(
       {
         brand: parent.color.brand,
         brand2: parent.color.brand2,
@@ -147,7 +156,7 @@ export function SchemeThemeProvider({ children }: { children: ReactNode }) {
         brandRing: parent.color.brandRing,
       },
       scheme,
-    ),
+    ), textScale: parent.textScale }),
     [scheme, parent],
   );
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;

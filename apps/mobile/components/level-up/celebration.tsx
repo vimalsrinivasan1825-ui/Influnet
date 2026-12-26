@@ -6,20 +6,22 @@
  * moment, an announcement). As a view this waits underneath and is still there
  * when that closes.
  */
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { badgeInfo, levelByNumber, levelCount, levelCountUp, levelProgress, type Celebration, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { Button, Txt } from '@/components/ui';
+import { Button, EdgeFade, Txt } from '@/components/ui';
 import { LevelBar } from './level-bar';
 import { StarCount } from './level-card';
 import { Medal } from './medal';
 import { PaperBurst, Rays } from './rays';
 
-export function CelebrationView({ item, levelUp, onShare, onClose }: {
+const FADE_OUT_MS = 180;
+
+export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
   item: Celebration;
   levelUp: LevelUp;
   /** Null when there is no public link to share yet. */
@@ -30,8 +32,33 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  const medal = Math.min(width * 0.62, height * 0.32);
+  // The medal gets what the words and the buttons leave, up to its full size, so a
+  // short phone shows a smaller medal instead of a card cut off by the button.
+  const [frameH, setFrameH] = useState(0);
+  const [wordsH, setWordsH] = useState(0);
+  const [footerH, setFooterH] = useState(0);
+  const full = Math.min(width * 0.62, height * 0.32);
+  const left = (frameH || height) - insets.top - 12 - footerH - wordsH - t.spacing.lg;
+  const medal = wordsH && footerH ? Math.max(Math.min(96, full), Math.min(full, left / (1.75 * 0.86))) : full;
   const stage = medal * 1.75;
+
+  // Faded by hand, then unmounted. `exiting` would leave Reanimated holding the
+  // removed views while their children still animate, and 4.5.0 has a known iOS
+  // crash there (reanimated#9820, fixed in 4.5.3).
+  const shown = useSharedValue(still ? 1 : 0);
+  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!still) shown.value = withTiming(1, { duration: 220 });
+    return () => {
+      if (leaving.current) clearTimeout(leaving.current);
+    };
+  }, [shown, still]);
+  const onClose = useCallback(() => {
+    if (leaving.current) return;
+    shown.value = withTiming(0, { duration: FADE_OUT_MS });
+    leaving.current = setTimeout(closed, FADE_OUT_MS + 20);
+  }, [closed, shown]);
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
 
   const level = item.kind === 'badge' ? null : levelByNumber(item.level);
   const badge = item.kind === 'badge' ? badgeInfo(item.badges[0]) : null;
@@ -71,12 +98,12 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
-      exiting={FadeOut.duration(200)}
       accessibilityViewIsModal
-      style={[StyleSheet.absoluteFill, { backgroundColor: t.color.surfaceCard, zIndex: 50 }]}
+      onLayout={(e) => setFrameH(e.nativeEvent.layout.height)}
+      style={[StyleSheet.absoluteFill, { backgroundColor: t.color.surfaceCard, zIndex: 50 }, fade]}
     >
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint[0] }]} />
+      <View style={{ flex: 1 }}>
       <ScrollView
         bounces={false}
         contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: insets.top + 12, paddingHorizontal: t.spacing['2xl'], paddingBottom: t.spacing.lg }}
@@ -91,6 +118,7 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
           </View>
         </View>
 
+        <View onLayout={(e) => setWordsH(Math.ceil(e.nativeEvent.layout.height))} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
         <Animated.View entering={rise(0)}>
           <Txt variant="title3" center style={{ color: t.color.contentSoft }}>{eyebrow}</Txt>
         </Animated.View>
@@ -132,9 +160,12 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
             ))}
           </Animated.View>
         ) : null}
+        </View>
       </ScrollView>
+      <EdgeFade color={tint[0]} />
+      </View>
 
-      <Animated.View entering={rise(4)} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
+      <Animated.View entering={rise(4)} onLayout={(e) => setFooterH(Math.ceil(e.nativeEvent.layout.height))} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
         {onShare ? <Button label="Share my badge" onPress={onShare} /> : null}
         <Button label={item.kind === 'welcome' ? "Let's go" : 'Done'} variant={onShare ? 'ghost' : 'primary'} onPress={onClose} />
       </Animated.View>

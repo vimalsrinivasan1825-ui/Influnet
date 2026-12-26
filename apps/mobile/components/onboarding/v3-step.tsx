@@ -12,10 +12,15 @@
  * not a field and everything glides back. The lift is driven by one animated
  * value that follows the keyboard's own duration, so nothing blocks or jumps.
  *
+ * The picture never costs the form its space. The words, the fields and the
+ * button are measured, and the picture gets what is left, up to the prototype's
+ * size: on a short phone, or with large text, it is smaller, and nothing has to
+ * hide behind the button.
+ *
  * The button is in the flow, inside KeyboardAvoider, which measures the real
  * keyboard top, so it is never covered on iOS or Android.
  */
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Heart, Sparkles, Star } from 'lucide-react-native';
 import { Animated, Easing, Keyboard, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
@@ -25,13 +30,16 @@ import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, ChevronLeft } from 'lucide-react-native';
-import { Button, Txt } from '@/components/ui';
+import { Button, EdgeFade, Txt } from '@/components/ui';
 import { KeyboardAvoider, RevealFocusedInputProvider, useScrollFocusedInputIntoView } from '@/components/ui/keyboard-avoider';
 import { useKeyboard } from '@/lib/use-keyboard';
 import { V3Context } from '@/lib/v3-context';
 import { CREATOR_PINK, Hero, Rise, mix, useV3 } from './v3-hero';
 
 const slideDir = makeMutable<number>(1);
+
+/** The least room the picture is given before the form scrolls instead. */
+const MIN_GAP = 72;
 
 /** Little 2D shapes that drift at the edges while the keyboard is up, so the empty
  *  space around a short step feels designed rather than bare. Sides only: the
@@ -136,7 +144,14 @@ export function V3Screen({
   const v = useV3();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height: H } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // The real box, not the window: on Android the two can differ by the system bars.
+  // The largest seen, so a keyboard that resizes the window does not count.
+  const [frameH, setFrameH] = useState(0);
+  const H = frameH || windowH;
+  // Both measured with the keyboard down, which is the only time the picture shows.
+  const [footerH, setFooterH] = useState(0);
+  const [form, setForm] = useState<{ key: string | number; h: number } | null>(null);
   const kb = useKeyboard();
   const lift = useRef(new Animated.Value(0)).current;
   // The first step arrives with the navigator's own slide, so it only reveals;
@@ -163,8 +178,39 @@ export function V3Screen({
   // Proportions of the 390x844 prototype, scaled to this phone.
   const s = Math.max(0.9, Math.min(1.2, H / 844));
   const headerH = insets.top + 50;
-  const heroH = Math.round(insets.top + 336 * s);
-  const gap = lift.interpolate({ inputRange: [0, 1], outputRange: [Math.round(heroH - headerH - 34), 22] });
+  const designGap = Math.round(336 * s - 84);
+  const formH = form?.key === stepKey ? form.h : 0;
+  const room = H - headerH - (footerH || insets.bottom + 78);
+  const free = Math.floor(room - formH - 16);
+  let rest = designGap;
+  if (formH) {
+    if (free >= MIN_GAP) rest = Math.min(designGap, free);
+    // A long list scrolls whatever the picture does, so it keeps a picture and
+    // gets close to half the screen. A form that only just misses gets the space.
+    else rest = MIN_GAP - free > H * 0.25 ? Math.max(MIN_GAP, Math.min(designGap, Math.round(room - H * 0.46))) : MIN_GAP;
+  }
+  const heroH = headerH + rest + 34;
+  const artTop = insets.top + (rest < 160 ? 52 : 76);
+  // Down to the title. Only where there is air above the title does the faded edge
+  // of the picture run on a little; on a tight screen it stops before the words.
+  const slack = Math.max(0, free - rest) / 2;
+  const artH = Math.round(Math.min(artHeight * 1.28 * s, headerH + rest + slack + Math.min(12, slack) - artTop));
+  const restAnim = useRef(new Animated.Value(rest)).current;
+  const settled = useRef<string | number | null>(null);
+  useEffect(() => {
+    // The first measurement lands before anything has faded in. Later ones (a code
+    // box appearing, an error) glide.
+    if (settled.current !== stepKey) {
+      restAnim.setValue(rest);
+      if (formH) settled.current = stepKey;
+    } else {
+      Animated.timing(restAnim, { toValue: rest, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    }
+  }, [rest, formH, stepKey, restAnim]);
+  const gap = Animated.add(
+    Animated.multiply(restAnim, lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
+    lift.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }),
+  );
   // Keyboard up: the picture goes, but a pink band stays so the top is never bare white.
   // Covers a quarter of the screen, fading softly into the page.
   const bandH = Math.round(H * 0.25);
@@ -211,14 +257,20 @@ export function V3Screen({
 
   return (
     <V3Context.Provider value={{ accent, compact: kb.shown }}>
-      <View style={{ flex: 1, backgroundColor: v.bg }}>
+      <View
+        style={{ flex: 1, backgroundColor: v.bg }}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height);
+          setFrameH((p) => Math.max(p, h));
+        }}
+      >
         <StatusBar style={v.dark ? 'light' : 'dark'} />
         <KeyboardAvoider>
           <View style={{ flex: 1 }}>
             <RAnimated.View key={stepKey} entering={enter} exiting={exit} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: v.bg }}>
               {/* Hero: a gradient from the very top of the screen that melts into the page. */}
               <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroH, opacity: heroOpacity }}>
-                <Hero accent={accent} height={heroH} art={art} artTop={insets.top + 76} artHeight={Math.round(artHeight * 1.28 * s)} fadeArt artAspect={artAspect} glowTop={Math.round(heroH * 0.12)} />
+                <Hero accent={accent} height={heroH} art={art} artTop={artTop} artHeight={artH} fadeArt artAspect={artAspect} glowTop={Math.round(heroH * 0.12)} />
               </Animated.View>
               <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: bandH, opacity: bandOpacity }}>
                 <Svg width="100%" height={bandH}>
@@ -249,8 +301,14 @@ export function V3Screen({
                         showsVerticalScrollIndicator={false}
                         // Short content sits in the middle of the space between the
                         // art and the button, so nothing is left stranded at the top.
-                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 12 }}
+                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 16 }}
                       >
+                        <View
+                          onLayout={(e) => {
+                            const h = Math.ceil(e.nativeEvent.layout.height);
+                            if (!kb.shown) setForm((p) => (p?.key === stepKey && p.h === h ? p : { key: stepKey, h }));
+                          }}
+                        >
                         <Rise delay={40} dy={22} noScale>
                           <Txt style={{ fontSize: kb.shown ? 28 : 32, lineHeight: kb.shown ? 32 : 36, fontWeight: '700', letterSpacing: -0.9, textAlign: 'center', color: v.ink }}>{title.replace(/[.,]/g, '')}</Txt>
                         </Rise>
@@ -267,7 +325,9 @@ export function V3Screen({
                             <Txt style={{ fontSize: 13.5, lineHeight: 19, color: '#D93636', fontWeight: '500' }}>{error}</Txt>
                           </View>
                         ) : null}
+                        </View>
                       </ScrollView>
+                      <EdgeFade color={v.bg} height={16} />
                     </RevealFocusedInputProvider>
                   </View>
                 </Pressable>
@@ -290,7 +350,13 @@ export function V3Screen({
             </View>
           </View>
 
-          <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: kb.shown ? 12 : insets.bottom + 14, gap: 12 }}>
+          <View
+            onLayout={(e) => {
+              const h = Math.ceil(e.nativeEvent.layout.height);
+              if (!kb.shown) setFooterH(h);
+            }}
+            style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: kb.shown ? 12 : insets.bottom + 14, gap: 12 }}
+          >
             <Button
               label={cta.label}
               onPress={cta.onPress}

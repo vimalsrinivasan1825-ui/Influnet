@@ -303,7 +303,7 @@ export default function ProjectChangeRequestsScreen() {
                   </View>
 
                   {/* Action buttons */}
-                  <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                     {isProposer ? (
                       <Button
                         label="Withdraw"

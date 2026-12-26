@@ -451,7 +451,7 @@ export default function StageScreen() {
                             {item.label}
                           </Txt>
                           {item.is_gate || !item.is_required || !mine ? (
-                            <View style={{ flexDirection: 'row', gap: t.spacing.xs }}>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
                               {item.is_gate ? <Badge label="Required to move on" tone="neutral" /> : null}
                               {!item.is_required ? <Badge label="Optional" tone="neutral" /> : null}
                               {!mine ? (

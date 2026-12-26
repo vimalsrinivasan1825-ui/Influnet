@@ -431,7 +431,7 @@ export default function ProjectDetailScreen() {
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                   {iRequestedCancellation ? (
                     <Button
                       label="Withdraw request"

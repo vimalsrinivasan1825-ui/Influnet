@@ -79,7 +79,10 @@ export function Button({
       }}
       style={({ pressed }) => [
         {
-          height: size === 'lg' ? 56 : 44,
+          // At least this tall. A long label on a narrow phone takes a second line
+          // and the button grows round it, instead of the words spilling out.
+          minHeight: size === 'lg' ? 56 : 44,
+          paddingVertical: 6,
           borderRadius: t.radii.pill,
           paddingHorizontal: t.spacing.xl,
           alignItems: 'center',
@@ -104,7 +107,7 @@ export function Button({
       ) : (
         <>
           {icon && iconPosition === 'left' ? <View>{icon}</View> : null}
-          <Txt variant="bodyStrong" style={{ color: fg[variant] }}>
+          <Txt variant="bodyStrong" center numberOfLines={2} style={{ color: fg[variant], flexShrink: 1 }}>
             {label}
           </Txt>
           {icon && iconPosition === 'right' ? <View>{icon}</View> : null}
