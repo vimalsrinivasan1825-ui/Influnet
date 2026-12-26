@@ -159,9 +159,14 @@ export function Medal({
       ))}
     </Animated.View>
   );
-  if (!spins) return <View style={[{ width: size, height: size }, style]}>{medal}</View>;
+  // `collapsable={false}` keeps this box as a layer of its own. Without it React
+  // Native drops the box, the turning medal lands next to the card's other layers,
+  // and iOS cuts them all in two along the medal's axis: half the medal, the bar
+  // and the text go missing. Anything with a `rotateY` needs the same box.
+  if (!spins) return <View collapsable={false} style={[{ width: size, height: size }, style]}>{medal}</View>;
   return (
     <Pressable
+      collapsable={false}
       accessible={false}
       importantForAccessibility="no"
       onPress={() => {
