@@ -1,8 +1,9 @@
 /**
- * Home's data cards: a 3D object that says what it is about, a big figure, one
- * line about it and its shape. Each opens the full picture. A `wide` card takes
- * the whole row, for the figure that matters most. A brand-new account gets four
- * places to start instead, because four zeros tell nobody what to do.
+ * Home's data cards: a big figure, one line about it and a 3D object that says
+ * what it is about. Each opens the full picture. A `wide` card takes the whole
+ * row and may carry a small chart; the rest are squares, two to a row, with the
+ * words at the top and the object centred at the bottom. A brand-new account gets
+ * four places to start instead, because four zeros tell nobody what to do.
  */
 import { Fragment, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
@@ -10,7 +11,7 @@ import { Image } from 'expo-image';
 import type { ImageSourcePropType } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { PlatformMark } from '@/components/platform-mark';
-import { PressableScale, Sparkline, Txt } from '@/components/ui';
+import { PressableScale, Txt } from '@/components/ui';
 
 export interface Tile {
   key: string;
@@ -19,6 +20,7 @@ export interface Tile {
   note: string;
   art: ImageSourcePropType;
   wide?: boolean;
+  /** Wide cards only. */
   chart?: ReactNode;
   onPress: () => void;
 }
@@ -28,7 +30,7 @@ function DataTile({ tile }: { tile: Tile }) {
   const wide = !!tile.wide;
   // The figure comes first: on a narrow phone the picture gives way to it.
   const small = useWindowDimensions().width < 350;
-  const art = wide ? (small ? 88 : 124) : small ? 66 : 78;
+  const art = small ? 88 : 124;
   const size = wide ? (small ? 36 : 40) : small ? 25 : 28;
   const words = (
     <>
@@ -44,7 +46,6 @@ function DataTile({ tile }: { tile: Tile }) {
       <Txt variant="footnote" tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{tile.note}</Txt>
     </>
   );
-  const picture = <Image source={tile.art} contentFit="contain" accessible={false} style={{ width: art, height: art }} />;
   return (
     <PressableScale
       onPress={tile.onPress}
@@ -52,20 +53,22 @@ function DataTile({ tile }: { tile: Tile }) {
       accessibilityLabel={`${tile.label}: ${tile.figure}. ${tile.note}`}
       style={{ flex: 1 }}
     >
-      <View style={[{ flex: 1, padding: wide ? 18 : 15, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
+      <View style={[{ padding: wide ? 18 : small ? 12 : 15, aspectRatio: wide ? undefined : 1, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
         {wide ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1, gap: 1 }}>
               {words}
               {tile.chart ? <View style={{ marginTop: 14 }}>{tile.chart}</View> : null}
             </View>
-            <View style={{ marginRight: -4 }}>{picture}</View>
+            <Image source={tile.art} contentFit="contain" accessible={false} style={{ width: art, height: art, marginRight: -4 }} />
           </View>
         ) : (
           <>
-            <View style={{ marginLeft: -3, marginBottom: 8 }}>{picture}</View>
             {words}
-            {tile.chart ? <View style={{ marginTop: 'auto', paddingTop: 12 }}>{tile.chart}</View> : null}
+            {/* Takes what the words leave, so nothing is pushed out of the square. */}
+            <View style={{ flex: 1, minHeight: 0, marginTop: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+              <Image source={tile.art} contentFit="contain" contentPosition="bottom" accessible={false} style={{ width: 68, height: '100%', maxHeight: 68 }} />
+            </View>
           </>
         )}
       </View>
@@ -121,8 +124,4 @@ export function TileShares({ parts, color, networks = [] }: { parts: number[]; c
       </View>
     </View>
   );
-}
-
-export function TileLine({ values, color }: { values: number[]; color: string }) {
-  return <Sparkline data={values} color={color} height={CHART} />;
 }

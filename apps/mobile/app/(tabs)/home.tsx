@@ -3,8 +3,8 @@
  *
  * ── SHAPE (client's order, 2026-12-26) ────────────────────────────────
  *
- *   star (header) → level → needs you first → four shortcuts → four data cards
- *   → anything to verify → projects → campaigns → topics
+ *   star (header) → level → needs you first → money → four shortcuts → projects
+ *   and views, side by side → visitors → anything to verify → projects → campaigns → topics
  *
  * Everything down to the data cards fits on the first screen of an ordinary
  * phone. That is the point of this layout: a new section goes BELOW the data
@@ -47,7 +47,7 @@ import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
 import { HomeHeader } from '@/components/home-header';
 import { NeedShortcuts, NeedsFirstCard, type Need, type Shortcut } from '@/components/home-needs';
-import { HomeTiles, TileBars, TileLine, TileShares, type Tile } from '@/components/home-tiles';
+import { HomeTiles, TileBars, TileShares, type Tile } from '@/components/home-tiles';
 import { HomeBrowseCampaigns, HomeSetupCard, buildSetupSteps } from '@/components/home-setup-card';
 import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsRail } from '@/components/home-campaigns-rail';
@@ -146,7 +146,6 @@ export default function HomeScreen() {
 
   const analytics = home?.analytics;
   const attention = home?.attention ?? null;
-  const series = home?.series ?? null;
   const reach = home?.reach ?? null;
   const money = home?.money ?? null;
   const waiting = home?.waiting ?? null;
@@ -353,36 +352,34 @@ export default function HomeScreen() {
   const change = hasTrend ? (thisMonth?.value ?? 0) - (m.months[m.months.length - 2]?.value ?? 0) : 0;
   const verb = m.settled || !m.any ? (isCreator ? 'Earned' : 'Spent') : 'Agreed';
   const channels = [...(reach?.channels ?? [])].filter((c) => c.clicks > 0).sort((a, b) => b.clicks - a.clicks);
-  const viewSeries = series?.profile_views ?? null;
   const viewDelta = attention?.profile_views_delta_pct;
   const active = counts?.ongoing ?? 0;
   const insight = (show: 'money' | 'profile' | 'visitors') => () => router.push({ pathname: '/insights', params: { show } });
 
+  const moneyTile: Tile = {
+    key: 'money',
+    art: HOME_ART.money,
+    wide: true,
+    label: hasTrend ? `${verb} in ${thisMonth?.label ?? 'this month'}` : m.inProgress > 0 ? 'In active projects' : verb,
+    figure: formatCurrency(hasTrend ? (thisMonth?.value ?? 0) : m.inProgress),
+    note:
+      m.pending > 0
+        ? `${formatCurrency(m.pending)} ${isCreator ? 'to come' : 'due to pay'}`
+        : !hasTrend
+          ? m.inProgress > 0 ? 'Agreed so far' : 'No payments yet'
+          : change === 0
+            ? 'Same as last month'
+            : `${formatCurrency(Math.abs(change))} ${change > 0 ? 'more' : 'less'}`,
+    chart: hasTrend ? <TileBars color={SUBJECT.money} values={m.months.map((x) => x.value)} /> : undefined,
+    onPress: insight('money'),
+  };
   const dataTiles: Tile[] = [
-    {
-      key: 'money',
-      art: HOME_ART.money,
-      wide: true,
-      label: hasTrend ? `${verb} in ${thisMonth?.label ?? 'this month'}` : m.inProgress > 0 ? 'In active projects' : verb,
-      figure: formatCurrency(hasTrend ? (thisMonth?.value ?? 0) : m.inProgress),
-      note:
-        m.pending > 0
-          ? `${formatCurrency(m.pending)} ${isCreator ? 'to come' : 'due to pay'}`
-          : !hasTrend
-            ? m.inProgress > 0 ? 'Agreed so far' : 'No payments yet'
-            : change === 0
-              ? 'Same as last month'
-              : `${formatCurrency(Math.abs(change))} ${change > 0 ? 'more' : 'less'}`,
-      chart: hasTrend ? <TileBars color={SUBJECT.money} values={m.months.map((x) => x.value)} /> : undefined,
-      onPress: insight('money'),
-    },
     {
       key: 'projects',
       art: HOME_ART.projects,
       label: 'Projects',
       figure: `${active} active`,
       note: yourMove.length > 0 ? `${yourMove.length} ${yourMove.length === 1 ? 'is' : 'are'} your move` : active > 0 ? 'With your partners' : `${counts?.completed ?? 0} finished`,
-      chart: active > 0 ? <TileShares color={SUBJECT.projects} parts={[yourMove.length, active - yourMove.length]} /> : undefined,
       onPress: () => router.push('/projects'),
     },
     {
@@ -391,7 +388,6 @@ export default function HomeScreen() {
       label: isCreator ? 'Your profile' : 'Your page',
       figure: attention ? `${formatCount(attention.profile_views)} ${attention.profile_views === 1 ? 'view' : 'views'}` : 'Views',
       note: !attention?.profile_views ? 'Share it to get seen' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention.window_days} days`,
-      chart: viewSeries?.some((v) => v > 0) ? <TileLine color={SUBJECT.profile} values={viewSeries} /> : undefined,
       onPress: insight('profile'),
     },
     isCreator
@@ -538,10 +534,16 @@ export default function HomeScreen() {
                 </View>
               </Appear>
             )}
+            {/* The money, then how much else is waiting. */}
             {firstRun ? null : (
-              <Appear index={nextStep()}>
-                <NeedShortcuts items={shortcuts} />
-              </Appear>
+              <>
+                <Appear index={nextStep()}>
+                  <HomeTiles tiles={[moneyTile]} />
+                </Appear>
+                <Appear index={nextStep()}>
+                  <NeedShortcuts items={shortcuts} />
+                </Appear>
+              </>
             )}
 
             {/* ── How it is going ───────────────────────────────────── */}
