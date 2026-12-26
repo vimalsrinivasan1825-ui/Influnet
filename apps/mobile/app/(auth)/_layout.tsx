@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router';
 import { palette } from '@influnet/tokens';
 import { fontStyle } from '@/lib/fonts';
+import { SCREEN_SLIDE } from '@/lib/screen-motion';
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        animation: 'slide_from_right',
+        ...SCREEN_SLIDE,
         headerShadowVisible: false,
         headerStyle: { backgroundColor: palette.surface },
         headerTintColor: palette.content,

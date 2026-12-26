@@ -23,6 +23,7 @@ import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
+import { SCREEN_SLIDE } from '@/lib/screen-motion';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
@@ -192,7 +193,7 @@ export default function RootLayout() {
             <Stack
               screenOptions={{
                 // Sideways between screens everywhere, never a zoom or a rise.
-                animation: 'slide_from_right',
+                ...SCREEN_SLIDE,
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: palette.surface },
                 headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
@@ -260,7 +261,7 @@ export default function RootLayout() {
                 name="level/index"
                 options={({ route }) => ({
                   headerShown: false,
-                  animation: (route.params as { from?: string } | undefined)?.from === 'card' ? 'fade' : 'slide_from_right',
+                  ...((route.params as { from?: string } | undefined)?.from === 'card' ? { animation: 'fade', animationDuration: 500, animationMatchesGesture: false } : SCREEN_SLIDE),
                 })}
               />
               <Stack.Screen name="level/stars" options={{ headerShown: false }} />
