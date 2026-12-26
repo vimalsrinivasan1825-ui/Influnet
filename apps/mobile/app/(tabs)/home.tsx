@@ -40,7 +40,8 @@ import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { publicProfileUrl } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
 import { HOME_ART, SUBJECT } from '@/lib/home-art';
-import { offerToday, useToday } from '@/lib/today';
+import { greets, offerToday, useToday } from '@/lib/today';
+import type { Waitlist } from '@/lib/today-seen';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { RankCard } from '@/components/rank-card';
@@ -94,8 +95,8 @@ export default function HomeScreen() {
   const unreadNotifications = useInboxCount();
   // Null when the game is off, and for a brand.
   const levelUp = useLevelUp((s) => s.levelUp);
-  const unreadMessages = useNotificationSummary((s) => s.summary?.unread_messages_count ?? 0);
-
+  const unreadLoaded = useNotificationSummary((s) => s.summary?.unread_messages_count);
+  const unreadMessages = unreadLoaded ?? 0;
 
   // Usually already in the cache: the launch screen loads Home while the logo
   // is up (lib/home-data.ts), so this paints on mount instead of a skeleton.
@@ -232,12 +233,20 @@ export default function HomeScreen() {
 
   // The card that greets them reads the same list. Keyed on what it says, not on
   // the array: that is new on every render, and this would never settle.
-  const saying = home && nudge !== 'celebrate' ? [firstProposal?.id, firstRequest?.id, ...needs.map((n) => `${n.key}|${n.title}|${n.body}`)].join('\n') : null;
+  const proposalIds = (waiting?.proposals ?? []).map((w) => `proposal:${w.id}:${w.budget ?? ''}`);
+  const requestIds = (waiting?.requests ?? []).map((w) => `request:${w.id}`);
+  const waitlist: Waitlist = {
+    lead: [...proposalIds.slice(0, 1), ...requestIds.slice(0, 1), ...yourMove.map((p) => `project:${p.id}:${p.current_stage}`)],
+    all: [...proposalIds, ...requestIds],
+    messages: unreadLoaded ?? null,
+  };
+  // `waiting` is missing when the server could not read it: not the same as empty.
+  const saying = home && waiting && nudge !== 'celebrate' ? JSON.stringify([waitlist, ...needs.map((n) => [n.key, n.title, n.body])]) : null;
   useEffect(() => {
-    if (saying !== null) offerToday(needs);
+    if (saying !== null) offerToday(needs, waitlist);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saying]);
-  const greeted = useToday((s) => s.due && s.items.length > 0);
+  const greeted = useToday(greets);
 
   const shortcuts: Shortcut[] = [
     { key: 'proposals', art: HOME_ART.proposal, label: 'Proposals', count: proposals, onPress: openProposals },

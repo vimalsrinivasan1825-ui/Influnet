@@ -12,7 +12,7 @@ import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useRe
 import { STAR_TINT, starStreak, type LevelUp } from '@influnet/core';
 import { STAR_ART } from '@/lib/level-up-art';
 import { streakShown, useLevelUp } from '@/lib/level-up';
-import { useToday } from '@/lib/today';
+import { greets, useToday } from '@/lib/today';
 import { Appear, Button, Txt } from '@/components/ui';
 import { StarCount } from './level-card';
 import { MedalPopup } from './medal-popup';
@@ -95,8 +95,8 @@ export function StreakPopup({ levelUp, onClose }: { levelUp: LevelUp; onClose: (
   const clearToast = useLevelUp((s) => s.clearToast);
   const earned = levelUp.stars.opened_today;
   /** On opening the app, the list of what is waiting comes next (today-card.tsx). */
-  const waiting = useToday((s) => (s.due ? s.items.length : 0));
-  const passToday = useToday((s) => s.close);
+  const waiting = useToday((s) => (greets(s) ? s.items.length : 0));
+  const passToday = useToday((s) => s.pass);
 
   useEffect(() => {
     if (earned) streakShown();

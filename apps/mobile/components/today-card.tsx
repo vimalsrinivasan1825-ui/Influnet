@@ -1,7 +1,7 @@
 /**
  * "4 things need you": comes up from the bottom when the app opens, with the list
  * scene standing on it, one row per thing and a button for the first. Closed the
- * same ways as the star card. Draws nothing when nothing is waiting.
+ * same ways as the star card. Draws nothing unless something waiting is new.
  */
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, useWindowDimensions, View } from 'react-native';
@@ -14,7 +14,7 @@ import { SCENE_TINT } from '@/lib/home-art';
 import { useLevelUp, useLevelUpPlayer } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
-import { AWAY_MS, forgetToday, openedAgain, useToday, type TodayItem } from '@/lib/today';
+import { AWAY_MS, greets, openedAgain, shownToday, startToday, useToday, type TodayItem } from '@/lib/today';
 import { useGuides } from '@/components/guides/use-guides';
 import { FloatingScene } from '@/components/insight-hero';
 import { MedalPopup } from '@/components/level-up/medal-popup';
@@ -33,6 +33,7 @@ function TodayCard({ items, name, onClose }: { items: TodayItem[]; name: string 
   const art = short ? 36 : 50;
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    shownToday();
   }, []);
   const go = (item: TodayItem) => {
     onClose();
@@ -82,7 +83,8 @@ function TodayCard({ items, name, onClose }: { items: TodayItem[]; name: string 
 export function TodayHost({ enabled }: { enabled: boolean }) {
   const userId = useSession((s) => s.session?.user.id);
   const name = useSession((s) => s.profile?.name);
-  const { items, due, close } = useToday();
+  const { items, close } = useToday();
+  const news = useToday(greets);
   const player = useLevelUpPlayer();
   const starAsked = useLevelUp((s) => s.asked);
   const starCard = useLevelUp((s) => s.card);
@@ -92,7 +94,7 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   const [waited, setWaited] = useState(false);
 
   useEffect(() => {
-    forgetToday();
+    void startToday(userId ?? null);
     setWaited(false);
     const timer = setTimeout(() => setWaited(true), STAR_WAIT);
     return () => clearTimeout(timer);
@@ -112,7 +114,7 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
 
   // The star goes first, once a day; this waits for it, then for it to close.
   const starFirst = !!player && !starAsked && !waited;
-  if (!enabled || !userId || !due || !items.length || path !== '/home') return null;
+  if (!enabled || !userId || !news || path !== '/home') return null;
   if (starFirst || starCard || celebrating || guideOpen) return null;
   return <TodayCard items={items} name={name?.trim().split(/\s+/)[0] ?? null} onClose={close} />;
 }
