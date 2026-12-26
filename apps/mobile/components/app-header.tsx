@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, Search } from 'lucide-react-native';
@@ -16,11 +16,11 @@ export function AppHeader({
   subtitle,
   showBell = true,
   showSearch = true,
-  // v2: the big title carries the screen; a mark beside it was a second
-  // headline. Kept as an option for screens that have no other identity.
-  showLogo = false,
   showAvatar = true,
   showBack = false,
+  // Every tab carries the logo at the top left (owner, 2026-12-26). A screen with
+  // a back button there does not.
+  showLogo = !showBack,
 }: {
   title: string;
   subtitle?: string | null;
@@ -32,7 +32,7 @@ export function AppHeader({
    * does NOT force it on for a creator; see the render below.
    */
   showSearch?: boolean;
-  /** The mark on the left. On by default — it's how the app signs its screens. */
+  /** The mark on the left. On by default: it's how the app signs its screens. */
   showLogo?: boolean;
   /** The profile avatar on the right, on every tab. Off on Profile itself. */
   showAvatar?: boolean;
@@ -48,6 +48,9 @@ export function AppHeader({
   const isCreator = useIsCreator();
   const unread = useInboxCount();
   const search = showSearch && !isCreator;
+  const { width } = useWindowDimensions();
+  // Room for the title beside the logo and the buttons.
+  const narrow = width < 400;
 
   return (
     <View
@@ -84,7 +87,7 @@ export function AppHeader({
         </Pressable>
       ) : null}
 
-      {showLogo ? <Logo size={38} /> : null}
+      {showLogo ? <Logo size={width < 350 ? 30 : 36} /> : null}
 
       <View style={{ flex: 1, gap: 2 }}>
         {subtitle ? (
@@ -99,10 +102,10 @@ export function AppHeader({
         <Txt
           // A brand's row holds one more button, so its title is a size down.
           // One word never breaks across lines: it shrinks to fit instead.
-          variant={title.length > 16 || (search && showAvatar) ? 'title1' : 'hero'}
+          variant={title.length > 16 || narrow || (search && showAvatar) ? 'title1' : 'hero'}
           numberOfLines={title.includes(' ') ? 2 : 1}
           adjustsFontSizeToFit={!title.includes(' ')}
-          minimumFontScale={0.75}
+          minimumFontScale={0.6}
         >
           {title}
         </Txt>
@@ -120,7 +123,8 @@ export function AppHeader({
         </Pressable>
       ) : null}
 
-      <GuideLauncherButton />
+      {/* Also in Settings; a brand's row has the search button too. */}
+      {search && narrow ? null : <GuideLauncherButton />}
 
       {showBell ? (
         <Pressable

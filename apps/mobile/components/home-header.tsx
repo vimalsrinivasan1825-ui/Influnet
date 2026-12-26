@@ -1,15 +1,16 @@
 /**
- * Home's header: who you are, today's star, and the two places you go from here.
+ * Home's header: the logo, who you are, today's star, and the two places you go from here.
  *
  * Home does not use `AppHeader` because it is the one tab whose content starts
  * with cards rather than a page title: nothing sits between them and the greeting.
  */
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
+import { Logo } from '@/components/brand/logo';
 import { StarButton } from '@/components/level-up/star-button';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
 import { ProfileAvatarButton } from '@/components/profile-avatar-button';
@@ -31,6 +32,9 @@ export function HomeHeader({
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // A small phone keeps every button and gives the name what is left.
+  const small = width < 350;
 
   // First name only. A greeting is a greeting, not an address label — and the
   // full string is what used to force AppHeader down a type size and onto two
@@ -41,26 +45,28 @@ export function HomeHeader({
       style={{
         paddingTop: insets.top + t.spacing.sm,
         paddingBottom: t.spacing.lg,
-        paddingHorizontal: t.spacing.screen,
+        paddingHorizontal: small ? 14 : t.spacing.screen,
         gap: t.spacing.md,
       }}
     >
       {/* ── Greeting + controls ──────────────────────────────────────
           One row, because these are all "who am I / where do I go" chrome and
           the cards below are the content. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
+        <Logo size={small ? 28 : 36} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Txt variant="footnote" tone="muted" numberOfLines={1}>
+          <Txt variant="footnote" tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {greeting}
           </Txt>
-          <Txt variant="title2" numberOfLines={1}>
+          <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
             {firstName ?? 'Welcome'}
           </Txt>
         </View>
 
         {/* A creator's star takes this place; the guides are in Settings and at
-            the top of every other tab. */}
-        {star ? <StarButton /> : <GuideLauncherButton />}
+            the top of every other tab. A brand has the search button as well, so
+            below 400 wide the guides give way to its name. */}
+        {star ? <StarButton /> : isCreator || width >= 400 ? <GuideLauncherButton /> : null}
 
         {/* Businesses only: a creator has no roster to look through, so this
             opened a screen that could only tell them so. */}
