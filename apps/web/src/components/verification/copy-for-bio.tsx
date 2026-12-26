@@ -10,7 +10,7 @@ import { Check, Copy } from "lucide-react";
 import { BIO_LINE, bioText } from "@influnet/core";
 import { Button } from "@/components/ui/button";
 
-export function CopyForBio({ link, place = "Instagram links" }: { link: string; place?: string }) {
+export function CopyForBio({ link, place = "Instagram links", onCopied }: { link: string; place?: string; onCopied?: () => void }) {
   const [copied, setCopied] = useState<"text" | "link" | null>(null);
   useEffect(() => {
     if (!copied) return;
@@ -42,7 +42,10 @@ export function CopyForBio({ link, place = "Instagram links" }: { link: string; 
               aria-label={`Copy. ${row.label}`}
               onClick={() =>
                 // Blocked clipboard: the text is on screen to select.
-                void navigator.clipboard?.writeText(row.value).then(() => setCopied(row.key), () => {})
+                void navigator.clipboard?.writeText(row.value).then(() => {
+                  setCopied(row.key);
+                  onCopied?.();
+                }, () => {})
               }
             >
               {copied === row.key ? <Check /> : <Copy />} {copied === row.key ? "Copied" : "Copy"}

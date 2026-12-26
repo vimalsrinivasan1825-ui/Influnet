@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { notifyUser } from '@/lib/notify';
 import { flag } from '@/lib/feature-flags';
 import { logger } from '@/lib/logger';
+import { sendBioLineReminders } from '@/lib/bio-line';
 import { cronAuthorized } from '@/lib/cron-auth';
 
 /**
@@ -88,6 +89,8 @@ export async function POST(req: Request) {
 
   const candidates = (data ?? []) as { user_id: string; reason: string; detail: any }[];
   let sent = 0;
+  // Creators whose Instagram bio is missing our line (migration 223), weekly.
+  const bioLine = await sendBioLineReminders(admin);
 
   for (const c of candidates) {
     const build = COPY[c.reason];
@@ -97,6 +100,6 @@ export async function POST(req: Request) {
     if (ok) sent += 1;
   }
 
-  logger.info('[cron/nudges] fan-out complete', { candidates: candidates.length, sent });
-  return NextResponse.json({ candidates: candidates.length, sent });
+  logger.info('[cron/nudges] fan-out complete', { candidates: candidates.length, sent, bioLine });
+  return NextResponse.json({ candidates: candidates.length, sent, bioLine });
 }

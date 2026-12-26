@@ -12,7 +12,7 @@ import { BIO_LINE, bioText } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
 
-export function CopyForBio({ link, place = 'Instagram links' }: { link: string; place?: string }) {
+export function CopyForBio({ link, place = 'Instagram links', onCopied }: { link: string; place?: string; onCopied?: () => void }) {
   const t = useTheme();
   const [copied, setCopied] = useState<'text' | 'link' | null>(null);
   useEffect(() => {
@@ -40,6 +40,7 @@ export function CopyForBio({ link, place = 'Instagram links' }: { link: string; 
                 await Clipboard.setStringAsync(row.value);
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setCopied(row.key);
+                onCopied?.();
               }}
               accessibilityRole="button"
               accessibilityLabel={`Copy. ${row.label}`}

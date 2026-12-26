@@ -37,6 +37,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { BioLineCard } from "@/components/dashboard/bio-line-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VerifiedBadge, type VerificationStatus } from "@/components/ui/verified-badge";
@@ -414,6 +415,10 @@ export default function HomePage() {
             </ButtonLink>
           </Card>
         </Reveal>
+      )}
+
+      {isCreator && pp.bio_line_missing && data.public_path && (
+        <BioLineCard link={`${profileOrigin(window.location.origin)}${data.public_path}`} />
       )}
 
       {/* Without a captured snapshot there are no numbers and no posts, which

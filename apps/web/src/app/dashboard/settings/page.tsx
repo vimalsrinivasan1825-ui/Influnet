@@ -25,7 +25,7 @@ import { EmailPreferencesPanel } from "@/components/dashboard/email-preferences-
 import { GuideReplayControl } from "@/components/guides/guide-replay-control";
 import { PortfolioEditor } from "@/components/dashboard/portfolio-editor";
 import { ProfileVisibilityEditor } from "@/components/dashboard/profile-visibility-editor";
-import { publicProfileUrlDisplay } from "@/lib/site";
+import { publicProfileUrl, publicProfileUrlDisplay } from "@/lib/site";
 
 type Slice = { label: string; pct: number };
 type SliceRow = { label: string; pct: string };
@@ -431,7 +431,12 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {(isBusiness || isInfluencer) && <VerificationPanel key={verifyTick} />}
+      {(isBusiness || isInfluencer) && (
+        <VerificationPanel
+          key={verifyTick}
+          bioLink={isInfluencer && profile?.username ? publicProfileUrl(profile.username) : undefined}
+        />
+      )}
 
       {isBusiness && <BusinessEmailPanel onVerified={() => setVerifyTick((t) => t + 1)} />}
 

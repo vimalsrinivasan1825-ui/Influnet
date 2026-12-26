@@ -155,6 +155,8 @@ export interface HomePayload {
     approval_status?: string | null;
     /** 1, 5 or 10: top percent by Instagram followers. */
     follower_rank?: number | null;
+    /** Their Instagram bio was read and does not carry our line. */
+    bio_line_missing?: boolean;
     /** Accounts brands cannot see until they are proven. */
     unverified_socials?: string[] | null;
   } | null;

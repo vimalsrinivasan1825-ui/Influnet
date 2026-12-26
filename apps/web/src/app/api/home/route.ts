@@ -9,6 +9,7 @@ import {
   isMutualSignoffStage,
   stageSignoffAt,
   linkedAudience,
+  socialHandleKey,
 } from '@influnet/core';
 import { withAuth, jsonError } from '@/lib/api';
 import { settleAll } from '@/lib/settle';
@@ -100,7 +101,7 @@ export async function GET(req: Request) {
     // because it needs the project ids.
     const [
       [{ data: profile }, { data: lastCheck }, ownershipVerified, roleProfileRes, { data: projects }],
-      [ig, yt, revs, collabs, rollup, reach, ownSocials, rankRes, waiting],
+      [ig, yt, revs, collabs, rollup, reach, ownSocials, rankRes, waiting, bioLineRes],
     ] = await Promise.all([
       Promise.all([
         supabase
@@ -161,10 +162,14 @@ export async function GET(req: Request) {
           isCreator ? getOwnCreatorSocials(user.id) : Promise.resolve(null),
           isCreator ? (supabase.rpc as any)('get_creator_rank', { p_user_id: user.id }) : Promise.resolve(null),
           getHomeWaiting(supabase, user.id),
+          // On its own: a database without migration 223 loses this, not Home.
+          isCreator
+            ? (supabase as any).from('social_snapshots').select('handle, bio_has_line').eq('user_id', user.id).eq('platform', 'instagram').maybeSingle()
+            : Promise.resolve(null),
         ],
         {
           route: '/api/home',
-          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach', 'socials', 'rank', 'waiting'],
+          labels: ['instagram', 'youtube', 'reviews', 'past_collaborations', 'rollup', 'reach', 'socials', 'rank', 'waiting', 'bio_line'],
         },
       ),
     ]);
@@ -237,6 +242,12 @@ export async function GET(req: Request) {
           youtube: infl?.youtube_handle ? youtube?.subscriberCount ?? infl.youtube_subscribers : null,
         }),
         verified_badge: profile?.verified_badge ?? false,
+        // Read, proven, and without our line. Unknown is false: nobody is asked
+        // for something we have not looked for.
+        bio_line_missing:
+          ownershipVerified &&
+          bioLineRes?.data?.bio_has_line === false &&
+          socialHandleKey('instagram', bioLineRes.data.handle) === socialHandleKey('instagram', infl?.instagram_handle),
         // 1, 5 or 10: top percent by Instagram followers (migration 215).
         follower_rank: followerRank(rankRes?.data),
         // Accounts brands cannot see until the creator proves they are theirs.

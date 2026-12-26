@@ -12,13 +12,14 @@
  * after and becomes something we can re-check later.
  */
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BadgeCheck, Check, ChevronDown, ExternalLink, PlayCircle, X } from 'lucide-react-native';
 import { WHY_VERIFY, ownershipGuide } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { useSession } from '@/lib/session';
+import { useIsCreator, useSession } from '@/lib/session';
+import { publicProfileUrl } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
 import { refreshLevelUp } from '@/lib/level-up';
@@ -110,6 +111,7 @@ export default function VerificationScreen() {
   const loadProfile = useSession((s) => s.loadProfile);
 
   // `verifyUrl` is now the creator's public profile link, not a one-time code.
+  const isCreator = useIsCreator();
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -365,7 +367,8 @@ export default function VerificationScreen() {
             onPress={async () => {
               setBusy(true);
               try {
-                await endpoints.refreshProfile();
+                const res = await endpoints.refreshProfile();
+                if (!res.ok) return Alert.alert('Not refreshed', res.error ?? 'Please try again in a moment.');
                 await loadProfile();
                 refresh();
               } finally {
@@ -373,6 +376,17 @@ export default function VerificationScreen() {
               }
             }}
           />
+          {isCreator && profile?.username ? (
+            <View style={{ alignSelf: 'stretch', gap: t.spacing.md, borderTopWidth: 1, borderTopColor: t.color.hairline, paddingTop: t.spacing.lg }}>
+              <View style={{ gap: 2 }}>
+                <Txt variant="bodyStrong">Tell brands to reach you here</Txt>
+                <Txt variant="footnote" tone="muted">
+                  Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it.
+                </Txt>
+              </View>
+              <CopyForBio link={publicProfileUrl(profile.username)} />
+            </View>
+          ) : null}
         </Card>
       ) : (
         <>

@@ -295,7 +295,8 @@ jobs:
                 "PHONE_OTP_ENABLED=true" \
                 "NOTIFY_EMAILS_ENABLED=true" \
                 "SUBSCRIPTIONS_ENABLED=true" \
-                "OWNERSHIP_GATE_ENABLED=true"
+                "OWNERSHIP_GATE_ENABLED=true" \
+                "BIO_LINE_REMINDERS_ENABLED=${{ vars.BIO_LINE_REMINDERS_ENABLED }}"
 
       # Read-side credentials for /dashboard/admin/observability. Optional,
       # and set ONLY when the secret exists: `${{ secrets.X }}` expands to "" for

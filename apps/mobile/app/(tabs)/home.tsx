@@ -44,6 +44,7 @@ import { greets, offerToday, useToday } from '@/lib/today';
 import type { Waitlist } from '@/lib/today-seen';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
+import { BioLineCard, useBioLineDue } from '@/components/bio-line-card';
 import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
 import { HomeHeader } from '@/components/home-header';
@@ -155,6 +156,7 @@ export default function HomeScreen() {
   /** Quiet projects, by id — a mark on the project's own card. */
   const stalledDays = new Map((analytics?.stalled ?? []).map((s) => [s.id, s.idle_days]));
 
+  const bioLineDue = useBioLineDue(userId, isCreator && !!home?.public_profile?.bio_line_missing);
   const rank = isCreator ? followerRank(home?.public_profile?.follower_rank) : null;
   const hiddenSocials = isCreator
     ? (home?.public_profile?.unverified_socials ?? []).filter((k) => k !== 'instagram')
@@ -565,6 +567,12 @@ export default function HomeScreen() {
                 <View style={[{ paddingHorizontal: 16, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
                   <HomeInbox items={verifyItems} />
                 </View>
+              </Appear>
+            ) : null}
+
+            {bioLineDue && userId && username ? (
+              <Appear index={nextStep()}>
+                <BioLineCard userId={userId} link={publicProfileUrl(username)} />
               </Appear>
             ) : null}
 
