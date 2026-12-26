@@ -11,16 +11,36 @@ import { renderAndSend } from '@/lib/email/policy';
 import { loadObservability } from '@/lib/observability-dashboard';
 
 /**
- * POST /api/cron/maintenance → { otpPurge, renewalReminders, digest }
+ * POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, digest }
  *
  * Daily housekeeping for the admin CRM:
  *   • purge OTP sessions/audit rows older than 90 days (migration 154 — phone
  *     numbers are personal data and have no use after that);
  *   • Pro renewal reminders at 7 / 3 / 1 days before expiry and once just after
  *     (migration 155's renewal_reminder_candidates, deduped per 20 h);
- *   • G17: a daily ops digest emailed to every super admin.
+ *   • G17: a daily ops digest emailed to every super admin;
+ *   • last, so nothing waits on it: old rows from the tables that only grow
+ *     (migration 221 lists them and how long each is kept).
  */
 export const runtime = 'nodejs';
+
+/** Short batches; anything left over is picked up tomorrow. */
+const PURGE_BATCHES = 20;
+
+async function purgeOldRows(admin: SupabaseClient): Promise<Record<string, number> | null> {
+  const total: Record<string, number> = {};
+  for (let i = 0; i < PURGE_BATCHES; i++) {
+    const { data, error } = await (admin.rpc as any)('purge_old_rows');
+    if (error) {
+      logger.error('[cron/maintenance] row purge failed', { err: error });
+      return null;
+    }
+    const { more, ...counts } = data as { more: boolean } & Record<string, number>;
+    for (const [table, n] of Object.entries(counts)) total[table] = (total[table] ?? 0) + Number(n);
+    if (!more) break;
+  }
+  return total;
+}
 
 export async function POST(req: Request) {
   if (!cronAuthorized(req)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -38,6 +58,7 @@ export async function POST(req: Request) {
     for (const c of (candidates ?? []) as { user_id: string; stage: number; period_end: string }[]) {
       const { title, body } = renewalCopy(c.stage, c.period_end);
       const ok = await notifyUser({
+        inline: true,
         userId: c.user_id,
         type: 'reminder',
         title,
@@ -55,8 +76,11 @@ export async function POST(req: Request) {
 
     const digest = await sendAdminDigest(admin);
 
+    const rowPurge = await purgeOldRows(admin);
+
     const result = {
       otpPurge: purgeErr ? null : otpPurge,
+      rowPurge,
       renewalReminders: { candidates: (candidates ?? []).length, sent },
       digest,
     };
