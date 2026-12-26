@@ -74,6 +74,7 @@ import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeInsights, type InsightFact } from '@/components/home-insights';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
 import { VerifiedCelebration } from '@/components/verified-celebration';
+import { AppRatingPrompt } from '@/components/app-rating-prompt';
 import {
   VerificationStatusCard,
   type VerificationSummary,
@@ -627,6 +628,8 @@ export default function HomeScreen() {
           router.push('/profile');
         }}
       />
+
+      <AppRatingPrompt blocked={nudge === 'celebrate'} />
 
       <ScreenScroll
         refreshing={refreshing}

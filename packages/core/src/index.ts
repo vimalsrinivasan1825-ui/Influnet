@@ -28,3 +28,4 @@ export * from './social-networks';
 export * from './social-ownership';
 export * from './social-logos';
 export * from './inbox';
+export * from './app-rating';
