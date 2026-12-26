@@ -13,6 +13,7 @@ export * from './project-stage-guide';
 export * from './project-turn';
 export * from './profile-visibility';
 export * from './profile-layout';
+export * from './profile-links';
 export * from './project-cancellation';
 export * from './verification-nudge';
 export * from './phone';

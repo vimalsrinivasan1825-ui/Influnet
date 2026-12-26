@@ -56,6 +56,7 @@ const FREE_FIELDS = [
   'creatingSince',
   // Public counts on public accounts, like the follower numbers below.
   'socials',
+  'links',
   // Whether the creator is open to work. Gating this would be perverse: it
   // exists to stop a brand sending a request nobody will answer, which costs
   // the brand time and the creator an unanswered request either way.

@@ -1432,6 +1432,50 @@
 .rateRow:hover {
   border-color: var(--ink);
 }
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin-top: 28px;
+}
+.links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+}
+.links a:hover {
+  border-color: var(--ink);
+}
+.links span {
+  min-width: 0;
+}
+.links b,
+.links small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.links b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.links small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.links i {
+  font-style: normal;
+  color: var(--ink-soft);
+}
 .rateFrom {
   display: flex;
   flex-wrap: wrap;

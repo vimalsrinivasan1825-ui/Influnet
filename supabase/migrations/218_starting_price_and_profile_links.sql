@@ -2,17 +2,28 @@
 --
 -- The starting price is the existing pricing_min. pricing_max and price_range
 -- stay for old rows and old app versions, but nothing shows them any more.
+--
+-- Also: up to ten extra links (shop, blog, podcast) for the public page, stored
+-- as [{title, url}]. The API checks them and the page checks them again
+-- (packages/core/src/profile-links.ts).
 ALTER TABLE public.influencer_profiles
-  ADD COLUMN IF NOT EXISTS price_negotiable BOOLEAN;
+  ADD COLUMN IF NOT EXISTS price_negotiable BOOLEAN,
+  ADD COLUMN IF NOT EXISTS profile_links JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE public.influencer_profiles
+  DROP CONSTRAINT IF EXISTS influencer_profiles_profile_links_check;
+ALTER TABLE public.influencer_profiles
+  ADD CONSTRAINT influencer_profiles_profile_links_check
+  CHECK (CASE WHEN jsonb_typeof(profile_links) = 'array' THEN jsonb_array_length(profile_links) <= 10 ELSE FALSE END);
 
 COMMENT ON COLUMN public.influencer_profiles.price_negotiable IS
   'Creator''s answer to "open to negotiation?". NULL = never asked.';
 
--- The column-level UPDATE allow-list (083) does not cover a new column.
-GRANT UPDATE (price_negotiable) ON public.influencer_profiles TO authenticated;
+-- The column-level UPDATE allow-list (083) does not cover new columns.
+GRANT UPDATE (price_negotiable, profile_links) ON public.influencer_profiles TO authenticated;
 
 -- ── The public profile (last defined in 215) ─────────────────────────────────
--- Only change: priceNegotiable.
+-- Only change: priceNegotiable and links.
 CREATE OR REPLACE FUNCTION public.get_public_influencer(p_slug text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -126,6 +137,7 @@ BEGIN
     'pricingMin', v_ip.pricing_min,
     'pricingMax', v_ip.pricing_max,
     'priceNegotiable', v_ip.price_negotiable,
+    'links', v_ip.profile_links,
     'collabTypes', coalesce(v_ip.collab_types, '[]'::jsonb),
     'priceRange', v_ip.price_range,
     'languages', coalesce(v_ip.languages, '[]'::jsonb)

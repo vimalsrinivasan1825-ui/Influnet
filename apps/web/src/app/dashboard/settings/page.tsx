@@ -9,6 +9,8 @@ import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
+import { MAX_PROFILE_LINKS, profileLinkProblem, type ProfileLink } from "@influnet/core";
+import { ProfileLinksEditor } from "@/components/dashboard/profile-links-editor";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
@@ -51,6 +53,7 @@ interface Profile {
   youtube_handle?: string;
   pricing_min?: number | null;
   price_negotiable?: boolean | null;
+  profile_links?: ProfileLink[];
   past_collaborations?: unknown[] | null;
   work_categories?: string[] | null;
   audience_demographics?: AudienceDemographics | null;
@@ -238,6 +241,7 @@ export default function SettingsPage() {
   // Media-kit fields (influencer)
   const [pricingMin, setPricingMin] = useState("");
   const [negotiable, setNegotiable] = useState<boolean | null>(null);
+  const [links, setLinks] = useState<ProfileLink[]>([]);
   const [pastCollabs, setPastCollabs] = useState("");
   const [workCategories, setWorkCategories] = useState<string[]>([]);
   const [creatingSince, setCreatingSince] = useState<string>("");
@@ -272,6 +276,7 @@ export default function SettingsPage() {
         setLinkedin(p.linkedin_handle || "");
         setPricingMin(p.pricing_min != null ? String(p.pricing_min) : "");
         setNegotiable(p.price_negotiable ?? null);
+        setLinks(p.profile_links ?? []);
         setPastCollabs(collabNames(p.past_collaborations).join("\n"));
         setWorkCategories(Array.isArray(p.work_categories) ? p.work_categories : []);
         if ((p as any).creating_since) setCreatingSince(String((p as any).creating_since));
@@ -289,6 +294,13 @@ export default function SettingsPage() {
   }, []);
 
   const handleSave = async () => {
+    // A row left empty is not a link.
+    const filledLinks = links.filter((l) => l.title.trim() || l.url.trim());
+    const linkProblem = filledLinks.map(profileLinkProblem).find(Boolean);
+    if (linkProblem) {
+      toast.error(`Your links: ${linkProblem}`);
+      return;
+    }
     setSaving(true);
     setSuccess("");
     setError("");
@@ -317,6 +329,7 @@ export default function SettingsPage() {
         const pmin = Number(pricingMin);
         if (pricingMin.trim() && Number.isFinite(pmin)) payload.pricing_min = pmin;
         if (negotiable !== null) payload.price_negotiable = negotiable;
+        payload.profile_links = filledLinks;
         if (creatingSince.trim()) {
           const yr = Number(creatingSince);
           if (Number.isInteger(yr) && yr >= 1990 && yr <= new Date().getFullYear()) {
@@ -574,6 +587,14 @@ export default function SettingsPage() {
           with, so it should be what a creator meets first here too. */}
       {isInfluencer && (
         <ProfileVisibilityEditor initial={profile?.profile_section_visibility ?? undefined} />
+      )}
+      {isInfluencer && (
+        <SectionCard title="Your links">
+          <p className="-mt-1 mb-4 text-sm text-content-muted">
+            Up to {MAX_PROFILE_LINKS} links on your public page: your shop, blog, podcast or course. Saved with the rest of this page.
+          </p>
+          <ProfileLinksEditor links={links} onChange={setLinks} />
+        </SectionCard>
       )}
       {isInfluencer && <PortfolioEditor />}
 

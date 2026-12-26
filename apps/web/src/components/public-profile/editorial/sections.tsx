@@ -45,7 +45,7 @@ export interface ProfileContext {
   closingNote: string | null;
   copied: boolean;
   copyUrl: () => void;
-  trackLink: (platform: 'instagram' | 'youtube' | 'other') => void;
+  trackLink: (platform: 'instagram' | 'youtube' | 'website' | 'other') => void;
 }
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -578,6 +578,27 @@ export function StatsSection({ ctx, variant }: { ctx: ProfileContext; variant: P
         </Reveal>
       )}
     </section>
+  );
+}
+
+// ── Links ──────────────────────────────────────────────────────────────
+
+/** The creator's own links, near the top: visitors often come here for one of them. */
+export function LinksStrip({ ctx }: { ctx: ProfileContext }) {
+  const links = ctx.data.links;
+  if (!links.length) return null;
+  return (
+    <nav className={cx(s.wrap, s.links)} aria-label={`${ctx.firstName}'s links`}>
+      {links.map((l, i) => (
+        <a key={`${l.url}-${i}`} href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={() => ctx.trackLink('website')}>
+          <span>
+            <b>{l.title}</b>
+            <small>{l.url.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0]}</small>
+          </span>
+          <i aria-hidden="true">↗</i>
+        </a>
+      ))}
+    </nav>
   );
 }
 

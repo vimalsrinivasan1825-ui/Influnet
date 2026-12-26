@@ -118,6 +118,15 @@ describe('public profile — visitor', () => {
     expect(text()).not.toContain('Customize');
   });
 
+  it('shows the creator\'s own links and whether the price is open, and drops an unsafe link', async () => {
+    await render({ data: view({ priceNegotiable: true, links: [{ title: 'My shop', url: 'myshop.in/sale' }, { title: 'Bad', url: 'javascript:alert(1)' }] }) });
+    const link = [...host!.querySelectorAll('a')].find((el) => el.textContent?.includes('My shop'));
+    expect(link?.getAttribute('href')).toBe('https://myshop.in/sale');
+    expect(link?.textContent).toContain('myshop.in');
+    expect(text()).not.toContain('Bad');
+    expect(text()).toContain('Open to negotiation');
+  });
+
   it('never invents a rate card for a creator who has not set their formats', async () => {
     const { default: EditorialProfile } = await import('@/components/public-profile/editorial/editorial-profile');
     host = document.createElement('div');

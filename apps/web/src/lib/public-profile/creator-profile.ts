@@ -6,7 +6,7 @@
 // not-yet-available analytics with mock data, controlled by a flag. Flip the flag
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
-import { PRICE_TIERS, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank } from '@influnet/core';
+import { PRICE_TIERS, cleanProfileLinks, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank, type ProfileLink } from '@influnet/core';
 import type { CreatorSocial } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
@@ -176,6 +176,8 @@ export interface CreatorProfileView {
   priceLabel: string | null;
   /** Open to negotiation? Null when the creator was never asked. */
   negotiable: boolean | null;
+  /** The creator's own extra links: shop, blog, podcast. */
+  links: ProfileLink[];
   /** Sample of the creator's actual work for the collaborate section. */
   postPreview: PostPreview | null;
   /** Recent uploads from the captured YouTube snapshot; null when unconnected. */
@@ -241,6 +243,7 @@ export interface RawPublicProfile {
   pricingMax?: number | null;
   /** Migration 218. Null when the creator was never asked. */
   priceNegotiable?: boolean | null;
+  links?: unknown;
   audienceDemographics?: Record<string, unknown> | null;
   pastCollaborations?: unknown[] | null;
   engagementRate?: number | null;
@@ -909,6 +912,7 @@ export function buildCreatorProfileView(
     youtubeHandle: cleanHandle(profile.youtubeHandle ?? (yt as any)?.handle ?? null),
     packages: buildProfilePackages(profile),
     negotiable: profile.priceNegotiable ?? null,
+    links: cleanProfileLinks(profile.links),
     followerRank: followerRank(profile.followerRank),
     creatorLevel: audienceSize > 0 ? getCreatorLevel(audienceSize, !!(ig || yt)) : null,
     creatingSince: profile.creatingSince ?? null,
