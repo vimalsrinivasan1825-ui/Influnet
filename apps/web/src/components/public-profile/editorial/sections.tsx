@@ -11,6 +11,7 @@ import type { ShowcaseItem } from '@/lib/public-profile/creator-profile';
 import { formatCount } from '@/lib/public-profile/creator-profile';
 import type { RenderableProfileView } from '@/lib/public-profile/tier-projection';
 import type { BookedBrand } from '@/lib/public-profile/profile-layout-view';
+import { LEVEL_ART } from '../level-art';
 import { CountUp, Reveal, prefersReducedMotion } from './motion';
 import s from './editorial.module.css';
 
@@ -182,7 +183,7 @@ export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
       style={{ '--lv-tint': level.tint[0], '--lv-ink': level.tint[1] } as CSSProperties}
     >
       <div className={s.levelCard}>
-        <Image className={s.levelMedal} src={`/level-up/${level.key}.webp`} alt="" width={112} height={112} />
+        <Image className={s.levelMedal} src={LEVEL_ART[level.key]} alt="" width={112} height={112} unoptimized />
         <div className={s.levelText}>
           <small>Level {level.level} creator</small>
           <b>{level.name}</b>
@@ -205,7 +206,7 @@ export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
           <ul className={s.levelBadges}>
             {badges.map((b) => (
               <li key={b.key} title={b.earned}>
-                <Image src={`/level-up/${b.key}.webp`} alt="" width={56} height={56} />
+                <Image src={LEVEL_ART[b.key]} alt="" width={56} height={56} unoptimized />
                 <span>{b.name}</span>
               </li>
             ))}
