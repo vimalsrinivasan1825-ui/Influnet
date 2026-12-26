@@ -53,9 +53,12 @@ function StarPill({ toast }: { toast: StarToast }) {
         accessibilityLiveRegion="polite"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '86%', backgroundColor: t.color.content, borderRadius: t.radii.pill, paddingLeft: 10, paddingRight: 20, paddingVertical: 9, ...t.shadows.pop }}
       >
-        <Animated.View style={star}>
-          <Image source={STAR_ART} contentFit="contain" accessible={false} style={{ width: 36, height: 36 }} />
-        </Animated.View>
+        {/* A layer of its own, or iOS cuts the text beside it: see medal.tsx. */}
+        <View collapsable={false}>
+          <Animated.View style={star}>
+            <Image source={STAR_ART} contentFit="contain" accessible={false} style={{ width: 36, height: 36 }} />
+          </Animated.View>
+        </View>
         <View style={{ flexShrink: 1 }}>
           <Txt variant="bodyStrong" tone="inverse">+{toast.points} {toast.points === 1 ? 'star' : 'stars'}</Txt>
           <Txt variant="footnote" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.72)' }}>{toast.reason}</Txt>

@@ -83,9 +83,12 @@ export function CelebrationView({ item, levelUp, onShare, onClose }: {
       >
         <View style={{ width: stage, height: stage * 0.86, alignItems: 'center', justifyContent: 'center' }}>
           <Rays size={stage} color={tint[1]} />
-          <Animated.View style={landing}>
-            <Medal level={level?.key} badge={badge?.key} size={medal} alive spins />
-          </Animated.View>
+          {/* A layer of its own, or iOS cuts the rays behind it: see medal.tsx. */}
+          <View collapsable={false}>
+            <Animated.View style={landing}>
+              <Medal level={level?.key} badge={badge?.key} size={medal} alive spins />
+            </Animated.View>
+          </View>
         </View>
 
         <Animated.View entering={rise(0)}>
