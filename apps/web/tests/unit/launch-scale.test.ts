@@ -4,11 +4,12 @@ import { dailySeries } from '@/lib/home-rollup';
 
 const rpc = vi.fn();
 const getUser = vi.fn();
+const getClaims = vi.fn();
 const single = vi.fn();
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     rpc,
-    auth: { getUser },
+    auth: { getUser, getClaims },
     from: () => ({ select: () => ({ eq: () => ({ single }) }) }),
   }),
 }));
@@ -62,11 +63,13 @@ describe('withAuth identity reuse', () => {
     `Bearer x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
   const req = (method: string, auth: string) =>
     new Request('http://t/api/x', { method, headers: { Authorization: auth } });
+  const claimsFor = (sub: string) => ({ data: { claims: { sub, role: 'authenticated', email: 'u1@t.com' } }, error: null });
   const live = Math.floor(Date.now() / 1000) + 3600;
 
   beforeEach(async () => {
     rpc.mockResolvedValue({ data: null, error: null });
     getUser.mockReset().mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+    getClaims.mockReset().mockResolvedValue(claimsFor('u1'));
     single.mockReset().mockResolvedValue({ data: { role: 'influencer' }, error: null });
     (await import('@/lib/api')).__resetIdentityCache();
   });
@@ -77,10 +80,36 @@ describe('withAuth identity reuse', () => {
     await withAuth(req('GET', t));
     const second = await withAuth(req('GET', t));
     expect(second.ok && second.role).toBe('influencer');
-    expect(getUser).toHaveBeenCalledTimes(1);
+    expect(getClaims).toHaveBeenCalledTimes(1);
     await withAuth(req('POST', t));
     await withAuth(req('POST', t));
-    expect(getUser).toHaveBeenCalledTimes(3);
+    expect(getClaims).toHaveBeenCalledTimes(3);
+    expect(getUser).not.toHaveBeenCalled();
+  });
+
+  it('checks the token itself, and asks the auth server only when told to', async () => {
+    const { withAuth } = await import('@/lib/api');
+    const t = token({ sub: 'u1', exp: live });
+    const r = await withAuth(req('POST', t));
+    expect(r.ok && r.user).toMatchObject({ id: 'u1', email: 'u1@t.com' });
+    expect(getClaims).toHaveBeenCalledWith(t.replace('Bearer ', ''));
+    await withAuth(req('POST', t), { fresh: true });
+    await withAuth(req('GET', t), { fresh: true });
+    expect(getUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a token that is not a signed-in person', async () => {
+    const { withAuth } = await import('@/lib/api');
+    getClaims.mockResolvedValue({ data: { claims: { sub: 'u1', role: 'service_role' } }, error: null });
+    const r = await withAuth(req('GET', token({ sub: 'u1', exp: live })));
+    expect(!r.ok && r.res.status).toBe(401);
+  });
+
+  it('says "try again", not "signed out", when the signing key cannot be fetched', async () => {
+    const { withAuth } = await import('@/lib/api');
+    getClaims.mockResolvedValue({ data: null, error: Object.assign(new Error('down'), { name: 'AuthRetryableFetchError' }) });
+    const r = await withAuth(req('GET', token({ sub: 'u1', exp: live })));
+    expect(!r.ok && r.res.status).toBe(503);
   });
 
   it('never reuses the answer for an admin check or an expiring token', async () => {
@@ -92,19 +121,19 @@ describe('withAuth identity reuse', () => {
     const dying = token({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + 5 });
     await withAuth(req('GET', dying));
     await withAuth(req('GET', dying));
-    expect(getUser).toHaveBeenCalledTimes(4);
+    expect(getClaims).toHaveBeenCalledTimes(2);
   });
 
   it('answers every waiting caller when the token is refused, and remembers nothing', async () => {
     const { withAuth } = await import('@/lib/api');
-    getUser.mockResolvedValue({ data: { user: null }, error: new Error('bad jwt') });
+    getClaims.mockResolvedValue({ data: null, error: new Error('bad jwt') });
     const t = token({ sub: 'u1', exp: live });
     const all = await Promise.all([withAuth(req('GET', t)), withAuth(req('GET', t))]);
     for (const r of all) {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(await r.res.json()).toEqual({ error: 'Unauthorized' });
     }
-    getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+    getClaims.mockResolvedValue(claimsFor('u1'));
     expect((await withAuth(req('GET', t))).ok).toBe(true);
   });
 

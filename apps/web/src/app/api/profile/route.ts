@@ -288,7 +288,7 @@ const DeleteBodySchema = z.object({
 
 export async function DELETE(req: Request) {
   try {
-    const auth = await withAuth(req);
+    const auth = await withAuth(req, { fresh: true });
     if (!auth.ok) return auth.res;
     const { user } = auth;
 

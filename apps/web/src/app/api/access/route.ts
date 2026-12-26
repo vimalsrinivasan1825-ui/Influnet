@@ -30,7 +30,7 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await withAuth(req);
+    const auth = await withAuth(req, { fresh: true });
     if (!auth.ok) return auth.res;
     const limited = await enforceRateLimit(req, { bucket: 'access:write', limit: 20, windowMs: 60_000, key: auth.user.id });
     if (limited) return limited;
@@ -49,7 +49,7 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const auth = await withAuth(req);
+    const auth = await withAuth(req, { fresh: true });
     if (!auth.ok) return auth.res;
     const limited = await enforceRateLimit(req, { bucket: 'access:write', limit: 20, windowMs: 60_000, key: auth.user.id });
     if (limited) return limited;
