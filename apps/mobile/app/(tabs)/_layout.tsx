@@ -1,7 +1,7 @@
 /**
  * Bottom tabs, resolved by role.
  *
- * Home, Campaigns, Requests, Messages, Projects. Profile is not a tab: it is
+ * Home, Requests, Messages, Projects, Campaigns. Profile is not a tab: it is
  * the avatar at the top right of every one of them (tap to open app/profile.tsx
  * over the tabs, long-press for the account switcher).
  *
@@ -140,14 +140,6 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen
-          name="campaigns"
-          options={{
-            title: 'Campaigns',
-            tabBarIcon: ({ color, size }) => <Megaphone color={color} size={size} />,
-          }}
-        />
-
-        <Tabs.Screen
           name="requests"
           options={{
             title: 'Requests',
@@ -170,6 +162,14 @@ export default function TabsLayout() {
           options={{
             title: 'Projects',
             tabBarIcon: ({ color, size }) => <FolderKanban color={color} size={size} />,
+          }}
+        />
+
+        <Tabs.Screen
+          name="campaigns"
+          options={{
+            title: 'Campaigns',
+            tabBarIcon: ({ color, size }) => <Megaphone color={color} size={size} />,
           }}
         />
       </Tabs>

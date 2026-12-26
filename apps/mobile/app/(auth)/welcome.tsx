@@ -58,13 +58,17 @@ function Intro() {
   const last = index === SLIDES.length - 1;
   const slide = SLIDES[index];
 
-  // The prototype is drawn at 390x844. Shorter phones give the hero back the
-  // room the copy and buttons need, so nothing falls off the bottom.
-  // Same proportions as the prototype (470 of 844), copy starting 86 below the
-  // hero, so the text sits where it was designed to on tall phones.
+  // The prototype is drawn at 390x844: hero 470 of 844, copy starting 86 below
+  // it. The hero then gives up whatever the copy and buttons really need, so a
+  // larger text size or a shorter phone never pushes the copy under the button.
+  // Both start as estimates and only ever grow, so changing slide cannot jump.
+  const [copyH, setCopyH] = useState(156);
+  const [footerH, setFooterH] = useState(insets.bottom + 112);
   const tall = height >= 760;
-  const heroH = Math.round(tall ? Math.min(520, Math.max(400, height * 0.557)) : Math.max(330, height * 0.47));
-  const copyTop = heroH + (tall ? 86 : 64);
+  const seam = tall ? 86 : 64;
+  const designH = tall ? Math.min(520, Math.max(400, height * 0.557)) : Math.max(330, height * 0.47);
+  const heroH = Math.round(Math.max(240, Math.min(designH, height - footerH - 20 - copyH - seam)));
+  const copyTop = heroH + seam;
   const artTop = insets.top + 44;
   const artH = heroH - artTop - 56;
 
@@ -101,7 +105,10 @@ function Intro() {
       </Pop>
 
       {/* Copy */}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: copyTop, paddingHorizontal: 28, alignItems: 'center' }}>
+      <View
+        onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setCopyH((p) => Math.max(p, h)); }}
+        style={{ position: 'absolute', left: 0, right: 0, top: copyTop, paddingHorizontal: 28, alignItems: 'center' }}
+      >
         <Rise delay={80} dy={10} noScale><Txt style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.3, textTransform: 'uppercase', color: CREATOR_PINK }}>{slide.eyebrow}</Txt></Rise>
         <Rise delay={140} dy={10} noScale><Txt style={{ marginTop: 12, fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, textAlign: 'center', color: v.ink }}>{slide.title}</Txt></Rise>
         <Rise delay={200} dy={10} noScale><Txt style={{ marginTop: 12, fontSize: 14.5, lineHeight: 22, textAlign: 'center', color: v.ink2 }}>{slide.sub}</Txt></Rise>
@@ -135,7 +142,10 @@ function Intro() {
         </Pressable>
       </View>
 
-      <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 14, gap: 10 }}>
+      <View
+        onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height) + insets.bottom + 14; setFooterH((p) => Math.max(p, h)); }}
+        style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 14, gap: 10 }}
+      >
         <Button
           label={last ? 'Get started' : 'Next'}
           icon={<ArrowRight size={18} color={v.onInk} />}
