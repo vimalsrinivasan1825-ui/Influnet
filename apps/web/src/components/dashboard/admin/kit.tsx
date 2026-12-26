@@ -196,7 +196,7 @@ export async function downloadCsv(path: string, filename: string) {
   return true;
 }
 
-export function ExportButton({ path, filename }: { path: string; filename: string }) {
+export function ExportButton({ path, filename, label = "CSV" }: { path: string; filename: string; label?: string }) {
   const [busy, setBusy] = React.useState(false);
   return (
     <Button
@@ -209,7 +209,7 @@ export function ExportButton({ path, filename }: { path: string; filename: strin
         setBusy(false);
       }}
     >
-      {busy ? <Loader2 className="animate-spin" /> : <Download />} CSV
+      {busy ? <Loader2 className="animate-spin" /> : <Download />} {label}
     </Button>
   );
 }

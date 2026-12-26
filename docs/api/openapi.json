@@ -1496,7 +1496,7 @@
           "admin"
         ],
         "operationId": "get_admin_insights_by_module",
-        "summary": "GET /api/admin/insights/<module>?from=&to=|days=&…[&format=csv] → { module, data, range, generated_at } → text/csv when format=csv and the module defines a CSV",
+        "summary": "GET /api/admin/insights/<module>?from=&to=|days=&…[&format=csv] → { module, data, range, generated_at } → a file when format=csv|xlsx|pdf and the module defines",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **per report module, see lib/admin-insights.ts** (`per-module`).\n\n**Source:** `apps/web/src/app/api/admin/insights/[module]/route.ts`",
         "security": [
           {

@@ -45,7 +45,7 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'calls', label: 'Call tracking', group: 'Workspace', description: 'Calls made to customers and leads, and follow-ups due.',
     pages: ['/dashboard/admin/calls'], api: ['calls'], insights: ['calls'] },
   { key: 'ad_spend', label: 'Spent on ads', group: 'Workspace', description: 'Advertising spend and what it cost per new account.',
-    pages: ['/dashboard/admin/ads'], api: ['ads'], insights: ['ad_spend'] },
+    pages: ['/dashboard/admin/ads'], api: ['ads'], insights: ['ad_spend', 'ad_daily'] },
   { key: 'manual_payments', label: 'Manual payments', group: 'Payments', description: 'Money taken outside Razorpay: UPI, cash, bank transfer.',
     pages: ['/dashboard/admin/manual-payments'], api: ['manual-payments'], insights: ['manual_payments'] },
   { key: 'founder', label: 'Founder dashboard', group: 'Workspace', description: 'Growth, revenue and funnel summary.',

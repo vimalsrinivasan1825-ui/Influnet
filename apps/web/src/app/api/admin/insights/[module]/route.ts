@@ -7,11 +7,12 @@ import {
   parseRange,
 } from '@/lib/admin-insights';
 import { collectPagedRows } from '@/lib/paginate';
+import { MAX_PDF_ROWS, toPdf, toXlsx } from '@/lib/report-files';
 
 /**
  * GET /api/admin/insights/<module>?from=&to=|days=&…[&format=csv]
  *   → { module, data, range, generated_at }
- *   → text/csv when format=csv and the module defines a CSV shape
+ *   → a file when format=csv|xlsx|pdf and the module defines an export shape
  *
  * One route for every read-only admin report. `module` is a key of MODULES
  * (lib/admin-insights.ts), never a table or function name from the client.
@@ -43,7 +44,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ module: string 
       return jsonError(500, 'Could not load this report', error);
     }
 
-    if (q.get('format') === 'csv' && mod.csv) {
+    const format = q.get('format') ?? '';
+    if (['csv', 'xlsx', 'pdf'].includes(format) && mod.csv) {
       // An export is the WHOLE list, not the page the button happened to ask for.
       // The Customers and Payments buttons send limit=500, so a CSV of a longer
       // list silently stopped at 500 rows. When the report is paged (`rows` +
@@ -66,7 +68,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ module: string 
         truncated = all.truncated;
       }
       // Hidden field groups are masked in the export exactly as on screen.
-      const rows = adminRows(req, mod.csv(exportData));
+      // Masked before the rows are shaped too: a module may rename its columns,
+      // and masking goes by the original key.
+      const rows = adminRows(req, mod.csv(adminRows(req, exportData)));
+      if (format === 'pdf' && rows.length > MAX_PDF_ROWS) {
+        return jsonError(400, 'That is too long for a PDF. Pick a shorter range, or download the Excel file.');
+      }
       // Exporting is a bulk read of personal data: audit it, and keep phone
       // numbers and provider ids out unless the caller is a super admin.
       const superAdmin = auth.access.tier === 'super';
@@ -75,13 +82,27 @@ export async function GET(req: Request, ctx: { params: Promise<{ module: string 
         actorEmail: auth.user.email ?? null,
         action: 'report_exported',
         targetType: 'report',
-        metadata: { module, rows: rows.length, from: range.from, to: range.to, ...(truncated ? { truncated: true } : {}) },
+        metadata: { module, format, rows: rows.length, from: range.from, to: range.to, ...(truncated ? { truncated: true } : {}) },
         req,
       });
-      const csv = csvResponse(`influnet-${module}-${range.from}-to-${range.to}.csv`, rows, superAdmin ? [] : CSV_SENSITIVE);
+      const omit = superAdmin ? [] : CSV_SENSITIVE;
+      const name = `influnet-${module}-${range.from}-to-${range.to}`;
+      let file: Response;
+      if (format === 'csv') {
+        file = csvResponse(`${name}.csv`, rows, omit);
+      } else {
+        const body = format === 'xlsx' ? toXlsx(rows, omit) : await toPdf(mod.title ?? module, `${range.from} to ${range.to}`, rows, omit);
+        file = new Response(new Uint8Array(body), {
+          headers: {
+            'Content-Type': format === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf',
+            'Content-Disposition': `attachment; filename="${name}.${format}"`,
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
       // Never pretend: a runaway export (over 50,000 rows) is cut and says so.
-      if (truncated) csv.headers.set('X-Export-Truncated', 'true');
-      return csv;
+      if (truncated) file.headers.set('X-Export-Truncated', 'true');
+      return file;
     }
 
     return adminJson(req,
