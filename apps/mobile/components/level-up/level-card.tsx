@@ -30,7 +30,8 @@ export function StarCount({ total, size = 'md' }: { total: number; size?: 'md' |
   );
 }
 
-export function LevelCard({ hideInvite, hideStars }: { hideInvite?: boolean; /** The streak card above already counts them. */ hideStars?: boolean }) {
+/** `compact` is Home's one-row version: the stars are already in the header there. */
+export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compact?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const l = useLevelUp((s) => s.levelUp);
@@ -58,19 +59,44 @@ export function LevelCard({ hideInvite, hideStars }: { hideInvite?: boolean; /**
   }
 
   const { next, fraction, toGo } = levelProgress(here.level, l.followers);
+  const bar = <LevelBar fraction={fraction} colors={[here.tint[1], (next ?? here).tint[1]]} track="rgba(17,17,20,0.08)" height={compact ? 8 : 12} />;
+  const ahead = (
+    <Txt variant="footnote" tone="soft" numberOfLines={compact ? 1 : undefined} adjustsFontSizeToFit={compact} minimumFontScale={0.8}>
+      {next ? (
+        <>
+          <Txt variant="footnote" style={{ fontWeight: '800' }}>{levelCountUp(toGo)} more</Txt> to {next.name}
+        </>
+      ) : (
+        here.line
+      )}
+    </Txt>
+  );
   return (
     <PressableScale
       onPress={() => router.push('/level' as never)}
       accessibilityRole="button"
       accessibilityLabel={`Level ${here.level}, ${here.name}. ${next ? `${levelCountUp(toGo)} more followers to ${next.name}.` : ''} ${l.stars.total} stars. Open your level.`}
     >
+      {compact ? (
+        <View style={[{ borderRadius: t.radii.xl, paddingVertical: 10, paddingLeft: 12, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
+          <Medal level={here.key} size={72} alive />
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>{here.name}</Txt>
+              <Txt variant="caption" tone="muted">Level {here.level}</Txt>
+            </View>
+            {bar}
+            {ahead}
+          </View>
+        </View>
+      ) : (
       <View style={[{ borderRadius: t.radii.xl, padding: t.spacing.lg, gap: t.spacing.md, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           <Medal level={here.key} size={104} alive style={{ marginVertical: -4 }} />
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>Level {here.level}</Txt>
-              {hideStars ? null : <Pressable
+              <Pressable
                 onPress={() => router.push('/level?show=stars' as never)}
                 hitSlop={12}
                 accessibilityRole="button"
@@ -78,25 +104,18 @@ export function LevelCard({ hideInvite, hideStars }: { hideInvite?: boolean; /**
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, backgroundColor: t.color.surface, borderRadius: t.radii.pill, paddingLeft: 7, paddingRight: 11, paddingVertical: 4 })}
               >
                 <StarCount total={l.stars.total} />
-              </Pressable>}
+              </Pressable>
             </View>
             <Txt variant="title1" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 24, lineHeight: 28 }}>{here.name}</Txt>
             <Txt variant="footnote" tone="soft">{levelCount(l.followers)} followers</Txt>
           </View>
         </View>
         <View style={{ gap: 8 }}>
-          <LevelBar fraction={fraction} colors={[here.tint[1], (next ?? here).tint[1]]} track="rgba(17,17,20,0.08)" />
-          <Txt variant="footnote" tone="soft">
-            {next ? (
-              <>
-                <Txt variant="footnote" style={{ fontWeight: '800' }}>{levelCountUp(toGo)} more</Txt> to {next.name}
-              </>
-            ) : (
-              here.line
-            )}
-          </Txt>
+          {bar}
+          {ahead}
         </View>
       </View>
+      )}
     </PressableScale>
   );
 }

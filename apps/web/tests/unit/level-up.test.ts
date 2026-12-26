@@ -54,15 +54,13 @@ describe('counts', () => {
   });
 });
 
-describe('the card on opening the app', () => {
-  it('comes once a day with a level, every third day without one', () => {
-    expect(openCardDue(null, '2026-12-25', true)).toBe(true);
-    expect(openCardDue('2026-12-25', '2026-12-25', true)).toBe(false);
-    expect(openCardDue('2026-12-31', '2027-01-01', true)).toBe(true);
-    expect(openCardDue('2026-12-24', '2026-12-25', false)).toBe(false);
-    expect(openCardDue('2026-12-22', '2026-12-25', false)).toBe(true);
+describe("today's star on opening the app", () => {
+  it('comes once a day', () => {
+    expect(openCardDue(null, '2026-12-25')).toBe(true);
+    expect(openCardDue('2026-12-25', '2026-12-25')).toBe(false);
+    expect(openCardDue('2026-12-31', '2027-01-01')).toBe(true);
     // A phone whose clock was once ahead must not go quiet for good.
-    expect(openCardDue('2030-01-01', '2026-12-25', true)).toBe(true);
+    expect(openCardDue('2030-01-01', '2026-12-25')).toBe(true);
   });
 });
 

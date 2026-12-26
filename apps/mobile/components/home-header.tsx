@@ -1,14 +1,8 @@
 /**
- * Home's header: who you are, and the two places you go from here.
+ * Home's header: who you are, today's star, and the two places you go from here.
  *
  * Home does not use `AppHeader` because it is the one tab whose content starts
- * with a card rather than a page title. On an account with work in it the
- * next-move card IS the headline, so nothing sits between it and the greeting.
- *
- * Only a brand-new account gets the large two-line headline: it has no next
- * move yet, and naming the destination ("your first collab") beats describing
- * the emptiness. The line break is authored, not measured, so the accent always
- * lands on a whole phrase.
+ * with cards rather than a page title: nothing sits between them and the greeting.
  */
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -16,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
-import { Appear } from '@/components/ui/motion';
+import { StarButton } from '@/components/level-up/star-button';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
 import { ProfileAvatarButton } from '@/components/profile-avatar-button';
 
@@ -24,11 +18,14 @@ export function HomeHeader({
   name,
   greeting,
   isCreator,
+  star,
   unread,
 }: {
   name: string | null;
   greeting: string;
   isCreator: boolean;
+  /** Show the star: a creator, with Level Up on. */
+  star: boolean;
   unread?: number;
 }) {
   const t = useTheme();
@@ -50,10 +47,7 @@ export function HomeHeader({
     >
       {/* ── Greeting + controls ──────────────────────────────────────
           One row, because these are all "who am I / where do I go" chrome and
-          the headline below is the content. Separating them is what lets the
-          headline start at the left margin at full width instead of being
-          squeezed into whatever the icons leave over — which is the actual
-          reason the old header could not run large type. */}
+          the cards below are the content. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, gap: 1 }}>
           <Txt variant="footnote" tone="muted" numberOfLines={1}>
@@ -64,7 +58,9 @@ export function HomeHeader({
           </Txt>
         </View>
 
-        <GuideLauncherButton />
+        {/* A creator's star takes this place; the guides are in Settings and at
+            the top of every other tab. */}
+        {star ? <StarButton /> : <GuideLauncherButton />}
 
         {/* Businesses only: a creator has no roster to look through, so this
             opened a screen that could only tell them so. */}
@@ -141,24 +137,5 @@ export function HomeHeader({
         <ProfileAvatarButton size={44} />
       </View>
     </View>
-  );
-}
-
-/** Day one only. It scrolls with the page; the greeting row above stays. */
-export function FirstRunHeadline({ isCreator }: { isCreator: boolean }) {
-  const t = useTheme();
-  const [lead, accent] = isCreator
-    ? ["Let's land your", 'first collab']
-    : ["Let's find your", 'first creator'];
-  return (
-    <Appear distance={10}>
-      <Txt variant="hero" style={{ marginBottom: t.spacing.xs }}>
-        {lead}
-        {'\n'}
-        <Txt variant="hero" style={{ color: t.color.brand }}>
-          {accent}
-        </Txt>
-      </Txt>
-    </Appear>
   );
 }

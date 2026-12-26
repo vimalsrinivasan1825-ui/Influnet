@@ -320,16 +320,8 @@ export function nextCelebration(l: LevelUp | null | undefined): Celebration | nu
   return fresh.length ? { kind: 'badge', badges: fresh } : null;
 }
 
-/**
- * Is the "your level" card due when the app opens? Once a day for a creator with
- * a level. Without one it is an invitation to verify, so only every third day:
- * the same ask every morning is a nag. Days are YYYY-MM-DD in India.
- */
-export function openCardDue(lastShown: string | null, today: string, hasLevel: boolean): boolean {
-  if (!lastShown) return true;
-  const days = Math.round((Date.parse(today) - Date.parse(lastShown)) / 86_400_000);
-  return days < 0 || days >= (hasLevel ? 1 : 3);
-}
+/** Has today's star already popped on this phone? Days are YYYY-MM-DD in India. */
+export const openCardDue = (lastShown: string | null, today: string): boolean => lastShown !== today;
 
 /** Behind the star, wherever it is shown up close. */
 export const STAR_TINT: [string, string] = ['#FEF6DF', '#D99A06'];

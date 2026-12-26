@@ -16,13 +16,12 @@
  *
  * ── WHAT REPLACES IT, AND THE REASONING ───────────────────────────────
  *
- * One picture card for the next step, and the rest of the path as a row of
- * small tiles under it:
+ * One card: how far along the path they are, and the next step on it.
  *
  *  1. **It starts already partly done.** "Account created" is ticked before they
  *     do anything; people finish things they have started.
- *  2. **One action.** Only the next step has a button. The others stay visible,
- *     so the end is in sight.
+ *  2. **One action.** Only the next step is named. The bar shows how many are
+ *     left, so the end is in sight.
  *  3. **Steps are named by their payoff.** "Brands filter for the badge" is a
  *     reason; "verify your Instagram" is a chore.
  *
@@ -32,10 +31,8 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import type { ImageSourcePropType } from 'react-native';
-// gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
-import { ScrollView } from 'react-native-gesture-handler';
-import { ArrowRight, Check } from 'lucide-react-native';
-import { liftShadow, tileShadow, useTheme } from '@/lib/theme';
+import { ArrowRight } from 'lucide-react-native';
+import { useTheme } from '@/lib/theme';
 import { ART } from '@/lib/topic-art';
 import { Button, Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
@@ -149,13 +146,12 @@ export function buildSetupSteps({
   ];
 }
 
-/** The scene on the next-step card, and the object on its small tile. */
-const STEP_ART: Record<string, { scene: ImageSourcePropType; object: ImageSourcePropType }> = {
-  account: { scene: require('@/assets/onboarding/v3/il-su1.png'), object: ART.gift },
-  profile: { scene: require('@/assets/onboarding/v3/il-su2.png'), object: ART.camera },
-  social: { scene: require('@/assets/onboarding/v3/il-soc.png'), object: ART.chat },
-  verify: { scene: require('@/assets/onboarding/v3/il-su4.png'), object: ART.search },
-  first: { scene: require('@/assets/onboarding/v3/illus-collab.png'), object: ART.megaphone },
+/** The scene on the card, by the step it is asking for. */
+const SCENE: Record<string, ImageSourcePropType> = {
+  profile: require('@/assets/onboarding/v3/il-su2.png'),
+  social: require('@/assets/onboarding/v3/il-soc.png'),
+  verify: require('@/assets/onboarding/v3/il-su4.png'),
+  first: require('@/assets/onboarding/v3/illus-collab.png'),
 };
 /** A business sees the brand's side of the same scenes. */
 const BUSINESS_SCENE: Record<string, ImageSourcePropType> = {
@@ -171,77 +167,37 @@ export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCrea
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
   if (!next) return null;
-
-  const look = STEP_ART[next.key] ?? STEP_ART.verify;
-  const scene = (isCreator ? null : BUSINESS_SCENE[next.key]) ?? look.scene;
+  const last = next.key === 'first';
+  const scene = (isCreator ? null : BUSINESS_SCENE[next.key]) ?? SCENE[next.key] ?? SCENE.verify;
 
   return (
-    <View style={{ gap: t.spacing.xl }}>
-      <View style={[{ backgroundColor: t.color.content, borderRadius: 32, padding: 20 }, liftShadow('17,17,20', 2)]}>
-        <View
-          accessibilityLabel={`${doneCount} of ${steps.length} steps done`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-        >
-          {steps.map((s, i) => (
-            <View key={s.key} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < doneCount ? t.color.brand2 : 'rgba(255,255,255,0.18)' }} />
-          ))}
-          <Txt variant="caption" style={{ marginLeft: 8, fontWeight: '700', color: t.color.white }}>
-            {doneCount}/{steps.length}
-          </Txt>
-        </View>
-
-        {/* The drawing has black line work, so it needs a white window. */}
-        <View style={{ marginTop: 16, borderRadius: 22, backgroundColor: t.color.white, paddingTop: 14, paddingHorizontal: 14 }}>
-          <Image source={scene} contentFit="contain" contentPosition="bottom" accessible={false} style={{ width: '100%', height: 184 }} />
-        </View>
-
-        <Txt variant="title1" style={{ marginTop: 18, color: t.color.white }}>
-          {next.label}
-        </Txt>
-        <Txt variant="callout" style={{ marginTop: 4, marginBottom: 18, color: 'rgba(255,255,255,0.72)' }}>
-          {next.payoff}
-        </Txt>
-        <Button
-          variant="brand"
-          label={next.key === 'first' ? (isCreator ? 'See open campaigns' : 'Create a campaign') : next.label}
-          onPress={() => router.push(next.href as never)}
-          icon={<ArrowRight size={17} color={t.color.white} />}
-          iconPosition="right"
-        />
+    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 16, gap: 12 }, t.shadows.card]}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <Txt variant="title3" style={{ flex: 1 }}>{isCreator ? 'Land your first collab' : 'Find your first creator'}</Txt>
+        <Txt variant="caption" tone="muted">{doneCount} of {steps.length}</Txt>
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -t.spacing.screen, marginTop: -6 }}
-        contentContainerStyle={{ paddingHorizontal: t.spacing.screen, gap: 12, paddingTop: 6 }}
-      >
-        {/* What is left first; what is done after it. */}
-        {[...steps.filter((s) => !s.done && s !== next), ...steps.filter((s) => s.done)].map((s) => {
-          const a = STEP_ART[s.key] ?? STEP_ART.verify;
-          return (
-            <PressableScale
-              key={s.key}
-              onPress={() => router.push(s.href as never)}
-              accessibilityRole="button"
-              accessibilityLabel={`${s.label}, ${s.done ? 'done' : 'to do'}`}
-              style={{ width: 132 }}
-            >
-              <View style={[{ height: 92, borderRadius: 24, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
-                <Image source={a.object} contentFit="contain" accessible={false} style={{ width: 56, height: 56 }} />
-                {s.done ? (
-                  <View style={{ position: 'absolute', top: 9, right: 9, width: 22, height: 22, borderRadius: 11, backgroundColor: t.color.content, alignItems: 'center', justifyContent: 'center' }}>
-                    <Check size={13} color="#fff" strokeWidth={3} />
-                  </View>
-                ) : null}
-              </View>
-              <Txt variant="footnote" numberOfLines={2} style={{ marginTop: 8, paddingHorizontal: 2, fontWeight: '700', color: s.done ? t.color.contentMuted : t.color.content }}>
-                {s.label}
-              </Txt>
-            </PressableScale>
-          );
-        })}
-      </ScrollView>
+      <View accessibilityLabel={`${doneCount} of ${steps.length} steps done`} style={{ flexDirection: 'row', gap: 5 }}>
+        {steps.map((s, i) => (
+          <View key={s.key} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < doneCount ? t.color.brand : t.color.hairline }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          {/* The last step is the card's own title, so it is not said twice. */}
+          <Txt variant="title2">{last ? (isCreator ? 'Apply to a campaign' : 'Post a campaign') : next.label}</Txt>
+          <Txt variant="footnote" tone="muted">{next.payoff}</Txt>
+        </View>
+        {/* The drawings have black line work, so they always sit on white. */}
+        <Image source={scene} contentFit="contain" accessible={false} style={{ width: 96, height: 84 }} />
+      </View>
+      <Button
+        variant="brand"
+        size="md"
+        label={last ? (isCreator ? 'See open campaigns' : 'Create a campaign') : next.label}
+        onPress={() => router.push(next.href as never)}
+        icon={<ArrowRight size={17} color={t.color.white} />}
+        iconPosition="right"
+      />
     </View>
   );
 }

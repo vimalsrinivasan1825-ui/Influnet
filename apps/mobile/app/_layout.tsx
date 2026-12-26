@@ -256,6 +256,7 @@ export default function RootLayout() {
               <Stack.Screen name="level/index" options={{ headerShown: false }} />
               <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
+              <Stack.Screen name="insights" options={{ title: '', ...whiteScreen }} />
             </Stack>
           </ErrorBoundary>
 

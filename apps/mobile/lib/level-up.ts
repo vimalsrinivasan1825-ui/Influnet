@@ -16,7 +16,7 @@ import { readSnapshot, writeSnapshot } from './boot-cache';
 import { useSession } from './session';
 
 const SNAPSHOT = 'level-up';
-/** The India day the "your level" card was last shown on this phone. */
+/** The India day today's star was last shown popping on this phone. */
 const CARD_DAY = 'level-card-day';
 type Answer = { enabled: boolean; levelUp: LevelUp | null };
 
@@ -32,7 +32,7 @@ interface LevelUpStore {
   levelUp: LevelUp | null;
   toast: StarToast | null;
   clearToast: (id: number) => void;
-  /** The "your level" card is waiting to be shown, or is on screen. */
+  /** Today's star is waiting to pop, or is on screen. */
   card: boolean;
   closeCard: () => void;
 }
@@ -111,16 +111,19 @@ export async function checkInLevelUp(): Promise<void> {
   if (!ok) return;
   checkedInDay = day;
   const { userId, levelUp } = useLevelUp.getState();
-  if (!userId || !levelUp) return;
+  if (!userId || !levelUp?.stars.opened_today) return;
   const last = await readSnapshot<string>(userId, CARD_DAY);
-  if (useLevelUp.getState().userId !== userId || !openCardDue(last, day, !!levelUp.level)) return;
+  if (useLevelUp.getState().userId !== userId || !openCardDue(last, day)) return;
   // A celebration is about to say all of this, and louder.
   if (nextCelebration(useLevelUp.getState().levelUp)) writeSnapshot(userId, CARD_DAY, day);
   else useLevelUp.setState({ card: true });
 }
 
-/** The card reached the screen: not again today, however the app is closed. */
-export function levelCardShown(): void {
+/** The star at the top of Home was tapped. */
+export const openStreak = () => useLevelUp.setState({ card: true });
+
+/** The star popped: not again today by itself, however the app is closed. */
+export function streakShown(): void {
   const { userId } = useLevelUp.getState();
   if (userId) writeSnapshot(userId, CARD_DAY, indiaDay());
 }

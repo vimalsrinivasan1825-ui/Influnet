@@ -38,7 +38,7 @@ export function TodayTick({ size = 38 }: { size?: number }) {
   );
 }
 
-export function StarDays({ week }: { week: LevelUp['week'] }) {
+export function StarDays({ week, todayAt }: { week: LevelUp['week']; /** Hold today back this long, in ms, so it lands after the star has popped. */ todayAt?: number }) {
   const t = useTheme();
   const still = useReducedMotion();
   const last = week.length - 1;
@@ -56,7 +56,7 @@ export function StarDays({ week }: { week: LevelUp['week'] }) {
             <Animated.View
               // A new key when the star arrives, so today's tick appears as it is earned.
               key={d.opened ? 'in' : 'out'}
-              entering={still || !d.opened ? undefined : ZoomIn.delay(120 + i * 50).duration(320).easing(Easing.out(Easing.cubic))}
+              entering={still || !d.opened ? undefined : ZoomIn.delay(today && todayAt ? todayAt : 120 + i * 50).duration(today && todayAt ? 420 : 320).easing(Easing.out(Easing.cubic))}
               style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}
             >
               {!d.opened ? (

@@ -19,7 +19,7 @@ import { shareLevelUp } from '@/lib/share-level';
 import { Txt } from '@/components/ui';
 import { useGuides } from '@/components/guides/use-guides';
 import { CelebrationView } from './celebration';
-import { OpenCard } from './open-card';
+import { StreakPopup } from './streak-popup';
 
 /** Never over a chat, a form or a payment: only where the creator is looking around. */
 const CELEBRATE_ON = new Set(['/home', '/profile', '/level', '/social-accounts', '/verification']);
@@ -111,7 +111,7 @@ export function LevelUpHost({ enabled }: { enabled: boolean }) {
           onClose={close}
         />
       ) : card && path === '/home' && !guideOpen ? (
-        <OpenCard levelUp={levelUp} onClose={closeCard} />
+        <StreakPopup levelUp={levelUp} onClose={closeCard} />
       ) : toast ? (
         <StarPill key={toast.id} toast={toast} />
       ) : null}
