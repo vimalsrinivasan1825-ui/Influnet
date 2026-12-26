@@ -53,6 +53,8 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 import { JourneyPanel, LifecycleCard } from "@/components/dashboard/admin/user-journey";
 import type { Lifecycle } from "@/lib/admin-user-lifecycle";
 import { publicProfileUrl } from "@/lib/site";
+import { shortCount, socialNetwork, socialProfileUrl, type CreatorSocial } from "@influnet/core";
+import { NetworkMark } from "@/components/icons/social";
 
 interface PartyRef {
   id: string;
@@ -254,6 +256,8 @@ interface UserPageData {
   blocks: BlockRow[] | null;
   devices: DeviceRow[] | null;
   socialClaims: SocialClaimRow[] | null;
+  /** Creators only: every handle on the profile, unverified ones included. */
+  socials?: CreatorSocial[] | null;
   otpLog: OtpLogRow[] | null;
   broadcastDeliveries: BroadcastDeliveryRow[] | null;
   notifications: NotificationRow[] | null;
@@ -499,7 +503,7 @@ export default function AdminUserDetailPage() {
         </div>
       </Card>
 
-      {data.stats && <StatsCard stats={data.stats} role={user.role} />}
+      {data.stats && <StatsCard stats={data.stats} role={user.role} socials={data.socials ?? []} />}
 
       {data.lifecycle && <LifecycleCard lifecycle={data.lifecycle} />}
 
@@ -519,13 +523,20 @@ export default function AdminUserDetailPage() {
 }
 
 /** The numbers Customer tracking shows in its Statistics view, for one person. */
-function StatsCard({ stats, role }: { stats: UserStats; role: string }) {
+function StatsCard({ stats, role, socials }: { stats: UserStats; role: string; socials: CreatorSocial[] }) {
+  const [showSocials, setShowSocials] = useState(false);
   const creator = role === "influencer";
   const n = (v: number | null | undefined) => (Number(v) || 0).toLocaleString("en-IN");
-  const tiles: { label: string; value: string; hint?: string }[] = [
+  const tiles: { label: string; value: string; hint?: string; onClick?: () => void }[] = [
     ...(creator
       ? [
-          { label: "Social handles", value: n(stats.social_handles) },
+          {
+            label: "Social handles",
+            value: n(stats.social_handles),
+            ...(socials.length > 0
+              ? { hint: showSocials ? "Hide accounts" : "Show accounts", onClick: () => setShowSocials((v) => !v) }
+              : {}),
+          },
           { label: "Total followers", value: n(stats.followers) },
           { label: "Portfolio items", value: n(stats.portfolio_items) },
           {
@@ -546,14 +557,58 @@ function StatsCard({ stats, role }: { stats: UserStats; role: string }) {
     <Card className="flex flex-col gap-3 p-5">
       <div className="text-xs font-semibold uppercase tracking-wide text-content-muted">Statistics</div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-lg border border-hairline px-3 py-2">
-            <div className="text-[11px] text-content-muted">{t.label}</div>
-            <div className="text-sm font-bold tabular-nums text-content">{t.value}</div>
-            {t.hint && <div className="text-[11px] text-content-muted">{t.hint}</div>}
-          </div>
-        ))}
+        {tiles.map((t) => {
+          const body = (
+            <>
+              <div className="text-[11px] text-content-muted">{t.label}</div>
+              <div className="text-sm font-bold tabular-nums text-content">{t.value}</div>
+              {t.hint && <div className={`text-[11px] ${t.onClick ? "font-semibold text-brand" : "text-content-muted"}`}>{t.hint}</div>}
+            </>
+          );
+          return t.onClick ? (
+            <button
+              key={t.label}
+              type="button"
+              onClick={t.onClick}
+              aria-expanded={showSocials}
+              className="rounded-lg border border-hairline px-3 py-2 text-left transition-colors hover:bg-surface-muted"
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={t.label} className="rounded-lg border border-hairline px-3 py-2">{body}</div>
+          );
+        })}
       </div>
+      {showSocials && (
+        <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline">
+          {socials.map((s) => {
+            const url = socialProfileUrl(s.platform, s.handle);
+            const row = (
+              <>
+                <NetworkMark network={s.platform} size={18} />
+                <span className="min-w-0 flex-1 truncate text-content">
+                  <span className="font-semibold">{socialNetwork(s.platform)?.label ?? s.platform}</span> · {s.handle}
+                </span>
+                {s.followers != null && <span className="shrink-0 text-xs tabular-nums text-content-muted">{shortCount(s.followers)} followers</span>}
+                <Badge variant={s.verified ? "info" : "warning"} size="sm">{s.verified ? "Verified" : "Not verified"}</Badge>
+              </>
+            );
+            return (
+              <li key={s.platform}>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-surface-muted">
+                    {row}
+                    <ExternalLink className="size-3.5 shrink-0 text-content-muted" />
+                  </a>
+                ) : (
+                  <div className="flex items-center gap-3 px-3 py-2.5 text-sm">{row}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {creator && (
         <div className="text-[11px] text-content-muted">
           Profile views count one per visitor per day

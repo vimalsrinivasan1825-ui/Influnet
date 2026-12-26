@@ -92,6 +92,14 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const statsRes = await callerClient(req).rpc('admin_user_stats', { p_user_id: id });
     const stats = statsRes.error ? null : statsRes.data;
 
+    // Every handle the creator typed in, proven or not: the team opens them to
+    // check who the person is. Service role, the only role allowed to ask.
+    const socialsRes =
+      profile.role === 'influencer'
+        ? await (supabase.rpc as any)('get_own_creator_socials', { p_user_id: id })
+        : { data: null, error: null };
+    if (socialsRes.error) console.error('[admin/users/[id]] socials RPC failed:', socialsRes.error.message);
+
     if (activityRes.error) {
       // Read-only enrichment — a broken RPC call shouldn't blank the whole page.
       console.error('[admin/users/[id]] activity RPC failed:', activityRes.error.message);
@@ -288,6 +296,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       blocks: blocks.data,
       devices: devices.data,
       socialClaims: socialClaims.data,
+      socials: socialsRes.data ?? null,
       otpLog: otpLog.data,
       broadcastDeliveries: broadcastDeliveries.data,
       notifications: notifications.data,
