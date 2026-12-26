@@ -53,7 +53,7 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'activity', label: 'Live activity', group: 'Workspace', description: 'Real-time feed of what users are doing.',
     pages: ['/dashboard/admin/activity'], api: ['activity'], insights: [] },
   { key: 'analytics', label: 'Analytics & metrics', group: 'Workspace', description: 'Analytics, daily metrics and product analytics.',
-    pages: ['/dashboard/admin/analytics', '/dashboard/admin/metrics', '/dashboard/admin/product'], api: ['analytics'], insights: ['daily', 'product'] },
+    pages: ['/dashboard/admin/analytics', '/dashboard/admin/metrics', '/dashboard/admin/product'], api: ['analytics'], insights: ['daily', 'daily_people', 'product'] },
   { key: 'customers', label: 'Customers', group: 'Workspace', description: 'Customer tracking, incomplete signups, deleted users.',
     pages: ['/dashboard/admin/customers', '/dashboard/admin/incomplete', '/dashboard/admin/deleted'], api: [], insights: ['customers', 'incomplete', 'deleted'] },
   { key: 'app_activity', label: 'App activity', group: 'Workspace', description: 'Mobile app versions and usage.',

@@ -40,6 +40,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ module: string 
         return jsonError(503, 'This report needs a database migration that has not been applied here yet.', error);
       }
       if (/forbidden/i.test(error.message ?? '')) return jsonError(403, 'Admin access required', error);
+      if (/unknown metric/i.test(error.message ?? '')) return jsonError(400, 'Unknown metric', error);
       if (/range too large/i.test(error.message ?? '')) return jsonError(400, 'That date range is too wide.', error);
       return jsonError(500, 'Could not load this report', error);
     }

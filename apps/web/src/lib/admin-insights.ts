@@ -93,6 +93,12 @@ export const MODULES: Record<string, InsightModule> = {
     args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
     csv: (d) => (Array.isArray(d) ? d : []),
   },
+  // The people behind one number of `daily`; metric = that column's key.
+  daily_people: {
+    rpc: 'admin_daily_people',
+    tier: 'admin',
+    args: (q, r) => ({ p_day: r.to, p_metric: strParam(q, 'metric', 40), ...page(q) }),
+  },
   product: {
     rpc: 'admin_product_analytics',
     tier: 'admin',
@@ -109,9 +115,10 @@ export const MODULES: Record<string, InsightModule> = {
       p_city: strParam(q, 'city', 80),
       p_dormant_days: q.get('dormant') ? intParam(q, 'dormant', 14, 1, 365) : null,
       p_sort: strParam(q, 'sort', 20) ?? 'recent',
+      p_platform: strParam(q, 'platform', 10),
       ...page(q),
     }),
-    csv: (d) => d?.rows ?? [],
+    csv: (d) => (d?.rows ?? []).map((r: any) => ({ ...r, platforms: (r.platforms ?? []).join(', ') })),
   },
   incomplete: {
     rpc: 'admin_incomplete_signups',

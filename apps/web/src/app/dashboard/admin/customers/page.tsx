@@ -12,7 +12,7 @@ import { publicProfileUrl } from "@/lib/site";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import {
   AdminPage, Badge, Button, DataTable, ExportButton, Input, KpiRow, SectionCard,
-  ago, buildQuery, dateOnly, nf, rupees, useInsight,
+  ago, buildQuery, dateOnly, nf, rupees, timeOnly, useInsight,
 } from "@/components/dashboard/admin/kit";
 
 const CREATOR_STAGES = ["signed_up", "profile_started", "ownership_confirmed", "verified", "in_conversation", "in_project", "completed_project", "repeat"];
@@ -24,6 +24,16 @@ const STAGE_LABEL: Record<string, string> = {
   completed_project: "Completed a project", repeat: "Repeat", approved: "Approved",
   browsed: "Browsing", reached_out: "Reached out", paying: "Paying",
 };
+
+type Role = "" | "influencer" | "business_owner";
+
+const ROLES: { value: Role; label: string }[] = [
+  { value: "", label: "Everyone" },
+  { value: "influencer", label: "Creators" },
+  { value: "business_owner", label: "Businesses" },
+];
+
+const PLATFORM_LABEL: Record<string, string> = { ios: "iPhone", android: "Android", web: "Web" };
 
 /** 12400 → "12.4k", 1250000 → "12.5L" (Indian grouping, like the rest of the console). */
 function compact(n: number | null | undefined) {
@@ -62,7 +72,8 @@ function NameCell({ r }: { r: any }) {
 export default function CustomerTrackingPage() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState<Role>("");
+  const [platform, setPlatform] = useState("");
   const [stage, setStage] = useState("");
   const [tier, setTier] = useState("");
   const [sort, setSort] = useState("recent");
@@ -81,9 +92,12 @@ export default function CustomerTrackingPage() {
     window.history.replaceState(null, "", url);
   };
 
-  const params = { search: query, role, stage, tier, sort, limit: 50, offset: page * 50 };
+  const params = { search: query, role, stage, tier, platform, sort, limit: 50, offset: page * 50 };
   const { data, loading, error, reload } = useInsight<any>("customers", null, params);
   const summary = data?.summary ?? {};
+  // The numbers follow the tab: creators, businesses, or both added up.
+  const roleSum = (key: string, of: Role = role) =>
+    ["influencer", "business_owner"].filter((r) => !of || r === of).reduce((n, r) => n + (Number(summary.by_role?.[r]?.[key]) || 0), 0);
   const viewsSince = summary.profile_views_since as string | null | undefined;
   const stages = role === "business_owner" ? BUSINESS_STAGES : role === "influencer" ? CREATOR_STAGES : [...new Set([...CREATOR_STAGES, ...BUSINESS_STAGES])];
 
@@ -96,15 +110,35 @@ export default function CustomerTrackingPage() {
       error={error}
       actions={<ExportButton path={`/api/admin/insights/customers?${buildQuery(null, { ...params, limit: 500, format: "csv" })}`} filename="influnet-customers.csv" />}
     >
-      <KpiRow
-        loading={loading}
-        items={[
-          { label: "Creators", value: nf.format(summary.creators ?? 0) },
-          { label: "Businesses", value: nf.format(summary.businesses ?? 0), tone: "info" },
-          { label: "On Pro", value: nf.format(summary.pro ?? 0), tone: "warning" },
-          { label: "Dormant 14d+", value: nf.format(summary.dormant_14d ?? 0), tone: "neutral" },
-        ]}
-      />
+      {/* Wider than a phone: scroll them rather than wrap. */}
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <SegmentedTabs
+          className="w-max"
+          tabs={ROLES.map((r) => ({ ...r, count: data ? roleSum("total", r.value) : undefined }))}
+          value={role}
+          onValueChange={(v) => { setRole(v); setStage(""); setPage(0); }}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <KpiRow
+          loading={loading && !data}
+          columns={5}
+          items={[
+            { label: "iPhone app", value: nf.format(roleSum("ios")) },
+            { label: "Android app", value: nf.format(roleSum("android")), tone: "success" },
+            { label: "Website", value: nf.format(roleSum("web")), tone: "info" },
+            { label: "On Pro", value: nf.format(roleSum("pro")), tone: "warning" },
+            { label: "Dormant 14d+", value: nf.format(roleSum("dormant_14d")), tone: "neutral" },
+          ]}
+        />
+        {data && (
+          <p className="text-xs text-content-muted">
+            Someone who uses both the app and the website counts in both.
+            {roleSum("unknown") > 0 && ` Not known for ${nf.format(roleSum("unknown"))}.`}
+          </p>
+        )}
+      </div>
 
       <SectionCard
         eyebrow={`${nf.format(data?.total ?? 0)} people`}
@@ -124,10 +158,10 @@ export default function CustomerTrackingPage() {
               />
               <Button type="submit" variant="surface" size="sm"><Search /></Button>
             </form>
-            <Select value={role} onChange={(v) => { setRole(v); setStage(""); setPage(0); }} options={[["", "All roles"], ["influencer", "Creators"], ["business_owner", "Businesses"]]} />
+            <Select value={platform} onChange={(v) => { setPlatform(v); setPage(0); }} options={[["", "Any device"], ["ios", "iPhone app"], ["android", "Android app"], ["web", "Website"], ["unknown", "Not known"]]} />
             <Select value={stage} onChange={(v) => { setStage(v); setPage(0); }} options={[["", "All stages"], ...stages.map((s) => [s, STAGE_LABEL[s] ?? s] as [string, string])]} />
             <Select value={tier} onChange={(v) => { setTier(v); setPage(0); }} options={[["", "All plans"], ["free", "Free"], ["pro", "Pro"]]} />
-            <Select value={sort} onChange={(v) => { setSort(v); setPage(0); }} options={[["recent", "Recently active"], ["gmv", "Highest value"], ["projects", "Most projects"], ["followers", "Most followers"], ["views", "Most profile views"], ["requests", "Most requests"], ["oldest", "Oldest first"]]} />
+            <Select value={sort} onChange={(v) => { setSort(v); setPage(0); }} options={[["recent", "Recently active"], ["newest", "Newest registered"], ["gmv", "Highest value"], ["projects", "Most projects"], ["followers", "Most followers"], ["views", "Most profile views"], ["requests", "Most requests"], ["oldest", "Oldest registered"]]} />
           </div>
         }
       >
@@ -152,7 +186,15 @@ export default function CustomerTrackingPage() {
           onRowClick={(r: any) => { window.location.href = `/dashboard/admin/users/${r.id}`; }}
           columns={view === "overview" ? [
             { key: "name", label: "Name", render: (r: any) => <NameCell r={r} /> },
-            { key: "role", label: "Role", render: (r: any) => <Badge variant={r.role === "influencer" ? "brand" : "info"} size="sm">{r.role === "influencer" ? "Creator" : "Business"}</Badge> },
+            ...(role ? [] : [{ key: "role", label: "Role", render: (r: any) => <Badge variant={r.role === "influencer" ? "brand" : "info"} size="sm">{r.role === "influencer" ? "Creator" : "Business"}</Badge> }]),
+            { key: "created_at", label: "Registered", render: (r: any) => (
+              <span className="block whitespace-nowrap">{dateOnly(r.created_at)}<span className="block text-xs text-content-muted">{timeOnly(r.created_at)}</span></span>
+            ) },
+            { key: "platforms", label: "Uses", render: (r: any) => (
+              r.platforms?.length
+                ? <span className="flex gap-1">{r.platforms.map((p: string) => <Badge key={p} variant="neutral" size="sm">{PLATFORM_LABEL[p] ?? p}</Badge>)}</span>
+                : <Dash />
+            ) },
             { key: "stage", label: "Stage", render: (r: any) => <Badge variant="neutral" size="sm">{STAGE_LABEL[r.stage] ?? r.stage}</Badge> },
             { key: "tier", label: "Plan", render: (r: any) => (r.tier === "pro" ? <Badge variant="pro" size="sm">Pro</Badge> : <span className="text-xs text-content-muted">Free</span>) },
             { key: "city", label: "City", render: (r: any) => r.city || "—" },
