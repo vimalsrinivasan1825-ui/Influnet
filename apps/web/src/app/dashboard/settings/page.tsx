@@ -50,7 +50,7 @@ interface Profile {
   linkedin_handle?: string;
   youtube_handle?: string;
   pricing_min?: number | null;
-  pricing_max?: number | null;
+  price_negotiable?: boolean | null;
   past_collaborations?: unknown[] | null;
   work_categories?: string[] | null;
   audience_demographics?: AudienceDemographics | null;
@@ -237,7 +237,7 @@ export default function SettingsPage() {
 
   // Media-kit fields (influencer)
   const [pricingMin, setPricingMin] = useState("");
-  const [pricingMax, setPricingMax] = useState("");
+  const [negotiable, setNegotiable] = useState<boolean | null>(null);
   const [pastCollabs, setPastCollabs] = useState("");
   const [workCategories, setWorkCategories] = useState<string[]>([]);
   const [creatingSince, setCreatingSince] = useState<string>("");
@@ -271,7 +271,7 @@ export default function SettingsPage() {
         setFacebook(p.facebook_handle || "");
         setLinkedin(p.linkedin_handle || "");
         setPricingMin(p.pricing_min != null ? String(p.pricing_min) : "");
-        setPricingMax(p.pricing_max != null ? String(p.pricing_max) : "");
+        setNegotiable(p.price_negotiable ?? null);
         setPastCollabs(collabNames(p.past_collaborations).join("\n"));
         setWorkCategories(Array.isArray(p.work_categories) ? p.work_categories : []);
         if ((p as any).creating_since) setCreatingSince(String((p as any).creating_since));
@@ -315,9 +315,8 @@ export default function SettingsPage() {
         // Media-kit fields. Only send pricing when it parses to a number so we
         // don't wipe a saved value with an empty string.
         const pmin = Number(pricingMin);
-        const pmax = Number(pricingMax);
         if (pricingMin.trim() && Number.isFinite(pmin)) payload.pricing_min = pmin;
-        if (pricingMax.trim() && Number.isFinite(pmax)) payload.pricing_max = pmax;
+        if (negotiable !== null) payload.price_negotiable = negotiable;
         if (creatingSince.trim()) {
           const yr = Number(creatingSince);
           if (Number.isInteger(yr) && yr >= 1990 && yr <= new Date().getFullYear()) {
@@ -585,21 +584,33 @@ export default function SettingsPage() {
               Powers your brand-facing media kit. Each section stays hidden until you fill it in.
             </p>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Rate — from (₹)" hint="Your starting collaboration rate.">
+              <Field label="Starting price (₹)" hint="The least you charge for one collaboration.">
                 <Input
                   value={pricingMin}
-                  onChange={(e) => setPricingMin(e.target.value.replace(/[^0-9]/g, ""))}
+                  onChange={(e) => setPricingMin(e.target.value.replace(/[^0-9]/g, "").slice(0, 8))}
                   placeholder="5000"
                   inputMode="numeric"
                 />
               </Field>
-              <Field label="Rate — up to (₹)">
-                <Input
-                  value={pricingMax}
-                  onChange={(e) => setPricingMax(e.target.value.replace(/[^0-9]/g, ""))}
-                  placeholder="25000"
-                  inputMode="numeric"
-                />
+              <Field label="Open to negotiation?">
+                <div className="flex gap-2">
+                  {([[true, "Yes"], [false, "No, fixed price"]] as const).map(([value, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={negotiable === value}
+                      onClick={() => setNegotiable(value)}
+                      className={
+                        "rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors " +
+                        (negotiable === value
+                          ? "border-brand bg-brand-soft text-brand-strong"
+                          : "border-hairline-strong bg-surface-card text-content-soft hover:bg-surface-muted")
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </Field>
             </div>
 

@@ -204,6 +204,9 @@ export const RegisterProfileSchema = z.object({
   languages: z.array(z.string()).optional(),
   collabTypes: z.array(z.string()).optional(),
   priceRange: z.string().optional(),
+  // One price and a yes/no (migration 218). Older app versions send priceRange.
+  startingPrice: z.number().int().min(1).max(100_000_000).optional(),
+  priceNegotiable: z.boolean().optional(),
   instagramFollowers: z.number().optional(),
   facebookFollowers: z.number().optional(),
   twitterFollowers: z.number().optional(),
@@ -305,6 +308,7 @@ export const ProfileUpdateSchema = z.object({
   // Media-kit fields collected from settings (not signup — keeps signup light).
   pricing_min: z.number().min(0).max(100_000_000).optional(),
   pricing_max: z.number().min(0).max(100_000_000).optional(),
+  price_negotiable: z.boolean().optional(),
   past_collaborations: z.array(z.string().min(1).max(80)).max(24).optional(),
   // Always sent as the FULL current 3-key object, never a partial diff — a
   // JSONB column write replaces the whole value, so a partial PATCH would

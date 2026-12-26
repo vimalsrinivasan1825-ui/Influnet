@@ -134,8 +134,10 @@ describe('public profile — visitor', () => {
         }),
       );
     });
-    expect(text()).not.toContain('Work with Madan');
-    expect(text()).not.toContain('₹25,000+');
+    // The price is the one this creator chose; no format is listed under it.
+    expect(text()).toContain('Starting from₹1,000');
+    expect(text()).not.toContain('Instagram Reel');
+    expect(text()).not.toContain('₹25,000');
   });
 });
 

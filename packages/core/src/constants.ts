@@ -53,12 +53,19 @@ export const LANGUAGES = [
 
 export const COLLAB_TYPES = ['Reel', 'Story', 'Post', 'YouTube Video', 'Event Appearance'];
 
+/** What creators picked at signup before a single starting price replaced it. `from` is that tier's lower end. */
 export const PRICE_TIERS = [
-  { value: 'entry', label: 'Entry', range: '₹1K – ₹5K' },
-  { value: 'standard', label: 'Standard', range: '₹5K – ₹10K' },
-  { value: 'premium', label: 'Premium', range: '₹10K – ₹25K' },
-  { value: 'pro', label: 'Pro', range: '₹25K+' },
+  { value: 'entry', label: 'Entry', range: '₹1K – ₹5K', from: 1_000 },
+  { value: 'standard', label: 'Standard', range: '₹5K – ₹10K', from: 5_000 },
+  { value: 'premium', label: 'Premium', range: '₹10K – ₹25K', from: 10_000 },
+  { value: 'pro', label: 'Pro', range: '₹25K+', from: 25_000 },
 ];
+
+/** Digits typed into a price box → rupees, or null when there is no usable price. */
+export function parseStartingPrice(text: string): number | null {
+  const n = Number(text.replace(/[^0-9]/g, ''));
+  return n >= 1 && n <= 100_000_000 ? n : null;
+}
 
 export const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',

@@ -341,8 +341,8 @@ function HeroCard({ ctx }: { ctx: ProfileContext }) {
             </div>
           </div>
         </div>
-        {!ctx.embedded && data.packages.length > 0 && (
-          <p className={s.panelNote}>Brands can send a request right here. Rates start at {data.packages[0].priceLabel.split(/\s*[–-]\s*/)[0]}.</p>
+        {!ctx.embedded && data.priceLabel && (
+          <p className={s.panelNote}>Brands can send a request right here. Rates start at {data.priceLabel}.</p>
         )}
       </div>
 
@@ -434,12 +434,12 @@ function HeroCover({ ctx }: { ctx: ProfileContext }) {
                 </span>
               )}
             </a>
-            {data.packages.length > 0 && (
+            {data.priceLabel && (
               <div className={s.sticker}>
                 <span>₹</span>
                 <div>
-                  <strong>{data.packages[0].priceLabel}</strong>
-                  <small>{data.packages[0].title}</small>
+                  <strong>{data.priceLabel}</strong>
+                  <small>Starting from</small>
                 </div>
               </div>
             )}
@@ -981,15 +981,22 @@ export function TestimonialsSection({
 // ── Rates ──────────────────────────────────────────────────────────────
 
 export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: ProfileLayoutSections['rates'] }) {
-  const packages = ctx.data.packages;
-  if (!packages.length) return null;
+  const { packages, priceLabel, negotiable } = ctx.data;
+  if (!packages.length && !priceLabel) return null;
   const head = (
     <>
       <span className={s.eyebrow}>[ Rates ]</span>
       <h2 className={s.h2}>Work with {ctx.firstName}</h2>
+      {priceLabel && (
+        <p className={s.rateFrom}>
+          <span>Starting from</span>
+          <strong className={s.rateAmt}>{priceLabel}</strong>
+          {negotiable != null && <em>{negotiable ? 'Open to negotiation' : 'Fixed price'}</em>}
+        </p>
+      )}
     </>
   );
-  const note = <p className={s.rateNote}>Starting points. Every campaign is priced together before anything is agreed.</p>;
+  const note = <p className={s.rateNote}>Every campaign is agreed together before any work starts.</p>;
 
   if (variant === 'cards') {
     return (
@@ -1000,7 +1007,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
             <Reveal className={s.rateCard} key={p.title}>
               <span className={s.eyebrow}>{p.platform === 'youtube' ? 'YouTube' : p.platform === 'instagram' ? 'Instagram' : 'In person'}</span>
               <h3 className={s.rateTitle}>{p.title}</h3>
-              <span className={s.rateAmt}>{p.priceLabel}</span>
               <ul>
                 {p.perks.map((perk) => (
                   <li key={perk}>{perk}</li>
@@ -1023,8 +1029,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
           {packages.map((p) => (
             <Reveal as="li" key={p.title}>
               <h3 className={s.rateTitle}>{p.title}</h3>
-              <span className={s.dots} />
-              <span className={s.rateAmt}>{p.priceLabel}</span>
               <p className={s.ratePerks}>{p.perks.join(' · ')}</p>
             </Reveal>
           ))}
@@ -1041,7 +1045,6 @@ export function RatesSection({ ctx, variant }: { ctx: ProfileContext; variant: P
         {packages.map((p) => (
           <Reveal className={s.rateRow} key={p.title}>
             <h3 className={s.rateTitle}>{p.title}</h3>
-            <span className={s.rateAmt}>{p.priceLabel}</span>
             <p className={s.ratePerks}>
               {p.description} {p.perks.join(' · ')}
             </p>

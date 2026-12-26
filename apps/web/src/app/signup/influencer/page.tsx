@@ -21,7 +21,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { ConsentFields, NO_CONSENT, consentComplete, consentPayload, type ConsentState } from "@/components/signup/consent-fields";
-import { NICHES, LANGUAGES, COLLAB_TYPES, PRICE_TIERS, INDIAN_STATES } from "@/lib/constants";
+import { NICHES, LANGUAGES, COLLAB_TYPES, INDIAN_STATES, parseStartingPrice } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { CityInput } from "@/components/ui/city-input";
@@ -284,7 +284,8 @@ function InfluencerSignupContent() {
   const [twitterHandle, setTwitterHandle] = useState("");
   const [facebookHandle, setFacebookHandle] = useState("");
   const [collabTypes, setCollabTypes] = useState<string[]>([]);
-  const [priceRange, setPriceRange] = useState("");
+  const [startingPrice, setStartingPrice] = useState("");
+  const [negotiable, setNegotiable] = useState<boolean | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [usernameSuggestionsFallback, setUsernameSuggestionsFallback] = useState<string[]>([]);
   const usernameInputRef = useRef<HTMLInputElement>(null);
@@ -315,7 +316,8 @@ function InfluencerSignupContent() {
         if (data.twitterHandle) setTwitterHandle(data.twitterHandle);
         if (data.facebookHandle) setFacebookHandle(data.facebookHandle);
         if (data.collabTypes) setCollabTypes(data.collabTypes);
-        if (data.priceRange) setPriceRange(data.priceRange);
+        if (data.startingPrice) setStartingPrice(data.startingPrice);
+        if (typeof data.negotiable === "boolean") setNegotiable(data.negotiable);
       }
     } catch {}
   }, []);
@@ -331,13 +333,13 @@ function InfluencerSignupContent() {
       JSON.stringify({
         step, firstName, lastName, username, city, state,
         languages, primaryNiche, secondaryNiches, bio, instagramHandle, youtubeHandle, twitterHandle,
-        facebookHandle, collabTypes, priceRange,
+        facebookHandle, collabTypes, startingPrice, negotiable,
       })
     );
   }, [
     step, firstName, lastName, username, city, state,
     languages, primaryNiche, secondaryNiches, bio, instagramHandle, youtubeHandle, twitterHandle,
-    facebookHandle, collabTypes, priceRange,
+    facebookHandle, collabTypes, startingPrice, negotiable,
   ]);
 
   const { status: usernameStatus, message: usernameMessage } = useUsernameAvailability(username);
@@ -423,7 +425,7 @@ function InfluencerSignupContent() {
     // Instagram ownership must be proven before moving on — unless there's
     // no Instagram handle to prove (YouTube/Twitter carried step 3 instead).
     if (step === 4) return !cleanInstagramHandle || instagramVerified;
-    if (step === 5) return collabTypes.length > 0 && !!priceRange && consentComplete(consent);
+    if (step === 5) return collabTypes.length > 0 && parseStartingPrice(startingPrice) !== null && negotiable !== null && consentComplete(consent);
     return true;
   };
 
@@ -535,7 +537,8 @@ function InfluencerSignupContent() {
         twitterFollowers: twitterConnect.profile?.followerCount ?? undefined,
         youtubeSubscribers: youtubeConnect.profile?.followerCount ?? undefined,
         collabTypes,
-        priceRange,
+        startingPrice: parseStartingPrice(startingPrice) ?? undefined,
+        priceNegotiable: negotiable ?? undefined,
         // Recorded server-side (signup_consents, migration 162); the server refuses
         // a signup without both, and rides along in auth metadata so the
         // "recover from metadata" path carries it too.
@@ -1000,26 +1003,21 @@ function InfluencerSignupContent() {
                 </div>
               </div>
               <div>
-                <Label>Price range</Label>
-                <div className="grid grid-cols-2 gap-3">
-                  {PRICE_TIERS.map((tier) => (
-                    <button
-                      key={tier.value}
-                      type="button"
-                      onClick={() => setPriceRange(tier.value)}
-                      className={cn(
-                        "rounded-xl border p-4 text-left transition-all",
-                        priceRange === tier.value
-                          ? "border-brand bg-brand-soft"
-                          : "border-hairline-strong bg-surface-muted hover:border-content-muted",
-                      )}
-                    >
-                      <div className={cn("text-sm font-semibold", priceRange === tier.value ? "text-brand-strong" : "text-content")}>
-                        {tier.label}
-                      </div>
-                      <div className="mt-0.5 text-xs font-semibold text-content-muted">{tier.range}</div>
-                    </button>
-                  ))}
+                <Label htmlFor="starting-price">Your starting price (₹)</Label>
+                <Input
+                  id="starting-price"
+                  inputMode="numeric"
+                  value={startingPrice}
+                  onChange={(e) => setStartingPrice(e.target.value.replace(/[^0-9]/g, "").slice(0, 8))}
+                  placeholder="5000"
+                />
+                <p className="mt-1.5 text-xs text-content-muted">The least you charge for one collaboration. You can change it any time.</p>
+              </div>
+              <div>
+                <Label>Open to negotiation?</Label>
+                <div className="flex gap-2">
+                  <Chip active={negotiable === true} onClick={() => setNegotiable(true)}>Yes</Chip>
+                  <Chip active={negotiable === false} onClick={() => setNegotiable(false)}>No, fixed price</Chip>
                 </div>
               </div>
               <ConsentFields value={consent} onChange={setConsent} disabled={isLoading} />

@@ -115,6 +115,7 @@ export async function GET(req: Request) {
           price_range: inf.price_range,
           pricing_min: inf.pricing_min,
           pricing_max: inf.pricing_max,
+          price_negotiable: inf.price_negotiable ?? null,
           past_collaborations: inf.past_collaborations,
           audience_demographics: inf.audience_demographics,
           instagram_handle: inf.instagram_handle,

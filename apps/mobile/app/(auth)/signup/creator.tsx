@@ -8,7 +8,7 @@ import {
   INDIAN_STATES,
   LANGUAGES,
   NICHES,
-  PRICE_TIERS,
+  parseStartingPrice,
   isStrongEnoughPassword,
   passwordStrengthScore,
 } from '@influnet/core';
@@ -22,7 +22,7 @@ import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { SocialConnectField } from '@/components/social-connect-field';
 import { SocialDisclosure } from '@/components/social-disclosure';
 import { BioVerifyStep, useBioVerification } from '@/components/bio-verify-step';
-import { Button, Chip, ChipWrap, Field, OptionRow, Txt } from '@/components/ui';
+import { Button, Chip, ChipWrap, Field, Txt } from '@/components/ui';
 import { CreatorPreview } from '@/components/signup-preview';
 import { CityField } from '@/components/city-field';
 import { ConsentFields, NO_CONSENT, consentComplete, consentPayload, type ConsentState } from '@/components/consent-fields';
@@ -99,7 +99,8 @@ export default function CreatorSignup() {
   const [niche, setNiche] = useState<string[]>([]);
   const [languages, setLanguages] = useState<string[]>([]);
   const [collabTypes, setCollabTypes] = useState<string[]>([]);
-  const [priceRange, setPriceRange] = useState('');
+  const [startingPrice, setStartingPrice] = useState('');
+  const [negotiable, setNegotiable] = useState<boolean | null>(null);
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
 
@@ -198,7 +199,8 @@ export default function CreatorSignup() {
         niche,
         languages,
         collabTypes,
-        priceRange: priceRange || undefined,
+        startingPrice: parseStartingPrice(startingPrice) ?? undefined,
+        priceNegotiable: negotiable ?? undefined,
         city: city.trim() || undefined,
         state: state || undefined,
         location: [city.trim(), state].filter(Boolean).join(', ') || undefined,
@@ -599,7 +601,7 @@ export default function CreatorSignup() {
       title: 'Your rate',
       accent: 'and city.',
       subtitle: 'A rough guide for brands. You can change it any time.',
-      valid: !!priceRange && !!state && !!gender && consentComplete(consent),
+      valid: parseStartingPrice(startingPrice) !== null && negotiable !== null && !!state && !!gender && consentComplete(consent),
       body: (
         <View style={{ gap: t.spacing.xl }}>
           <View style={{ gap: t.spacing.sm }}>
@@ -619,18 +621,24 @@ export default function CreatorSignup() {
           </View>
 
           <View style={{ gap: t.spacing.sm }}>
+            <Field
+              label="Your starting price (₹)"
+              value={startingPrice}
+              onChangeText={(v) => setStartingPrice(v.replace(/[^0-9]/g, '').slice(0, 8))}
+              placeholder="5000"
+              keyboardType="number-pad"
+              hint="The least you charge for one collaboration."
+            />
+          </View>
+
+          <View style={{ gap: t.spacing.sm }}>
             <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>
-              Typical rate per collaboration
+              Open to negotiation?
             </Txt>
-            {PRICE_TIERS.map((p) => (
-              <OptionRow
-                key={p.value}
-                title={p.range}
-                hint={p.label}
-                selected={priceRange === p.value}
-                onPress={() => setPriceRange(p.value)}
-              />
-            ))}
+            <ChipWrap>
+              <Chip label="Yes" selected={negotiable === true} onPress={() => setNegotiable(true)} />
+              <Chip label="No, fixed price" selected={negotiable === false} onPress={() => setNegotiable(false)} />
+            </ChipWrap>
           </View>
 
           <CityField label="City" value={city} onChangeText={setCity} placeholder="Bengaluru" />

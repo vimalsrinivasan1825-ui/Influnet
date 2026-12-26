@@ -54,7 +54,7 @@ describe('buildMediaKitView', () => {
 
   it('derives packages from collab types with the creator pricing', () => {
     expect(view.packages?.map((p) => p.title)).toEqual(['Instagram Reel', 'Instagram Post']);
-    expect(view.packages?.every((p) => p.priceLabel === '₹25,000+')).toBe(true);
+    expect(view.startingPrice).toBe('₹25,000');
     expect(view.packages?.filter((p) => p.featured).length).toBe(1);
   });
 
@@ -86,9 +86,9 @@ describe('buildMediaKitView', () => {
     expect(withDemo.topAudience).toBe('25-34 yrs');
   });
 
-  it('falls back to the price-range tier label when no explicit pricing', () => {
+  it('falls back to the lower end of the signup tier when no price was typed', () => {
     const v = buildMediaKitView({ ...profile, pricingMin: null, priceRange: 'entry' }, snapshot, []);
-    expect(v.packages?.[0].priceLabel).toBe('₹1K – ₹5K');
+    expect(v.startingPrice).toBe('₹1,000');
   });
 
   it('works without a snapshot (identity only, no featured content)', () => {
