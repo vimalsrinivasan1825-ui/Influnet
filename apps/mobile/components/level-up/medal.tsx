@@ -172,8 +172,11 @@ export function Medal({
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
         spin.value = 0;
-        spin.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }, () => {
-          spin.value = 0;
+        // `done` is not optional. Writing to `spin` cancels the animation it holds,
+        // and cancelling calls this again: without the check it calls itself until
+        // the stack runs out, and that closes the app.
+        spin.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }, (done) => {
+          if (done) spin.value = 0;
         });
       }}
       style={[{ width: size, height: size }, style]}
