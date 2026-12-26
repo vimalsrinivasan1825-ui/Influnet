@@ -33,6 +33,7 @@ import {
 import type { Channel, LocalMessage, MessageResponse, ReactionResponse } from 'stream-chat';
 import type { Message } from '@influnet/types';
 import { splitRequest } from '@/lib/request-text';
+import { markFetchStale } from '@/lib/fetch-cache';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -748,6 +749,8 @@ export default function ConversationScreen() {
       const subs = [
         channel.on('message.new', (event) => {
           if (!event.message) return;
+          // Messages shows each thread's last line. Yours arrive here too.
+          markFetchStale('conversations');
           const incoming = fromStream(event.message);
           setLive((prev) =>
             prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]

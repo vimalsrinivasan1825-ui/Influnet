@@ -13,7 +13,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { UserRole, ApprovalStatus } from '@influnet/types';
 import { supabase, clearPersistedAuth, hasPersistedAuth } from './supabase';
 import { endpoints } from './api';
-import { clearFetchCache } from './use-fetch';
+import { clearFetchCache } from './fetch-cache';
 import { logger } from './logger';
 import { disconnectStream } from './stream';
 import { clearPushToken } from './push';

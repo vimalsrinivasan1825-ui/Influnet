@@ -11,10 +11,14 @@
  */
 import type { ApiResult } from '@influnet/api';
 import { endpoints } from './api';
-import { prefetchFetch, seedFetchCache, hasFetchCache } from './use-fetch';
+import { PERSISTED_KEYS, fetchCacheEpoch, fetchShared, hasFetchCache, seedFetchCache } from './fetch-cache';
 import { readSnapshot } from './boot-cache';
 
 export const HOME_CACHE_KEY = 'home';
+/** GET /api/home on its own, which is what Profile shows. Home fills it too. */
+export const PROFILE_CACHE_KEY = 'profile-public';
+/** The campaign list with no search, shared by Home's rail and the Campaigns tab. */
+export const campaignsKey = (mine: boolean) => (mine ? 'campaigns:mine' : 'campaigns:browse');
 
 /**
  * Home first, then the dashboard its `role` selects. Sequential rather than
@@ -23,7 +27,7 @@ export const HOME_CACHE_KEY = 'home';
  * picking it off local state is a race.
  */
 export async function loadHomeData<T>(): Promise<ApiResult<T>> {
-  const home = await endpoints.home<{ role?: string }>();
+  const home = await fetchShared(PROFILE_CACHE_KEY, () => endpoints.home<{ role?: string }>());
   if (!home.ok || !home.data) {
     return { ok: false, status: home.status, error: home.error, data: null };
   }
@@ -41,7 +45,7 @@ export async function loadHomeData<T>(): Promise<ApiResult<T>> {
    */
   const [dashboard, campaigns] = await Promise.all([
     creator ? endpoints.influencerDashboard('month') : endpoints.businessDashboard('month'),
-    endpoints.campaigns<{ campaigns: unknown[] }>(creator ? undefined : { mine: true }),
+    fetchShared(campaignsKey(!creator), () => endpoints.campaigns<{ campaigns: unknown[] }>({ mine: !creator })),
   ]);
 
   // A failed dashboard costs the charts; a failed campaign list costs the
@@ -69,11 +73,12 @@ export async function loadHomeData<T>(): Promise<ApiResult<T>> {
  * load is Home's own error state to show, not a reason to hold the splash.
  */
 export async function warmHome(userId: string): Promise<void> {
-  const live = prefetchFetch(HOME_CACHE_KEY, loadHomeData);
-  if (!hasFetchCache(HOME_CACHE_KEY)) {
-    const snap = await readSnapshot(userId, HOME_CACHE_KEY);
-    if (snap) seedFetchCache(HOME_CACHE_KEY, snap);
-  }
+  const live = fetchShared(HOME_CACHE_KEY, loadHomeData);
+  // The other lists too, so each tab opens on last launch's copy.
+  const epoch = fetchCacheEpoch();
+  const seed = async (key: string) => seedFetchCache(key, await readSnapshot(userId, key), epoch);
+  for (const key of PERSISTED_KEYS) if (key !== HOME_CACHE_KEY) void seed(key);
+  if (!hasFetchCache(HOME_CACHE_KEY)) await seed(HOME_CACHE_KEY);
   if (hasFetchCache(HOME_CACHE_KEY)) return;
   await live;
 }

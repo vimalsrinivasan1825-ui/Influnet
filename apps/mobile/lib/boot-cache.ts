@@ -29,6 +29,8 @@ import { logger } from './logger';
 
 const PREFIX = 'influnet.snapshot.v1';
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Android cannot read back a stored value over about 2 MB. */
+const MAX_CHARS = 500_000;
 
 const keyFor = (userId: string, name: string) => `${PREFIX}.${userId}.${name}`;
 
@@ -79,6 +81,7 @@ export function writeSnapshot(userId: string, name: string, data: unknown) {
   } catch {
     return;
   }
+  if (raw.length > MAX_CHARS) return;
   AsyncStorage.setItem(keyFor(userId, name), raw).catch((err) => {
     logger.warn('[boot-cache] snapshot write failed', { err, name });
   });

@@ -44,6 +44,7 @@ import { useSession, useSignOutAction } from '@/lib/session';
 import { useInboxCount } from '@/lib/use-inbox-count';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
+import { PROFILE_CACHE_KEY } from '@/lib/home-data';
 import { formatCount } from '@/lib/format';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { uploadImage } from '@/lib/upload';
@@ -169,7 +170,7 @@ export default function ProfileScreen() {
 
   const { data, loading, refreshing, refresh } = useFetch<ProfilePayload>(
     () => endpoints.home<ProfilePayload>(),
-    { cacheKey: 'profile-public' },
+    { cacheKey: PROFILE_CACHE_KEY },
   );
 
   /**

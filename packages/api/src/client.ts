@@ -69,6 +69,13 @@ export interface ApiClientOptions {
    * version, migration 152) — never as an authorisation input.
    */
   clientLabel?: string;
+  /**
+   * Called after a request that may have changed something on the server (any
+   * method but GET and HEAD), before its caller gets the answer, so saved copies
+   * can be marked out of date in one place. A lost answer counts: the write may
+   * have gone through. A refusal (4xx) does not.
+   */
+  onWrite?: (path: string) => void;
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -90,7 +97,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
  */
 const SLOW_TIMEOUT_MS = 65_000;
 
-export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel }: ApiClientOptions) {
+export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel, onWrite }: ApiClientOptions) {
   async function request<T = unknown>(
     path: string,
     options: RequestInit = {},
@@ -110,6 +117,8 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
     if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
     if (clientLabel && !headers['X-Influnet-Client']) headers['X-Influnet-Client'] = clientLabel;
 
+    const isWrite = !/^(GET|HEAD)$/i.test(options.method ?? 'GET');
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -124,6 +133,7 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
       // Offline, DNS failure, server unreachable, or our own timeout aborted it.
       // On mobile this is common enough that it needs to be a normal result, not
       // a thrown exception every caller has to wrap.
+      if (isWrite) onWrite?.(path);
       return {
         ok: false,
         status: 0,
@@ -134,6 +144,8 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
     } finally {
       clearTimeout(timer);
     }
+
+    if (isWrite && (res.ok || res.status >= 500)) onWrite?.(path);
 
     let data: unknown = null;
     try {

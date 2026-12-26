@@ -30,6 +30,7 @@ import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
 import { startRealtime, stopRealtime } from '@/lib/realtime';
 import { endpoints } from '@/lib/api';
+import { fetchShared } from '@/lib/fetch-cache';
 import { syncShootReminders, type ShootReminder } from '@/lib/shoot-reminders';
 
 /** Name of the open tab. */
@@ -49,7 +50,7 @@ export default function TabsLayout() {
   // notification permission was never granted.
   useEffect(() => {
     if (!isCreator || !session) return;
-    endpoints.listReminders<{ reminders: ShootReminder[] }>().then((res) => {
+    fetchShared('reminders', () => endpoints.listReminders<{ reminders: ShootReminder[] }>()).then((res) => {
       if (res.ok && res.data) void syncShootReminders(res.data.reminders);
     });
   }, [isCreator, session]);

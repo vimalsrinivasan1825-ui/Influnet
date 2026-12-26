@@ -33,13 +33,15 @@
  * exactly as it did before.
  */
 import { useEffect, useRef } from 'react';
+import { useNavigation } from 'expo-router';
 import { AppState, type AppStateStatus } from 'react-native';
 import { create } from 'zustand';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { useNotificationSummary } from './notification-summary';
+import { setLiveBadges, useNotificationSummary } from './notification-summary';
 import { useNotificationToast } from './notification-toast';
 import { logger } from './logger';
+import { markAllFetchStale, markFetchStale } from './fetch-cache';
 
 /** Screens subscribe to these counters; each bump means "refetch yourself". */
 interface RealtimeState {
@@ -146,26 +148,38 @@ function clearTimers(): void {
   }
 }
 
-const bumpRequests = () =>
-  debounce('requests', () =>
-    useRealtimeTicks.setState((s) => ({ requestsTick: s.requestsTick + 1 })),
-  );
-
-const bumpProjects = () =>
-  debounce('projects', () =>
-    useRealtimeTicks.setState((s) => ({ projectsTick: s.projectsTick + 1 })),
-  );
-
 const refreshSummary = () =>
   debounce('summary', () => void useNotificationSummary.getState().refresh());
 
+// Every bump also marks the saved screens out of date, at once: Home counts
+// requests and projects too, and a screen nobody is looking at refetches when
+// it is next opened.
+const bumpRequests = () => {
+  markAllFetchStale();
+  // The Requests badge counts these rows, and a withdrawn request writes no
+  // notification. The badge poll used to catch that within a minute.
+  refreshSummary();
+  debounce('requests', () =>
+    useRealtimeTicks.setState((s) => ({ requestsTick: s.requestsTick + 1 })),
+  );
+};
+
+const bumpProjects = () => {
+  markAllFetchStale();
+  debounce('projects', () =>
+    useRealtimeTicks.setState((s) => ({ projectsTick: s.projectsTick + 1 })),
+  );
+};
+
 /** One open project changed. Debounced per id so two projects can't share a window. */
-const bumpProject = (projectId: string) =>
+const bumpProject = (projectId: string) => {
+  markAllFetchStale();
   debounce(`project:${projectId}`, () =>
     useRealtimeTicks.setState((s) => ({
       projectTicks: { ...s.projectTicks, [projectId]: (s.projectTicks[projectId] ?? 0) + 1 },
     })),
   );
+};
 
 /**
  * Bump every project a screen currently has open.
@@ -179,12 +193,14 @@ const bumpOpenProjects = () => {
 };
 
 /** One open conversation's deal card changed. See bumpProject. */
-const bumpConversation = (conversationId: string) =>
+const bumpConversation = (conversationId: string) => {
+  markAllFetchStale();
   debounce(`conversation:${conversationId}`, () =>
     useRealtimeTicks.setState((s) => ({
       proposalTicks: { ...s.proposalTicks, [conversationId]: (s.proposalTicks[conversationId] ?? 0) + 1 },
     })),
   );
+};
 
 /** Bump every conversation a screen currently has open. See bumpOpenProjects. */
 const bumpOpenConversations = () => {
@@ -215,7 +231,11 @@ function openChannels(userId: string): void {
         // — neither of which could ever show a different result, since a chat
         // message changes no request and no project. Same intent as the web
         // shell's TOASTABLE gate: chat is Stream's business, not this channel's.
-        if (type === 'message') return;
+        // The chat list shows each thread's last message, so that one is out of date.
+        if (type === 'message') {
+          markFetchStale('conversations');
+          return;
+        }
 
         // Everything else surfaces as an in-app card. Chat is excluded above
         // for the same reason it is: Stream, the OS banner and the unread badge
@@ -314,11 +334,14 @@ function openChannels(userId: string): void {
     .subscribe();
 
   channels = [notifications, requests, projects, blocks];
+  // Badges move by themselves only while both of these are connected.
+  setLiveBadges(() => notifications.state === 'joined' && requests.state === 'joined');
 }
 
 async function closeChannels(): Promise<void> {
   const open = channels;
   channels = [];
+  setLiveBadges(null);
   await Promise.all(open.map((c) => supabase.removeChannel(c).catch(() => undefined)));
 }
 
@@ -655,6 +678,7 @@ export function useProposalLive(conversationId: string | undefined, revalidate: 
 
 export function useLiveRefresh(kind: 'requests' | 'projects', revalidate: () => void): void {
   const tick = useRealtimeTicks((s) => (kind === 'requests' ? s.requestsTick : s.projectsTick));
+  const navigation = useNavigation();
 
   // Screens define the callback inline; a ref keeps it out of the dependency
   // list so a re-render can't be mistaken for an event. Written in an effect
@@ -679,6 +703,8 @@ export function useLiveRefresh(kind: 'requests' | 'projects', revalidate: () => 
       return;
     }
     seen.current = tick;
-    fnRef.current();
-  }, [tick]);
+    // Tabs stay mounted. One that is not on screen waits: its data is already
+    // marked stale, so it refetches when it is opened.
+    if (navigation.isFocused()) fnRef.current();
+  }, [tick, navigation]);
 }
