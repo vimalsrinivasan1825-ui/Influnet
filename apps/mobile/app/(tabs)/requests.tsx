@@ -5,7 +5,7 @@
  * creators what came in, brands what they sent. The list splits by whose turn
  * it is, and opens on the first group that has anything in it.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -23,6 +23,7 @@ import { ApprovalBanner } from '@/components/approval-banner';
 import { RequestCard, type RequestCardData } from '@/components/request-card';
 import {
   Appear,
+  Button,
   EmptyState,
   ErrorState,
   PressableScale,
@@ -90,6 +91,9 @@ const STATE_LABEL: Record<string, string> = {
   project_cancelled: 'Project cancelled',
 };
 
+/** Requests per page. */
+const PAGE = 50;
+
 type FilterKey = 'pending' | 'active' | 'closed';
 
 function isActionRequired(state: string) {
@@ -119,10 +123,20 @@ export default function RequestsScreen() {
   // Null until someone picks: the first group with anything in it is shown.
   const [picked, setPicked] = useState<FilterKey | null>(null);
 
+  const [limit, setLimit] = useState(PAGE);
   const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
-    () => endpoints.listCollabs<{ collabs: CollabRow[] }>(),
+    () => endpoints.listCollabs<{ collabs: CollabRow[]; has_more?: boolean }>(limit),
     { cacheKey: 'requests' },
   );
+
+  // A bigger limit is a new question; ask it without blanking the list.
+  const asked = useRef(limit);
+  useEffect(() => {
+    if (asked.current === limit) return;
+    asked.current = limit;
+    revalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit]);
 
   // A request answered on the other side (or a new one arriving) repaints this
   // list while the user is looking at it, instead of on the next navigation.
@@ -265,6 +279,10 @@ export default function RequestsScreen() {
                 </Appear>
               ))
             )}
+
+            {data?.has_more ? (
+              <Button label="Show older requests" variant="ghost" onPress={() => setLimit((n) => Math.min(n + PAGE, 500))} />
+            ) : null}
 
             <CampaignsBanner isCreator={isCreator} />
           </>

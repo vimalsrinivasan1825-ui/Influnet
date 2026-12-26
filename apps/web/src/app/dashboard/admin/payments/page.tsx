@@ -18,7 +18,7 @@ import {
 } from "@/components/dashboard/admin/kit";
 
 const STATUS_VARIANT: Record<string, any> = {
-  paid: "success", failed: "danger", pending: "warning", abandoned: "neutral", refunded: "info",
+  paid: "success", failed: "danger", pending: "warning", abandoned: "neutral", refunded: "info", duplicate: "warning",
 };
 
 const SPLIT_LABEL: Record<string, string> = {
@@ -123,6 +123,7 @@ export default function PaymentsPage() {
               <option value="pending">Pending</option>
               <option value="abandoned">Not completed</option>
               <option value="refunded">Refunded</option>
+              <option value="duplicate">Paid twice</option>
             </select>
           </div>
         }
@@ -150,7 +151,7 @@ export default function PaymentsPage() {
             { key: "amount_paise", label: "Amount", align: "right", render: (r: any) => rupees(r.amount_paise) },
             { key: "status", label: "Status", render: (r: any) => (
               <div className="min-w-0">
-                <Badge size="sm" variant={STATUS_VARIANT[r.status] ?? "neutral"}>{r.status === "abandoned" ? "Not completed" : r.status}</Badge>
+                <Badge size="sm" variant={STATUS_VARIANT[r.status] ?? "neutral"}>{r.status === "abandoned" ? "Not completed" : r.status === "duplicate" ? "Paid twice" : r.status}</Badge>
                 {r.failure_reason && <p className="truncate text-xs text-content-muted" title={r.failure_reason}>{r.failure_reason}</p>}
               </div>
             ) },

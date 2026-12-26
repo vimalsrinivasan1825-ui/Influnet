@@ -36,7 +36,7 @@ export interface LedgerPayment {
 
 export const LEDGER_COLUMNS = 'id, project_id, stage_key, status, amount, currency, payer_id';
 
-export type SettleResult = 'recorded' | 'already' | 'amount-mismatch' | 'currency-mismatch';
+export type SettleResult = 'recorded' | 'already' | 'duplicate' | 'amount-mismatch' | 'currency-mismatch';
 
 export async function settleCapturedProjectPayment(
   admin: SupabaseClient,
@@ -76,12 +76,30 @@ export async function settleCapturedProjectPayment(
   // Conditional on not already being paid, so the webhook and a reconcile
   // landing together (or a webhook retry) settle once: only the caller whose
   // update matched a row goes on to open the gate and notify.
-  const { data: flipped } = await admin
+  const paid = { razorpay_payment_id: paymentId, paid_at: new Date().toISOString() };
+  const { data: flipped, error: flipErr } = await admin
     .from('project_payments')
-    .update({ status: 'paid', razorpay_payment_id: paymentId, paid_at: new Date().toISOString() })
+    .update({ status: 'paid', ...paid })
     .eq('id', payment.id)
     .neq('status', 'paid')
     .select('id');
+  // The stage already has a paid payment (project_payments_one_paid_per_stage,
+  // migration 222): the brand was charged twice. Keep the Razorpay ids under
+  // their own status so the money can be found and refunded, and raise it.
+  // The gate is already open and the creator was already told.
+  if (flipErr?.code === '23505') {
+    const { error: dupErr } = await admin
+      .from('project_payments')
+      .update({ status: 'duplicate', ...paid })
+      .eq('id', payment.id);
+    captureException(new Error('Project payment: stage paid twice, refund the second payment'), {
+      tags: { orderId, paymentId: paymentId ?? 'unknown', projectId: payment.project_id, stage: payment.stage_key, source: capture.source },
+    });
+    if (dupErr) throw dupErr;
+    return 'duplicate';
+  }
+  // Not "already settled": nothing was written, so the next reconcile must retry.
+  if (flipErr) throw flipErr;
   if (!flipped || flipped.length === 0) return 'already';
 
   captureServer('payment_succeeded', payment.payer_id, {

@@ -277,10 +277,13 @@
     }
   },
   "GET /api/collabs": {
-    "summary": "The caller's collaboration requests, sent and received. Returns `{collabs}`.",
+    "summary": "The caller's collaboration requests, sent and received, newest first. Returns `{collabs, has_more}`.",
+    "parameters": [
+      { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 500 }, "description": "How many to return. Requests still waiting for an answer always come as well." }
+    ],
     "responses": {
       "200": {
-        "description": "`{ collabs }`.",
+        "description": "`{ collabs, has_more }`.",
         "content": {
           "application/json": {
             "schema": {
@@ -462,10 +465,14 @@
     "summary": "Mark notifications read (all, by id, or every message notification for one conversation)."
   },
   "GET /api/conversations": {
-    "summary": "The caller's conversations and their projects. Returns `{conversations, projects}`.",
+    "summary": "The caller's conversations, newest activity first, and their projects. Returns `{conversations, projects, has_more}`. `messages` holds the newest message only.",
+    "parameters": [
+      { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 500 }, "description": "How many conversations to return. Pinned ones always come as well." },
+      { "name": "include", "in": "query", "schema": { "type": "string", "format": "uuid" }, "description": "Also return this conversation when it is older than the page." }
+    ],
     "responses": {
       "200": {
-        "description": "`{ conversations, projects }`.",
+        "description": "`{ conversations, projects, has_more }`.",
         "content": {
           "application/json": {
             "schema": {

@@ -132,9 +132,16 @@ export function Hero({
         <Rect x={0} y={0} width={width} height={height} fill="url(#hero)" />
         <Rect x={width / 2 - 180} y={glowTop} width={360} height={360} fill="url(#glow)" />
       </Svg>
-      <Sparkle x={34} y={150} size={16} delay={500} opacity={0.55} color={accent} />
-      <Sparkle x={width - 50} y={128} size={12} delay={600} opacity={0.45} color={accent} />
-      <Sparkle x={width - 40} y={330} size={14} delay={700} opacity={0.5} color={accent} />
+      {/* Only the ones inside the picture's area: on a short phone the lower ones would land on the words. */}
+      {[
+        { x: 34, y: 150, size: 16, delay: 500, opacity: 0.55 },
+        { x: width - 50, y: 128, size: 12, delay: 600, opacity: 0.45 },
+        { x: width - 40, y: 330, size: 14, delay: 700, opacity: 0.5 },
+      ]
+        .filter((p) => p.y + p.size + 30 <= height)
+        .map((p) => (
+          <Sparkle key={p.y} {...p} color={accent} />
+        ))}
       <Rise delay={100} style={{ position: 'absolute', top: artTop, left: (width - w) / 2, width: w, height: artHeight }}>
         <Image source={art} style={{ width: w, height: artHeight }} contentFit="contain" />
       </Rise>

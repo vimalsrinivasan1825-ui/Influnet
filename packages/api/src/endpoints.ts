@@ -229,7 +229,9 @@ export function createEndpoints(api: ApiClient) {
       api.get<T>(`/api/businesses/${encodeURIComponent(username)}`),
 
     // ── Collaboration requests ─────────────────────────────────────
-    listCollabs: <T = unknown>() => api.get<T>('/api/collabs'),
+    /** Newest first. `has_more` in the reply says older ones exist; ask again with a bigger limit. */
+    listCollabs: <T = unknown>(limit?: number) =>
+      api.get<T>(limit ? `/api/collabs?limit=${limit}` : '/api/collabs'),
     createCollab: <T = unknown>(body: unknown) => api.post<T>('/api/collabs', body),
     /** Creator → creator collaboration request. Free: 10/month → 402. */
     createPeerCollab: <T = unknown>(body: { to_user_id: string; message?: string }) =>
@@ -240,7 +242,9 @@ export function createEndpoints(api: ApiClient) {
       api.patch<T>('/api/collabs', { id, status }),
 
     // ── Conversations & deals ──────────────────────────────────────
-    listConversations: <T = unknown>() => api.get<T>('/api/conversations'),
+    /** Newest activity first, pinned chats always included. Pages like listCollabs. */
+    listConversations: <T = unknown>(limit?: number) =>
+      api.get<T>(limit ? `/api/conversations?limit=${limit}` : '/api/conversations'),
     /** Pin / unpin a conversation for the caller. Free caps at 3 → 402. */
     setConversationPinned: <T = unknown>(id: string, pinned: boolean) =>
       api.patch<T>(`/api/conversations/${id}/pin`, { pinned }),

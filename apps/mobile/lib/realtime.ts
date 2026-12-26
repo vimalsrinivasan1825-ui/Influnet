@@ -12,8 +12,11 @@
  *   - notifications  -> refresh the shared summary immediately (badges)
  *   - collab_requests / campaign_projects -> bump a counter that the requests
  *     and projects screens watch and re-run their own fetch on
- *   - profiles / user_blocks -> bump a counter so the profile and settings
- *     screens re-read their state when something changes on the other side
+ *   - user_blocks -> bump the requests counter, since a block affects contact
+ *
+ * Your own `profiles` row is not watched: only you edit it, the screen that
+ * saves it already refetches, and every listener costs the database work on
+ * each write.
  *
  * It bumps a counter rather than merging the replicated row, because the
  * screens render API-shaped rows (joined profile names, derived `deal_state`)
@@ -294,26 +297,6 @@ function openChannels(userId: string): void {
     )
     .subscribe();
 
-  // ── Profile changes ────────────────────────────────────────────
-  // A profile update (name, avatar, bio — or the more critical verified_badge
-  // and expo_push_token) should trickle to the profile screen without a pull.
-  // One channel, self-only.
-  const profiles = supabase
-    .channel(`mobile-profiles:${userId}`)
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
-      () => {
-        // A profile change might affect what the public endpoints return, but
-        // the only screen that renders profile data directly is Profile — and
-        // it fetches /api/home, not the raw table. Bump projects so any screen
-        // that embeds the user's name/avatar refetches.
-        bumpProjects();
-        bumpRequests();
-      },
-    )
-    .subscribe();
-
   // ── User blocks ─────────────────────────────────────────────────
   // When the user blocks or unblocks someone, the list of blocked accounts
   // must update immediately. The settings screen fetches /api/blocks on mount;
@@ -330,7 +313,7 @@ function openChannels(userId: string): void {
     )
     .subscribe();
 
-  channels = [notifications, requests, projects, profiles, blocks];
+  channels = [notifications, requests, projects, blocks];
 }
 
 async function closeChannels(): Promise<void> {

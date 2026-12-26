@@ -5,6 +5,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types';
 import { captureException } from '@/lib/observability';
 import { logger } from '@/lib/logger';
+import { savePreview } from '@/lib/conversation-previews';
 
 /**
  * GetStream Webhook Receiver
@@ -60,7 +61,10 @@ export async function POST(req: Request) {
       const senderId = message?.user?.id;
       const messageText = message?.text;
 
-      if (!channelId || !channelId.startsWith('conv_') || !senderId || !messageText) {
+      // A photo or file sent without words is still the latest message.
+      const attachmentOnly = !messageText && message?.attachments?.length > 0;
+
+      if (!channelId || !channelId.startsWith('conv_') || !senderId || (!messageText && !attachmentOnly)) {
         return NextResponse.json({ ok: true }); // Malformed but acknowledged
       }
 
@@ -82,6 +86,11 @@ export async function POST(req: Request) {
         .maybeSingle();
       if (!senderRow) {
         console.warn(`[Stream Webhook] Sender ${senderId} is not a participant of ${conversationId} — ignored`);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (attachmentOnly) {
+        await savePreview(supabaseAdmin, conversationId, { at: new Date().toISOString(), senderId });
         return NextResponse.json({ ok: true });
       }
 

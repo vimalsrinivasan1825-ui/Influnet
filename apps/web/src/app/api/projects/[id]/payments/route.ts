@@ -26,6 +26,9 @@ async function reconcile(projectId: number): Promise<number> {
 // Razorpay's Orders API can take a couple of seconds.
 export const maxDuration = 30;
 
+/** How long an unpaid order is offered again instead of making a new one. */
+const ORDER_REUSE_MS = 30 * 60_000;
+
 const CreateOrderSchema = z.object({
   stage_key: z.enum(['advance_payment', 'final_payment', 'quick_payment']),
   // Amount is NEVER taken from the client — the gate represents the AGREED
@@ -82,7 +85,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 // browser can open Razorpay Checkout. The webhook confirms capture.
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await withAuth(req);
+    const auth = await withAuth(req, { fresh: true });
     if (!auth.ok) return auth.res;
     const { supabase, user } = auth;
 
@@ -167,6 +170,31 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     // reject rather than silently using either value.
     if (amount_rupees != null && Math.round(amount_rupees * 100) !== amountPaise) {
       return jsonError(400, `This stage requires the agreed amount of ₹${rupees.toLocaleString('en-IN')}.`);
+    }
+
+    // Asked again for a payment that was just started (a second tab, a closed
+    // checkout, a double tap): hand back the same order. Razorpay takes money
+    // for an order once, so one order cannot be paid twice; two orders can.
+    const { data: recent } = await supabase
+      .from('project_payments')
+      .select('razorpay_order_id, currency')
+      .eq('project_id', projectId)
+      .eq('stage_key', stage_key)
+      .eq('payer_id', user.id)
+      .eq('amount', amountPaise)
+      .eq('status', 'created')
+      .not('razorpay_order_id', 'is', null)
+      .gte('created_at', new Date(Date.now() - ORDER_REUSE_MS).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (recent?.razorpay_order_id) {
+      return NextResponse.json({
+        order_id: recent.razorpay_order_id,
+        amount: amountPaise,
+        currency: recent.currency ?? 'INR',
+        key_id: razorpayPublicKeyId(),
+      });
     }
 
     let order;

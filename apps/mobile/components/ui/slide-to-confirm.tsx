@@ -112,7 +112,7 @@ export function SlideToConfirm({
         ]}
       />
       <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', paddingLeft: KNOB + PAD * 2 + 10, paddingRight: 16 }, labelStyle]}>
-        <Txt numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{label}</Txt>
+        <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1, color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{label}</Txt>
         <ChevronRight size={17} color="rgba(255,255,255,0.75)" />
         <ChevronRight size={17} color="rgba(255,255,255,0.45)" style={{ marginLeft: -9 }} />
       </Animated.View>

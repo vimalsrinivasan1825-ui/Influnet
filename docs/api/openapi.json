@@ -4183,7 +4183,7 @@
           "collabs"
         ],
         "operationId": "get_collabs",
-        "summary": "The caller's collaboration requests, sent and received. Returns `{collabs}`.",
+        "summary": "The caller's collaboration requests, sent and received, newest first. Returns `{collabs, has_more}`.",
         "description": "**Access:** Signed-in **business_owner** only.\n\n**Rate limits:** `collabs:list` 30/60s, `collabs:create` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/collabs/route.ts`",
         "security": [
           {
@@ -4204,9 +4204,21 @@
             "windowSeconds": 60
           }
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 200,
+              "maximum": 500
+            },
+            "description": "How many to return. Requests still waiting for an answer always come as well."
+          }
+        ],
         "responses": {
           "200": {
-            "description": "`{ collabs }`.",
+            "description": "`{ collabs, has_more }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4776,7 +4788,7 @@
           "conversations"
         ],
         "operationId": "get_conversations",
-        "summary": "The caller's conversations and their projects. Returns `{conversations, projects}`.",
+        "summary": "The caller's conversations, newest activity first, and their projects. Returns `{conversations, projects, has_more}`. `messages` holds the newest message only.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/conversations/route.ts`",
         "security": [
           {
@@ -4784,9 +4796,30 @@
           }
         ],
         "x-access": "bearer",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 200,
+              "maximum": 500
+            },
+            "description": "How many conversations to return. Pinned ones always come as well."
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Also return this conversation when it is older than the page."
+          }
+        ],
         "responses": {
           "200": {
-            "description": "`{ conversations, projects }`.",
+            "description": "`{ conversations, projects, has_more }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5032,7 +5065,7 @@
           "cron"
         ],
         "operationId": "post_cron_maintenance",
-        "summary": "POST /api/cron/maintenance → { otpPurge, renewalReminders, digest } Daily housekeeping for the admin CRM: • purge OTP sessions/audit rows older than 90 days (mi",
+        "summary": "POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, digest } Daily housekeeping for the admin CRM: • purge OTP sessions/audit rows older than 9",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/maintenance/route.ts`",
         "security": [
           {

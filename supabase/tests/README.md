@@ -68,6 +68,10 @@ flow logic under test.
   change, never a delete: the row, its payment ledger and its timeline survive,
   both sides must agree, and a cancelled project is frozen against further edits.
 
+- `stage_payment_preview_test.sql` — migrations 220 to 222: chat previews, the
+  clean-up of old rows, one paid payment per stage, and stage moves that skip
+  sign-off.
+
 - `consent_integrity_test.sql` — migrations 081 and 082, plus the public-ratings
   RPC from 080. The rules being tested (both sides sign off a stage, both sides
   confirm completion, terms only move through an accepted change request) used to

@@ -382,14 +382,12 @@ export function callerClient(req: Request) {
 
 // ── Who is calling, without asking twice ─────────────────────────────────────
 /**
- * Opening one screen fires several reads at once, and each one used to ask the
- * auth server who the token belongs to and then the database for the role: two
- * trips in a row before any work started. For READS the verified answer is
- * reused for 30 seconds.
+ * Opening one screen fires several reads at once, and each one used to verify
+ * the token and then ask the database for the role. For READS the verified
+ * answer is reused for 30 seconds.
  *
- * Writes always check again, and so does everything under withAdmin (which
- * needs the current second-factor state), so a revoked login can at most keep
- * reading its own data for half a minute. A refusal is never remembered.
+ * Writes always check again, and so does everything `fresh` (withAdmin needs
+ * the current second-factor state). A refusal is never remembered.
  */
 const IDENTITY_TTL_MS = 30_000;
 const identityCache = createTtlCache<{ user: User; role: UserRole }>({ ttlMs: IDENTITY_TTL_MS, max: 5000 });
@@ -415,11 +413,55 @@ function unverifiedClaims(authHeader: string): { sub?: string; exp?: number } {
   }
 }
 
+/**
+ * Who a verified token belongs to.
+ *
+ * Normally the signature is checked here, against the project's public key
+ * (fetched once and cached by auth-js), so most requests need no trip to the
+ * auth server. What that cannot see is an account banned since the token was
+ * issued: it keeps working until the token expires, at most an hour. Signed-out
+ * and removed logins are still caught by claimSession(), and a deleted account
+ * by the profile read in loadIdentity().
+ *
+ * `fresh` asks the auth server instead. Use it where that hour matters: money,
+ * account deletion, sign-in limits, and everything admin (which also needs
+ * `factors`, absent from a token).
+ */
+async function verifyToken(supabase: any, authHeader: string, fresh: boolean): Promise<User | null> {
+  if (fresh) {
+    const { data, error } = await supabase.auth.getUser();
+    return error ? null : ((data?.user as User | null) ?? null);
+  }
+
+  // Falls back to the auth server by itself for a token it cannot check here
+  // (a legacy shared-secret signature, or a key it does not know).
+  const { data, error } = await supabase.auth.getClaims(authHeader.replace(/^Bearer\s+/i, ''));
+  // The key could not be fetched. That says nothing about the token, and a 401
+  // here would sign the person out of a perfectly good session.
+  if (error?.name === 'AuthRetryableFetchError') {
+    throw new AuthRefused(jsonError(503, 'Could not check your sign-in. Please try again.', error));
+  }
+  const c = data?.claims;
+  if (error || !c?.sub || c.role !== 'authenticated') return null;
+  return {
+    id: c.sub,
+    aud: 'authenticated',
+    role: c.role,
+    email: c.email || undefined,
+    phone: c.phone || undefined,
+    app_metadata: c.app_metadata ?? {},
+    user_metadata: c.user_metadata ?? {},
+    // Not in a token. Nothing outside the `fresh` paths reads it.
+    created_at: '',
+  };
+}
+
 /** Verify the token and read the role. Throws AuthRefused with the response to send. */
 async function loadIdentity(
   supabase: any,
   req: Request,
   authHeader: string,
+  fresh: boolean,
 ): Promise<{ user: User; role: UserRole }> {
   const readRole = (id: string) =>
     supabase
@@ -430,16 +472,15 @@ async function loadIdentity(
       .eq('id', id)
       .single();
 
-  // Ask both at once. The id is only a guess until the auth server confirms it;
-  // if the two disagree the role is read again for the confirmed user.
+  // Ask both at once. The id is only a guess until the token is verified; if
+  // the two disagree the role is read again for the confirmed user.
   const guessedId = unverifiedClaims(authHeader).sub;
-  const [auth, guessedRole] = await Promise.all([
-    supabase.auth.getUser(),
+  const [user, guessedRole] = await Promise.all([
+    verifyToken(supabase, authHeader, fresh),
     guessedId ? readRole(guessedId) : null,
   ]);
 
-  const user = auth.data?.user as User | null;
-  if (auth.error || !user) {
+  if (!user) {
     throw new AuthRefused(NextResponse.json(endedBody(await endedReason(req)), { status: 401 }));
   }
 
@@ -466,7 +507,11 @@ function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
 
 export async function withAuth(
   req: Request,
-  opts?: { role?: UserRole }
+  opts?: {
+    role?: UserRole;
+    /** Ask the auth server, not just the token. See verifyToken(). */
+    fresh?: boolean;
+  }
 ): Promise<
   | { ok: true; supabase: any; user: User; role: UserRole }
   | { ok: false; res: NextResponse }
@@ -491,10 +536,11 @@ export async function withAuth(
     );
 
     const isRead = req.method === 'GET' || req.method === 'HEAD';
-    const load = () => loadIdentity(supabase, req, authHeader);
+    const fresh = opts?.fresh === true || opts?.role === 'admin';
+    const load = () => loadIdentity(supabase, req, authHeader, fresh);
     const expired = (unverifiedClaims(authHeader).exp ?? 0) * 1000 <= Date.now() + IDENTITY_TTL_MS;
     const { user, role: userRole } =
-      isRead && !expired && opts?.role !== 'admin' ? await identityCache.get(authHeader, load) : await load();
+      isRead && !expired && !fresh ? await identityCache.get(authHeader, load) : await load();
 
     const tooMany = overUserLimit(user.id, isRead);
     if (tooMany) return { ok: false, res: tooMany };

@@ -53,7 +53,10 @@ function Intro() {
   const v = useV3();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // The real box: on Android it can be shorter than the window by the system bars.
+  const [frameH, setFrameH] = useState(0);
+  const height = frameH || windowH;
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;
   const slide = SLIDES[index];
@@ -65,12 +68,16 @@ function Intro() {
   const [copyH, setCopyH] = useState(156);
   const [footerH, setFooterH] = useState(insets.bottom + 112);
   const tall = height >= 760;
-  const seam = tall ? 86 : 64;
   const designH = tall ? Math.min(520, Math.max(400, height * 0.557)) : Math.max(330, height * 0.47);
-  const heroH = Math.round(Math.max(240, Math.min(designH, height - footerH - 20 - copyH - seam)));
+  // What the copy and the buttons leave for the picture and the object on its edge.
+  const top = height - footerH - 20 - copyH;
+  // Under this there is no room for both, so the object goes and the picture stays.
+  const showObj = top >= 300;
+  const seam = showObj ? (tall ? 86 : 64) : 14;
+  const heroH = Math.round(Math.max(insets.top + 120, Math.min(designH, top - seam)));
   const copyTop = heroH + seam;
   const artTop = insets.top + 44;
-  const artH = heroH - artTop - 56;
+  const artH = heroH - artTop - (showObj ? 56 : 0);
 
   const indexRef = useRef(index);
   indexRef.current = index;
@@ -94,15 +101,17 @@ function Intro() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: v.bg }} {...swipe.panHandlers}>
+    <View style={{ flex: 1, backgroundColor: v.bg }} onLayout={(e) => setFrameH(Math.round(e.nativeEvent.layout.height))} {...swipe.panHandlers}>
       <StatusBar style={v.dark ? 'light' : 'dark'} />
       <Animated.View key={index} entering={(dir === 1 ? SlideInRight : SlideInLeft).duration(320)} exiting={(dir === 1 ? SlideOutLeft : SlideOutRight).duration(320)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
       <Hero accent={CREATOR_PINK} height={heroH} art={slide.art} artTop={artTop} artHeight={artH} artAspect={slide.aspect} glowTop={Math.round(heroH * 0.32)} />
 
       {/* Glossy object on the seam */}
-      <Pop style={{ position: 'absolute', alignSelf: 'center', top: heroH - 52, width: 110, height: 110, zIndex: 4 }}>
-        <Image source={slide.obj} style={{ width: 110, height: 110 }} contentFit="contain" />
-      </Pop>
+      {showObj ? (
+        <Pop style={{ position: 'absolute', alignSelf: 'center', top: heroH - 52, width: 110, height: 110, zIndex: 4 }}>
+          <Image source={slide.obj} style={{ width: 110, height: 110 }} contentFit="contain" />
+        </Pop>
+      ) : null}
 
       {/* Copy */}
       <View

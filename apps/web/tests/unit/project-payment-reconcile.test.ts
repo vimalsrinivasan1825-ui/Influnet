@@ -17,6 +17,7 @@ vi.mock('@/lib/observability', () => ({ captureException: vi.fn() }));
 vi.mock('@/lib/feature-flags', () => ({ vendorEnabled: () => true }));
 
 import { notifyUser } from '@/lib/notify';
+import { captureException } from '@/lib/observability';
 import { reconcileProjectPayments, settleCapturedProjectPayment } from '@/lib/payments/project-payment';
 
 type Op = { table: string; op: 'select' | 'update'; values?: unknown; filters: Array<[string, string, unknown]> };
@@ -64,9 +65,10 @@ function razorpayReturns(byOrder: Record<string, { status: number; items?: unkno
 }
 
 /** Default database: one open order, an unopened gate, a project with a creator. */
-function standardDb(overrides: { flipped?: unknown[]; open?: unknown[] } = {}) {
+function standardDb(overrides: { flipped?: unknown[]; open?: unknown[]; flipError?: { code: string } } = {}) {
   return fakeAdmin((op) => {
     if (op.table === 'project_payments' && op.op === 'select') return { data: overrides.open ?? [LEDGER] };
+    if (op.table === 'project_payments' && (op.values as any)?.status === 'paid' && overrides.flipError) return { data: null, error: overrides.flipError };
     if (op.table === 'project_payments' && op.op === 'update') return { data: overrides.flipped ?? [{ id: 'pay-1' }] };
     if (op.table === 'project_stage_items' && op.op === 'select') return { data: { id: 'gate-1' } };
     if (op.table === 'project_stage_items' && op.op === 'update') return { data: null };
@@ -146,5 +148,21 @@ describe('settleCapturedProjectPayment', () => {
     expect(r).toBe('already');
     expect(ops.some((o) => o.table === 'project_stage_items')).toBe(false);
     expect(notifyUser).not.toHaveBeenCalled();
+  });
+
+  const capture = { orderId: 'order_A', paymentId: 'pay_X', amountPaise: 10_000_000, currency: 'INR', source: 'webhook' as const };
+
+  it('keeps a second payment for a paid stage as a duplicate and raises it', async () => {
+    const { client, ops } = standardDb({ flipError: { code: '23505' } });
+    expect(await settleCapturedProjectPayment(client, LEDGER, capture)).toBe('duplicate');
+    expect(ops.at(-1)!.values).toMatchObject({ status: 'duplicate', razorpay_payment_id: 'pay_X' });
+    expect(ops.some((o) => o.table === 'project_stage_items')).toBe(false);
+    expect(notifyUser).not.toHaveBeenCalled();
+    expect(captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a failed write settled', async () => {
+    const { client } = standardDb({ flipError: { code: '57014' } });
+    await expect(settleCapturedProjectPayment(client, LEDGER, capture)).rejects.toMatchObject({ code: '57014' });
   });
 });

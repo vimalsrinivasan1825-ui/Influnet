@@ -74,6 +74,7 @@ function OtpBoxes({
     <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
       {digits.map((digit, i) => (
         <TextInput
+          maxFontSizeMultiplier={1.2}
           key={i}
           ref={(el) => {
             boxes.current[i] = el;

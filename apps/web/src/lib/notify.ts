@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { vendorEnabled } from './feature-flags';
 import { sendExpoBatch } from './expo-push';
@@ -93,6 +94,12 @@ export interface NotifyInput {
    * flipping them all on at once is how a sending domain gets blacklisted.
    */
   email?: NotifyEmailOptions | false;
+  /**
+   * Wait for the push and email before returning. For cron jobs, which notify
+   * many people in a loop: deferring would start every send at once when the
+   * job's response goes out.
+   */
+  inline?: boolean;
 }
 
 // A service-role client is required because a notification is written for a
@@ -266,7 +273,22 @@ export async function notifyNewMessage(input: {
 }
 
 /**
- * Best-effort notification write. This NEVER throws: a failed notification must
+ * Run `work` once the response has been sent, so a slow Expo or Resend never
+ * holds up the person whose tap caused it. Outside a request (scripts, tests)
+ * there is no response to wait for and `after` throws, so it runs now.
+ */
+async function afterResponse(work: () => Promise<void>): Promise<void> {
+  try {
+    after(work);
+  } catch {
+    await work();
+  }
+}
+
+/**
+ * Best-effort notification write. The in-app row is written before this
+ * returns; the push and email follow after the response unless `inline`.
+ * This NEVER throws: a failed notification must
  * not roll back or break the action that triggered it (advancing a stage, etc.).
  * Returns whether the row was written so callers can log if they care.
  */
@@ -291,8 +313,15 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
       console.error('[notify] failed to insert notification:', error.message);
       return false;
     }
-    await sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null);
-    await maybeEmail(input);
+    // Both swallow their own errors.
+    const deliver = async () => {
+      await Promise.all([
+        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null),
+        maybeEmail(input),
+      ]);
+    };
+    if (input.inline) await deliver();
+    else await afterResponse(deliver);
     return true;
   } catch (err) {
     console.error('[notify] exception while notifying:', err);

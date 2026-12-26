@@ -20,7 +20,7 @@ import { logger } from '@/lib/logger';
  */
 export async function POST(req: Request) {
   try {
-    const auth = await withAuth(req);
+    const auth = await withAuth(req, { fresh: true });
     if (!auth.ok) return auth.res;
     const { supabase, user } = auth;
 

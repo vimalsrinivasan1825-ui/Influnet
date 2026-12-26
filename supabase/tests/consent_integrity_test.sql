@@ -112,7 +112,7 @@ SELECT set_config('request.test.uid', '11111111-1111-1111-1111-111111111111', fa
 SELECT test_expect('brand signs off its own side, stage advances',
 $sql$ UPDATE campaign_projects SET stage_progress = jsonb_set(stage_progress, '{content_planning}',
   '{"status":"completed","creator_signoff_at":"2026-07-26T10:00:00Z","creator_signoff_by":"22222222-2222-2222-2222-222222222222","owner_signoff_at":"2026-07-26T11:00:00Z","owner_signoff_by":"11111111-1111-1111-1111-111111111111"}'::jsonb),
-  current_stage = 'shooting_in_progress' WHERE id = 1 $sql$, false);
+  current_stage = 'content_confirmation' WHERE id = 1 $sql$, false);
 
 SELECT set_config('request.test.uid', '22222222-2222-2222-2222-222222222222', false);
 SELECT test_expect('creator revokes their own sign-off',
@@ -121,6 +121,8 @@ $sql$ UPDATE campaign_projects SET stage_progress = jsonb_set(stage_progress, '{
   WHERE id = 1 $sql$, false);
 
 SELECT reset_project();
+SELECT set_config('request.test.uid', '', false);
+UPDATE campaign_projects SET current_stage = 'final_payment' WHERE id = 1; -- the one stage that leads to completed (222)
 SELECT set_config('request.test.uid', '11111111-1111-1111-1111-111111111111', false);
 SELECT test_expect('brand confirms its own completion',
 $sql$ UPDATE campaign_projects SET owner_confirmed_complete = true WHERE id = 1 $sql$, false);
@@ -138,7 +140,7 @@ SELECT set_config('request.test.uid', '22222222-2222-2222-2222-222222222222', fa
 SELECT test_expect('creator confirms the skip',
 $sql$ UPDATE campaign_projects SET stage_progress = jsonb_set(stage_progress, '{content_planning}',
   '{"status":"skipped","skip_confirmed_by":"22222222-2222-2222-2222-222222222222"}'::jsonb),
-  current_stage = 'shooting_in_progress' WHERE id = 1 $sql$, false);
+  current_stage = 'content_confirmation' WHERE id = 1 $sql$, false);
 
 SELECT reset_project('pending_acceptance');
 SELECT set_config('request.test.uid', '11111111-1111-1111-1111-111111111111', false);

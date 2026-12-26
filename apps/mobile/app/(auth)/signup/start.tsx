@@ -7,7 +7,8 @@
  * users, and chips that set expectations: email + mobile, about 2 minutes.
  * Apple / Google tiles come back here when they ship.
  */
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -45,38 +46,37 @@ function Start() {
   const v = useV3();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // Measured, not guessed: the picture takes what the words and both buttons leave.
+  const [frameH, setFrameH] = useState(0);
+  const [copyH, setCopyH] = useState(0);
   const { role: param } = useLocalSearchParams<{ role?: string }>();
   const business = param === 'business';
   const accent = business ? BUSINESS_PURPLE : CREATOR_PINK;
 
-  const heroH = Math.round(Math.max(330, Math.min(440, height - insets.top - insets.bottom - 330)));
+  const room = (frameH || windowH) - insets.bottom - (copyH || 314) - 16;
+  const heroH = Math.round(Math.max(insets.top + 190, Math.min(440, room)));
   const artTop = insets.top + 54;
-  const artH = Math.min(236, heroH - artTop - 40);
+  // The logo tile needs its own space under the picture. On a short phone it would
+  // sit on the faces, so it goes and the picture takes the room.
+  const withTile = Math.min(236, heroH - 94 - artTop + 6);
+  const showTile = withTile >= 170;
+  const artH = showTile ? withTile : Math.min(236, heroH - artTop);
 
   return (
-    <View style={{ flex: 1, backgroundColor: v.bg }}>
+    <View style={{ flex: 1, backgroundColor: v.bg }} onLayout={(e) => setFrameH(Math.round(e.nativeEvent.layout.height))}>
       <StatusBar style={v.dark ? 'light' : 'dark'} />
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: heroH, paddingBottom: insets.bottom + 16 }}>
       <Hero accent={accent} height={heroH} art={business ? BUSINESS_ART : CREATOR_ART} artTop={artTop} artHeight={artH} artAspect={business ? 900 / 661 : 900 / 701} glowTop={Math.round(heroH * 0.3)} />
 
-      <View style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', zIndex: 5 }}>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.card, borderWidth: 1, borderColor: v.line, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <ChevronLeft size={22} color={v.ink} />
-        </Pressable>
-        <Txt style={{ flex: 1, textAlign: 'center', fontSize: 12.5, color: v.ink3 }}>Step 2 of 2</Txt>
-        <View style={{ width: 42 }} />
-      </View>
+      {showTile ? (
+        <SeamTile top={heroH - 94}>
+          <Image source={LOGO_SOURCE} style={{ width: 58, height: 58 }} contentFit="contain" accessibilityLabel="Influnet" />
+        </SeamTile>
+      ) : null}
 
-      <SeamTile top={heroH - 94}>
-        <Image source={LOGO_SOURCE} style={{ width: 58, height: 58 }} contentFit="contain" accessibilityLabel="Influnet" />
-      </SeamTile>
-
-      <Rise delay={0} dy={14} style={{ position: 'absolute', left: 0, right: 0, top: heroH + 16, paddingHorizontal: 20 }}>
+      <Rise delay={0} dy={14}>
+        <View onLayout={(e) => setCopyH(Math.ceil(e.nativeEvent.layout.height))} style={{ paddingTop: 16, paddingHorizontal: 20 }}>
         <Txt style={{ fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, textAlign: 'center', color: v.ink }}>
           {business ? 'Your next campaign\nstarts here' : 'Your next brand deal\nstarts here'}
         </Txt>
@@ -97,7 +97,22 @@ function Start() {
           <Chip icon={<Check size={14} color={accent} strokeWidth={3} />} label="About 2 min" accent={accent} />
         </View>
         <Txt style={{ marginTop: 12, fontSize: 12.5, textAlign: 'center', color: v.ink3 }}>By continuing you accept the Terms & Privacy Policy</Txt>
+        </View>
       </Rise>
+      </ScrollView>
+
+      <View style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', zIndex: 5 }}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.card, borderWidth: 1, borderColor: v.line, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <ChevronLeft size={22} color={v.ink} />
+        </Pressable>
+        <Txt style={{ flex: 1, textAlign: 'center', fontSize: 12.5, color: v.ink3 }}>Step 2 of 2</Txt>
+        <View style={{ width: 42 }} />
+      </View>
     </View>
   );
 }

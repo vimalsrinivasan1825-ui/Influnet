@@ -82,3 +82,12 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
   );
   return out;
 }
+
+/**
+ * `?limit=` for a list a person scrolls. Callers that send nothing (installed
+ * apps from before paging, pickers that need the lot) get the generous default.
+ */
+export function listLimit(raw: string | null, fallback = 200, max = 500): number {
+  const n = Math.floor(Number(raw));
+  return raw && Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback;
+}

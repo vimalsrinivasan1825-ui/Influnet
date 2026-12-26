@@ -370,12 +370,12 @@ export default function CampaignDetailScreen() {
             on either platform before this. */}
         {isOwner && (
           <Card style={{ gap: t.spacing.md }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm, alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                 <Txt variant="body">Status</Txt>
                 <Badge label={campaign.status} tone={campaign.status === 'live' ? 'ok' : 'neutral'} />
               </View>
-              <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                 {campaign.status === 'draft' && (
                   <Button
                     variant="secondary" size="md" label={showEditForm ? 'Cancel' : 'Edit brief'}
@@ -404,7 +404,7 @@ export default function CampaignDetailScreen() {
                     ))}
                   </ChipWrap>
                 </View>
-                <View style={{ flexDirection: 'row', gap: t.spacing.sm, justifyContent: 'flex-end' }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm, justifyContent: 'flex-end' }}>
                   <Button variant="secondary" size="md" label="Save draft" loading={publishing} onPress={() => savePublish(false)} inline />
                   <Button variant="primary" size="md" label="Save & publish" loading={publishing} onPress={() => savePublish(true)} inline />
                 </View>
@@ -435,7 +435,7 @@ export default function CampaignDetailScreen() {
                     <Txt variant="caption" tone="muted">Rate: ₹{app.proposed_rate.toLocaleString('en-IN')}</Txt>
                   ) : null}
                   {(app.status === 'applied' || app.status === 'shortlisted') && (
-                    <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                       {app.status === 'applied' && (
                         <>
                           <Button

@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     const build = COPY[c.reason];
     if (!build) continue;
     const { title, body, link } = build(c.detail ?? {}, c.user_id);
-    const ok = await notifyUser({ userId: c.user_id, type: 'nudge', title, body, link });
+    const ok = await notifyUser({ userId: c.user_id, type: 'nudge', title, body, link, inline: true });
     if (ok) sent += 1;
   }
 

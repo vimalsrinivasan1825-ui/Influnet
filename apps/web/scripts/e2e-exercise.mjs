@@ -235,9 +235,18 @@ try {
     const r = await api('GET', `/api/projects/${projectId}`, users.inf2.token);
     expect(r.status === 403 || r.status === 404, `got ${r.status}`);
   });
-  await check('valid stage advance works', async () => {
+  await check('one side alone cannot move a stage that needs both (409)', async () => {
     const r = await api('PATCH', `/api/projects/${projectId}`, users.biz.token, { action: 'advance' });
-    expect(r.status === 200, `got ${r.status}: ${JSON.stringify(r.body)}`);
+    expect(r.status === 409, `got ${r.status}: ${JSON.stringify(r.body)}`);
+  });
+  await check('both signing off moves the stage', async () => {
+    const list = await api('GET', `/api/projects/${projectId}/stage-items`, users.biz.token);
+    for (const it of (list.body.items || []).filter(it => it.stage_key === 'collaboration_started' && it.is_required && !it.done_at)) {
+      await api('PATCH', `/api/projects/${projectId}/stage-items`, users.biz.token, { item_id: it.id, done: true });
+    }
+    await api('PATCH', `/api/projects/${projectId}`, users.biz.token, { action: 'signoff' });
+    const r = await api('PATCH', `/api/projects/${projectId}`, users.inf.token, { action: 'signoff' });
+    expect(r.status === 200 && r.body.project?.current_stage === 'project_discussion', `got ${r.status}: ${JSON.stringify(r.body)}`);
     return `now at ${r.body.project?.current_stage}`;
   });
   await check('illegal stage jump rejected (400)', async () => {

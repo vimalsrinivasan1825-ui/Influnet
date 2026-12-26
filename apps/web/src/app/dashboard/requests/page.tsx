@@ -52,11 +52,18 @@ const DEAL_LABEL: Record<string, { label: string; variant: "success" | "brand" |
   project_cancelled: { label: "Project cancelled", variant: "neutral" },
 };
 
+/** Requests per page. */
+const PAGE = 50;
+
 export default function RequestsPage() {
   const router = useRouter();
   const [requests, setRequests] = useState<CollabRequest[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // A ref, because the live refresh must ask for as many as are on screen.
+  const limit = useRef(PAGE);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [actionIds, setActionIds] = useState<Set<string>>(new Set());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Requests with a Decline in flight (undo window). Kept out of `open` so
@@ -85,9 +92,10 @@ export default function RequestsPage() {
         if (authErr) throw authErr;
         setUserId(user?.id ?? null);
 
-        const res = await apiFetch<{ collabs: CollabRequest[] }>("/api/collabs");
+        const res = await apiFetch<{ collabs: CollabRequest[]; has_more?: boolean }>(`/api/collabs?limit=${PAGE}`);
         if (!res.ok || !res.data) throw new Error(res.error || "HTTP error");
         setRequests(res.data.collabs || []);
+        setHasMore(!!res.data.has_more);
       } catch (e) {
         console.error("[RequestsPage init error]:", e);
         setErrorMsg(e instanceof Error ? e.message : "Failed to load requests.");
@@ -99,8 +107,18 @@ export default function RequestsPage() {
   }, []);
 
   const refreshRequests = async () => {
-    const res = await apiFetch<{ collabs: CollabRequest[] }>("/api/collabs");
-    if (res.ok && res.data) setRequests(res.data.collabs || []);
+    const res = await apiFetch<{ collabs: CollabRequest[]; has_more?: boolean }>(`/api/collabs?limit=${limit.current}`);
+    if (res.ok && res.data) {
+      setRequests(res.data.collabs || []);
+      setHasMore(!!res.data.has_more);
+    }
+  };
+
+  const showOlder = async () => {
+    limit.current += PAGE;
+    setLoadingMore(true);
+    await refreshRequests();
+    setLoadingMore(false);
   };
 
   // Live updates: the other side accepting, declining, cancelling or sending a
@@ -362,6 +380,12 @@ export default function RequestsPage() {
                 />
               ))}
             </RequestGroup>
+          )}
+
+          {hasMore && (
+            <Button variant="ghost" size="sm" disabled={loadingMore} onClick={showOlder} className="self-center">
+              {loadingMore ? "Loading…" : "Show older requests"}
+            </Button>
           )}
         </div>
       )}

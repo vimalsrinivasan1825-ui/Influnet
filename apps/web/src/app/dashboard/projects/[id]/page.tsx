@@ -630,6 +630,7 @@ function CardDetailModal({ card, onClose, onSave, onDelete }: {
 function StagePipeline({
   currentStage, items, userRole, canToggleStage, canAdvance,
   advancing, advanceError, onToggleItem, onAdvance,
+  requiredDone, mySignoff, otherSignoff, onSignoff, onRevokeSignoff,
   isFinalPayment, myConfirmed, otherConfirmed, onConfirmCompletion,
   projectId, budget, advanceAmount, paymentsConfigured, paymentKeyId, onPaid,
   flow,
@@ -647,6 +648,12 @@ function StagePipeline({
   advanceError: string | null;
   onToggleItem: (item: StageItem, done: boolean) => void;
   onAdvance: (stageKey?: string) => void;
+  /** Every required item is ticked, whoever ticked it. */
+  requiredDone: boolean;
+  mySignoff: boolean;
+  otherSignoff: boolean;
+  onSignoff: () => void;
+  onRevokeSignoff: () => void;
   isFinalPayment: boolean;
   myConfirmed: boolean;
   otherConfirmed: boolean;
@@ -748,7 +755,7 @@ function StagePipeline({
             </div>
             <div className="flex flex-col gap-1.5">
               {items.length === 0 && (
-                <span className="text-xs text-content-muted">No required steps — you can advance when ready.</span>
+                <span className="text-xs text-content-muted">No required steps. Confirm when you are ready.</span>
               )}
               {items.map((it) => {
                 const done = !!it.done_at;
@@ -908,19 +915,33 @@ function StagePipeline({
               )
             ) : (
               <>
-                <Button variant="brand" size="sm" disabled={!canAdvance || advancing} onClick={() => onAdvance()} className="w-full lg:w-auto">
-                  {advancing ? <Loader2 className="animate-spin" /> : <ChevronRight />}
-                  {nextStage ? `Advance to ${nextStage.label}` : 'Advance'}
+                {/* Every other stage moves when both sides confirm it. */}
+                <Button
+                  variant={mySignoff ? 'surface' : 'brand'}
+                  size="sm"
+                  disabled={mySignoff || !requiredDone || advancing}
+                  onClick={onSignoff}
+                  className="w-full lg:w-auto"
+                >
+                  {advancing ? <Loader2 className="animate-spin" /> : <Check />}
+                  {mySignoff ? 'You confirmed this stage' : `Confirm this stage${nextStage ? ` → ${nextStage.label}` : ''}`}
                 </Button>
-                {!canToggleStage && (
+                {!mySignoff && !requiredDone ? (
+                  <span className="text-right text-[0.6875rem] text-warn">
+                    Finish the required steps above before confirming.
+                  </span>
+                ) : (
                   <span className="text-right text-[0.6875rem] text-content-muted">
-                    Waiting on the {roleLabel(STAGE_ACTOR[currentStage as Stage] || 'both')} to move this stage forward.
+                    {otherSignoff
+                      ? `The ${roleLabel(userRole === 'business' ? 'creator' : 'business')} has confirmed.`
+                      : `Waiting on the ${roleLabel(userRole === 'business' ? 'creator' : 'business')} to ${mySignoff ? '' : 'also '}confirm.`}
+                    {' '}It moves on once you have both confirmed.
                   </span>
                 )}
-                {canToggleStage && !canAdvance && (
-                  <span className="text-right text-[0.6875rem] text-warn">
-                    Finish the required steps above to advance.
-                  </span>
+                {mySignoff && !otherSignoff && (
+                  <Button variant="ghost" size="sm" disabled={advancing} onClick={onRevokeSignoff}>
+                    Undo my confirmation
+                  </Button>
                 )}
               </>
             )}
@@ -2599,6 +2620,11 @@ export default function ProjectKanbanPage() {
           advanceError={advanceError}
           onToggleItem={handleToggleItem}
           onAdvance={handleAdvance}
+          requiredDone={gateBlocking.length === 0}
+          mySignoff={!!currentStage && !!userRole && !!stageSignoffAt(project.stage_progress, currentStage, userRole)}
+          otherSignoff={!!currentStage && !!userRole && !!stageSignoffAt(project.stage_progress, currentStage, userRole === 'business' ? 'creator' : 'business')}
+          onSignoff={() => handleSignoff('signoff')}
+          onRevokeSignoff={() => handleSignoff('revoke_signoff')}
           isFinalPayment={currentStage === 'final_payment'}
           myConfirmed={myConfirmed}
           otherConfirmed={otherConfirmed}

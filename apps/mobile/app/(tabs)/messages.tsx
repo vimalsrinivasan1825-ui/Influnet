@@ -31,7 +31,7 @@
  * to search from where you are, and a search field that has to be scrolled
  * back to is a search field people stop using.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 // Gesture-handler ScrollView so the faces row keeps its horizontal drags from
 // the tab-swipe gesture (components/tab-swipe.tsx).
@@ -56,6 +56,7 @@ import {
 import { AppHeader } from '@/components/app-header';
 import {
   Avatar,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -68,6 +69,10 @@ import {
   Txt,
 } from '@/components/ui';
 
+/** Chats per page. Searching looks through all of them. */
+const PAGE = 30;
+const SEARCH_LIMIT = 500;
+
 export default function MessagesScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -77,14 +82,31 @@ export default function MessagesScreen() {
   const [opening, setOpening] = useState<number | null>(null);
   const [query, setQuery] = useState('');
 
-  const { data, error, loading, refreshing, refresh } = useFetch(
+  const [shown, setShown] = useState(PAGE);
+  // Once a search has started, keep the full list: dropping back to a page on
+  // clearing the box would make chats vanish while you look at them.
+  const searched = useRef(false);
+  if (query.trim()) searched.current = true;
+  const limit = searched.current ? SEARCH_LIMIT : shown;
+
+  const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
     () =>
       endpoints.listConversations<{
         conversations: RawConversation[];
         projects: RawConversationProject[];
-      }>(),
+        has_more?: boolean;
+      }>(limit),
     { cacheKey: 'conversations' },
   );
+
+  // A bigger limit is a new question; ask it without blanking the list.
+  const asked = useRef(limit);
+  useEffect(() => {
+    if (asked.current === limit) return;
+    asked.current = limit;
+    revalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit]);
 
   // Unread counts and presence, straight off the chat socket. Additive: an
   // empty map is the normal state on an environment without Stream.
@@ -318,6 +340,14 @@ export default function MessagesScreen() {
                 </View>
               );
             })}
+
+            {data?.has_more && !q ? (
+              <Button
+                label="Show older chats"
+                variant="ghost"
+                onPress={() => setShown((n) => Math.min(n + PAGE, SEARCH_LIMIT))}
+              />
+            ) : null}
 
             {/* Projects with nobody talking in them yet. A different action —
                 these CREATE a conversation rather than opening one — so they

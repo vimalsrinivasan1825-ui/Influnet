@@ -80,6 +80,17 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   }
 }
 
+/** The database's own refusals (migration 222) are answers, not server faults. */
+function stageWriteError(fallback: string, err: { message?: string }) {
+  if (err.message?.includes('short_project_payment_required')) {
+    return jsonError(409, 'The payment for this project hasn’t been received yet, so it can’t be completed.');
+  }
+  if (err.message?.includes('stage_violation')) {
+    return jsonError(409, 'This project has already moved on. Refresh to see where it stands.');
+  }
+  return jsonError(500, fallback, err);
+}
+
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await withAuth(req);
@@ -257,6 +268,17 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         );
       }
 
+      // Everything else moves when BOTH sides sign off. `advance` used to be let
+      // through here as well, so one side could walk a project past stages the
+      // other never agreed to (BRUTAL_FLOW_TEST_2026-12-25, bug 2). The
+      // database refuses it too, since migration 222.
+      if (!flow.nonSignoffStages.has(project.current_stage)) {
+        return jsonError(
+          409,
+          'This step needs both of you. Open the project and confirm it; it moves on once you have both confirmed.',
+        );
+      }
+
       // Gate: every REQUIRED checklist item of the current stage must be done
       // before the project can move on. Enforced here (not just in the UI) so a
       // direct PATCH can't skip payment/approval gates.
@@ -313,7 +335,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         .select()
         .single();
 
-      if (updateErr) return jsonError(500, 'Failed to advance stage', updateErr);
+      if (updateErr) return stageWriteError('Failed to advance stage', updateErr);
 
       // Audit trail: who moved which project from which stage to which.
       log.info('project stage advanced', { from: project.current_stage, to: nextStage, actor: userRole });
@@ -462,7 +484,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         p_stage: currentStage,
         p_next_stage: candidateNext,
       });
-      if (updErr) return jsonError(500, 'Failed to record sign-off', updErr);
+      if (updErr) return stageWriteError('Failed to record sign-off', updErr);
 
       // The stage moved while this request was in flight — the other side got
       // there first, or this is a double-click. Not an error: the user's intent
@@ -648,7 +670,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           updated_at: now,
         })
         .eq('id', id).select().single();
-      if (e) return jsonError(500, 'Failed to skip the stage', e);
+      if (e) return stageWriteError('Failed to skip the stage', e);
 
       log.info('project stage skipped', { stage: currentStage, to: skipNext, by: userRole });
       captureServer('project_stage_skipped', user.id, {
@@ -695,6 +717,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       if (project.current_stage !== terminalStage) {
         return jsonError(400, 'Completion can only be confirmed at the terminal payment stage');
       }
+      // Pay-first projects still owe the delivery after the payment stage. They
+      // finish when both sides sign the delivery off, not here.
+      if (!(flow.transitions[terminalStage!] || []).includes('project_completed')) {
+        return jsonError(409, 'The delivery is still to come. The project completes once you have both confirmed it.');
+      }
 
       // The CREATOR may not confirm completion while the final payment gate is
       // still open. Completing publishes the collaboration and a rating on their
@@ -735,45 +762,22 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         }
       }
 
-      // Read the confirmation columns here (added in migration 056). If they're
-      // not present yet, guide the operator to apply the migration rather than
-      // silently misbehaving.
-      const { data: confirmRow, error: confirmErr } = await supabase
-        .from('campaign_projects')
-        .select('owner_confirmed_complete, counterparty_confirmed_complete')
-        .eq('id', id)
-        .single();
-      if (confirmErr) {
-        return jsonError(400, 'Completion confirmations are not enabled yet. Apply migration 056 to enable dual-confirm completion.');
+      // Under a row lock, writing only this side's answer (migration 222). Two
+      // people confirming at once used to overwrite each other and one got a 500.
+      const { data: confirmed, error: updateErr } = await supabase.rpc('record_completion_confirmation', {
+        p_project_id: Number(id),
+        p_stage: terminalStage!,
+      });
+      if (updateErr) return stageWriteError('Failed to confirm completion', updateErr);
+
+      const { data: updated } = await supabase
+        .from('campaign_projects').select('*').eq('id', id).single();
+      const bothConfirmed = Boolean(confirmed?.both);
+      // A double tap, or the project moved while this was in flight: nothing new
+      // to record or announce, just hand back where it stands.
+      if (!confirmed?.ok || !confirmed.changed) {
+        return NextResponse.json({ project: updated, both_confirmed: bothConfirmed });
       }
-
-      const ownerConfirmed = userRole === 'business' ? true : !!confirmRow.owner_confirmed_complete;
-      const counterpartyConfirmed = userRole === 'creator' ? true : !!confirmRow.counterparty_confirmed_complete;
-      const bothConfirmed = ownerConfirmed && counterpartyConfirmed;
-
-      const updateData: Record<string, unknown> = {
-        owner_confirmed_complete: ownerConfirmed,
-        counterparty_confirmed_complete: counterpartyConfirmed,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (bothConfirmed) {
-        const stageProgress = (project.stage_progress || {}) as Record<string, any>;
-        stageProgress['final_payment'] = { ...(stageProgress['final_payment'] || {}), status: 'completed', completed_at: new Date().toISOString() };
-        stageProgress['project_completed'] = { ...(stageProgress['project_completed'] || {}), status: 'current', started_at: new Date().toISOString() };
-        updateData.current_stage = 'project_completed';
-        updateData.status = 'completed';
-        updateData.stage_progress = stageProgress;
-      }
-
-      const { data: updated, error: updateErr } = await supabase
-        .from('campaign_projects')
-        .update(updateData)
-        .eq('id', id)
-        .select()
-        .single();
-
-      if (updateErr) return jsonError(500, 'Failed to confirm completion', updateErr);
 
       log.info('project completion confirmed', { actor: userRole, bothConfirmed });
       if (bothConfirmed) captureServer('project_completed', user.id, { project_id: id, actor_role: userRole }, req);

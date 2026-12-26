@@ -173,29 +173,6 @@ export default function ProjectsPage() {
     notifyTypes: ["project_stage", "project_cancel"],
   });
 
-  const handleAdvanceStage = async (projectId: string, currentStage: string) => {
-    const currentIndex = STAGES.findIndex((s) => s.key === currentStage);
-    if (currentIndex === -1 || currentIndex === STAGES.length - 1) return;
-    const nextStage = STAGES[currentIndex + 1].key;
-
-    setUpdatingId(projectId);
-    try {
-      const res = await apiFetch(`/api/projects/${projectId}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          action: "advance",
-          stage_key: nextStage,
-        }),
-      });
-      if (!res.ok) throw new Error(res.error || "Failed to update stage");
-      await fetchProjects();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
   if (loading) {
     return (
       <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4 sm:p-6">
@@ -278,7 +255,6 @@ export default function ProjectsPage() {
             // finished project reads as finished at a glance.
             const state = dealStateOf(isCompleted ? "completed" : p.status);
             const isCancelled = state === "cancelled";
-            const isAdvancing = updatingId === p.id;
             const userRole: "business" | "creator" = isOwner ? "business" : "creator";
             const actor = STAGE_ACTOR[p.current_stage as Stage] || "either";
             const myTurn = actor === "either" || actor === userRole;
@@ -394,13 +370,12 @@ export default function ProjectsPage() {
                             <Button
                               variant="brand"
                               size="lg"
-                              disabled={isAdvancing}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleAdvanceStage(p.id, p.current_stage);
+                                router.push(`/dashboard/projects/${p.id}`);
                               }}
                             >
-                              {isAdvancing ? "Updating…" : "Advance stage"}
+                              Open this step
                               <ArrowRight />
                             </Button>
                           ) : (

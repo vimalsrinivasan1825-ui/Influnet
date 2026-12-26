@@ -100,11 +100,19 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Chats per page. */
+const PAGE = 30;
+
 // ── Main Messages Content ───────────────────────────────────────────
 function MessagesContent() {
   const searchParams = useSearchParams();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [projects, setProjects] = useState<ProjectConversation[]>([]);
+  // What the next fetch asks for: how many, and the chat the link names, which
+  // may be older than the page.
+  const wanted = useRef({ limit: PAGE, include: searchParams.get("conv") });
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [, setActiveChannelId] = useState<string | null>(null);
   const [, setActiveProjectTitle] = useState<string | null>(null);
@@ -159,7 +167,15 @@ function MessagesContent() {
     const project = projects.find((p) => p.conversation_id === convFromUrl);
     const otherId =
       conv?.participants?.find((p) => p.user_id !== userId)?.user_id ?? project?.partner?.id;
-    if (!conv && !project) return; // list not settled yet, or not ours
+    if (!conv && !project) {
+      // Older than the loaded page: ask for it by name, once. Still missing
+      // after that means it is not ours.
+      if (wanted.current.include !== convFromUrl) {
+        wanted.current.include = convFromUrl;
+        void fetchConversations();
+      }
+      return;
+    }
 
     deepLinked.current = convFromUrl;
     const other = conv?.participants?.find((p) => p.user_id !== userId)?.profile;
@@ -210,8 +226,9 @@ function MessagesContent() {
 
   const fetchConversations = async () => {
     try {
-      const res = await apiFetch<{ conversations: Conversation[]; projects: ProjectConversation[] }>(
-        "/api/conversations",
+      const { limit, include } = wanted.current;
+      const res = await apiFetch<{ conversations: Conversation[]; projects: ProjectConversation[]; has_more?: boolean }>(
+        `/api/conversations?limit=${limit}${include ? `&include=${encodeURIComponent(include)}` : ""}`,
       );
       if (res.ok && res.data) {
         // Pinned first, then whatever order the route returned (newest activity).
@@ -220,10 +237,18 @@ function MessagesContent() {
         );
         setConversations(convs);
         setProjects(res.data.projects || []);
+        setHasMore(!!res.data.has_more);
       }
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const showOlder = async () => {
+    wanted.current.limit += PAGE;
+    setLoadingMore(true);
+    await fetchConversations();
+    setLoadingMore(false);
   };
 
   const ensureChannel = async (convId: string, otherUserId: string) => {
@@ -495,6 +520,15 @@ function MessagesContent() {
                   </div>
                 );
               })}
+              {hasMore && (
+                <button
+                  onClick={showOlder}
+                  disabled={loadingMore}
+                  className="rounded-xl px-3 py-2.5 text-xs font-semibold text-content-soft transition-colors hover:bg-surface-muted disabled:opacity-60"
+                >
+                  {loadingMore ? "Loading…" : "Show older chats"}
+                </button>
+              )}
             </>
           )}
         </div>
