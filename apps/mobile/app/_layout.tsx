@@ -300,8 +300,8 @@ export default function RootLayout() {
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from
-              the Realtime channel, which needs a session. */}
-          <NotificationToastHost />
+              lib/realtime.ts, which needs a session. */}
+          <NotificationToastHost enabled={introDone} />
 
           {/* Admin broadcasts shown in-app: a banner under the header or a
               one-time pop-up (migration 157). */}

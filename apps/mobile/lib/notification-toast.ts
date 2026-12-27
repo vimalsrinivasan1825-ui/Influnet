@@ -33,6 +33,8 @@ interface ToastState {
   queue: ToastNotification[];
   push: (n: ToastNotification) => void;
   dismiss: (id: string) => void;
+  /** The phone's own notification for this was just tapped: no card for it too. */
+  answered: (link: string) => void;
   /** Sign-out: drop everything and forget what was shown. */
   clear: () => void;
 }
@@ -47,6 +49,10 @@ const MAX_QUEUE = 3;
  */
 const seen = new Set<string>();
 
+/** A tapped notification opens the app, and its row is still unread for a moment. */
+const ANSWERED_MS = 30_000;
+let lastAnswered: { link: string; at: number } | null = null;
+
 export const useNotificationToast = create<ToastState>((set) => ({
   queue: [],
 
@@ -54,12 +60,19 @@ export const useNotificationToast = create<ToastState>((set) => ({
     if (seen.has(n.id)) return;
     seen.add(n.id);
     if (seen.size > 300) seen.clear();
+    if (lastAnswered && n.link === lastAnswered.link && Date.now() - lastAnswered.at < ANSWERED_MS) return;
     set((s) => ({ queue: [...s.queue, n].slice(-MAX_QUEUE) }));
   },
 
   dismiss: (id) => set((s) => ({ queue: s.queue.filter((t) => t.id !== id) })),
 
+  answered: (link) => {
+    lastAnswered = { link, at: Date.now() };
+    set((s) => ({ queue: s.queue.filter((t) => t.link !== link) }));
+  },
+
   clear: () => {
+    lastAnswered = null;
     seen.clear();
     set({ queue: [] });
   },

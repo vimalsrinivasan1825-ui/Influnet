@@ -21,6 +21,7 @@ import * as Notifications from 'expo-notifications';
 import type { ImperativeRouter } from 'expo-router';
 import { endpoints } from './api';
 import { toMobileHref } from './notification-link';
+import { useNotificationToast } from './notification-toast';
 
 // Foreground behaviour: still show something (banner + sound) rather than the
 // default of swallowing it silently just because the app happens to be open.
@@ -178,6 +179,7 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
       const nudgeId = Number(data?.nudge_id);
       if (Number.isFinite(nudgeId) && nudgeId > 0) void endpoints.markNudgeOpened(nudgeId).catch(() => {});
       const link = data?.link;
+      if (typeof link === 'string') useNotificationToast.getState().answered(link);
       const href = typeof link === 'string' ? toMobileHref(link) : null;
       if (href) routerRef.current.push(href);
     };

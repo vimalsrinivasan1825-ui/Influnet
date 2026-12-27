@@ -40,6 +40,9 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { setLiveBadges, useNotificationSummary } from './notification-summary';
 import { useNotificationToast } from './notification-toast';
+import { missedCards, type NotificationRow } from './missed-cards';
+import { readSnapshot, writeSnapshot } from './boot-cache';
+import { endpoints } from './api';
 import { logger } from './logger';
 import { markAllFetchStale, markFetchStale } from './fetch-cache';
 
@@ -133,11 +136,11 @@ let generation = 0;
 const DEBOUNCE_MS = 400;
 const timers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
 
-function debounce(key: string, fn: () => void): void {
+function debounce(key: string, fn: () => void | Promise<void>): void {
   if (timers[key]) clearTimeout(timers[key]);
   timers[key] = setTimeout(() => {
     timers[key] = undefined;
-    fn();
+    void fn();
   }, DEBOUNCE_MS);
 }
 
@@ -207,6 +210,34 @@ const bumpOpenConversations = () => {
   for (const id of conversationSubs.keys()) bumpConversation(id);
 };
 
+/** When the newest card shown was written, kept across launches. */
+const LAST_CARD = 'last-notification-card';
+let lastCard: string | null = null;
+
+function showCard(userId: string, row: NotificationRow): void {
+  useNotificationToast.getState().push({
+    id: String(row.id),
+    type: row.type ?? 'generic',
+    title: row.title?.trim() || 'New update',
+    body: row.body?.trim() || null,
+    link: row.link ?? null,
+    receivedAt: Date.now(),
+  });
+  if (!lastCard || Date.parse(row.created_at) > Date.parse(lastCard)) {
+    lastCard = row.created_at;
+    writeSnapshot(userId, LAST_CARD, lastCard);
+  }
+}
+
+/** Shows what arrived while nothing was listening. Runs on every (re)connect and resume. */
+const catchUpCards = (userId: string) =>
+  debounce('cards', async () => {
+    lastCard ??= await readSnapshot<string>(userId, LAST_CARD);
+    const res = await endpoints.listUnreadNotifications<NotificationRow[]>();
+    if (currentUserId !== userId || !res.ok || !Array.isArray(res.data)) return;
+    for (const row of missedCards(res.data, lastCard)) showCard(userId, row);
+  });
+
 function openChannels(userId: string): void {
   // A notification row is written for every event worth a badge (see
   // apps/web/src/lib/notify.ts), so this one channel keeps every count live.
@@ -217,7 +248,7 @@ function openChannels(userId: string): void {
       { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
       (payload) => {
         const row = payload.new as
-          | { id?: string | number; type?: string; title?: string | null; body?: string | null; link?: string | null }
+          | Partial<NotificationRow>
           | null;
         const type = row?.type;
 
@@ -242,14 +273,7 @@ function openChannels(userId: string): void {
         // already cover a message, and a card per message is the noise we just
         // took out of email.
         if (row?.id != null) {
-          useNotificationToast.getState().push({
-            id: String(row.id),
-            type: type ?? 'generic',
-            title: row.title?.trim() || 'New update',
-            body: row.body?.trim() || null,
-            link: row.link ?? null,
-            receivedAt: Date.now(),
-          });
+          showCard(userId, { ...row, id: row.id, created_at: row.created_at ?? new Date().toISOString() });
         }
 
         // Anything else: a notification usually accompanies a row change on one
@@ -267,7 +291,11 @@ function openChannels(userId: string): void {
         bumpOpenConversations();
       },
     )
-    .subscribe();
+    // Not only when it connects: on a network that blocks the live connection
+    // these retries are the only thing that brings a card up.
+    .subscribe((status) => {
+      if (status !== 'CLOSED') catchUpCards(userId);
+    });
 
   // Two listeners per table, not one: postgres_changes takes a single `filter`
   // per listener, so "rows where I am either side" cannot be expressed as one
@@ -477,6 +505,7 @@ function handleAppState(status: AppStateStatus): void {
   }
 
   refreshSummary();
+  catchUpCards(userId);
   bumpRequests();
   bumpProjects();
   // Whatever moved while the app was asleep produced no event anyone heard, so
@@ -529,6 +558,7 @@ export function stopRealtime(): void {
   // Drop any card still queued from the outgoing session, and forget which ids
   // were shown, so the next account starts clean.
   useNotificationToast.getState().clear();
+  lastCard = null;
   void closeChannels();
   // A project or conversation screen can still be mounted at sign-out (signing
   // out from a deep link, a session that expired under you), and its channel
