@@ -24,7 +24,6 @@ import { profileOrigin } from '@influnet/core';
 import { canSee } from '@/lib/entitlements';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { captureServer } from '@/lib/analytics-server';
-import { captureException } from '@/lib/observability';
 
 export async function creatorMetadata({
   params,
@@ -134,24 +133,8 @@ export async function CreatorProfile({
     if (to) redirect(to);
   }
 
-  // Record the view (fire-and-forget). The RPC is authenticated-only and
-  // records the CALLER's own auth.uid(), so this must run on `rsc` (carries
-  // the visitor's session) rather than the plain anon client, and only when
-  // there's a real signed-in visitor who isn't the profile's owner — a
-  // logged-out visit or the owner viewing their own page is never counted.
+  // The view itself is recorded by ProfileVisitBeacon below, once per open.
   if (user && !isOwner) {
-    // rsc.rpc()'s Database generic doesn't resolve custom Functions entries
-    // cleanly through @supabase/ssr's createServerClient (same friction as
-    // the get_creator_collaborations call in dashboard/profile/page.tsx).
-    // supabase-js resolves (never rejects) on a database error, so the error
-    // must be read off the result. Discarding it hid a 42P10 on every call
-    // for three months (migration 199).
-    (rsc.rpc as any)('record_profile_view', { p_influencer_user_id: profile.userId }).then(
-      ({ error }: { error: unknown }) => {
-        if (error) captureException(error, { tags: { route: '[username]', step: 'record_profile_view' } });
-      },
-      (e: unknown) => captureException(e, { tags: { route: '[username]', step: 'record_profile_view' } }),
-    );
     captureServer('creator_profile_viewed', user.id, { viewer_role: viewerRole ?? null });
   }
 
@@ -259,7 +242,7 @@ export async function CreatorProfile({
         levelUp={levelUp}
         embedded={embedded}
       />
-      {/* Profile views (migration 205). Not the owner, and not the mobile app's
+      {/* Profile views (migration 229). Not the owner, and not the mobile app's
           own embed, which is how a creator previews their page. */}
       {!isOwner && !embedded && <ProfileVisitBeacon username={username} />}
       {/* Report or block: only for a signed-in viewer who is not the owner. The

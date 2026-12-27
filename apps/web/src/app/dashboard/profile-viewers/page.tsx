@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, Lock, Sparkles } from "lucide-react";
-import { visitSourceLabel, type LinkVisitSummary } from "@influnet/core";
+import { linkViews, visitSourceLabel, type LinkVisitSummary } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -53,13 +53,13 @@ function timeAgo(iso: string): string {
 }
 
 function LinkVisits({ visits }: { visits: LinkVisitSummary }) {
-  const total = visits.guests + visits.members;
+  const { total, members, guests } = linkViews(visits);
   return (
     <Card className="flex flex-col gap-4 p-5">
       <div>
         <p className="text-3xl font-semibold tabular-nums text-content">{total.toLocaleString("en-IN")}</p>
         <p className="text-xs text-content-muted">
-          {total === 1 ? "view" : "views"} in the last {visits.window_days} days: {visits.members} on Influnet, {visits.guests} without an account
+          {total === 1 ? "view" : "views"} in the last {visits.window_days} days: {members} on Influnet, {guests} without an account
         </p>
       </div>
       {visits.guests > 0 && (
@@ -85,7 +85,7 @@ function LinkVisits({ visits }: { visits: LinkVisitSummary }) {
                   {r.source === "direct" || r.source === "unknown" ? "Someone" : `Someone from ${visitSourceLabel(r.source)}`}
                 </span>
                 <span className="shrink-0 text-content-muted">
-                  {[r.device, r.opens > 1 ? `${r.opens} opens` : null, timeAgo(r.seen_at)].filter(Boolean).join(" · ")}
+                  {[r.device, r.opens > 1 ? `${r.opens} views` : null, timeAgo(r.seen_at)].filter(Boolean).join(" · ")}
                 </span>
               </p>
             ))}

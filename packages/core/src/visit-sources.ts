@@ -27,9 +27,19 @@ export interface LinkVisitSummary {
   members: number;
   today: number;
   opens: number;
+  /** Times signed-in people opened it. Absent before migration 229, like `views`. */
+  member_opens?: number;
+  /** Every open, signed in or not: the number shown as "views". */
+  views?: number;
   sources: { source: string; visitors: number }[];
   devices: { device: string; visitors: number }[];
   recent: { seen_at: string; source: string; device: string | null; opens: number }[];
+}
+
+/** How the views split. A server without migration 229 counted people per day instead. */
+export function linkViews(v: LinkVisitSummary): { total: number; members: number; guests: number } {
+  if (typeof v.views !== 'number') return { total: v.guests + v.members, members: v.members, guests: v.guests };
+  return { total: v.views, members: v.member_opens ?? 0, guests: v.opens };
 }
 
 /** One social account on the all-accounts page (GET /api/profile/social-analytics). */

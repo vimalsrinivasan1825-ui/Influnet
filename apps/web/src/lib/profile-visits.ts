@@ -1,5 +1,5 @@
 /**
- * Profile views: one per visitor per profile per day, signed in or not.
+ * Profile views: every open of a profile counts, signed in or not (migration 229).
  *
  * profile_views (migration 012/199) only ever counted signed-in viewers, but a
  * creator's Influnet page is the link in their bio, and most people who open
@@ -19,9 +19,9 @@
  *
  * WHY IT CANNOT FLOOD
  * The browser sends one beacon per page load (crawlers that run no script
- * never do), the table keeps one row per visitor per day, the route is
- * rate-limited, and record_profile_visit() refuses past 20,000 rows per profile
- * per day. Nothing is logged on success.
+ * never do), the table keeps one row per visitor per day with the opens added up
+ * on it, the route is rate-limited, and past 20,000 visitors a day
+ * record_profile_visit() adds the rest to one shared row. Nothing is logged on success.
  */
 import { createHash } from 'node:crypto';
 import type { LinkVisitSummary } from '@influnet/core';
