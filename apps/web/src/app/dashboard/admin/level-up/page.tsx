@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
-import { LEVELS, levelByNumber, levelCount, starReason } from "@influnet/core";
+import { badgeInfo, earnedDay, LEVELS, levelByNumber, levelCount, starReason } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import {
@@ -145,7 +145,7 @@ export default function LevelUpPage() {
 }
 
 function StarHistory({ row, canManage, onClose, onChanged }: { row: any; canManage: boolean; onClose: () => void; onChanged: () => void }) {
-  const [data, setData] = useState<{ total: number; rows: any[] } | null>(null);
+  const [data, setData] = useState<{ total: number; rows: any[]; badges?: { key: string; earned_at: string }[]; levels?: { level: number; reached_at: string }[] } | null>(null);
   const [page, setPage] = useState(0);
   const [err, setErr] = useState("");
   const [removing, setRemoving] = useState<number | null>(null);
@@ -169,7 +169,7 @@ function StarHistory({ row, canManage, onClose, onChanged }: { row: any; canMana
   return (
     <SectionCard
       eyebrow={row.username ? `@${row.username}` : "Creator"}
-      title={`${row.name || "Creator"}'s stars`}
+      title={`${row.name || "Creator"}'s badges and stars`}
       bodyClassName="px-0 sm:px-0"
       action={
         <div className="flex gap-2">
@@ -188,6 +188,16 @@ function StarHistory({ row, canManage, onClose, onChanged }: { row: any; canMana
           <Button type="submit" variant="brand" size="lg" disabled={!reason.trim()}>Remove star</Button>
           <Button type="button" variant="surface" size="lg" onClick={() => setRemoving(null)}>Cancel</Button>
         </form>
+      )}
+      {data && !!(data.badges?.length || data.levels?.length) && (
+        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 px-5 pb-4 text-sm sm:px-6">
+          {(data.levels ?? []).map((l) => (
+            <li key={`l${l.level}`}><span className="font-semibold text-content">{levelByNumber(l.level)?.name}</span> <span className="text-content-muted">level {l.level}, reached {earnedDay(l.reached_at)}</span></li>
+          ))}
+          {(data.badges ?? []).map((b) => (
+            <li key={b.key}><span className="font-semibold text-content">{badgeInfo(b.key)?.name ?? b.key}</span> <span className="text-content-muted">earned {earnedDay(b.earned_at)}</span></li>
+          ))}
+        </ul>
       )}
       <DataTable
         loading={!data && !err}

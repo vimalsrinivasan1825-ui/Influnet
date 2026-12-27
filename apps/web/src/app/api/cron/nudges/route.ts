@@ -81,7 +81,11 @@ export async function POST(req: Request) {
 
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const { data, error } = await (admin.rpc as any)('nudge_candidates', {});
+  // The daily engine (migration 224) covers these reasons and more. With it on,
+  // this job would be a second reminder on the same day.
+  const engine = await admin.from('nudge_settings').select('mode').maybeSingle();
+  const covered = !!engine.data && engine.data.mode !== 'off';
+  const { data, error } = covered ? { data: [], error: null } : await (admin.rpc as any)('nudge_candidates', {});
   if (error) {
     logger.error('[cron/nudges] candidate query failed', { err: error });
     return NextResponse.json({ error: 'candidate query failed' }, { status: 500 });

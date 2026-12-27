@@ -2,22 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
-  Linking,
+  ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   View,
 } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import {
-  ArrowUp,
   BellOff,
   Check,
-  CheckCheck,
+  ChevronDown,
   ChevronRight,
   Copy,
   CornerUpLeft,
@@ -26,23 +26,22 @@ import {
   Handshake,
   Image as ImageIcon,
   MoreVertical,
+  ClipboardPaste,
+  Link as LinkIcon,
   Paperclip,
-  Plus,
+  Trash2,
   X,
 } from 'lucide-react-native';
-import type { Channel, LocalMessage, MessageResponse, ReactionResponse } from 'stream-chat';
-import type { Message } from '@influnet/types';
 import { splitRequest } from '@/lib/request-text';
-import { markFetchStale } from '@/lib/fetch-cache';
+import type { ChatMessage, OutgoingFile } from '@/lib/chat-messages';
+import { firstLink } from '@/lib/message-links';
+import { useChat } from '@/lib/use-chat';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
-import { getConversationChannel, getLastStreamFailureReason, isStreamConfigured } from '@/lib/stream';
-import { useNotificationSummary } from '@/lib/notification-summary';
 import { useNotificationToast } from '@/lib/notification-toast';
 import { DateField } from '@/components/date-field';
-import { useLiveRefresh, useProposalLive } from '@/lib/realtime';
-import { formatCurrency, formatDayLabel, formatMessageTime, timeAgo } from '@/lib/format';
+import { formatCurrency, formatDayLabel } from '@/lib/format';
 import {
   TEXT_SCALE as TEXT_SCALE_PREVIEW,
   TEXT_SIZE_LABEL,
@@ -50,6 +49,8 @@ import {
   type ChatTextSize,
 } from '@/lib/use-chat-display';
 import { ChatPaper } from '@/components/chat-paper';
+import { Composer, copiedImage } from '@/components/chat/composer';
+import { MessageBubble, REACTIONS } from '@/components/chat/message-bubble';
 import { lookForProject } from '@/lib/project-icon';
 import { ART, PROJECT_ART, TILE_BG } from '@/lib/topic-art';
 import { ChatSignoffCard } from '@/components/chat-signoff-card';
@@ -72,8 +73,6 @@ function stageLine(stage: string | null, flowKey: string | null): string {
   return ` · Step ${index + 1} of ${flow.stages.length}`;
 }
 
-/** Stream hands back slightly different message types by call site. */
-type StreamMessage = MessageResponse | LocalMessage;
 import {
   Avatar,
   Badge,
@@ -91,23 +90,6 @@ import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
 import { ReportSheet } from '@/components/report-sheet';
 import { maybeAskForPush } from '@/lib/push-prompt';
 
-
-/**
- * Same six types (and same emoji) as the web dashboard's default reaction bar
- * — see `defaultReactionOptions` in stream-chat-react. Keeping the type
- * strings identical means a reaction added on one platform renders correctly
- * on the other; inventing our own set would have shown up as a blank/unknown
- * reaction on web.
- */
-const REACTIONS: { type: string; emoji: string }[] = [
-  { type: 'like', emoji: '👍' },
-  { type: 'love', emoji: '❤️' },
-  { type: 'haha', emoji: '😂' },
-  { type: 'wow', emoji: '😮' },
-  { type: 'sad', emoji: '😔' },
-  { type: 'fire', emoji: '🔥' },
-];
-const REACTION_EMOJI = new Map(REACTIONS.map((r) => [r.type, r.emoji]));
 
 /**
  * As /api/conversations/[id]/deal actually sends it.
@@ -168,146 +150,8 @@ interface RequestRow {
   created_at: string;
 }
 
-/** An image or file riding on a message — Stream's own attachment shape. */
-interface ChatAttachment {
-  type: string;
-  image_url?: string;
-  asset_url?: string;
-  title?: string;
-  file_size?: number;
-  mime_type?: string;
-}
-
-/** One reaction type on a message, folded down to what the bubble needs. */
-interface ChatReaction {
-  type: string;
-  count: number;
-  mine: boolean;
-}
-
-/** The message this one is quoting — a WhatsApp-style reply-to. */
-interface QuotedMessage {
-  id: string;
-  body: string;
-  sender_user_id: string;
-}
-
-/**
- * One bubble, whichever backend it came from.
- *
- * Postgres holds the pre-Stream history and Stream holds everything since, so
- * the list renders a single normalised shape rather than branching per source.
- * Legacy Postgres rows never carry attachments, reactions or a quote — those
- * only exist once Stream is the source.
- */
-interface ChatMessage {
-  id: string;
-  body: string;
-  sender_user_id: string;
-  created_at: string;
-  deleted: boolean;
-  attachments: ChatAttachment[];
-  reactions: ChatReaction[];
-  quoted: QuotedMessage | null;
-}
-
-function fromPostgres(m: Message): ChatMessage {
-  return {
-    id: m.id,
-    body: m.body,
-    sender_user_id: m.sender_user_id,
-    created_at: m.created_at,
-    deleted: !!m.deleted,
-    attachments: [],
-    reactions: [],
-    quoted: null,
-  };
-}
-
-/** Reaction counts + who reacted, folded into one list the bubble can map over. */
-function reactionsFromStream(m: StreamMessage): ChatReaction[] {
-  const counts = (m.reaction_counts ?? {}) as Record<string, number>;
-  const mine = new Set(
-    ((m.own_reactions ?? []) as ReactionResponse[]).map((r) => r.type)
-  );
-  return Object.entries(counts)
-    .filter(([, count]) => count > 0)
-    .map(([type, count]) => ({ type, count, mine: mine.has(type) }));
-}
-
-function fromStream(m: StreamMessage): ChatMessage {
-  const at = m.created_at;
-  const quoted = m.quoted_message;
-  return {
-    id: m.id,
-    body: m.text ?? '',
-    sender_user_id: m.user?.id ?? '',
-    created_at: at instanceof Date ? at.toISOString() : (at ?? new Date().toISOString()),
-    deleted: !!m.deleted_at || m.type === 'deleted',
-    attachments: ((m.attachments ?? []) as ChatAttachment[]).filter(
-      (a) => a.type === 'image' || a.type === 'file'
-    ),
-    reactions: reactionsFromStream(m),
-    quoted: quoted
-      ? { id: quoted.id, body: quoted.text ?? '', sender_user_id: quoted.user?.id ?? '' }
-      : null,
-  };
-}
-
-/**
- * Tell Stream — and our own notification rows — that this thread has been read.
- *
- * `channel.watch()` does NOT do this. Subscribing to a channel and reading it
- * are different things to Stream, so without an explicit markRead() a user's
- * `last_read` never moves: the unread count that feeds the Messages tab badge
- * climbed forever and never came back down, no matter how many times the thread
- * was opened. (It sat frozen at one date for three days.)
- *
- * The notification rows are cleared alongside it because a `type: 'message'`
- * notification is about a message you have now read — leaving those unread
- * meant the bell kept its own parallel, permanently-stale message count.
- */
-async function markConversationRead(channel: Channel): Promise<void> {
-  try {
-    await channel.markRead();
-  } catch (err) {
-    // Never let a read receipt break the thread you are trying to read.
-    console.warn('[chat] could not mark channel read:', err);
-  }
-  try {
-    await endpoints.markConversationNotificationsRead(channel.id?.replace('conv_', '') ?? '');
-  } catch (err) {
-    console.warn('[chat] could not clear message notifications:', err);
-  }
-}
-
-/**
- * Legacy history then live messages, in time order.
- *
- * They DO overlap: the webhook in apps/web/src/app/api/stream/webhook/route.ts
- * mirrors every Stream message into the same `messages` table under a FRESH
- * uuid, so id-based dedup can never catch the mirrored twin — every message
- * rendered twice. Stream owns everything from its own oldest message onward;
- * Postgres rows are kept only from strictly before that point, which is
- * exactly the pre-Stream history and nothing the webhook has touched. A 60s
- * margin absorbs clock skew between Stream's and Postgres's clocks. When
- * `live` is empty (Stream unreachable) the cutoff is +Infinity, so the legacy
- * thread still renders in full rather than going blank.
- */
-function mergeMessages(legacy: ChatMessage[], live: ChatMessage[]): ChatMessage[] {
-  const cutoff = live.length
-    ? Math.min(...live.map((m) => new Date(m.created_at).getTime())) - 60_000
-    : Infinity;
-
-  const byId = new Map<string, ChatMessage>();
-  for (const m of legacy) {
-    if (new Date(m.created_at).getTime() < cutoff) byId.set(m.id, m);
-  }
-  for (const m of live) byId.set(m.id, m);
-  return [...byId.values()].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-  );
-}
+/** Photos and files on one message. */
+const MAX_FILES = 10;
 
 /** A day separator, a request or a message, flattened into one list for the FlatList. */
 type ListItem =
@@ -571,7 +415,13 @@ function TermBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function ConversationScreen() {
+/** A new conversation is a new screen, even if the router reuses this one. */
+export default function ConversationRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ConversationScreen key={id} />;
+}
+
+function ConversationScreen() {
   const t = useTheme();
   const router = useRouter();
   const navigation = useNavigation();
@@ -590,40 +440,20 @@ export default function ConversationScreen() {
 
   const listRef = useRef<FlatList<ListItem>>(null);
   const dealSheet = useRef<SheetRef>(null);
-  const channelRef = useRef<Channel | null>(null);
-  const unsubscribeRef = useRef<(() => void) | null>(null);
-  /**
-   * Synchronous guard for connectChat.
-   *
-   * `channelRef.current` is only set after two `await`s, so the mount effect
-   * and useFocusEffect below — both calling load() on first render — could
-   * both pass the `if (channelRef.current) return` check before either
-   * finished connecting. That opened two `message.new` (etc.) listeners on
-   * the same channel, and unsubscribeRef only ever kept the second, leaking
-   * the first past unmount.
-   */
-  const connectingRef = useRef(false);
-
-  /** Pre-Stream history, read once from Postgres. */
-  const [legacy, setLegacy] = useState<ChatMessage[]>([]);
-  const [requests, setRequests] = useState<RequestRow[]>([]);
-  /** Live messages from the Stream channel. */
-  const [live, setLive] = useState<ChatMessage[]>([]);
-  const [chatError, setChatError] = useState<string | null>(null);
-  /**
-   * The other side's last-read timestamp for this channel — what turns a
-   * sent tick into a seen one. Sourced from Stream's own read receipts
-   * (channel.state.read), not invented locally: Stream does not expose a
-   * distinct "delivered" signal separate from "sent" for a plain channel, so
-   * there are two tick states here, not three — a single tick means the
-   * message reached Stream, a double one means the other person has read it.
-   */
-  const [otherRead, setOtherRead] = useState<Date | null>(null);
-
-  const [deal, setDeal] = useState<DealSummary | null>(null);
-  const [partner, setPartner] = useState<DealPayload['partner']>(null);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const chat = useChat<DealPayload>(id, me);
+  const { messages, load } = chat;
+  const deal = useMemo(() => summariseDeal(chat.deal), [chat.deal]);
+  const partner = chat.deal?.partner ?? null;
+  // The screen that opened this chat may not know the name (a notification
+  // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
+  const title = partner?.name || name || 'Chat';
+  const requests = useMemo(
+    () => (chat.deal?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()),
+    [chat.deal],
+  );
+  /** Scrolled up into the history: a new message must not pull the reader down. */
+  const [away, setAway] = useState(false);
+  const [missed, setMissed] = useState(0);
   const [respondBusy, setRespondBusy] = useState(false);
   const [respondError, setRespondError] = useState<string | null>(null);
 
@@ -659,19 +489,28 @@ export default function ConversationScreen() {
   const [actionTarget, setActionTarget] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const attachSheet = useRef<SheetRef>(null);
-  const [uploading, setUploading] = useState(false);
+  const [files, setFiles] = useState<OutgoingFile[]>([]);
+  const [canPaste, setCanPaste] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
   useEffect(() => {
     navigation.setOptions({
-      title: name ?? 'Chat',
+      title,
       headerTitleAlign: 'left',
       headerTitle: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 250 }}>
-          <Avatar name={name} seed={partner?.id} size={36} />
-          <Txt variant="title3" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {name ?? 'Chat'}
-          </Txt>
+          <Avatar name={title} seed={partner?.id} size={36} />
+          <View style={{ flexShrink: 1 }}>
+            <Txt variant="title3" numberOfLines={1}>
+              {title}
+            </Txt>
+            {chat.typing || chat.online ? (
+              <Txt variant="caption" style={{ fontWeight: '600', color: chat.typing ? t.color.brand : t.color.contentSoft }}>
+                {chat.typing ? 'typing…' : 'Online'}
+              </Txt>
+            ) : null}
+          </View>
         </View>
       ),
       /**
@@ -691,171 +530,21 @@ export default function ConversationScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, name, partner?.id, t.color.content]);
+  }, [navigation, title, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
 
-  const messages = useMemo(() => mergeMessages(legacy, live), [legacy, live]);
-  const listItems = useMemo(() => buildThread(messages, requests), [messages, requests]);
-  const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  /** Newest first: the list is drawn from the bottom up, so it opens at the end. */
+  const listItems = useMemo(() => buildThread(messages, requests).reverse(), [messages, requests]);
 
-  /**
-   * Join the Stream channel this conversation maps to, and keep it live.
-   *
-   * Everything sent from the web dashboard lands here, not in Postgres — see
-   * lib/stream.ts. Failing to connect costs the live thread but leaves the
-   * legacy history and the deal card intact.
-   */
-  const connectChat = useCallback(
-    async (otherUserId: string) => {
-      if (channelRef.current || connectingRef.current) return;
-      connectingRef.current = true;
-
-      if (!isStreamConfigured()) {
-        setChatError('Chat is not configured in this build.');
-        connectingRef.current = false;
-        return;
-      }
-
-      const channel = await getConversationChannel(id, otherUserId);
-      if (!channel) {
-        // 'token_failed' means the server rejected or errored on the sign-in
-        // call before a WebSocket was ever attempted — that's not a device
-        // network issue, so don't tell the user to check their connection.
-        const reason = getLastStreamFailureReason();
-        setChatError(
-          reason === 'token_failed'
-            ? "Chat is unavailable right now. Pull down to try again."
-            : "Couldn't connect to chat. Check your connection and pull down to try again.",
-        );
-        connectingRef.current = false;
-        return;
-      }
-
-      channelRef.current = channel;
-      connectingRef.current = false;
-      setChatError(null);
-      setLive((channel.state.messages ?? []).map(fromStream));
-      setOtherRead(channel.state.read[otherUserId]?.last_read ?? null);
-
-      // Reading the screen IS reading the messages.
-      void markConversationRead(channel);
-
-      /** Reaction events carry the whole updated message — just re-map it in. */
-      const applyUpdatedMessage = (event: { message?: StreamMessage }) => {
-        if (!event.message) return;
-        const updated = fromStream(event.message);
-        setLive((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-      };
-
-      const subs = [
-        channel.on('message.new', (event) => {
-          if (!event.message) return;
-          // Messages shows each thread's last line. Yours arrive here too.
-          markFetchStale('conversations');
-          const incoming = fromStream(event.message);
-          setLive((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
-          );
-          // A message that arrives while you are looking at the thread has been
-          // read on arrival — without this the badge climbs back up the moment
-          // the other person replies to an open conversation.
-          void markConversationRead(channel);
-        }),
-        // Reactions are their own events (not message.new) — without these, a
-        // reaction added from this device or from web only appeared after the
-        // thread was closed and reopened.
-        channel.on('reaction.new', applyUpdatedMessage),
-        channel.on('reaction.updated', applyUpdatedMessage),
-        channel.on('reaction.deleted', applyUpdatedMessage),
-        // The SDK updates channel.state.read BEFORE dispatching this event,
-        // so re-reading it here rather than trusting the event payload is
-        // always at least as fresh.
-        channel.on('message.read', (event) => {
-          if (event.user?.id !== otherUserId) return;
-          setOtherRead(channel.state.read[otherUserId]?.last_read ?? null);
-        }),
-      ];
-      unsubscribeRef.current = () => subs.forEach((s) => s.unsubscribe());
-    },
-    [id]
-  );
-
-  /**
-   * Legacy history + the deal card. Both come from our own API and neither
-   * depends on Stream being reachable.
-   */
-  const load = useCallback(async () => {
-    const [msgRes, dealRes] = await Promise.all([
-      endpoints.listMessages<{ messages: Message[] }>(id),
-      endpoints.getDeal<DealPayload>(id),
-    ]);
-
-    if (msgRes.ok) setLegacy((msgRes.data?.messages ?? []).map(fromPostgres));
-    if (dealRes.ok) {
-      setDeal(summariseDeal(dealRes.data));
-      setRequests((dealRes.data?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()));
-      setPartner(dealRes.data?.partner ?? null);
-      // other_user_id is the only place the API tells us who to open the
-      // channel with, so the chat connection hangs off this response.
-      const otherUserId = dealRes.data?.other_user_id;
-      if (otherUserId) void connectChat(otherUserId);
-    }
-  }, [id, connectChat]);
-
+  // Count what arrives while the reader is up in the history.
+  const newest = messages[messages.length - 1];
+  const lastSeen = useRef(newest?.id);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!newest || newest.id === lastSeen.current) return;
+    lastSeen.current = newest.id;
+    if (away && newest.sender_user_id !== me) setMissed((n) => n + 1);
+  }, [newest, away, me]);
 
-  // The other side accepting a proposal, or the underlying request changing,
-  // used to be invisible on this screen while it was open: the only refetch
-  // was useFocusEffect below, which never fires for a screen you're already
-  // sitting on, and there was no realtime subscription behind this deal card
-  // at all (unlike the Projects and Requests tabs, which already use this
-  // same hook). A brand who stayed in the conversation while the creator
-  // accepted kept seeing "awaiting reply" until they left the screen and came
-  // back — respond_to_proposal's accept path inserts the new campaign_projects
-  // row, which is what wakes this up.
-  useLiveRefresh('requests', load);
-  useLiveRefresh('projects', load);
-  // Declining or withdrawing a proposal is a separate case from the two
-  // above: neither touches collab_requests or campaign_projects, only
-  // project_proposals — published to Realtime in migration 148, specifically
-  // because withdraw sends no notification at all (decline at least notifies
-  // the proposer) and had no backstop whatsoever without this. See
-  // useProposalLive for why this is keyed on conversation id rather than a
-  // participant's user id.
-  useProposalLive(id, load);
-
-  // Anything that landed while this screen was backgrounded — or while the
-  // socket was down on a flaky connection — is only picked up by re-reading.
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      const channel = channelRef.current;
-      if (channel) {
-        void channel.watch().then(() => {
-          setLive((channel.state.messages ?? []).map(fromStream));
-          if (partner?.id) setOtherRead(channel.state.read[partner.id]?.last_read ?? null);
-          void markConversationRead(channel);
-        });
-      }
-      // On the way out, push the freshly-cleared counts to the badges rather
-      // than leaving a stale number sitting there for up to a minute.
-      return () => {
-        void useNotificationSummary.getState().refresh();
-      };
-    }, [load, partner?.id])
-  );
-
-  // Leave the channel behind on the way out so its socket handlers don't
-  // outlive the screen.
-  useEffect(() => {
-    return () => {
-      unsubscribeRef.current?.();
-      unsubscribeRef.current = null;
-      channelRef.current = null;
-      connectingRef.current = false;
-    };
-  }, [id]);
+  const toEnd = useCallback((animated: boolean) => listRef.current?.scrollToOffset({ offset: 0, animated }), []);
 
   /** Fill the propose form from terms already on the table, so nobody retypes them. */
   function prefillFrom(terms: DealTerms | null) {
@@ -1024,157 +713,129 @@ export default function ConversationScreen() {
     void load();
   }
 
-  async function send() {
-    const body = draft.trim();
-    const channel = channelRef.current;
-    if (!body || !channel) return;
-
-    setSending(true);
-    setDraft('');
-    const quotedId = replyTo?.id;
+  function send(body: string) {
+    chat.send(body, files, replyTo);
+    setFiles([]);
     setReplyTo(null);
-
-    try {
-      // Stream echoes the sent message back through `message.new`, so there is
-      // nothing to append here.
-      await channel.sendMessage({ text: body, quoted_message_id: quotedId });
-    } catch {
-      // Put the text and the reply-target back rather than losing them.
-      setDraft(body);
-      if (quotedId) setReplyTo(messageById.get(quotedId) ?? null);
-    } finally {
-      setSending(false);
-    }
+    setNotice(null);
+    toEnd(false);
   }
 
-  /**
-   * Toggle one reaction type for the signed-in user on a message.
-   *
-   * Web's default reaction bar behaves the same way — tapping an emoji you've
-   * already left removes it rather than stacking a second one.
-   */
-  async function toggleReaction(message: ChatMessage, type: string) {
-    const channel = channelRef.current;
-    if (!channel) return;
-    const mine = message.reactions.find((r) => r.type === type)?.mine;
+  const { react, resend, isLive } = chat;
+  const onReact = useCallback((message: ChatMessage, type: string) => {
     void Haptics.selectionAsync();
-    try {
-      if (mine) {
-        await channel.deleteReaction(message.id, type);
-      } else {
-        await channel.sendReaction(message.id, { type });
-      }
-      // channel.on('reaction.*') updates `live` from the server response, but
-      // legacy Postgres messages can never carry reactions and never will —
-      // reacting to one is a silent no-op response, nothing to reconcile here.
-    } catch (err) {
-      console.warn('[chat] reaction failed:', err);
-    }
-  }
+    void react(message, type);
+  }, [react]);
 
-  function openActions(message: ChatMessage) {
+  const openActions = useCallback((message: ChatMessage) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActionTarget(message);
     actionSheet.current?.expand();
-  }
+  }, []);
 
   function startReply(message: ChatMessage) {
     setReplyTo(message);
     actionSheet.current?.close();
   }
 
-  /** Copy a bubble's text. Media-only messages have nothing to copy, so the
-   *  sheet leaves the option out rather than copying an empty string. */
-  async function copyMessage(message: ChatMessage) {
-    if (!message.body) return;
-    await Clipboard.setStringAsync(message.body);
+  async function copy(text: string) {
+    await Clipboard.setStringAsync(text);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     actionSheet.current?.close();
   }
 
-  /**
-   * Pick a photo and send it as an image attachment, exactly like the web
-   * composer's image upload — same Stream CDN, same attachment shape, so a
-   * photo sent from either side renders correctly on the other.
-   */
-  async function pickAndSendImage() {
-    attachSheet.current?.close();
-    const channel = channelRef.current;
-    if (!channel) return;
+  function confirmDelete(message: ChatMessage) {
+    actionSheet.current?.close();
+    Alert.alert('Delete this message?', 'It is removed for both of you.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => void chat.remove(message).then((ok) => setNotice(ok ? null : "Couldn't delete that message. Try again.")),
+      },
+    ]);
+  }
 
+  const addFiles = (more: OutgoingFile[]) => setFiles((now) => [...now, ...more].slice(0, MAX_FILES));
+
+  function openAttach() {
+    setCanPaste(false);
+    // Only asks whether there is a picture, which shows no permission prompt.
+    void Clipboard.hasImageAsync().then(setCanPaste, () => {});
+    attachSheet.current?.expand();
+  }
+
+  async function pasteImage() {
+    attachSheet.current?.close();
+    const file = await copiedImage();
+    if (file) addFiles([file]);
+  }
+
+  /** Chosen photos wait above the message box, so a caption can go with them. */
+  async function pickImages() {
+    attachSheet.current?.close();
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setChatError('Allow photo library access in Settings to send images.');
+      setNotice('Allow photo library access in Settings to send images.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.85,
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_FILES,
     });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-
-    setUploading(true);
-    try {
-      const uploaded = await channel.sendImage(
-        asset.uri,
-        asset.fileName || `photo-${Date.now()}.jpg`,
-        asset.mimeType || 'image/jpeg'
-      );
-      await channel.sendMessage({
-        text: '',
-        attachments: [{ type: 'image', image_url: uploaded.file, fallback: asset.fileName || 'Photo' }],
-      });
-    } catch (err) {
-      console.warn('[chat] image send failed:', err);
-      setChatError("Couldn't send that photo. Try again.");
-    } finally {
-      setUploading(false);
-    }
+    if (result.canceled) return;
+    addFiles(result.assets.map((a, i) => ({
+      uri: a.uri,
+      name: a.fileName || `photo-${Date.now()}-${i}.jpg`,
+      mime: a.mimeType || 'image/jpeg',
+      size: a.fileSize ?? undefined,
+      image: true,
+    })));
   }
 
-  /**
-   * Pick any document and send it as a file attachment.
-   *
-   * Requires expo-document-picker, a new native module — it will not work
-   * until the app is rebuilt (EAS build) and reinstalled; a JS-only OTA
-   * update is not enough for a module that was not compiled into the binary.
-   */
-  async function pickAndSendDocument() {
+  async function pickDocument() {
     attachSheet.current?.close();
-    const channel = channelRef.current;
-    if (!channel) return;
-
     const result = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
     if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-
-    setUploading(true);
-    try {
-      const uploaded = await channel.sendFile(
-        asset.uri,
-        asset.name,
-        asset.mimeType || 'application/octet-stream'
-      );
-      await channel.sendMessage({
-        text: '',
-        attachments: [
-          {
-            type: 'file',
-            asset_url: uploaded.file,
-            title: asset.name,
-            file_size: asset.size ?? undefined,
-            mime_type: asset.mimeType,
-          },
-        ],
-      });
-    } catch (err) {
-      console.warn('[chat] file send failed:', err);
-      setChatError("Couldn't send that file. Try again.");
-    } finally {
-      setUploading(false);
-    }
+    const a = result.assets[0];
+    const mime = a.mimeType || 'application/octet-stream';
+    addFiles([{ uri: a.uri, name: a.name, mime, size: a.size ?? undefined, image: mime.startsWith('image/') }]);
   }
+
+  const partnerName = partner?.name || 'Them';
+  const { otherRead } = chat;
+  const renderItem = useCallback(({ item }: { item: ListItem }) => {
+    if (item.kind === 'separator') {
+      return (
+        <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
+          <View style={{ borderRadius: t.radii.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: theirs }}>
+            <Txt variant="caption" tone="soft">{item.label}</Txt>
+          </View>
+        </View>
+      );
+    }
+    if (item.kind === 'request') {
+      return <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} />;
+    }
+    const message = item.message;
+    const mine = message.sender_user_id === me;
+    return (
+      <MessageBubble
+        message={message}
+        mine={mine}
+        theirs={theirs}
+        scale={scale}
+        seen={mine && !!otherRead && Date.parse(message.created_at) <= Date.parse(otherRead)}
+        quotedSender={message.quoted?.sender_user_id === me ? 'You' : partnerName}
+        onActions={openActions}
+        onImage={setViewerUrl}
+        onReact={onReact}
+        onRetry={resend}
+      />
+    );
+  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
@@ -1232,7 +893,7 @@ export default function ConversationScreen() {
         </Pressable>
       ) : null}
 
-      {chatError ? (
+      {notice || chat.error ? (
         <View
           style={{
             paddingHorizontal: t.spacing.screen,
@@ -1241,7 +902,7 @@ export default function ConversationScreen() {
           }}
         >
           <Txt variant="footnote" tone="warn" center>
-            {chatError}
+            {notice || chat.error}
           </Txt>
         </View>
       ) : null}
@@ -1253,231 +914,56 @@ export default function ConversationScreen() {
       <FlatList
         ref={listRef}
         data={listItems}
+        inverted
         keyExtractor={(item) => item.id}
+        renderItem={renderItem}
         style={{ backgroundColor: 'transparent' }}
-        contentContainerStyle={{
-          padding: t.spacing.screen,
-          gap: t.spacing.sm,
-          flexGrow: 1,
-          justifyContent: 'flex-end',
-        }}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        renderItem={({ item }) => {
-          if (item.kind === 'separator') {
-            return (
-              <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
-                <View style={{ borderRadius: t.radii.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: theirs }}>
-                  <Txt variant="caption" tone="soft">{item.label}</Txt>
-                </View>
-              </View>
-            );
-          }
-
-          if (item.kind === 'request') {
-            return <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} />;
-          }
-
-          const message = item.message;
-          const mine = message.sender_user_id === me;
-          const quotedSender =
-            message.quoted && message.quoted.sender_user_id === me
-              ? 'You'
-              : partner?.name || 'Them';
-
-          return (
-            <Pressable
-              onLongPress={() => (message.deleted ? undefined : openActions(message))}
-              style={{
-                alignSelf: mine ? 'flex-end' : 'flex-start',
-                maxWidth: '82%',
-                gap: 3,
-              }}
-            >
-              <View
-                style={{
-                  // Your messages are ink, theirs white on the drawn paper (grey
-                  // on the plain ground, where white would vanish). Pink is kept for
-                  // the deal cards that need an action, so a wall of your own
-                  // bubbles never out-shouts them.
-                  backgroundColor: mine ? t.color.content : theirs,
-                  borderRadius: t.radii.lg,
-                  // Tail corner on the sender's side.
-                  borderBottomRightRadius: mine ? 6 : t.radii.lg,
-                  borderBottomLeftRadius: mine ? t.radii.lg : 6,
-                  paddingHorizontal: 15,
-                  paddingVertical: 11,
-                  gap: 6,
-                  overflow: 'hidden',
-                }}
-              >
-                {message.quoted ? (
-                  <View
-                    style={{
-                      borderLeftWidth: 2,
-                      borderLeftColor: mine ? t.color.brand2 : t.color.brand,
-                      paddingLeft: t.spacing.sm,
-                      opacity: 0.85,
-                    }}
-                  >
-                    <Txt
-                      variant="caption"
-                      style={{ fontWeight: '700', color: mine ? t.color.brand2 : t.color.brand }}
-                    >
-                      {quotedSender}
-                    </Txt>
-                    <Txt
-                      variant="caption"
-                      numberOfLines={1}
-                      style={{ color: mine ? t.color.white : t.color.contentSoft }}
-                    >
-                      {message.quoted.body || 'Message'}
-                    </Txt>
-                  </View>
-                ) : null}
-
-                {message.attachments
-                  .filter((a) => a.type === 'image' && a.image_url)
-                  .map((a, i) => (
-                    <Pressable key={`${a.image_url}-${i}`} onPress={() => setViewerUrl(a.image_url!)}>
-                      <Image
-                        source={{ uri: a.image_url }}
-                        style={{ width: 220, height: 220, borderRadius: t.radii.md }}
-                        resizeMode="cover"
-                      />
-                    </Pressable>
-                  ))}
-
-                {message.attachments
-                  .filter((a) => a.type === 'file' && a.asset_url)
-                  .map((a, i) => (
-                    <Pressable
-                      key={`${a.asset_url}-${i}`}
-                      onPress={() => Linking.openURL(a.asset_url!)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: t.spacing.sm,
-                        backgroundColor: mine ? 'rgba(255,255,255,0.15)' : t.color.surfaceMuted,
-                        borderRadius: t.radii.md,
-                        paddingHorizontal: t.spacing.sm,
-                        paddingVertical: t.spacing.sm,
-                      }}
-                    >
-                      <FileText size={18} color={mine ? t.color.white : t.color.content} />
-                      <Txt
-                        variant="footnote"
-                        numberOfLines={1}
-                        style={{
-                          flex: 1,
-                          color: mine ? t.color.white : t.color.content,
-                          fontSize: 13 * scale,
-                          lineHeight: 18 * scale,
-                        }}
-                      >
-                        {a.title || 'File'}
-                      </Txt>
-                    </Pressable>
-                  ))}
-
-                {message.body ? (
-                  /* Scaled by the reader's own chat text size — multiplied on
-                     top of the OS setting rather than replacing it, so someone
-                     who has already scaled their phone up gets a bigger chat
-                     still. See lib/use-chat-display.ts. */
-                  <Txt
-                    variant="body"
-                    style={{
-                      color: mine ? t.color.white : t.color.content,
-                      fontSize: 16 * scale,
-                      lineHeight: 23 * scale,
-                    }}
-                  >
-                    {message.deleted ? 'Message deleted' : message.body}
-                  </Txt>
-                ) : null}
-
-                {/* Inside the bubble: small grey type on the drawn paper cannot be read. */}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 3,
-                    alignSelf: 'flex-end',
-                    marginTop: -3,
-                  }}
-                >
-                  <Txt
-                    variant="caption"
-                    style={{
-                      color: mine ? 'rgba(255,255,255,0.7)' : t.color.contentMuted,
-                      fontSize: 11 * scale,
-                      lineHeight: 15 * scale,
-                    }}
-                  >
-                    {formatMessageTime(message.created_at)}
-                  </Txt>
-                  {/* Read receipt — only ever on your own bubbles, since seeing a
-                     tick under the other person's message would claim to know
-                     whether THEY have read something, which we have no way to
-                     tell them. Two states, not three — see the otherRead note
-                     above for why there is no separate "delivered" tick. */}
-                  {mine && !message.deleted ? (
-                    otherRead && new Date(message.created_at) <= otherRead ? (
-                      <CheckCheck
-                        size={13}
-                        color={t.color.brand2}
-                        accessibilityLabel="Seen"
-                      />
-                    ) : (
-                      <Check
-                        size={13}
-                        color="rgba(255,255,255,0.7)"
-                        accessibilityLabel="Sent"
-                      />
-                    )
-                  ) : null}
-                </View>
-              </View>
-
-              {message.reactions.length > 0 ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    gap: 4,
-                    alignSelf: mine ? 'flex-end' : 'flex-start',
-                  }}
-                >
-                  {message.reactions.map((r) => (
-                    <Pressable
-                      key={r.type}
-                      onPress={() => toggleReaction(message, r.type)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 3,
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: t.radii.md,
-                        borderWidth: 1,
-                        borderColor: r.mine ? t.color.brand : t.color.hairline,
-                        backgroundColor: r.mine ? t.color.brandSoft : t.color.surfaceCard,
-                      }}
-                    >
-                      <Txt variant="caption" style={{ fontSize: 12 }}>
-                        {REACTION_EMOJI.get(r.type) ?? r.type}
-                      </Txt>
-                      <Txt variant="caption" tone="muted" style={{ fontSize: 11 }}>
-                        {r.count}
-                      </Txt>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-            </Pressable>
-          );
+        contentContainerStyle={{ padding: t.spacing.screen, gap: t.spacing.sm }}
+        initialNumToRender={16}
+        keyboardShouldPersistTaps="handled"
+        onEndReached={() => void chat.loadOlder()}
+        onEndReachedThreshold={0.6}
+        // Reading history stays put when a message arrives; at the end, follow it.
+        maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 80 }}
+        scrollEventThrottle={64}
+        onScroll={(e) => {
+          const up = e.nativeEvent.contentOffset.y > 320;
+          if (up !== away) setAway(up);
+          if (!up && missed) setMissed(0);
         }}
       />
+      {chat.loading && !listItems.length ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={t.color.contentMuted} />
+        </View>
+      ) : null}
+      {away ? (
+        <Pressable
+          onPress={() => toEnd(true)}
+          accessibilityRole="button"
+          accessibilityLabel={missed ? `${missed} new. Go to the latest message` : 'Go to the latest message'}
+          style={{
+            position: 'absolute',
+            right: 14,
+            bottom: 14,
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: t.color.surfaceCard,
+            borderWidth: 1,
+            borderColor: t.color.hairline,
+          }}
+        >
+          <ChevronDown size={21} color={t.color.content} />
+          {missed ? (
+            <View style={{ position: 'absolute', top: -7, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand }}>
+              <Txt variant="caption" style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', color: t.color.white }}>{missed > 99 ? '99+' : missed}</Txt>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
       </ChatPaper>
 
       {/* The design's in-thread sign-off: shown only while the live project's
@@ -1512,63 +998,15 @@ export default function ConversationScreen() {
         </View>
       ) : null}
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          gap: t.spacing.sm,
-          paddingHorizontal: 14,
-          paddingTop: t.spacing.sm,
-          paddingBottom: insets.bottom + t.spacing.sm,
-          backgroundColor: t.color.surfaceCard,
-        }}
-      >
-        <Pressable
-          onPress={() => attachSheet.current?.expand()}
-          disabled={!channelRef.current || uploading}
-          accessibilityRole="button"
-          accessibilityLabel="Attach"
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 23,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: t.color.surfaceCard,
-            borderWidth: 1,
-            borderColor: t.color.hairline,
-          }}
-        >
-          <Plus size={21} color={t.color.content} />
-        </Pressable>
-        <Field
-          containerStyle={{ flex: 1 }}
-          value={draft}
-          onChangeText={setDraft}
-          // Sending needs the channel, so say so rather than letting someone
-          // type a message that has nowhere to go.
-          placeholder={channelRef.current ? 'Message' : 'Connecting…'}
-          multiline
-          style={{ minHeight: 44, maxHeight: 120 }}
-        />
-        <Pressable
-          onPress={send}
-          disabled={!draft.trim() || sending || !channelRef.current}
-          accessibilityRole="button"
-          accessibilityLabel="Send message"
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 23,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor:
-              draft.trim() && channelRef.current ? t.color.brand : t.color.hairlineStrong,
-          }}
-        >
-          <ArrowUp size={21} color={t.color.white} strokeWidth={2.4} />
-        </Pressable>
-      </View>
+      <Composer
+        draft={chat.savedDraft}
+        files={files}
+        bottom={insets.bottom}
+        onDraft={chat.onDraft}
+        onFiles={setFiles}
+        onAttach={openAttach}
+        onSend={send}
+      />
 
     </KeyboardAvoider>
 
@@ -2011,12 +1449,13 @@ export default function ConversationScreen() {
 
       {/* Long-press on a bubble: react, or reply to it. */}
       <Sheet ref={actionSheet} title="Message" onClose={() => setActionTarget(null)}>
+        {actionTarget && isLive(actionTarget) ? (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.spacing.xs }}>
           {REACTIONS.map((r) => (
             <Pressable
               key={r.type}
               onPress={() => {
-                if (actionTarget) void toggleReaction(actionTarget, r.type);
+                if (actionTarget) onReact(actionTarget, r.type);
                 actionSheet.current?.close();
               }}
               hitSlop={6}
@@ -2035,6 +1474,7 @@ export default function ConversationScreen() {
             </Pressable>
           ))}
         </View>
+        ) : null}
         <Button
           label="Reply"
           variant="secondary"
@@ -2046,20 +1486,42 @@ export default function ConversationScreen() {
             label="Copy text"
             variant="secondary"
             icon={<Copy size={16} color={t.color.brand} />}
-            onPress={() => actionTarget && void copyMessage(actionTarget)}
+            onPress={() => void copy(actionTarget.body)}
+          />
+        ) : null}
+        {actionTarget && firstLink(actionTarget.body) ? (
+          <Button
+            label="Copy link"
+            variant="secondary"
+            icon={<LinkIcon size={16} color={t.color.brand} />}
+            onPress={() => void copy(firstLink(actionTarget.body)!)}
+          />
+        ) : null}
+        {actionTarget && actionTarget.sender_user_id === me && isLive(actionTarget) ? (
+          <Button
+            label="Delete for everyone"
+            variant="ghost"
+            icon={<Trash2 size={16} color={t.color.danger} />}
+            onPress={() => confirmDelete(actionTarget)}
           />
         ) : null}
       </Sheet>
 
-      {/* Attach: photo now, document once this build is rebuilt with
-          expo-document-picker (it's a native module — see pickAndSendDocument). */}
       <Sheet ref={attachSheet} title="Send">
-        <Button label="Photo" icon={<Paperclip size={16} color={t.color.white} />} onPress={pickAndSendImage} />
+        <Button label="Photos" icon={<Paperclip size={16} color={t.color.white} />} onPress={pickImages} />
+        {canPaste ? (
+          <Button
+            label="Paste copied image"
+            variant="secondary"
+            icon={<ClipboardPaste size={16} color={t.color.brand} />}
+            onPress={pasteImage}
+          />
+        ) : null}
         <Button
           label="Document"
           variant="secondary"
           icon={<FileText size={16} color={t.color.brand} />}
-          onPress={pickAndSendDocument}
+          onPress={pickDocument}
         />
       </Sheet>
 

@@ -67,6 +67,11 @@ export function createEndpoints(api: ApiClient) {
     /** Broadcast push/in-app open tracking (migration 157). */
     markNotificationOpened: <T = unknown>(deliveryId: number) =>
       api.post<T>('/api/notifications/opened', { deliveryId }),
+    /** A daily reminder was tapped (migration 224). */
+    markNudgeOpened: <T = unknown>(nudgeId: number) => api.post<T>('/api/notifications/opened', { nudgeId }),
+    /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
+    firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
+    firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),
     /** In-app announcements (banners/pop-ups) the admin has broadcast. */
     announcements: <T = unknown>() => api.get<T>('/api/announcements'),
     markAnnouncement: <T = unknown>(broadcastId: string, action: 'seen' | 'dismissed' | 'clicked') =>
@@ -238,6 +243,8 @@ export function createEndpoints(api: ApiClient) {
       api.post<T>('/api/collabs/peer', body),
     getCollab: <T = unknown>(id: string) => api.get<T>(`/api/collabs/${id}`),
     /** Status changes PATCH the collection with { id, status } — not /collabs/:id. */
+    /** The creator has read these: they stop counting as unread on Home. */
+    markCollabsOpened: (ids: string[]) => api.post<{ ok: boolean }>('/api/collabs/opened', { ids }),
     updateCollabStatus: <T = unknown>(id: string, status: string) =>
       api.patch<T>('/api/collabs', { id, status }),
 
@@ -308,6 +315,8 @@ export function createEndpoints(api: ApiClient) {
     listSocials: <T = unknown>() => api.get<T>('/api/profile/socials'),
     saveSocial: <T = unknown>(body: { platform: string; handle: string; followers?: number | null }) =>
       api.put<T>('/api/profile/socials', body),
+    /** Every account's numbers and recent posts, as last captured. */
+    socialAnalytics: <T = unknown>() => api.get<T>('/api/profile/social-analytics'),
     /** Reads the count from the network. */
     countSocial: <T = unknown>(platform: string) => api.postSlow<T>('/api/profile/socials', { platform }),
     removeSocial: <T = unknown>(platform: string) => api.del<T>('/api/profile/socials', { platform }),
@@ -318,6 +327,7 @@ export function createEndpoints(api: ApiClient) {
 
     // ── Notifications ──────────────────────────────────────────────
     listNotifications: <T = unknown>() => api.get<T>('/api/notifications'),
+    listUnreadNotifications: <T = unknown>() => api.get<T>('/api/notifications?unread=true&limit=20'),
     markNotificationsRead: <T = unknown>(body: unknown) => api.patch<T>('/api/notifications', body),
     /** Clears the message notifications for one conversation — see the chat screen. */
     markConversationNotificationsRead: <T = unknown>(conversationId: string) =>

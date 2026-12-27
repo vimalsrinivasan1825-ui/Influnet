@@ -231,11 +231,31 @@ function unwrapInstagramShim(link: string): string {
   }
 }
 
+/**
+ * One column of the caller's own creator or business profile.
+ *
+ * A business must go through get_own_business_profile(): `authenticated` may
+ * not SELECT username or the social handles on business_profiles, and naming
+ * one fails the whole query. Read directly, every business looked as if it had
+ * no username and no Instagram, so none could prove ownership.
+ */
+async function ownProfileText(
+  db: Db,
+  userId: string,
+  role: Role,
+  column: 'username' | 'instagram_handle',
+): Promise<string | null> {
+  const { data, error } =
+    role === 'business_owner'
+      ? await db.rpc('get_own_business_profile', {})
+      : await db.from('influencer_profiles').select(column).eq('user_id', userId).maybeSingle();
+  if (error) console.error(`[ownership] could not read own ${column}:`, (error as { message?: string }).message);
+  return (data as Record<string, string | null> | null)?.[column]?.trim() || null;
+}
+
 /** The caller's own Influnet username — the tail of the marker we look for. */
 export async function ownUsername(db: Db, userId: string, role: Role): Promise<string | null> {
-  const table = role === 'business_owner' ? 'business_profiles' : 'influencer_profiles';
-  const { data } = await db.from(table).select('username').eq('user_id', userId).maybeSingle();
-  return (data as { username?: string | null } | null)?.username?.trim() || null;
+  return ownProfileText(db, userId, role, 'username');
 }
 
 /**
@@ -350,20 +370,12 @@ export async function hasVerifiedInstagramClaim(
   role: Role,
 ): Promise<boolean> {
   try {
-    const table = role === 'business_owner' ? 'business_profiles' : 'influencer_profiles';
-    const { data: prof } = await db
-      .from(table)
-      .select('instagram_handle')
-      .eq('user_id', userId)
-      .maybeSingle();
-
     // Claims are keyed on the handle, and so is this answer. Someone who
     // verified @old and then changed their profile to @new has proven nothing
     // about @new — reporting them as owner-verified would hand the badge gate a
     // pass for an account they never touched.
-    const handle = (prof as { instagram_handle?: string | null } | null)?.instagram_handle
-      ?.trim()
-      .replace(/^@/, '')
+    const handle = (await ownProfileText(db, userId, role, 'instagram_handle'))
+      ?.replace(/^@/, '')
       .toLowerCase();
     if (!handle) return false;
 

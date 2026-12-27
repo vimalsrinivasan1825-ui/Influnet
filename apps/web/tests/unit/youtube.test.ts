@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   extractInlineJson,
   extractOwnerSubscriberCount,
+  extractOwnerVideoCount,
   normalizeYouTubeHandle,
   parseSubscriberCount,
   parseVideoFeed,
@@ -102,6 +103,17 @@ describe('extractOwnerSubscriberCount', () => {
   it('does not confuse a channel whose handle is a prefix of another', () => {
     const html = channelPage({ header: {} }) + '<div>@a2dchannelfanpage • 12K subscribers</div>';
     expect(extractOwnerSubscriberCount(html, 'a2dchannel2')).toBeNull();
+  });
+});
+
+describe('extractOwnerVideoCount', () => {
+  const page = (label: string) =>
+    `var ytInitialData = ${JSON.stringify({ header: { pageHeaderRenderer: { content: { pageHeaderViewModel: { metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ accessibilityLabel: label }] }] } } } } } } })};`;
+  it('reads the total beside the audience, or on its own', () => {
+    expect(extractOwnerVideoCount(page('21.5 million subscribers, 1.8K videos'))).toBe(1800);
+    expect(extractOwnerVideoCount(page('1,284 videos'))).toBe(1284);
+    expect(extractOwnerVideoCount(page('1 video'))).toBe(1);
+    expect(extractOwnerVideoCount(page('1.2 million subscribers'))).toBeNull();
   });
 });
 

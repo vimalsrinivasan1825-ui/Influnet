@@ -137,6 +137,11 @@ async function measure(userId: string, platform: SocialNetwork, handle: string):
       return ig ? await captureInstagramSnapshot(userId, ig) : false;
     }
     const profile = await handler.fetchProfile(handle);
+    // Facebook sends posts from a second call. Without it this refresh would
+    // replace the posts we hold with none.
+    if (profile && handler.fetchPosts && profile.recentPosts.length === 0 && !profile.isPrivate) {
+      profile.recentPosts = await handler.fetchPosts(handle);
+    }
     return profile && profile.followerCount != null ? await captureSocialSnapshot(userId, { ...profile, handle: handle.toLowerCase() }) : false;
   } catch (err) {
     logger.warn('socials: count lookup failed', { userId, platform, error: String(err) });

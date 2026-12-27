@@ -5,7 +5,9 @@ import { auditAdmin } from '@/lib/admin-audit';
 /**
  * Level Up (migration 216). The creators list is the `level_up` insight report.
  *
- * GET    ?user_id=&offset=                  → { total, rows }: one creator's stars
+ * GET    ?user_id=&offset=                  → { total, rows, badges, levels }: one
+ *                                             creator's stars, and when each badge and
+ *                                             level was reached
  * PATCH  { enabled }                        → { settings }. SUPER ADMIN ONLY: every
  *                                             creator and brand sees the change.
  * POST   { star_id, removed, reason? }      → { ok }: take a star back, or give it

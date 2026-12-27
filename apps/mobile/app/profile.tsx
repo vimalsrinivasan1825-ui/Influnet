@@ -74,7 +74,7 @@ import { PostGrid, VideoList } from '@/components/content-grid';
 import { type PortfolioItem } from '@/components/portfolio-grid';
 import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
-import { followerRank, isSectionVisible } from '@influnet/core';
+import { followerRank, isSectionVisible, linkViews, type LinkVisitSummary } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
 import {
@@ -84,6 +84,12 @@ import {
 } from '@/lib/conversations';
 import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
 import type { ApiResult } from '@influnet/api';
+
+interface ViewerTotals {
+  total: number;
+  thisWeek?: number;
+  visits?: LinkVisitSummary | null;
+}
 
 interface ProfilePayload {
   role: string;
@@ -216,16 +222,20 @@ export default function ProfileScreen() {
   /** "Who viewed your profile" — creators only; businesses would get a 403. */
   const inboxCount = useInboxCount();
   const isCreatorRole = (profile?.role ?? null) === 'influencer';
-  const { data: viewerSummary } = useFetch<{ total: number; thisWeek?: number }>(
+  const { data: viewerSummary } = useFetch<ViewerTotals>(
     useCallback(
       () =>
         isCreatorRole
-          ? endpoints.profileViewers<{ total: number; thisWeek?: number }>()
-          : Promise.resolve({ ok: true, status: 204, data: null, error: null } as ApiResult<{ total: number; thisWeek?: number }>),
+          ? endpoints.profileViewers<ViewerTotals>()
+          : Promise.resolve({ ok: true, status: 204, data: null, error: null } as ApiResult<ViewerTotals>),
       [isCreatorRole],
     ),
     { cacheKey: isCreatorRole ? 'profile-viewers' : undefined },
   );
+
+  // Everyone who opened the link, signed in or not. An older server sends only the signed-in total.
+  const visits = viewerSummary?.visits;
+  const viewed = visits ? linkViews(visits).total : viewerSummary?.total ?? 0;
 
   const isCreator = (data?.role ?? profile?.role) === 'influencer';
   const pp = data?.public_profile ?? {};
@@ -609,12 +619,14 @@ export default function ProfileScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Txt variant="bodyStrong">
-                  {viewerSummary?.total
-                    ? `${viewerSummary.total} profile ${viewerSummary.total === 1 ? 'view' : 'views'}`
+                  {viewed
+                    ? `${formatCount(viewed)} profile ${viewed === 1 ? 'view' : 'views'}`
                     : 'Who viewed your profile'}
                 </Txt>
                 <Txt variant="footnote" tone="muted">
-                  {viewerSummary?.thisWeek
+                  {visits && viewed
+                    ? `Last ${visits.window_days} days · see where from`
+                    : viewerSummary?.thisWeek
                     ? `${viewerSummary.thisWeek} this week · see who`
                     : 'Brands and creators who opened your profile'}
                 </Txt>

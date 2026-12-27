@@ -6,12 +6,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Href } from 'expo-router';
-import { format } from 'date-fns';
 import { Check, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import {
-  badgeProgress, earnRows, levelCount, levelCountUp, levelRange, STAR_TINT,
+  badgeProgress, earnedDay, earnRows, levelCount, levelDay, levelCountUp, levelRange, STAR_TINT,
   type BadgeInfo, type BadgeKey, type EarnRow, type Level, type LevelUp, type StarAction,
 } from '@influnet/core';
 import { useOpenHref } from '@/lib/open-href';
@@ -90,7 +89,7 @@ function describe(item: PreviewItem, l: LevelUp): Shown {
     const p = badgeProgress(b.key, l.progress);
     return {
       key: b.key, medal: { badge: b.key }, tint: b.tint, name: b.name, held: !!got,
-      status: got ? `Earned ${format(new Date(got.earned_at), 'd MMMM yyyy')}` : 'Not earned yet',
+      status: got ? `Earned ${earnedDay(got.earned_at) ?? ''}`.trim() : 'Not earned yet',
       about: got ? b.earned : b.about,
       goal: got ? undefined : { how: b.how, fraction: p.done / p.of, label: p.label },
       step: got ? undefined : NEXT_STEP[b.key],
@@ -98,9 +97,10 @@ function describe(item: PreviewItem, l: LevelUp): Shown {
   }
   const v = item.level;
   const held = l.level != null && v.level <= l.level;
+  const day = held ? levelDay(l, v.level) : null;
   return {
     key: v.key, medal: { level: v.key }, tint: v.tint, name: v.name, held,
-    status: `Level ${v.level} of 10${v.level === l.level ? ', you are here' : held ? ', reached' : ''}`,
+    status: `Level ${v.level} of 10${day ? `, reached ${day}` : v.level === l.level ? ', you are here' : held ? ', reached' : ''}`,
     about: v.line,
     goal: held ? undefined : {
       how: l.level == null

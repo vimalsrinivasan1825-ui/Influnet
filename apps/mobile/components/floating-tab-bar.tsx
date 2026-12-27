@@ -64,7 +64,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requireOptionalNativeModule } from 'expo';
@@ -85,6 +85,15 @@ const ICON = 21;
 const BAR_H = 66;
 /** How far the bar sits above where it used to — the approved 6pt. */
 const LIFT = 6;
+/**
+ * What the open tab needs for its longest label ("Campaigns": 78pt at 14 bold),
+ * its icon and its padding. On a small phone the closed tabs give up width for
+ * it; sharing out only what was left over cut the label to one letter.
+ */
+const OPEN_W = 138;
+const SLOT_MIN = 28;
+/** Below this width the bar also sits closer to the screen edges. */
+const NARROW = 360;
 
 const LIQUID = Platform.OS === 'ios' && isLiquidGlassAvailable();
 const BLUR = requireOptionalNativeModule('ExpoBlur') != null;
@@ -200,7 +209,10 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
     useTabBarVisibility.getState().setShown(true);
   }, [state.index]);
   const n = state.routes.length;
-  const extra = Math.max(0, innerW - n * SLOT - (n - 1) * GAP);
+  const { width: windowW } = useWindowDimensions();
+  const room = innerW - (n - 1) * GAP;
+  const slot = innerW && n > 1 ? Math.max(SLOT_MIN, Math.min(SLOT, Math.floor((room - OPEN_W) / (n - 1)))) : SLOT;
+  const openW = Math.max(slot, room - (n - 1) * slot);
 
   // No transition for the first measurement — the focused tab should open at
   // launch already open, not grow in.
@@ -224,7 +236,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         right: 0,
         bottom: 0,
         backgroundColor: 'transparent',
-        paddingHorizontal: t.spacing.screen,
+        paddingHorizontal: windowW < NARROW ? 10 : t.spacing.screen,
         paddingTop: t.spacing.sm,
         // The home-indicator gap on a notched phone (a fixed cushion
         // elsewhere), plus the lift.
@@ -273,7 +285,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           return (
             <TabItem
               key={route.key}
-              width={isFocused ? SLOT + extra : SLOT}
+              slot={slot}
+              width={isFocused ? openW : slot}
               animate={animate}
               focused={isFocused}
               label={label}
@@ -290,6 +303,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 }
 
 function TabItem({
+  slot,
   width,
   animate,
   focused,
@@ -299,6 +313,8 @@ function TabItem({
   onPress,
   onLongPress,
 }: {
+  /** Width of a closed tab. */
+  slot: number;
   width: number;
   animate: boolean;
   focused: boolean;
@@ -337,10 +353,10 @@ function TabItem({
           style={{
             position: 'absolute',
             top: (SLOT - ICON) / 2,
-            left: (SLOT - ICON) / 2,
+            left: (slot - ICON) / 2,
             width: ICON,
             height: ICON,
-            transform: [{ translateX: on * (15 - (SLOT - ICON) / 2) }],
+            transform: [{ translateX: on * (15 - (slot - ICON) / 2) }],
             transitionProperty: 'transform',
             transitionDuration: ms(450),
             transitionTimingFunction: GROW,
@@ -366,7 +382,7 @@ function TabItem({
             transitionDelay: focused ? ms(150) : 0,
           }}
         >
-          <Txt numberOfLines={1} style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: t.color.white }}>
+          <Txt numberOfLines={1} maxFontSizeMultiplier={1} style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: t.color.white }}>
             {label}
           </Txt>
         </Animated.View>
@@ -377,7 +393,7 @@ function TabItem({
           style={{
             position: 'absolute',
             top: 3,
-            left: 28,
+            left: slot - 20,
             minWidth: 17,
             height: 17,
             paddingHorizontal: 4,

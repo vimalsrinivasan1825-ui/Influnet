@@ -1,16 +1,13 @@
 /**
- * Home's data cards: a big figure, one line about it and a 3D object that says
- * what it is about. Each opens the full picture. A `wide` card takes the whole
- * row and may carry a small chart; the rest are squares, two to a row, with the
- * words at the top and the object centred at the bottom. A brand-new account gets
- * four places to start instead, because four zeros tell nobody what to do.
+ * Home's data cards: a big figure, one line about it, and a 3D object that says
+ * what it is about. Each opens the full picture. A `wide` card takes the whole row
+ * and may carry a chart; the rest are squares, two to a row, words at the top and
+ * the object centred at the bottom.
  */
-import { Fragment, type ReactNode } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
-import type { ImageSourcePropType } from 'react-native';
 import { useTheme } from '@/lib/theme';
-import { PlatformMark } from '@/components/platform-mark';
 import { PressableScale, Txt } from '@/components/ui';
 
 export interface Tile {
@@ -18,7 +15,8 @@ export interface Tile {
   label: string;
   figure: string;
   note: string;
-  art: ImageSourcePropType;
+  /** The 3D object, or something drawn in its place (the network logos). */
+  art: ImageSourcePropType | ReactElement;
   wide?: boolean;
   /** Wide cards only. */
   chart?: ReactNode;
@@ -32,6 +30,9 @@ function DataTile({ tile }: { tile: Tile }) {
   const small = useWindowDimensions().width < 350;
   const art = small ? 88 : 124;
   const size = wide ? (small ? 36 : 40) : small ? 25 : 28;
+  const picture = (style: object) =>
+    isValidElement(tile.art) ? tile.art
+      : <Image source={tile.art as ImageSourcePropType} contentFit="contain" contentPosition={wide ? 'center' : 'bottom'} accessible={false} style={style} />;
   const words = (
     <>
       <Txt variant={wide ? 'callout' : 'footnote'} tone="soft" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700' }}>{tile.label}</Txt>
@@ -60,14 +61,14 @@ function DataTile({ tile }: { tile: Tile }) {
               {words}
               {tile.chart ? <View style={{ marginTop: 14 }}>{tile.chart}</View> : null}
             </View>
-            <Image source={tile.art} contentFit="contain" accessible={false} style={{ width: art, height: art, marginRight: -4 }} />
+            {picture({ width: art, height: art, marginRight: -4 })}
           </View>
         ) : (
           <>
             {words}
             {/* Takes what the words leave, so nothing is pushed out of the square. */}
             <View style={{ flex: 1, minHeight: 0, marginTop: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
-              <Image source={tile.art} contentFit="contain" contentPosition="bottom" accessible={false} style={{ width: 68, height: '100%', maxHeight: 68 }} />
+              {picture({ width: 68, height: '100%', maxHeight: 68 })}
             </View>
           </>
         )}
@@ -107,21 +108,6 @@ export function TileBars({ values, color }: { values: number[]; color: string })
       {values.map((v, i) => (
         <View key={i} style={{ flex: 1, height: v > 0 ? Math.max((v / max) * CHART, 6) : 4, borderRadius: 5, backgroundColor: i === values.length - 1 ? color : t.color.hairlineStrong }} />
       ))}
-    </View>
-  );
-}
-
-/** Shares of a whole. Colour, ink, then grey; an empty part is not drawn. */
-export function TileShares({ parts, color, networks = [] }: { parts: number[]; color: string; networks?: string[] }) {
-  const t = useTheme();
-  const colors = [color, t.color.content, t.color.hairlineStrong];
-  if (!parts.some((p) => p > 0)) return null;
-  return (
-    <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {networks.slice(0, 2).map((n) => <PlatformMark key={n} platform={n} size={24} />)}
-      <View style={{ flex: 1, height: 10, flexDirection: 'row', gap: 3 }}>
-        {parts.map((p, i) => (p > 0 ? <View key={i} style={{ flex: p, minWidth: 6, borderRadius: 5, backgroundColor: colors[i] ?? colors[2] }} /> : <Fragment key={i} />))}
-      </View>
     </View>
   );
 }

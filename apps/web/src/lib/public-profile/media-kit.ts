@@ -14,12 +14,14 @@ import {
   type InstagramSnapshotView,
   type RawPublicProfile,
 } from './creator-profile';
-import { profileOrigin } from '@influnet/core';
+import { audienceBreakdown, profileOrigin, type CreatorSocial, type SocialNetwork } from '@influnet/core';
 import { publicOrigin } from '@/lib/site';
 
 export interface MediaKitStat {
   label: string;
   value: string;
+  /** Whose logo to show beside it. */
+  platform?: SocialNetwork;
 }
 
 export interface MediaKitPost {
@@ -194,24 +196,30 @@ export function buildMediaKitView(
   profile: RawPublicProfile,
   instagram: InstagramSnapshotView | null,
   reviews: MediaKitReview[],
-  opts: { origin?: string } = {},
+  opts: { origin?: string; socials?: CreatorSocial[] } = {},
 ): MediaKitView {
   const { lead, accent } = subtitleOf(profile);
   const username = cleanHandle(profile.username);
 
-  const igFollowers = instagram?.followerCount ?? profile.instagramFollowers ?? 0;
-  const ytSubs = profile.youtubeSubscribers ?? 0;
-  const reach = igFollowers + ytSubs + (profile.tiktokFollowers ?? 0);
+  const { total, networks } = audienceBreakdown(opts.socials ?? [], {
+    instagram: instagram?.followerCount ?? profile.instagramFollowers,
+    youtube: profile.youtubeSubscribers,
+  });
+  const several = networks.length > 1;
 
   const heroChips: MediaKitStat[] = [];
-  if (igFollowers > 0) heroChips.push({ label: 'Followers', value: formatCount(igFollowers) });
-  if (ytSubs > 0) heroChips.push({ label: 'Subscribers', value: formatCount(ytSubs) });
-  if (instagram?.postsCount) heroChips.push({ label: 'Posts', value: formatCount(instagram.postsCount) });
+  for (const n of networks) {
+    const unit = n.unit[0].toUpperCase() + n.unit.slice(1);
+    heroChips.push({ label: several ? `${n.label} ${n.unit}` : unit, value: formatCount(n.followers), platform: n.platform });
+  }
+  if (instagram?.postsCount) heroChips.push({ label: 'Posts', value: formatCount(instagram.postsCount), platform: 'instagram' });
 
-  const stats: MediaKitStat[] = [
-    { label: 'Total Reach', value: formatCount(reach) },
-    { label: 'Followers', value: formatCount(igFollowers) },
-  ];
+  const stats: MediaKitStat[] = several
+    ? [{ label: 'Total followers', value: formatCount(total) }]
+    : [
+        { label: 'Total Reach', value: formatCount(total) },
+        { label: 'Followers', value: formatCount(total) },
+      ];
   if (instagram?.engagementRate != null) {
     stats.push({ label: 'Engagement', value: `${instagram.engagementRate}%` });
   } else if (instagram?.avgViews != null) {

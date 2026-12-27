@@ -6,9 +6,9 @@ import Image from "next/image";
 import { toast } from "sonner";
 import { Clock, XCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { StreamChat } from "stream-chat";
+import type { StreamChat } from "stream-chat";
 import { apiFetch } from "@/lib/api-client";
-import { fetchStreamToken } from "@/lib/stream-token";
+import { openChat } from "@/lib/stream-client";
 import DashboardSidebar from "@/components/dashboard/sidebar";
 import DashboardHeader from "@/components/dashboard/header";
 import { GuideRoot } from "@/components/guides/guide-root";
@@ -267,24 +267,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
     const initStream = async () => {
       try {
-        const streamKey = process.env.NEXT_PUBLIC_STREAM_API_KEY;
-        if (!streamKey) return;
-
-        streamClient = StreamChat.getInstance(streamKey);
-
-        // The Stream client is a shared singleton (the Messages page uses it
-        // too). Only (re)connect if it isn't already this user — but ALWAYS
-        // attach the listeners and do an initial read below, so the badge stays
-        // live even when the connection was opened elsewhere.
-        if (streamClient.userID !== user.id) {
-          const res = await fetchStreamToken(user.id);
-          if (!res.ok || !res.data?.token) return;
-          // The Messages page may have connected this same person meanwhile;
-          // dropping that connection would break its open chat.
-          if (streamClient.userID && streamClient.userID !== user.id) await streamClient.disconnectUser();
-          await streamClient.connectUser({ id: user.id }, res.data.token);
-        }
+        // Shared with the Messages page, whichever asks first. Listeners go on
+        // either way, so the badge is live even when that page connected.
+        const chat = await openChat(user.id);
+        if (!chat) return;
+        await chat.ready;
         if (cancelled) return;
+        streamClient = chat.client;
 
         // Reconcile the badge with the real unread total right after connecting,
         // so pre-existing unread messages show up without opening the module.
@@ -363,7 +352,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   }
 
   return (
-    <div className={`${themeClass} flex min-h-screen bg-surface text-content`}>
+    <div
+      className={`${themeClass} flex min-h-screen bg-surface text-content`}
+      style={{ "--sidebar-w": collapsed ? "4.5rem" : "15rem" } as React.CSSProperties}
+    >
       <DashboardSidebar
         role={role || "influencer"}
         adminAccess={adminAccess}

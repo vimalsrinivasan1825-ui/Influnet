@@ -15,6 +15,22 @@ export const HOME_ART = {
   messages: require('@/assets/home3d/messages.webp'),
 } satisfies Record<string, ImageSourcePropType>;
 
+/** Network logos as 3D tiles, and the grey ones for an account not connected yet. */
+export const SOCIAL_ART: Record<string, { on: ImageSourcePropType; off: ImageSourcePropType }> = {
+  instagram: { on: require('@/assets/home3d/social-instagram.webp'), off: require('@/assets/home3d/social-instagram-off.webp') },
+  youtube: { on: require('@/assets/home3d/social-youtube.webp'), off: require('@/assets/home3d/social-youtube-off.webp') },
+  facebook: { on: require('@/assets/home3d/social-facebook.webp'), off: require('@/assets/home3d/social-facebook-off.webp') },
+  twitter: { on: require('@/assets/home3d/social-twitter.webp'), off: require('@/assets/home3d/social-twitter-off.webp') },
+  linkedin: { on: require('@/assets/home3d/social-linkedin.webp'), off: require('@/assets/home3d/social-linkedin-off.webp') },
+};
+
+/** The cards for a first request, project and payment. */
+export const FIRST_ART = {
+  request: require('@/assets/home3d/first-request.webp'),
+  project: require('@/assets/home3d/first-project.webp'),
+  payment: require('@/assets/home3d/first-payment.webp'),
+} satisfies Record<string, ImageSourcePropType>;
+
 export type HomeArt = keyof typeof HOME_ART;
 
 export const HOME_SCENE = {

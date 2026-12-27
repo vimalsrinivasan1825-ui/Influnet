@@ -40,8 +40,8 @@ describe('buildMediaKitView', () => {
   it('builds real stats and hero chips from the snapshot', () => {
     expect(view.stats.map((s) => s.value)).toEqual(['87.8M', '87.8M', '3.3%']);
     expect(view.heroChips).toEqual([
-      { label: 'Followers', value: '87.8M' },
-      { label: 'Posts', value: '489' },
+      { label: 'Followers', value: '87.8M', platform: 'instagram' },
+      { label: 'Posts', value: '489', platform: 'instagram' },
     ]);
   });
 

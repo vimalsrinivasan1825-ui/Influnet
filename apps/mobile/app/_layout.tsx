@@ -245,6 +245,7 @@ export default function RootLayout() {
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted Projects' }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
+              <Stack.Screen name="social-analytics" options={{ title: 'Your socials' }} />
               <Stack.Screen name="profile-design" options={{ title: 'Customize profile' }} />
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same
@@ -267,6 +268,9 @@ export default function RootLayout() {
               <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
               <Stack.Screen name="insights" options={{ headerShown: false }} />
+              <Stack.Screen name="first-collab/index" options={{ headerShown: false }} />
+              <Stack.Screen name="first-collab/chat" options={{ headerShown: false }} />
+              <Stack.Screen name="first-collab/help" options={{ headerShown: false }} />
             </Stack>
           </ErrorBoundary>
 
@@ -297,8 +301,8 @@ export default function RootLayout() {
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from
-              the Realtime channel, which needs a session. */}
-          <NotificationToastHost />
+              lib/realtime.ts, which needs a session. */}
+          <NotificationToastHost enabled={introDone} />
 
           {/* Admin broadcasts shown in-app: a banner under the header or a
               one-time pop-up (migration 157). */}

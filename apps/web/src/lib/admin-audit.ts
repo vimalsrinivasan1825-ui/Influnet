@@ -70,6 +70,14 @@ export type AdminAction =
   | 'level_up_disabled'
   | 'star_removed'
   | 'star_restored'
+  // First collab and daily nudges (migration 224)
+  | 'first_collab_settings_updated'
+  | 'first_collab_started'
+  | 'first_collab_reset'
+  | 'first_collab_reviewed'
+  | 'first_collab_help_done'
+  | 'first_collab_reward_done'
+  | 'nudge_sent_now'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 

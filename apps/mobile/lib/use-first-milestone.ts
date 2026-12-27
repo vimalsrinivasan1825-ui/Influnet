@@ -47,12 +47,6 @@ export interface Milestone {
   /** Where the card sends them. Always somewhere that shows more of the thing. */
   href: string;
   cta: string;
-  /**
-   * 'wallet' picks the illustrated first-payment card (see
-   * components/home-milestone-card.tsx). Set only for a creator's first
-   * payment; every other milestone, and the business side, uses the default.
-   */
-  visual?: 'wallet';
 }
 
 /**
@@ -92,9 +86,9 @@ function describe(key: MilestoneKey, facts: MilestoneFacts): Milestone {
     case 'first_view':
       return {
         key,
-        title: 'You got your first profile view',
+        title: 'Your first profile view',
         body: isCreator
-          ? 'Someone searched, found you, and stopped to look. Keep your profile sharp — this is how collabs start.'
+          ? 'Someone opened your profile link. Share it in more places to get more.'
           : 'A creator looked you up. They check who is asking before they reply.',
         href: '/profile',
         cta: 'See your profile',
@@ -104,7 +98,7 @@ function describe(key: MilestoneKey, facts: MilestoneFacts): Milestone {
         key,
         title: isCreator ? 'Your first collab request' : 'Your first request went out',
         body: isCreator
-          ? 'A brand wants to work with you. Read the terms and reply — the first one is the hardest to get.'
+          ? 'A brand wants to work with you. Read the details and reply.'
           : 'You have reached out to a creator. Replies usually come within a couple of days.',
         href: '/requests',
         cta: 'Open requests',
@@ -113,7 +107,7 @@ function describe(key: MilestoneKey, facts: MilestoneFacts): Milestone {
       return {
         key,
         title: 'Your first project is live',
-        body: 'Twelve stages from here to paid, and the app walks you through every one. Nothing moves without both sides agreeing.',
+        body: 'The app takes you through each step, from the brief to getting paid.',
         href: '/projects',
         cta: 'Open the project',
       };
@@ -125,7 +119,7 @@ function describe(key: MilestoneKey, facts: MilestoneFacts): Milestone {
         'Money has settled through Influnet for the first time. It shows in Earnings from now on.';
       if (isCreator && amount != null && amount > 0) {
         creatorBody = facts.paymentFrom
-          ? `${formatCurrency(amount)} was added to your wallet from ${facts.paymentFrom} collaboration.`
+          ? `${formatCurrency(amount)} was added to your wallet from your ${facts.paymentFrom} collaboration.`
           : `${formatCurrency(amount)} was added to your wallet.`;
       }
       return {
@@ -134,7 +128,6 @@ function describe(key: MilestoneKey, facts: MilestoneFacts): Milestone {
         body: isCreator ? creatorBody : 'The payment cleared and the creator has been notified.',
         href: '/projects',
         cta: isCreator ? 'View details' : 'See the details',
-        ...(isCreator ? { visual: 'wallet' as const } : {}),
       };
     }
   }

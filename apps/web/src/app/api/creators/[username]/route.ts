@@ -15,6 +15,7 @@ import { getCreatorPortfolio } from '@/lib/public-profile/get-portfolio';
 import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 import { getProfileVisibility } from '@/lib/public-profile/get-visibility';
 import { getProfileLayout } from '@/lib/public-profile/get-layout';
+import { recordProfileVisit } from '@/lib/profile-visits';
 import { applySectionVisibility } from '@/lib/public-profile/profile-layout-view';
 import { originFromHeaders } from '@/lib/site';
 import { profileOrigin } from '@influnet/core';
@@ -59,6 +60,8 @@ export async function GET(
       },
       (e: unknown) => captureException(e, { tags: { route: 'creators/[username]', step: 'record_profile_view' } }),
     );
+    // The same view for the admin statistics, which read profile_visits.
+    void recordProfileVisit({ profileUserId: profile.userId, viewerUserId: user.id, visitorId: null, source: 'influnet' });
   }
 
   // ctaHref is a web path, used by the web overlay's <Link>. ctaAction is the

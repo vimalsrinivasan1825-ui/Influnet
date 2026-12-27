@@ -250,6 +250,8 @@ export async function GET(req: Request) {
           socialHandleKey('instagram', bioLineRes.data.handle) === socialHandleKey('instagram', infl?.instagram_handle),
         // 1, 5 or 10: top percent by Instagram followers (migration 215).
         follower_rank: followerRank(rankRes?.data),
+        // Every account they have linked, biggest first: Home's socials card.
+        connected_socials: (ownSocials ?? []).map((s) => ({ platform: s.platform, followers: s.followers })),
         // Accounts brands cannot see until the creator proves they are theirs.
         unverified_socials: (ownSocials ?? []).filter((s) => !s.verified).map((s) => s.platform),
         avatar_url: social?.profilePicUrl ?? null,
@@ -423,6 +425,10 @@ export async function GET(req: Request) {
       funnel: {
         received: requestsReceived,
         accepted: requestsAccepted,
+        waiting: rollup?.requests_pending ?? null,
+        on_hold: rollup?.requests_on_hold ?? null,
+        not_opened: rollup?.requests_unread ?? null,
+        declined: rollup?.requests_declined ?? null,
         completed: completed.length,
         // Of the requests that came in, how many turned into an agreed deal...
         accept_rate: rate(requestsAccepted, requestsReceived),
@@ -446,7 +452,8 @@ export async function GET(req: Request) {
     );
 
     /**
-     * Profile views in the last 30 days against the 30 before. Null when they
+     * Profile views in the last 30 days against the 30 before, signed-out
+     * visitors included (migration 226). Null when they
      * could not be read, which tells the UI to omit the card entirely —
      * distinct from a real zero, which is worth showing.
      */
@@ -454,7 +461,8 @@ export async function GET(req: Request) {
       ? {
           profile_views: rollup.views_current,
           profile_views_prior: rollup.views_prior,
-          profile_views_delta_pct: deltaPct(rollup.views_current, rollup.views_prior),
+          profile_views_delta_pct:
+            rollup.views_comparable === false ? null : deltaPct(rollup.views_current, rollup.views_prior),
           /** Creator-only; null for a brand, which has no equivalent. */
           business_viewers: isCreator ? rollup.business_viewers : null,
           window_days: 30,

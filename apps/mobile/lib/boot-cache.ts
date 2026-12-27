@@ -87,6 +87,10 @@ export function writeSnapshot(userId: string, name: string, data: unknown) {
   });
 }
 
+export function dropSnapshot(userId: string, name: string) {
+  AsyncStorage.removeItem(keyFor(userId, name)).catch(() => {});
+}
+
 /** Drop every snapshot for one account — sign-out removes it from the device. */
 export async function clearSnapshots(userId: string) {
   try {

@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, LogOut, Plus, Settings, Sparkles } from "lucide-react";
+import { clearSavedChats } from "@/lib/chat-store";
 import { createClient } from "@/lib/supabase/client";
 import { useAuthStore } from "@/store/auth-store";
 import { useEntitlements } from "@/lib/hooks/use-entitlements";
@@ -123,6 +124,7 @@ export function AccountMenu({
     } catch {
       /* clear local state regardless */
     }
+    await clearSavedChats();
     const next = removeWebActive();
     logout();
     if (next) {

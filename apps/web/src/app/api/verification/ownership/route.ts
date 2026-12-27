@@ -22,6 +22,7 @@ import { deliverEmail } from '@/lib/email/policy';
 import { profileNames, nameOf } from '@/lib/email/context';
 import {
   OWNERSHIP_TTL_SECONDS,
+  ownUsername,
   profileMarker,
   profileProvesUsername,
   rescoreAfterOwnership,
@@ -134,14 +135,7 @@ export async function POST(req: Request) {
 
     // The marker is derived from the caller's own username, so it is resolved
     // server-side on every action — a client can never nominate what we look for.
-    const kind: 'c' | 'b' = auth.role === 'business_owner' ? 'b' : 'c';
-    const table = kind === 'b' ? 'business_profiles' : 'influencer_profiles';
-    const { data: ownRow } = await supabase
-      .from(table)
-      .select('username')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    const username = (ownRow as { username?: string | null } | null)?.username?.trim();
+    const username = await ownUsername(supabase, user.id, auth.role as Role);
     if (!username) {
       return jsonError(
         400,

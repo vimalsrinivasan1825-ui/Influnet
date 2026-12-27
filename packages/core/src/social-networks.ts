@@ -160,6 +160,27 @@ export function linkedAudience(
   return by.size ? [...by.values()].reduce((a, b) => a + b, 0) : null;
 }
 
+/** Followers per network, largest first, and all of them added up. */
+export interface AudienceBreakdown {
+  total: number;
+  networks: { platform: SocialNetwork; label: string; unit: string; followers: number }[];
+}
+
+/**
+ * The one place that adds up a creator's audience for anything a brand sees. Pass
+ * PROVEN accounts only. `known` fills in a network the list has no number for.
+ */
+export function audienceBreakdown(
+  list: Pick<CreatorSocial, 'platform' | 'followers'>[],
+  known: Partial<Record<SocialNetwork, number | null>> = {},
+): AudienceBreakdown {
+  const networks = SOCIAL_NETWORKS.flatMap((n) => {
+    const followers = list.find((s) => s.platform === n.key)?.followers || known[n.key] || 0;
+    return followers > 0 ? [{ platform: n.key, label: n.label, unit: n.unit, followers }] : [];
+  }).sort((a, b) => b.followers - a.followers);
+  return { total: networks.reduce((sum, n) => sum + n.followers, 0), networks };
+}
+
 /** "12.5K", "3.4M" (and the exact number under 1,000). */
 export function shortCount(n: number): string {
   if (n < 1000) return String(n);

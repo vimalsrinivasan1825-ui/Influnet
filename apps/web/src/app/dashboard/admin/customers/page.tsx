@@ -183,7 +183,7 @@ export default function CustomerTrackingPage() {
           total={data?.total}
           page={page}
           onPage={(p) => { setPage(p); reload(); }}
-          onRowClick={(r: any) => { window.location.href = `/dashboard/admin/users/${r.id}`; }}
+          onRowClick={(r: any) => { window.location.href = `/dashboard/admin/users/${r.id}?from=${view === "stats" ? "customers-stats" : "customers"}`; }}
           columns={view === "overview" ? [
             { key: "name", label: "Name", render: (r: any) => <NameCell r={r} /> },
             ...(role ? [] : [{ key: "role", label: "Role", render: (r: any) => <Badge variant={r.role === "influencer" ? "brand" : "info"} size="sm">{r.role === "influencer" ? "Creator" : "Business"}</Badge> }]),
@@ -197,6 +197,8 @@ export default function CustomerTrackingPage() {
             ) },
             { key: "stage", label: "Stage", render: (r: any) => <Badge variant="neutral" size="sm">{STAGE_LABEL[r.stage] ?? r.stage}</Badge> },
             { key: "tier", label: "Plan", render: (r: any) => (r.tier === "pro" ? <Badge variant="pro" size="sm">Pro</Badge> : <span className="text-xs text-content-muted">Free</span>) },
+            { key: "social_handles", label: "Socials", align: "right", render: (r: any) => (r.role === "influencer" ? nf.format(r.social_handles ?? 0) : <Dash />) },
+            { key: "followers", label: "Followers", align: "right", render: (r: any) => (r.role === "influencer" ? <span title={nf.format(r.followers ?? 0)}>{compact(r.followers)}</span> : <Dash />) },
             { key: "city", label: "City", render: (r: any) => r.city || "—" },
             { key: "projects", label: "Projects", align: "right", render: (r: any) => `${r.completed}/${r.projects}` },
             { key: "value", label: "Value", align: "right", render: (r: any) => rupees((r.paid_paise ?? 0) + (r.earned_paise ?? 0), { compact: true }) },

@@ -75,6 +75,9 @@
       "name": "feedback"
     },
     {
+      "name": "first-collab"
+    },
+    {
       "name": "health"
     },
     {
@@ -1434,6 +1437,95 @@
         ],
         "x-access": "admin",
         "x-admin-section": "feedback",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/first-collab": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -4136,6 +4228,43 @@
         }
       }
     },
+    "/api/collabs/opened": {
+      "post": {
+        "tags": [
+          "collabs"
+        ],
+        "operationId": "post_collabs_opened",
+        "summary": "POST /api/collabs/opened { ids } → { ok: true } \"I have read these requests.\" Only the person a request was sent to can mark it, and only they are told: it feed",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `collabs:opened` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/collabs/opened/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "collabs:opened",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/collabs/peer": {
       "post": {
         "tags": [
@@ -5000,8 +5129,8 @@
           "creators"
         ],
         "operationId": "post_creators_by_username_visit",
-        "summary": "\"Someone opened this creator's profile.\" Sent once by the public page after it loads; see lib/profile-visits.ts for who counts as a visitor and why this cannot flood the table.",
-        "description": "**Access:** Public; a Supabase access token is read when present.\n\n**Rate limits:** `profile:visit` 600/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creators/[username]/visit/route.ts`",
+        "summary": "\"Someone opened this creator's profile.\" Sent by the public page each time it loads; see lib/profile-visits.ts for how views are counted.",
+        "description": "**Access:** Public; a Supabase access token is read when present.\n\n**Rate limits:** `profile:visit` 3000/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creators/[username]/visit/route.ts`",
         "security": [
           {},
           {
@@ -5012,7 +5141,7 @@
         "x-rate-limits": [
           {
             "bucket": "profile:visit",
-            "limit": 600,
+            "limit": 3000,
             "windowSeconds": 60
           }
         ],
@@ -5040,6 +5169,33 @@
         "operationId": "post_cron_broadcasts",
         "summary": "POST /api/cron/broadcasts → CycleResult One broadcast cycle: enqueue due one-off / recurring runs, send queued push, in-app and email deliveries, poll push receipts, refresh run stats.",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/broadcasts/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/cron/engage": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_engage",
+        "summary": "The 10-minute run: offers of the first collab, then today's reminders (migration 224).",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/engage/route.ts`",
         "security": [
           {
             "cronSecret": []
@@ -5328,6 +5484,88 @@
         }
       }
     },
+    "/api/first-collab": {
+      "get": {
+        "tags": [
+          "first-collab"
+        ],
+        "operationId": "get_first_collab",
+        "summary": "The creator's collab with Influnet itself (migration 224).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "first-collab",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "first-collab:reel",
+            "limit": 6,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "first-collab"
+        ],
+        "operationId": "post_first_collab",
+        "summary": "The creator's collab with Influnet itself (migration 224).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "first-collab",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "first-collab:reel",
+            "limit": 6,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -5561,7 +5799,7 @@
           "notifications"
         ],
         "operationId": "post_notifications_opened",
-        "summary": "POST /api/notifications/opened { deliveryId } → { ok } Called when someone taps a broadcast push.",
+        "summary": "POST /api/notifications/opened { deliveryId } | { nudgeId } → { ok } Called when someone taps a push: a broadcast (deliveryId) or a reminder (nudgeId).",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/notifications/opened/route.ts`",
         "security": [
           {
@@ -6486,6 +6724,43 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/profile/social-analytics": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "get_profile_social_analytics",
+        "summary": "All of a creator's social accounts in one place: GET → { accounts, total_followers }.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:social-analytics` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/social-analytics/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:social-analytics",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

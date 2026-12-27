@@ -13,6 +13,7 @@
  */
 import type { ApiResult } from '@influnet/api';
 import { snapshotUser, writeSnapshot } from './boot-cache';
+import { forgetChats } from './chat-cache';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -37,6 +38,7 @@ const FRESH_MS: Record<string, number> = {
   'personal-projects': 5 * MINUTE,
   reminders: 5 * MINUTE,
   socials: 5 * MINUTE,
+  'social-analytics': 5 * MINUTE,
 };
 
 export const freshFor = (key: string): number => FRESH_MS[key] ?? 0;
@@ -97,6 +99,7 @@ export function clearFetchCache() {
   cache.clear();
   fetchedAt.clear();
   pending.clear();
+  forgetChats();
 }
 
 /** Drop one entry, for when a mutation elsewhere invalidates a screen. */

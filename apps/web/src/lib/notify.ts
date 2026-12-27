@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { vendorEnabled } from './feature-flags';
 import { sendExpoBatch } from './expo-push';
 import { deliverEmail } from './email/policy';
+import type { PushAttempt } from './push-outcome';
 import type { EmailCategory, TemplateId } from './email/templates';
 
 // Notification types persisted in public.notifications.type. The column is
@@ -100,6 +101,10 @@ export interface NotifyInput {
    * job's response goes out.
    */
   inline?: boolean;
+  /** nudge_log row (migration 224): the app sends it back when the push is tapped. */
+  nudgeId?: number;
+  /** With `inline`: what Expo said for each phone, or null when nothing could be tried. */
+  onPush?: (sent: PushAttempt[] | null) => void;
 }
 
 // A service-role client is required because a notification is written for a
@@ -132,12 +137,13 @@ async function sendPush(
   title: string,
   body: string,
   link: string | null,
-): Promise<void> {
+  nudgeId?: number,
+): Promise<PushAttempt[] | null> {
   try {
     // Push is a best-effort side channel: the user's action already succeeded
     // by this point, so neither the kill switch nor the breaker nor a deadline
     // may hold up the request that triggered it.
-    if (!vendorEnabled('vendor_expo_push')) return;
+    if (!vendorEnabled('vendor_expo_push')) return null;
 
     let tokens: string[] = [];
     const devices = await sb
@@ -155,7 +161,7 @@ async function sendPush(
       const token = (data as { expo_push_token?: string | null } | null)?.expo_push_token;
       if (token) tokens = [token];
     }
-    if (tokens.length === 0) return;
+    if (tokens.length === 0) return [];
 
     const tickets = await sendExpoBatch(
       tokens.map((to) => ({
@@ -164,7 +170,7 @@ async function sendPush(
         body,
         // The mobile app reads this on tap to deep-link — see
         // lib/notification-link.ts's toMobileHref().
-        data: link ? { link } : undefined,
+        data: link || nudgeId ? { ...(link ? { link } : {}), ...(nudgeId ? { nudge_id: nudgeId } : {}) } : undefined,
       })),
       'expo_push',
     );
@@ -187,8 +193,10 @@ async function sendPush(
         await sb.from('profiles').update({ expo_push_token: null }).eq('id', userId).eq('expo_push_token', dead);
       }),
     );
+    return tokens.map((token, i) => ({ token, ticket: tickets[i] }));
   } catch (err) {
     console.error('[notify] exception while sending push:', err);
+    return null;
   }
 }
 
@@ -316,7 +324,7 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
     // Both swallow their own errors.
     const deliver = async () => {
       await Promise.all([
-        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null),
+        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId).then((sent) => input.onPush?.(sent)),
         maybeEmail(input),
       ]);
     };

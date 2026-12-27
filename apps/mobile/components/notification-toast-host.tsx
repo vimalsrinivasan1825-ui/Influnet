@@ -160,10 +160,11 @@ function ToastCard({ item }: { item: ToastNotification }) {
   );
 }
 
-export function NotificationToastHost() {
+export function NotificationToastHost({ enabled }: { enabled: boolean }) {
   // Keyed render of the head item only: a new id remounts ToastCard, which is
   // what resets the slide-in animation and the auto-dismiss timer cleanly.
   const head = useNotificationToast((s) => s.queue[0]);
-  if (!head) return null;
+  // Behind the opening animation its five seconds would pass unseen.
+  if (!head || !enabled) return null;
   return <ToastCard key={head.id} item={head} />;
 }

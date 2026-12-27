@@ -8,11 +8,18 @@
 export interface HomeRollup {
   views_current: number;
   views_prior: number;
+  /** False while signed-out visitors were counted in one month and not the other. */
+  views_comparable?: boolean;
   views_daily: number[];
   business_viewers: number;
   requests_received: number;
   requests_accepted: number;
   requests_pending: number;
+  /** Absent before migration 226. */
+  requests_on_hold?: number;
+  requests_declined?: number;
+  /** Waiting for an answer and never opened by the creator. */
+  requests_unread?: number;
   requests_daily: number[];
   proposals_mine: number;
   proposals_theirs: number;

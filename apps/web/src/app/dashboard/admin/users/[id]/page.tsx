@@ -331,6 +331,12 @@ function Section({
   );
 }
 
+const BACK_TO = {
+  users: { href: "/dashboard/admin/users", label: "All users" },
+  customers: { href: "/dashboard/admin/customers", label: "Customer tracking" },
+  "customers-stats": { href: "/dashboard/admin/customers?view=stats", label: "Customer tracking" },
+};
+
 export default function AdminUserDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -341,6 +347,14 @@ export default function AdminUserDetailPage() {
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState<TabKey>("journey");
+
+  // Back goes to the list this page was opened from. Read after mount, like the
+  // tab on Customer tracking, so the server and first render agree.
+  const [back, setBack] = useState(BACK_TO.users);
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("from") ?? "";
+    if (Object.hasOwn(BACK_TO, from)) setBack(BACK_TO[from as keyof typeof BACK_TO]);
+  }, []);
 
   const user = data?.user ?? null;
 
@@ -362,7 +376,7 @@ export default function AdminUserDetailPage() {
       return;
     }
     toast.success(`Deleted ${label}`);
-    router.push("/dashboard/admin/users");
+    router.push(back.href);
   }
 
   async function load() {
@@ -437,10 +451,10 @@ export default function AdminUserDetailPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
       <Link
-        href="/dashboard/admin/users"
+        href={back.href}
         className="flex w-fit items-center gap-1.5 text-sm font-semibold text-content-soft hover:text-content"
       >
-        <ArrowLeft className="size-4" /> All users
+        <ArrowLeft className="size-4" /> {back.label}
       </Link>
 
       <Card className="flex flex-col gap-4 p-5">
@@ -529,7 +543,7 @@ export default function AdminUserDetailPage() {
 
 /** The numbers Customer tracking shows in its Statistics view, for one person. */
 function StatsCard({ stats, role, socials }: { stats: UserStats; role: string; socials: CreatorSocial[] }) {
-  const [showSocials, setShowSocials] = useState(false);
+  const [showSocials, setShowSocials] = useState(true);
   const creator = role === "influencer";
   const n = (v: number | null | undefined) => (Number(v) || 0).toLocaleString("en-IN");
   const tiles: { label: string; value: string; hint?: string; onClick?: () => void }[] = [

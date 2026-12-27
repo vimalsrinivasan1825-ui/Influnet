@@ -83,6 +83,8 @@ export const ADMIN_MODULES: AdminModule[] = [
     pages: ['/dashboard/admin/event-registrations', '/dashboard/admin/event-survey'], api: ['event-registrations', 'event-survey'], insights: ['event_registrations'] },
   { key: 'level_up', label: 'Level Up', group: 'Engagement', description: 'Creator levels, stars and badges: the on/off switch and every star given.',
     pages: ['/dashboard/admin/level-up'], api: ['level-up'], insights: ['level_up'] },
+  { key: 'first_collab', label: 'First collab & nudges', group: 'Engagement', description: 'The collab Influnet offers every creator, who to call, view screenshots, and the daily reminders.',
+    pages: ['/dashboard/admin/first-collab'], api: ['first-collab'], insights: ['first_collab', 'first_collab_people'] },
   // ── People & support ─────────────────────────────────────────────────────
   { key: 'approvals', label: 'Approvals', group: 'People & support', description: 'Business approvals and creator verification.',
     pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: [] },

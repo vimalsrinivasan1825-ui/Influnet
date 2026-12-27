@@ -21,6 +21,7 @@ import * as Notifications from 'expo-notifications';
 import type { ImperativeRouter } from 'expo-router';
 import { endpoints } from './api';
 import { toMobileHref } from './notification-link';
+import { useNotificationToast } from './notification-toast';
 
 // Foreground behaviour: still show something (banner + sound) rather than the
 // default of swallowing it silently just because the app happens to be open.
@@ -166,7 +167,7 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
 
     const handle = (response: Notifications.NotificationResponse | null) => {
       const data = response?.notification.request.content.data as
-        | { link?: unknown; delivery_id?: unknown }
+        | { link?: unknown; delivery_id?: unknown; nudge_id?: unknown }
         | undefined;
       // Broadcast opens are reported back so the admin can see whether anyone
       // actually tapped (migration 157). Best-effort, never blocks navigation.
@@ -174,7 +175,11 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
       if (Number.isFinite(deliveryId) && deliveryId > 0) {
         void endpoints.markNotificationOpened(deliveryId).catch(() => {});
       }
+      // The same for a daily reminder (migration 224).
+      const nudgeId = Number(data?.nudge_id);
+      if (Number.isFinite(nudgeId) && nudgeId > 0) void endpoints.markNudgeOpened(nudgeId).catch(() => {});
       const link = data?.link;
+      if (typeof link === 'string') useNotificationToast.getState().answered(link);
       const href = typeof link === 'string' ? toMobileHref(link) : null;
       if (href) routerRef.current.push(href);
     };
