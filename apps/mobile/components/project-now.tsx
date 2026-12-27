@@ -39,7 +39,8 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
   const loud = moment.turn === 'you' || (moment.turn === 'none' && moment.art === 'trophy');
   const ink = loud ? t.color.white : t.color.content;
   const soft = loud ? t.color.white : t.color.contentSoft;
-  const art = narrow ? 84 : 108;
+  const art = narrow ? 88 : 112;
+  const frame = (art * 136) / 112;
 
   const button = (b: { label: string; act: A }, second: boolean) => (
     <Button
@@ -59,10 +60,10 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
 
   const inside = (
     <>
-      <Image source={MOMENT_ART[moment.art]} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 10, top: 12, width: art, height: art }} />
-      <View style={{ paddingRight: art - 6, minHeight: art - 8, gap: 5 }}>
+      <Image source={MOMENT_ART[moment.art]} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 8 - (frame - art) / 2, top: 12 - (art * 4) / 112, width: frame, height: frame }} />
+      <View style={{ paddingRight: art - 4, minHeight: art - 4, gap: 5 }}>
         <Txt variant="footnote" style={{ fontSize: 14, fontWeight: '600', color: soft }}>{label}</Txt>
-        <Txt accessibilityRole="header" style={{ fontSize: 26, lineHeight: 30, fontWeight: '600', letterSpacing: -0.7, color: ink }}>
+        <Txt accessibilityRole="header" style={{ fontSize: 27, lineHeight: 31, fontWeight: '600', letterSpacing: -0.7, color: ink }}>
           {title ?? moment.title}
         </Txt>
       </View>

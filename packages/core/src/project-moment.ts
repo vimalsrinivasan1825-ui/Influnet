@@ -216,8 +216,8 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     const what = stage === 'advance_payment' ? 'advance' : stage === 'final_payment' ? 'final payment' : 'payment';
     const last = flow.transitions[stage]?.includes('project_completed');
     const byHand = now.pay_by_hand;
-    /** The picture this payment has on the road from start to finish. */
-    const payArt: MomentArt = stage === 'advance_payment' ? 'coin' : 'money';
+    /** The brand sees the money it sends, the creator the coin on its way. */
+    const payArt: MomentArt = brand ? 'money' : 'coin';
 
     if (now.paid) {
       const done = stage === 'final_payment' ? (brand ? p.owner_confirmed_complete : p.counterparty_confirmed_complete) : mine;

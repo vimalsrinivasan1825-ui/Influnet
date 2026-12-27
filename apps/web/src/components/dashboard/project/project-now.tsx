@@ -51,7 +51,7 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
       className={cn('relative flex flex-col gap-4 overflow-hidden rounded-[30px] p-6 sm:p-8', loud ? 'text-white shadow-[var(--shadow-raised)]' : 'bg-surface-subtle text-content')}
       style={loud ? { backgroundImage: 'linear-gradient(120deg, color-mix(in oklab, var(--brand) 62%, black), var(--brand))' } : undefined}
     >
-      <MomentArtImage art={moment.art} className="absolute right-4 top-4 size-24 sm:right-7 sm:top-6 sm:size-36" />
+      <MomentArtImage art={moment.art} className="absolute right-4 top-4 size-24 sm:right-7 sm:top-6 sm:size-36 drop-shadow-[0_10px_12px_rgba(0,0,0,0.3)]" />
       <div className="flex min-h-20 flex-col gap-1.5 pr-24 sm:min-h-28 sm:pr-44">
         <p className={cn('text-sm font-semibold', loud ? 'text-white' : 'text-content-soft')}>{label}</p>
         <h2 className="text-balance text-[1.7rem] font-extrabold leading-[1.12] tracking-[-0.025em] sm:text-4xl">{title ?? moment.title}</h2>
