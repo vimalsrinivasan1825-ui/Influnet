@@ -68,6 +68,7 @@ import { HomeCampaignsRail } from '@/components/home-campaigns-rail';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { HomeSkeleton } from '@/components/home-skeleton';
 import { TopicRail } from '@/components/topic-rail';
+import { ProBar } from '@/components/pro-bar';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
@@ -718,6 +719,8 @@ export default function HomeScreen() {
                 />
               </Appear>
             ) : null}
+
+            <ProBar offerOnly />
           </>
         )}
       </ScreenScroll>

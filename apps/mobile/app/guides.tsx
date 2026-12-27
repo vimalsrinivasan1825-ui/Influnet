@@ -5,13 +5,13 @@
  */
 
 import { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { CirclePlay } from 'lucide-react-native';
+import { CirclePlay, RotateCcw } from 'lucide-react-native';
 import { CATEGORY_LABEL, guidesForMenu, timeline } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { ScreenScroll, Txt } from '@/components/ui';
+import { Button, ScreenScroll, Txt } from '@/components/ui';
 import { useGuides } from '@/components/guides/use-guides';
 import { isGuideVisible } from '@/lib/guide-visibility';
 
@@ -19,7 +19,7 @@ export default function GuidesScreen() {
   const t = useTheme();
   const router = useRouter();
   const role = useSession((s) => s.profile?.role ?? null);
-  const { seen, open } = useGuides();
+  const { seen, open, resetSeen } = useGuides();
 
   const menuRole = role === 'influencer' || role === 'business_owner' ? role : null;
   const sections = useMemo(
@@ -108,6 +108,17 @@ export default function GuidesScreen() {
             </View>
           </View>
         ))}
+
+        <Button
+          label="Play the guides again"
+          variant="secondary"
+          size="md"
+          icon={<RotateCcw size={16} color={t.color.content} />}
+          onPress={() => {
+            resetSeen();
+            Alert.alert('Guides reset', 'Each one plays once more, the next time you open its screen.');
+          }}
+        />
       </ScreenScroll>
     </>
   );
