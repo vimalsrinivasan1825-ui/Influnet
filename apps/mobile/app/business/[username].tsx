@@ -79,6 +79,8 @@ interface BusinessProfileResponse {
   isOwner: boolean;
   /** An accepted request or pitch, or a project. Without it: no messages, no contact details. */
   inContact?: boolean;
+  /** Why, as a sentence: "You worked together on …". */
+  connectedBecause?: string | null;
   contactOpened?: boolean;
   campaigns?: { id: string; title: string; expiresAt: string | null; myStatus: 'applied' | 'shortlisted' | 'accepted' | 'declined' | null }[];
 }
@@ -139,8 +141,11 @@ export default function BusinessDetail() {
   const inContact = isOwner || res?.inContact === true;
   const campaigns = res?.campaigns ?? [];
   const cameFrom = campaigns.find((c) => c.id === fromCampaign);
-  const toApply = cameFrom && !cameFrom.myStatus ? cameFrom : campaigns.find((c) => !c.myStatus);
-  const applied = cameFrom ?? campaigns[0];
+  // The campaign the main button is about: the one they came from, and no other.
+  // Once connected, the chat leads unless that campaign still needs an answer.
+  const forCampaign = inContact
+    ? cameFrom && cameFrom.myStatus !== 'accepted' && cameFrom.myStatus !== 'declined' ? cameFrom : undefined
+    : cameFrom ?? campaigns.find((c) => !c.myStatus) ?? campaigns[0];
   const cap = entitlements?.subscriptionsEnabled && !isPro ? entitlements.limits.contactReveals : null;
   const countLine =
     typeof cap === 'number' ? `${usedNow ?? entitlements?.usage.contactReveals ?? 0} of ${cap} free contacts used.` : null;
@@ -219,7 +224,7 @@ export default function BusinessDetail() {
                 <Lock size={16} color={t.color.brand} style={{ marginTop: 2 }} />
                 <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>
                   {inContact
-                    ? 'You and this brand are connected, so you can message each other.'
+                    ? `${res.connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
                     : 'Contact details and messages open once this brand accepts your pitch, or you accept its request.'}
                 </Txt>
               </Card>
@@ -447,26 +452,35 @@ export default function BusinessDetail() {
         />
       ) : null}
 
-      {biz && res && (inContact || toApply || applied) ? (
+      {biz && res && (inContact || forCampaign) ? (
         <StickyFooter>
           {isOwner ? (
             <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
           ) : (
-            inContact ? (
-              <Button label="Message this brand" loading={messaging} onPress={() => void messageBrand()} />
-            ) : toApply ? (
-              <Button
-                label="Apply with your pitch"
-                variant="brand"
-                onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: toApply.id, apply: '1' } })}
-              />
-            ) : (
-              <Button
-                label="See your application"
-                variant="secondary"
-                onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: applied!.id } })}
-              />
-            )
+            <>
+              {forCampaign && !forCampaign.myStatus ? (
+                <Button
+                  label="Apply with your pitch"
+                  variant="brand"
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id, apply: '1' } })}
+                />
+              ) : forCampaign ? (
+                <Button
+                  label="See your application"
+                  variant={inContact ? 'primary' : 'secondary'}
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id } })}
+                />
+              ) : null}
+              {inContact ? (
+                <Button
+                  label="Message this brand"
+                  variant={forCampaign ? 'secondary' : 'primary'}
+                  size={forCampaign ? 'md' : undefined}
+                  loading={messaging}
+                  onPress={() => void messageBrand()}
+                />
+              ) : null}
+            </>
           )}
         </StickyFooter>
       ) : null}
