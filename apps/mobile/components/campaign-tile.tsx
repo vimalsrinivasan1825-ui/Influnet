@@ -79,7 +79,7 @@ export function CampaignTile({
         <Image source={art} contentFit="contain" accessible={false} style={{ width: '58%', height: '58%' }} />
         {note ? (
           <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: TILE_BG, justifyContent: 'center' }}>
-            <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '700', textTransform: draft ? 'capitalize' : 'none' }}>{note}</Txt>
+            <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '600', textTransform: draft ? 'capitalize' : 'none' }}>{note}</Txt>
           </View>
         ) : null}
         {platform ? (
@@ -89,12 +89,12 @@ export function CampaignTile({
         ) : null}
         {budget ? (
           <View style={{ position: 'absolute', left: 10, bottom: 10, height: 29, paddingHorizontal: 11, borderRadius: 15, backgroundColor: t.color.content, justifyContent: 'center' }}>
-            <Txt style={{ color: '#fff', fontSize: 13, lineHeight: 17, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{budget}</Txt>
+            <Txt style={{ color: '#fff', fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{budget}</Txt>
           </View>
         ) : null}
       </View>
       <View style={{ paddingTop: 10, paddingHorizontal: 4, gap: 2 }}>
-        <Txt variant="callout" numberOfLines={2} style={{ fontWeight: '700', lineHeight: 20 }}>
+        <Txt variant="callout" numberOfLines={2} style={{ fontWeight: '600', lineHeight: 20 }}>
           {c.title}
         </Txt>
         {brand ? (

@@ -44,7 +44,7 @@ export function ChatSignoffCard({ projectId, me, onSigned }: {
       <View style={{ backgroundColor: t.color.brand, borderRadius: 26, padding: 16, gap: 12 }}>
         <View style={{ gap: 2 }}>
           <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '600' }}>Your turn</Txt>
-          <Txt variant="title3" style={{ color: t.color.white, fontWeight: '800' }}>{moment.title}</Txt>
+          <Txt variant="title3" style={{ color: t.color.white, fontWeight: '600' }}>{moment.title}</Txt>
         </View>
         {job.error ? <Txt variant="footnote" accessibilityLiveRegion="polite" style={{ color: t.color.white }}>{job.error}</Txt> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -65,7 +65,7 @@ export function HomeProjectsRail({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <ProjectIcon title={p.title} seed={p.id} size={42} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Txt variant="callout" numberOfLines={1} style={{ fontWeight: '700' }}>
+                  <Txt variant="callout" numberOfLines={1} style={{ fontWeight: '600' }}>
                     {p.title}
                   </Txt>
                   <Txt variant="footnote" tone="muted" numberOfLines={1}>

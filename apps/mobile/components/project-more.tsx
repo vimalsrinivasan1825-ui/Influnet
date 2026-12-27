@@ -121,7 +121,7 @@ export function ProjectMore({ menu, project, me, partner, paid, onProfile, onCha
                 onPress={() => { setReason(r.value); setError(null); }}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? t.color.brand : t.color.hairline }}
               >
-                <Txt variant="callout" style={{ flex: 1, fontWeight: on ? '700' : '500' }}>{r.label}</Txt>
+                <Txt variant="callout" style={{ flex: 1, fontWeight: on ? '600' : '500' }}>{r.label}</Txt>
                 {on ? <CircleCheck size={18} color={t.color.brand} /> : null}
               </Pressable>
             );

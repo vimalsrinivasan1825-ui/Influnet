@@ -228,7 +228,7 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
                 accessibilityLabel={m.label}
                 style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 22, backgroundColor: on ? t.color.content : t.color.surface }}
               >
-                <Txt variant="callout" style={{ fontWeight: '700', color: on ? t.color.white : t.color.content }}>{m.label}</Txt>
+                <Txt variant="callout" style={{ fontWeight: '600', color: on ? t.color.white : t.color.content }}>{m.label}</Txt>
               </Pressable>
             );
           })}
@@ -259,7 +259,7 @@ function FilePick({ file, label, note, onPick, onClear }: { file: (PickedImage &
         {file.video
           ? <View style={{ width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.surface }}><FileText size={22} color={t.color.content} /></View>
           : <Image source={{ uri: file.uri }} contentFit="cover" style={{ width: 52, height: 52, borderRadius: 12 }} />}
-        <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>{file.video ? 'Video added' : 'Photo added'}</Txt>
+        <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>{file.video ? 'Video added' : 'Photo added'}</Txt>
         <Pressable onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel="Remove it"><X size={20} color={t.color.contentMuted} /></Pressable>
       </View>
     );
@@ -269,7 +269,7 @@ function FilePick({ file, label, note, onPick, onClear }: { file: (PickedImage &
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingHorizontal: 16, borderRadius: 20, borderWidth: 2, borderStyle: 'dashed', borderColor: t.color.hairlineStrong }}>
         <ImagePlus size={24} color={t.color.brand} strokeWidth={1.9} />
         <View style={{ flex: 1 }}>
-          <Txt variant="callout" style={{ fontWeight: '700' }}>{label}</Txt>
+          <Txt variant="callout" style={{ fontWeight: '600' }}>{label}</Txt>
           <Txt variant="footnote" tone="muted">{note}</Txt>
         </View>
       </View>
@@ -335,7 +335,7 @@ export function EntryContent({ entry, onCard }: { entry: ProjectEntry; onCard?: 
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 18, opacity: pressed ? 0.7 : 1, backgroundColor: onCard ? 'rgba(255,255,255,0.18)' : t.color.surface })}
         >
           <Icon size={18} color={ink} />
-          <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '700', color: ink }}>{label}</Txt>
+          <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '600', color: ink }}>{label}</Txt>
         </Pressable>
       ))}
     </View>

@@ -159,7 +159,7 @@ function Mine(pull: TabProps) {
       meta={campaignPay(c.budget_min, c.budget_max) ?? ''} status={m.title} loud={m.turn === 'you'} onPress={() => open(c)}
     />
   );
-  const heading = (label: string) => <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{label}</Txt>;
+  const heading = (label: string) => <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>{label}</Txt>;
 
   return (
     <>
@@ -332,7 +332,7 @@ function FeaturedCampaign({ c, onPress }: { c: CampaignRow; onPress: () => void 
     >
       <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 32, padding: 20 }, t.shadows.card]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Txt variant="footnote" numberOfLines={1} tone="soft" style={{ flex: 1, fontWeight: '700' }}>
+          <Txt variant="footnote" numberOfLines={1} tone="soft" style={{ flex: 1, fontWeight: '600' }}>
             {brand}
           </Txt>
           {(c.platforms ?? []).slice(0, 3).map((p) => (
@@ -355,7 +355,7 @@ function FeaturedCampaign({ c, onPress }: { c: CampaignRow; onPress: () => void 
             ) : null}
           </View>
           <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: t.color.brand, justifyContent: 'center' }}>
-            <Txt variant="callout" style={{ fontWeight: '700', color: t.color.white }}>See it</Txt>
+            <Txt variant="callout" style={{ fontWeight: '600', color: t.color.white }}>See it</Txt>
           </View>
         </View>
       </View>

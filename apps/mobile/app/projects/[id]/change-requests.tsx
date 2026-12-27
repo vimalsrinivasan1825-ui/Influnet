@@ -134,7 +134,7 @@ export default function ChangeDealScreen() {
 
             {past.length > 0 ? (
               <View>
-                <Txt variant="callout" tone="soft" style={{ fontWeight: '700', paddingBottom: 4 }}>Earlier</Txt>
+                <Txt variant="callout" tone="soft" style={{ fontWeight: '600', paddingBottom: 4 }}>Earlier</Txt>
                 {past.map((c) => (
                   <View key={c.id} style={{ paddingVertical: 12, gap: 2, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
                     <Txt variant="callout" style={{ fontWeight: '600' }}>

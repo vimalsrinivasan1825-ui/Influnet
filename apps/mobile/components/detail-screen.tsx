@@ -174,7 +174,7 @@ export function FactList({ rows }: { rows: { label: string; value: string }[] })
           <Txt variant="footnote" tone="muted">
             {r.label}
           </Txt>
-          <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '700', textAlign: 'right' }}>
+          <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '600', textAlign: 'right' }}>
             {r.value}
           </Txt>
         </View>
@@ -193,7 +193,7 @@ export function FactTiles({ tiles }: { tiles: { label: string; value: string; wi
           <Txt variant="caption" tone="muted">
             {f.label}
           </Txt>
-          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 15, lineHeight: 20, fontWeight: '800', letterSpacing: -0.2 }}>
+          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 }}>
             {f.value}
           </Txt>
         </View>

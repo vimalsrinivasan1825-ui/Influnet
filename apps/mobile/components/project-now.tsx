@@ -62,14 +62,14 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
       <Image source={MOMENT_ART[moment.art]} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 10, top: 12, width: art, height: art }} />
       <View style={{ paddingRight: art - 6, minHeight: art - 8, gap: 5 }}>
         <Txt variant="footnote" style={{ fontSize: 14, fontWeight: '600', color: soft }}>{label}</Txt>
-        <Txt accessibilityRole="header" style={{ fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.7, color: ink }}>
+        <Txt accessibilityRole="header" style={{ fontSize: 26, lineHeight: 30, fontWeight: '600', letterSpacing: -0.7, color: ink }}>
           {title ?? moment.title}
         </Txt>
       </View>
       <Txt variant="callout" style={{ fontWeight: '500', color: soft }}>{line ?? moment.line}</Txt>
       {moment.note && !title ? (
         <View style={{ borderRadius: 18, padding: 14, gap: 2, backgroundColor: loud ? 'rgba(0,0,0,0.24)' : t.color.surfaceCard }}>
-          <Txt variant="footnote" style={{ fontWeight: '700', color: ink }}>{moment.note.by}</Txt>
+          <Txt variant="footnote" style={{ fontWeight: '600', color: ink }}>{moment.note.by}</Txt>
           <Txt variant="callout" style={{ color: ink }}>{moment.note.body}</Txt>
         </View>
       ) : null}
@@ -107,7 +107,7 @@ export function StepRail({ path }: { path: ProjectPath }) {
       {path.steps.map((s, i) => (
         <View key={s} style={{ flex: 1, gap: 6 }}>
           <View style={{ height: 7, borderRadius: 4, backgroundColor: i < path.step ? t.color.content : i === path.step ? t.color.brand : t.color.surface }} />
-          <Txt variant="footnote" numberOfLines={1} style={{ fontWeight: '700', color: i < path.step ? t.color.content : i === path.step ? t.color.brand : t.color.contentMuted }}>{s}</Txt>
+          <Txt variant="footnote" numberOfLines={1} style={{ fontWeight: '600', color: i < path.step ? t.color.content : i === path.step ? t.color.brand : t.color.contentMuted }}>{s}</Txt>
         </View>
       ))}
     </View>
@@ -133,7 +133,7 @@ export function ProjectListCard({ project, moment, meta, onPress }: {
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Txt variant="title3" numberOfLines={2}>{project.title}</Txt>
             {meta ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{meta}</Txt> : null}
-            <Txt variant="footnote" numberOfLines={2} style={{ fontWeight: '700', color: mine ? t.color.brand : t.color.contentSoft }}>{status}</Txt>
+            <Txt variant="footnote" numberOfLines={2} style={{ fontWeight: '600', color: mine ? t.color.brand : t.color.contentSoft }}>{status}</Txt>
           </View>
         </View>
         {moment.turn !== 'none' && path.step >= 0 ? (
@@ -179,7 +179,7 @@ export function PathList({ path, onOpen }: { path: ProjectPath; onOpen: (stages:
             >
               {done ? <Check size={15} color={t.color.white} strokeWidth={3} /> : null}
             </View>
-            <Txt variant="callout" style={{ flex: 1, fontWeight: now ? '800' : '600', color: tone }}>{l.label}</Txt>
+            <Txt variant="callout" style={{ flex: 1, fontWeight: now ? '600' : '500', color: tone }}>{l.label}</Txt>
             <Txt variant="footnote" tone="muted">{when}</Txt>
             {done || now ? <ChevronRight size={16} color={t.color.contentMuted} /> : null}
           </Pressable>

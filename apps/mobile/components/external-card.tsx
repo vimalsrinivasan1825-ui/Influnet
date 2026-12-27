@@ -35,7 +35,7 @@ export function ExternalCard({ project: p }: { project: ExternalProject }) {
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Txt variant="title3" numberOfLines={2}>{p.title}</Txt>
           <Txt variant="footnote" tone="muted" numberOfLines={1}>{meta}</Txt>
-          <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>{status}</Txt>
+          <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>{status}</Txt>
         </View>
       </Card>
     </PressableScale>

@@ -76,11 +76,11 @@ export default function StageScreen() {
           />
         ) : null}
         {feed.loading ? <SkeletonCard /> : feed.error ? <ErrorState message={feed.error} onRetry={feed.refresh} /> : entries.length === 0 ? (
-          <EmptyState art={stageArt(stage)} title="Nothing sent here" body="Plans, drafts and notes for this step show up here." />
+          <EmptyState art={live && moment.turn !== 'none' ? undefined : stageArt(stage)} title="Nothing sent here" body="Plans, drafts and notes for this step show up here." />
         ) : entries.map((e) => (
           <View key={e.id} style={{ gap: 8 }}>
             <Txt variant="footnote" tone="muted">
-              <Txt variant="footnote" style={{ fontWeight: '700' }}>{e.author?.id === me ? 'You' : e.author?.name ?? partner.name}</Txt>
+              <Txt variant="footnote" style={{ fontWeight: '600' }}>{e.author?.id === me ? 'You' : e.author?.name ?? partner.name}</Txt>
               {e.kind === 'change' ? ' asked for a change' : ''}, {timeAgo(e.created_at)}
             </Txt>
             <EntryContent entry={e} />

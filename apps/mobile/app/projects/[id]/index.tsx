@@ -137,7 +137,7 @@ export default function ProjectScreen() {
           accessibilityLabel={openProfile ? `${project.title}. See ${partner.name}'s profile` : project.title}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
         >
-          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '800' }}>{project.title}</Txt>
+          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '600' }}>{project.title}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
             <Txt variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>with {partner.name}</Txt>
             {openProfile ? <ChevronRight size={14} color={t.color.contentMuted} /> : null}
@@ -176,7 +176,7 @@ export default function ProjectScreen() {
             {facts.map((f, i) => (
               <View key={f.label} style={{ flex: 'wide' in f ? 1 : undefined, flexShrink: 1, paddingHorizontal: 10, gap: 1, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.color.hairlineStrong }}>
                 <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>{f.label}</Txt>
-                <Txt variant="bodyStrong" numberOfLines={3} style={{ fontWeight: '800' }}>{f.value}</Txt>
+                <Txt variant="bodyStrong" numberOfLines={3} style={{ fontWeight: '600' }}>{f.value}</Txt>
               </View>
             ))}
           </View>

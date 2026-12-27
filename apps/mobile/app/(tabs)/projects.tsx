@@ -98,8 +98,8 @@ function OnInflunet({ data, error, loading, refresh }: { data: { projects: Proje
       {rest.length > 0 ? (
         <View style={{ gap: t.spacing.md }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-            <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{next ? 'Also going on' : 'Going on'}</Txt>
-            {total > 0 ? <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{formatCurrency(total)} in all</Txt> : null}
+            <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>{next ? 'Also going on' : 'Going on'}</Txt>
+            {total > 0 ? <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>{formatCurrency(total)} in all</Txt> : null}
           </View>
           {rest.map(({ p, m }) => (
             <ProjectListCard
@@ -151,7 +151,7 @@ function External() {
       <Txt variant="footnote" tone="muted" center>Work for customers who are not on Influnet. Only you see it.</Txt>
       {done.length > 0 ? (
         <>
-          <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>Finished</Txt>
+          <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>Finished</Txt>
           {done.map((p) => <ExternalCard key={p.id} project={p} />)}
         </>
       ) : null}

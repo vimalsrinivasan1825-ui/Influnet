@@ -132,7 +132,7 @@ export default function CampaignFormScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingLeft: 12, paddingRight: 17, borderRadius: 25, borderWidth: 2, borderColor: on ? t.color.brand : t.color.hairline, backgroundColor: on ? t.color.brandSoft : t.color.surfaceCard }}
               >
                 <PlatformMark platform={p} size={24} />
-                <Txt variant="callout" style={{ fontWeight: '700' }}>{CAMPAIGN_PLATFORM_NAME[p]}</Txt>
+                <Txt variant="callout" style={{ fontWeight: '600' }}>{CAMPAIGN_PLATFORM_NAME[p]}</Txt>
               </Pressable>
             );
           })}
@@ -149,7 +149,7 @@ export default function CampaignFormScreen() {
                 <View style={[{ aspectRatio: 1, borderRadius: 22, backgroundColor: t.color.surfaceCard, borderWidth: 2.5, borderColor: on ? t.color.brand : t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
                   <Image source={topicArt(c)} contentFit="contain" accessible={false} style={{ width: '60%', height: '60%' }} />
                 </View>
-                <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '800' : '600', color: on ? t.color.brand : t.color.contentSoft }}>{cap(c)}</Txt>
+                <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '600' : '500', color: on ? t.color.brand : t.color.contentSoft }}>{cap(c)}</Txt>
               </PressableScale>
             );
           })}

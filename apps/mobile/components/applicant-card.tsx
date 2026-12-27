@@ -58,7 +58,7 @@ export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
           {app.applicant?.niche || app.applicant?.city ? (
             <Txt variant="footnote" tone="muted" numberOfLines={1}>{[app.applicant.niche, app.applicant.city].filter(Boolean).join(' · ')}</Txt>
           ) : null}
-          {page ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>See profile</Txt> : null}
+          {page ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>See profile</Txt> : null}
         </View>
         {page ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}
       </Pressable>
@@ -68,7 +68,7 @@ export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
           {app.proposed_rate ? <Txt variant="title2" style={{ fontVariant: ['tabular-nums'] }}>{formatCurrency(app.proposed_rate)}</Txt> : <View />}
           {tag ? (
             <View style={{ borderRadius: 15, paddingHorizontal: 12, height: 30, justifyContent: 'center', backgroundColor: app.status === 'shortlisted' || app.status === 'accepted' ? t.color.brandSoft : t.color.surface }}>
-              <Txt variant="footnote" style={{ fontWeight: '700', color: app.status === 'shortlisted' || app.status === 'accepted' ? t.color.brandStrong : t.color.contentSoft }}>{tag}</Txt>
+              <Txt variant="footnote" style={{ fontWeight: '600', color: app.status === 'shortlisted' || app.status === 'accepted' ? t.color.brandStrong : t.color.contentSoft }}>{tag}</Txt>
             </View>
           ) : null}
         </View>
@@ -105,7 +105,7 @@ function Quiet({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-      <Txt variant="callout" center style={{ fontWeight: '700', color: t.color.brand }}>{label}</Txt>
+      <Txt variant="callout" center style={{ fontWeight: '600', color: t.color.brand }}>{label}</Txt>
     </Pressable>
   );
 }

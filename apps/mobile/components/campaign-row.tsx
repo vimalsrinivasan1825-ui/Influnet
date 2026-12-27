@@ -25,7 +25,7 @@ export function CampaignRowCard({ id, title, categories, meta, status, loud, onP
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Txt variant="title3" numberOfLines={2}>{title}</Txt>
           {meta ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{meta}</Txt> : null}
-          <Txt variant="footnote" numberOfLines={2} style={{ fontWeight: '700', color: loud ? t.color.brand : t.color.contentSoft }}>{status}</Txt>
+          <Txt variant="footnote" numberOfLines={2} style={{ fontWeight: '600', color: loud ? t.color.brand : t.color.contentSoft }}>{status}</Txt>
         </View>
       </Card>
     </PressableScale>

@@ -84,7 +84,7 @@ export default function ProjectActivityScreen() {
                   <Txt
                     variant="caption"
                     tone="muted"
-                    style={{ textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: '700', marginTop: i === 0 ? 0 : t.spacing.lg, marginBottom: t.spacing.sm }}
+                    style={{ textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: '600', marginTop: i === 0 ? 0 : t.spacing.lg, marginBottom: t.spacing.sm }}
                   >
                     {dayLabel(event.created_at)}
                   </Txt>

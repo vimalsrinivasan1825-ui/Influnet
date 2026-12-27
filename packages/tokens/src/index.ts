@@ -141,9 +141,9 @@ export const typography = {
    */
   hero: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -1 },
   display: { fontSize: 32, lineHeight: 36, fontWeight: '800', letterSpacing: -1.1 },
-  title1: { fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: -0.8 },
-  title2: { fontSize: 21, lineHeight: 26, fontWeight: '800', letterSpacing: -0.5 },
-  title3: { fontSize: 17, lineHeight: 23, fontWeight: '700', letterSpacing: -0.2 },
+  title1: { fontSize: 26, lineHeight: 31, fontWeight: '600', letterSpacing: -0.6 },
+  title2: { fontSize: 21, lineHeight: 26, fontWeight: '600', letterSpacing: -0.4 },
+  title3: { fontSize: 17, lineHeight: 23, fontWeight: '600', letterSpacing: -0.2 },
   body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
   bodyStrong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
   callout: { fontSize: 15, lineHeight: 21, fontWeight: '400' },

@@ -301,11 +301,11 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
             <View style={{ position: 'absolute', left: textLeft, width: width - half - left - 34, top: s.chip ? 44 : 54, gap: 3, alignItems: onLeft ? 'flex-start' : 'flex-end' }}>
               {s.chip ? (
                 <View style={{ borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginBottom: 2, backgroundColor: next ? '#e3e3e9' : now ? content : brand }}>
-                  <Txt variant="caption" style={{ fontWeight: '800', color: next ? t.color.contentSoft : white }}>{s.chip}</Txt>
+                  <Txt variant="caption" style={{ fontWeight: '600', color: next ? t.color.contentSoft : white }}>{s.chip}</Txt>
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
-                <Txt numberOfLines={2} style={{ flexShrink: 1, fontSize: now ? 20 : 17, lineHeight: now ? 24 : 21, letterSpacing: -0.3, fontWeight: '800', textAlign: onLeft ? 'left' : 'right', color: next ? t.color.contentMuted : content }}>{s.label}</Txt>
+                <Txt numberOfLines={2} style={{ flexShrink: 1, fontSize: now ? 20 : 17, lineHeight: now ? 24 : 21, letterSpacing: -0.3, fontWeight: '600', textAlign: onLeft ? 'left' : 'right', color: next ? t.color.contentMuted : content }}>{s.label}</Txt>
                 {open ? <ChevronRight size={17} strokeWidth={2.6} color={now ? brand : t.color.contentMuted} /> : null}
               </View>
               <Txt variant="footnote" style={{ fontWeight: '600', textAlign: onLeft ? 'left' : 'right', color: now ? t.color.brandStrong : t.color.contentMuted }}>{s.note}</Txt>
@@ -325,7 +325,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
         >
           {/* Always wide enough to reach over its pointer, which stays above the block. */}
           <View style={{ minWidth: left + 12, alignItems: 'center', borderRadius: 999, backgroundColor: content, paddingHorizontal: 15, paddingVertical: 9 }}>
-            <Txt variant="footnote" numberOfLines={1} style={{ color: white, fontWeight: '800' }}>{bubble}</Txt>
+            <Txt variant="footnote" numberOfLines={1} style={{ color: white, fontWeight: '600' }}>{bubble}</Txt>
           </View>
           <View style={{ position: 'absolute', bottom: -4, width: 12, height: 12, backgroundColor: content, transform: [{ rotate: '45deg' }], ...(nowIndex % 2 ? { right: left - 20 } : { left: left - 20 }) }} />
         </Animated.View>

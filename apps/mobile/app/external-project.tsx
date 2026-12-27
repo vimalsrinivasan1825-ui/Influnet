@@ -130,7 +130,7 @@ export default function ExternalProjectScreen() {
       <View style={{ paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RoundButton label="Back" onPress={back}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
         <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
-          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '800' }}>{p?.title ?? ''}</Txt>
+          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '600' }}>{p?.title ?? ''}</Txt>
           {p ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{[p.customer_name || 'No customer named', p.due_date ? `due ${day(p.due_date)}` : null].filter(Boolean).join(', ')}</Txt> : null}
         </View>
         {p ? <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton> : <View style={{ width: 44 }} />}
@@ -143,7 +143,7 @@ export default function ExternalProjectScreen() {
               <Image source={require('@/assets/home3d/money.webp')} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 10, top: 12, width: 96, height: 96 }} />
               <View style={{ paddingRight: 92, minHeight: 78, gap: 2 }}>
                 <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '600', fontSize: 14 }}>Received</Txt>
-                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: t.color.white, fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -1 }}>{formatCurrency(received)}</Txt>
+                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: t.color.white, fontSize: 34, lineHeight: 40, fontWeight: '600', letterSpacing: -1 }}>{formatCurrency(received)}</Txt>
                 <Txt variant="callout" style={{ color: t.color.white, fontWeight: '600' }}>
                   {left == null ? 'No amount agreed yet' : left === 0 ? 'Fully paid' : `${formatCurrency(left)} still to come`}
                 </Txt>
@@ -158,8 +158,8 @@ export default function ExternalProjectScreen() {
 
             <View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 }}>
-                <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>To do</Txt>
-                {todos.length > 0 ? <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{todos.filter(isDone).length} of {todos.length} done</Txt> : null}
+                <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>To do</Txt>
+                {todos.length > 0 ? <Txt variant="callout" tone="soft" style={{ fontWeight: '600' }}>{todos.filter(isDone).length} of {todos.length} done</Txt> : null}
               </View>
               {todos.length === 0 ? <Txt variant="callout" tone="muted" style={{ paddingVertical: 8 }}>Nothing yet. Tap Add to write one.</Txt> : null}
               {todos.map((e) => {
@@ -189,7 +189,7 @@ export default function ExternalProjectScreen() {
             </View>
 
             <View>
-              <Txt variant="callout" tone="soft" style={{ fontWeight: '700', paddingBottom: 4 }}>Payments and notes</Txt>
+              <Txt variant="callout" tone="soft" style={{ fontWeight: '600', paddingBottom: 4 }}>Payments and notes</Txt>
               {log.length === 0 ? <Txt variant="callout" tone="muted" style={{ paddingVertical: 8 }}>Nothing yet.</Txt> : null}
               {log.map((e) => (
                 <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
@@ -260,7 +260,7 @@ function Pick<T extends string>({ options, value, onChange }: { options: { key: 
             accessibilityState={{ checked: on }}
             style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 22, backgroundColor: on ? t.color.content : t.color.surface }}
           >
-            <Txt variant="callout" style={{ fontWeight: '700', color: on ? t.color.white : t.color.content }}>{o.label}</Txt>
+            <Txt variant="callout" style={{ fontWeight: '600', color: on ? t.color.white : t.color.content }}>{o.label}</Txt>
           </Pressable>
         );
       })}
