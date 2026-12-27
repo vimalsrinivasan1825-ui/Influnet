@@ -444,6 +444,9 @@ function ConversationScreen() {
   const { messages, load } = chat;
   const deal = useMemo(() => summariseDeal(chat.deal), [chat.deal]);
   const partner = chat.deal?.partner ?? null;
+  // The screen that opened this chat may not know the name (a notification
+  // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
+  const title = partner?.name || name || 'Chat';
   const requests = useMemo(
     () => (chat.deal?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()),
     [chat.deal],
@@ -493,14 +496,14 @@ function ConversationScreen() {
 
   useEffect(() => {
     navigation.setOptions({
-      title: name ?? 'Chat',
+      title,
       headerTitleAlign: 'left',
       headerTitle: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 250 }}>
-          <Avatar name={name} seed={partner?.id} size={36} />
+          <Avatar name={title} seed={partner?.id} size={36} />
           <View style={{ flexShrink: 1 }}>
             <Txt variant="title3" numberOfLines={1}>
-              {name ?? 'Chat'}
+              {title}
             </Txt>
             {chat.typing || chat.online ? (
               <Txt variant="caption" style={{ fontWeight: '600', color: chat.typing ? t.color.brand : t.color.contentSoft }}>
@@ -527,7 +530,7 @@ function ConversationScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, name, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
+  }, [navigation, title, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
 
   /** Newest first: the list is drawn from the bottom up, so it opens at the end. */
   const listItems = useMemo(() => buildThread(messages, requests).reverse(), [messages, requests]);

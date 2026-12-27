@@ -25,6 +25,7 @@ import { useProjectLive } from '@/lib/realtime';
 import { humanizeStage, timeAgo } from '@/lib/format';
 import { TILE_BG, stageArt } from '@/lib/topic-art';
 import { ArtBanner } from '@/components/detail-screen';
+import { AttentionPulse } from '@/components/attention-pulse';
 import type { StageProgressEntry } from '@/components/stage-timeline';
 import {
   Badge,
@@ -248,6 +249,14 @@ export default function StageScreen() {
 
   const myRole: 'business' | 'creator' = isOwner ? 'business' : 'creator';
 
+  // The one checklist row to draw the eye to: the first required item still
+  // open that this person can tick. People didn't realise the rows are tappable.
+  const nextItemId = isCurrent && project?.status === 'active'
+    ? stageItems.find((i) =>
+        i.is_required && !i.done_at && (i.owner_role === 'both' || i.owner_role === myRole)
+        && !(i.is_gate && isPaymentStage && paymentsConfigured))?.id
+    : undefined;
+
   async function toggleItem(item: StageItem) {
     setItemBusyId(item.id);
     setItemError(null);
@@ -432,24 +441,30 @@ export default function StageScreen() {
                           opacity: rowBusy ? 0.5 : pressed && canToggle ? 0.7 : 1,
                         })}
                       >
-                        <View
-                          style={{
-                            width: 26,
-                            height: 26,
-                            borderRadius: 13,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            backgroundColor: item.done_at ? t.color.content : 'transparent',
-                            borderWidth: item.done_at ? 0 : 1.5,
-                            borderColor: t.color.hairlineStrong,
-                          }}
-                        >
-                          {item.done_at ? <Check size={14} color={t.color.white} strokeWidth={3} /> : null}
+                        <View style={{ width: 26, height: 26 }}>
+                          {item.id === nextItemId ? <AttentionPulse color={t.color.brand} radius={13} /> : null}
+                          <View
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 13,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: item.done_at ? t.color.content : t.color.surfaceCard,
+                              borderWidth: item.done_at ? 0 : item.id === nextItemId ? 2 : 1.5,
+                              borderColor: item.id === nextItemId ? t.color.brand : t.color.hairlineStrong,
+                            }}
+                          >
+                            {item.done_at ? <Check size={14} color={t.color.white} strokeWidth={3} /> : null}
+                          </View>
                         </View>
                         <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
                           <Txt variant="callout" tone={item.done_at ? 'muted' : 'default'}>
                             {item.label}
                           </Txt>
+                          {item.id === nextItemId ? (
+                            <Txt variant="caption" tone="brand" style={{ fontWeight: '700' }}>Tap to tick</Txt>
+                          ) : null}
                           {item.is_gate || !item.is_required || !mine ? (
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xs }}>
                               {item.is_gate ? <Badge label="Required to move on" tone="neutral" /> : null}
@@ -658,8 +673,12 @@ export default function StageScreen() {
                       autoCapitalize="none"
                       autoCorrect={false}
                       hint="A draft, a folder, a reference — anything they need to open."
-                      error={entryError}
                     />
+                    {entryError ? (
+                      <Txt variant="footnote" tone="danger">
+                        {entryError}
+                      </Txt>
+                    ) : null}
                     <Button
                       label="Post update"
                       variant="secondary"
@@ -804,7 +823,12 @@ export default function StageScreen() {
           ) : (
             <>
               {/* A drag, not a tap: this binds both sides to the stage. */}
-              <SlideToConfirm label="Slide to confirm this stage" onConfirm={() => act('signoff')} busy={busy} />
+              {!requiredDone ? (
+                <Txt variant="footnote" tone="muted" center>
+                  Finish the required checklist items above first.
+                </Txt>
+              ) : null}
+              <SlideToConfirm label="Slide to confirm this stage" onConfirm={() => act('signoff')} busy={busy} disabled={!requiredDone} />
               {isSkippableStage(stageKey, flow) ? (
                 <Button
                   label="Propose skipping this stage"

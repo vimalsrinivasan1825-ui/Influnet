@@ -33,7 +33,7 @@ import {
 import { useTheme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { stageArt } from '@/lib/topic-art';
-import { PressableScale, SlideToConfirm, Txt } from '@/components/ui';
+import { Button, PressableScale, SlideToConfirm, Txt } from '@/components/ui';
 
 /** One side's mark on the handshake row: a tick and a time, or a wait. */
 function Signer({ who, at, mine }: { who: string; at?: string | null; mine: boolean }) {
@@ -152,9 +152,13 @@ export function CurrentStageCard({
               }}
             />
             {error ? (
-              <Txt variant="footnote" tone="danger">
-                {error}
-              </Txt>
+              <>
+                <Txt variant="footnote" tone="danger">
+                  {error}
+                </Txt>
+                {/* The checklist lives on the stage's own screen, not here. */}
+                <Button label="Open the checklist" variant="secondary" size="md" onPress={onOpenStage} />
+              </>
             ) : null}
           </View>
         ) : (
