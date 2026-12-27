@@ -11,7 +11,7 @@ import { Alert, Pressable, View, type ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, EllipsisVertical, MessageCircle } from 'lucide-react-native';
-import { liveClaim, projectMoment, projectPath, projectSide, type OutsidePaymentClaim } from '@influnet/core';
+import { isJudging, liveClaim, paidSoFar, projectMoment, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -26,15 +26,6 @@ import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
 import { Button, ErrorState, ScreenScroll, SectionLabel, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
-
-/** What the creator handed in for the step on screen, newest first. */
-const HANDED_IN: Record<string, string[]> = {
-  content_planning: ['content_planning', 'content_confirmation'],
-  content_confirmation: ['content_planning', 'content_confirmation'],
-  sent_for_review: ['sent_for_review', 'editing_in_progress'],
-  final_approval: ['sent_for_review', 'editing_in_progress'],
-  quick_delivery: ['quick_delivery'],
-};
 
 export default function ProjectScreen() {
   const t = useTheme();
@@ -113,15 +104,9 @@ export default function ProjectScreen() {
   const closed = project.status !== 'active';
   const label = moment.turn === 'you' ? 'Your turn' : moment.turn === 'them' ? `Waiting for ${partner.short}` : finished ? 'Finished' : 'Closed';
 
-  const doneAt = (stage: string) => (project.stage_progress?.[stage] as { status?: string } | undefined)?.status === 'completed';
-  const paid = doneAt('final_payment') || doneAt('quick_payment') ? Number(project.budget || 0)
-    : doneAt('advance_payment') ? Number(project.advance_amount || project.budget || 0) : 0;
-
   // The plan or the draft itself sits on the card that asks about it.
-  const stages = HANDED_IN[project.current_stage] ?? [];
-  const work = closed || project.cancel_requested_by || project.now?.fix ? undefined
-    : [...(feed?.entries ?? [])].reverse().find((e) => stages.includes(e.stage_key) && e.author?.id === project.counterparty_user_id && (e.body || e.link_url || e.file_url));
-  const judging = moment.primary?.act === 'approve_plan' || moment.primary?.act === 'approve_draft' || moment.primary?.act === 'approve_work' || moment.primary?.act === 'approve_final';
+  const judging = isJudging(moment);
+  const work = judging ? workOnShow(project, feed?.entries ?? []) : undefined;
   const asked = moment.primary?.act === 'confirm_payment' && claim ? claim : null;
 
   const facts = [
@@ -155,7 +140,7 @@ export default function ProjectScreen() {
 
         <NowCard moment={moment} label={label} busy={job.busy} error={job.error} onAct={job.act}>
           {asked ? <PaymentProof claim={asked} tone={t.color.white} /> : null}
-          {judging && work ? <EntryContent entry={work} onCard /> : null}
+          {work ? <EntryContent entry={work} onCard /> : null}
           {judging && !work && moment.primary?.act !== 'approve_final' ? (
             <Txt variant="footnote" style={{ color: t.color.white }}>Nothing was added here. It may be in your chat with {partner.short}.</Txt>
           ) : null}
@@ -197,7 +182,7 @@ export default function ProjectScreen() {
       ) : null}
 
       {job.sheets}
-      <ProjectMore menu={menu} project={project} me={me} partner={partner} paid={paid} onProfile={openProfile} onChanged={reload} />
+      <ProjectMore menu={menu} project={project} me={me} partner={partner} paid={paidSoFar(project)} onProfile={openProfile} onChanged={reload} />
     </View>
   );
 }

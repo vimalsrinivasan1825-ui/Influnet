@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { flowOf } from '@influnet/core';
+import { DEAL_ENDED, DEAL_LABELS, dealChanges, dealFormOf, flowOf, type DealChangeRequest, type DealForm } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -21,61 +21,11 @@ import { partnerOf, type ProjectRow } from '@/lib/project-view';
 import { DateField } from '@/components/date-field';
 import { Button, Card, EmptyState, ErrorState, Field, ScreenScroll, Sheet, SkeletonCard, StickyFooter, Txt, type SheetRef } from '@/components/ui';
 
-interface ChangeRequest {
-  id: string;
-  proposed_by: string;
-  status: 'pending' | 'accepted' | 'rejected' | 'withdrawn';
-  changes: Record<string, unknown>;
-  before: Record<string, unknown> | null;
-  review_note: string | null;
-  created_at: string;
-}
-
-const LABELS: Record<string, string> = {
-  title: 'Name', description: 'About it', deliverables: 'What gets made', budget: 'Total', advance_amount: 'Paid first', due_date: 'Due',
-};
-const ENDED: Record<string, string> = { accepted: 'Agreed', rejected: 'Said no', withdrawn: 'Taken back' };
-
 function show(key: string, val: unknown): string {
   if (val == null || val === '') return 'Not set';
   if (key === 'budget' || key === 'advance_amount') return formatCurrency(Number(val));
   if (key === 'due_date') return formatDate(`${String(val).slice(0, 10)}T00:00:00`);
   return String(val);
-}
-
-interface Form { title: string; description: string; deliverables: string; budget: string; advance_amount: string; due_date: string }
-
-const formOf = (p: ProjectRow): Form => ({
-  title: p.title ?? '',
-  description: p.description ?? '',
-  deliverables: p.deliverables ?? '',
-  budget: p.budget ? String(Number(p.budget)) : '',
-  advance_amount: p.advance_amount ? String(Number(p.advance_amount)) : '',
-  due_date: p.due_date?.slice(0, 10) ?? '',
-});
-
-/** What differs from the deal now, or why it cannot be sent. */
-function changesIn(form: Form, p: ProjectRow, hasAdvance: boolean): { changes: Record<string, unknown> } | { problem: string } {
-  const was = formOf(p);
-  const changes: Record<string, unknown> = {};
-  for (const key of ['title', 'description', 'deliverables'] as const) {
-    if (form[key].trim() !== was[key].trim()) changes[key] = form[key].trim();
-  }
-  if ('title' in changes && !changes.title) return { problem: 'Give the project a name.' };
-  for (const key of ['budget', 'advance_amount'] as const) {
-    if (form[key].trim() === was[key]) continue;
-    const n = Number(form[key].replace(/[₹,\s]/g, ''));
-    if (!(n > 0)) return { problem: key === 'budget' ? 'Enter the total amount.' : 'Enter how much is paid first.' };
-    if (n !== Number(was[key])) changes[key] = n;
-  }
-  const total = Number(changes.budget ?? p.budget ?? 0);
-  const first = Number(changes.advance_amount ?? p.advance_amount ?? 0);
-  // With nothing left to pay at the end, the last step could never be closed.
-  if (hasAdvance && ('budget' in changes || 'advance_amount' in changes) && first > 0 && first >= total) {
-    return { problem: 'The first payment has to be less than the total.' };
-  }
-  if (form.due_date && form.due_date !== was.due_date) changes.due_date = form.due_date;
-  return Object.keys(changes).length > 0 ? { changes } : { problem: 'Change something first.' };
 }
 
 export default function ChangeDealScreen() {
@@ -84,14 +34,14 @@ export default function ChangeDealScreen() {
   const me = useSession((s) => s.profile?.id);
   const sheet = useRef<SheetRef>(null);
   const opened = useRef(false);
-  const [form, setForm] = useState<Form | null>(null);
+  const [form, setForm] = useState<DealForm | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [acting, setActing] = useState<string | null>(null);
   const [actProblem, setActProblem] = useState<string | null>(null);
 
   const deal = useFetch(() => endpoints.getProject<{ project: ProjectRow }>(id), { cacheKey: `project:${id}` });
-  const list = useFetch(() => endpoints.listChangeRequests<{ change_requests: ChangeRequest[] }>(id), { cacheKey: `change-requests:${id}` });
+  const list = useFetch(() => endpoints.listChangeRequests<{ change_requests: DealChangeRequest[] }>(id), { cacheKey: `change-requests:${id}` });
   const reload = () => { deal.revalidate(); list.revalidate(); };
   useProjectLive(id, reload);
 
@@ -105,7 +55,7 @@ export default function ChangeDealScreen() {
 
   function openForm() {
     if (!project) return;
-    setForm(formOf(project));
+    setForm(dealFormOf(project));
     setProblem(null);
     sheet.current?.expand();
   }
@@ -120,7 +70,7 @@ export default function ChangeDealScreen() {
 
   async function send() {
     if (!project || !form) return;
-    const result = changesIn(form, project, hasAdvance);
+    const result = dealChanges(form, project, hasAdvance);
     if ('problem' in result) return setProblem(result.problem);
     setSending(true);
     setProblem(null);
@@ -142,7 +92,7 @@ export default function ChangeDealScreen() {
     reload();
   }
 
-  const set = (key: keyof Form) => (v: string) => { setForm((f) => f && { ...f, [key]: v }); setProblem(null); };
+  const set = (key: keyof DealForm) => (v: string) => { setForm((f) => f && { ...f, [key]: v }); setProblem(null); };
   const error = deal.error && !project ? deal.error : list.error && !list.data ? list.error : null;
 
   return (
@@ -164,7 +114,7 @@ export default function ChangeDealScreen() {
                   </View>
                   {Object.entries(c.changes).map(([key, val]) => (
                     <View key={key} style={{ gap: 1 }}>
-                      <Txt variant="footnote" tone="muted">{LABELS[key] ?? key}</Txt>
+                      <Txt variant="footnote" tone="muted">{DEAL_LABELS[key] ?? key}</Txt>
                       <Txt variant="bodyStrong">{show(key, val)}</Txt>
                       {c.before && key in c.before && c.before[key] !== val ? <Txt variant="footnote" tone="muted">Now: {show(key, c.before[key])}</Txt> : null}
                     </View>
@@ -188,9 +138,9 @@ export default function ChangeDealScreen() {
                 {past.map((c) => (
                   <View key={c.id} style={{ paddingVertical: 12, gap: 2, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
                     <Txt variant="callout" style={{ fontWeight: '600' }}>
-                      {Object.entries(c.changes).map(([k, v]) => `${LABELS[k] ?? k}: ${show(k, v)}`).join('\n')}
+                      {Object.entries(c.changes).map(([k, v]) => `${DEAL_LABELS[k] ?? k}: ${show(k, v)}`).join('\n')}
                     </Txt>
-                    <Txt variant="footnote" tone="muted">{ENDED[c.status]}, asked by {c.proposed_by === me ? 'you' : partner.short} {timeAgo(c.created_at)}</Txt>
+                    <Txt variant="footnote" tone="muted">{DEAL_ENDED[c.status]}, asked by {c.proposed_by === me ? 'you' : partner.short} {timeAgo(c.created_at)}</Txt>
                     {c.review_note ? <Txt variant="footnote" tone="soft">{c.review_note}</Txt> : null}
                   </View>
                 ))}

@@ -1,6 +1,6 @@
 /** What the project screens share: the row the API returns, who is on the other side, the picture. */
 import type { ImageSourcePropType } from 'react-native';
-import { otherParticipant, projectSide, type MomentArt, type MomentProject } from '@influnet/core';
+import type { MomentArt, MomentProject } from '@influnet/core';
 import { ART } from '@/lib/topic-art';
 
 export interface ProjectRow extends MomentProject {
@@ -12,23 +12,7 @@ export interface ProjectRow extends MomentProject {
   counterparty?: { name?: string } | null;
 }
 
-export interface Partner {
-  id: string | null;
-  /** As they wrote it. */
-  name: string;
-  /** For buttons and sentences: a creator's first name, a brand's whole name. */
-  short: string;
-  deleted: boolean;
-}
-
-/** "Kavi Handlooms Pvt Ltd" reads as "Kavi Handlooms" in a button. */
-const LEGAL = /[\s,]+(pvt\.?|private|public|ltd\.?|limited|llp|inc\.?)(?=[\s,.]|$)/gi;
-
-export function partnerOf(p: ProjectRow, me: string | null | undefined): Partner {
-  const brand = projectSide(p, me) === 'business';
-  const o = otherParticipant(brand, p.owner_user_id, p.counterparty_user_id, p.owner, p.counterparty);
-  return { ...o, short: o.deleted ? 'them' : brand ? o.name.split(/\s+/)[0] : o.name.replace(LEGAL, '').trim() || o.name };
-}
+export { projectPartner as partnerOf, type ProjectPartner as Partner } from '@influnet/core';
 
 export const MOMENT_ART: Record<MomentArt, ImageSourcePropType> = {
   deal: require('@/assets/home3d/proposal.webp'),

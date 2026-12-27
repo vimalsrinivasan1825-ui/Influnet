@@ -15,6 +15,7 @@ import { isMutualSignoffStage, stageSignoffAt, stageSkipProposal } from './proje
 import { isPaymentStageKey, outsidePaymentWay, paymentDue } from './outside-payment';
 import { cancellationReasonLabel } from './project-cancellation';
 import type { Side } from './project-turn';
+import { otherParticipant } from './participant-display';
 
 /** What the stage alone cannot say. `now` on each project from /api/projects. */
 export interface ProjectNow {
@@ -453,4 +454,60 @@ export function sortByTurn<T extends { due_date?: string | null; updated_at?: st
     Number(b.m.turn === 'you') - Number(a.m.turn === 'you')
     || (at(a.p.due_date) === at(b.p.due_date) ? 0 : at(a.p.due_date) - at(b.p.due_date))
     || String(b.p.updated_at ?? '').localeCompare(String(a.p.updated_at ?? '')));
+}
+
+
+// ─── What both clients show around the job ──────────────────────────────
+
+/** "Kavi Handlooms Pvt Ltd" reads as "Kavi Handlooms" in a button. */
+const LEGAL = /[\s,]+(pvt\.?|private|public|ltd\.?|limited|llp|inc\.?)(?=[\s,.]|$)/gi;
+
+export interface ProjectPartner {
+  id: string | null;
+  /** As they wrote it. */
+  name: string;
+  /** For buttons and sentences: a creator's first name, a brand's name without "Pvt Ltd". */
+  short: string;
+  deleted: boolean;
+}
+
+type Named = { name?: string | null } | null;
+
+export function projectPartner(
+  p: Pick<MomentProject, 'owner_user_id' | 'counterparty_user_id'> & { owner?: Named; counterparty?: Named },
+  me: string | null | undefined,
+): ProjectPartner {
+  const brand = p.owner_user_id === me;
+  const o = otherParticipant(brand, p.owner_user_id, p.counterparty_user_id, p.owner, p.counterparty);
+  const short = o.deleted ? 'them' : brand ? o.name.split(/\s+/)[0] : o.name.replace(LEGAL, '').trim() || o.name;
+  return { ...o, short };
+}
+
+/** Where the creator's plan or draft is filed, by the step that asks about it. */
+const HANDED_IN: Record<string, string[]> = {
+  content_planning: ['content_planning', 'content_confirmation'],
+  content_confirmation: ['content_planning', 'content_confirmation'],
+  sent_for_review: ['sent_for_review', 'editing_in_progress'],
+  final_approval: ['sent_for_review', 'editing_in_progress'],
+  quick_delivery: ['quick_delivery'],
+};
+
+/** The newest plan or draft for the step on screen. `entries` come oldest first. */
+export function workOnShow<E extends { stage_key: string; author: { id: string } | null; body: string | null; link_url: string | null; file_url: string | null }>(
+  p: MomentProject, entries: E[],
+): E | undefined {
+  if (p.status !== 'active' || p.cancel_requested_by || p.now?.fix) return undefined;
+  const stages = HANDED_IN[p.current_stage] ?? [];
+  return [...entries].reverse().find((e) => stages.includes(e.stage_key) && e.author?.id === p.counterparty_user_id && !!(e.body || e.link_url || e.file_url));
+}
+
+const JUDGING: ProjectAct[] = ['approve_plan', 'approve_draft', 'approve_work', 'approve_final'];
+/** The button asks the brand to approve something, so show the thing itself. */
+export const isJudging = (m: ProjectMoment) => !!m.primary && JUDGING.includes(m.primary.act);
+
+/** What has been paid by the steps behind us, for the note on cancelling. */
+export function paidSoFar(p: MomentProject): number {
+  const done = (stage: string) => (p.stage_progress?.[stage] as { status?: string } | undefined)?.status === 'completed';
+  if (done('final_payment') || done('quick_payment')) return Number(p.budget || 0);
+  return done('advance_payment') ? Number(p.advance_amount || p.budget || 0) : 0;
 }

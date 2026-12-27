@@ -85,7 +85,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         : otherIsBrand
           ? businessCards([other_party.id]).then((m) => m.get(other_party.id!)?.username ?? null)
           : supabase.from('influencer_profiles').select('username').eq('user_id', other_party.id).maybeSingle()
-              .then(({ data }) => (data?.username as string | undefined) ?? null),
+              .then(({ data }: { data: { username?: string | null } | null }) => data?.username ?? null),
     ]);
     return NextResponse.json({ project: withNow, assets: assets || [], other_party: { ...other_party, username } });
   } catch (error: any) {
