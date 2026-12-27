@@ -6,11 +6,11 @@
  * Every Sheet is a SIBLING of the scroller, never a child of it: nested in a
  * ScrollView they flashed open on load with nothing pressed.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View, type ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, EllipsisVertical, MessageCircle } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, EllipsisVertical, MessageCircle } from 'lucide-react-native';
 import { isJudging, liveClaim, paidSoFar, projectMoment, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -26,7 +26,9 @@ import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-
 import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
-import { Button, ErrorState, ScreenScroll, SectionLabel, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
+import { Button, ErrorState, ScreenScroll, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
+
+const ROAD_TITLE = 56;
 
 export default function ProjectScreen() {
   const t = useTheme();
@@ -37,9 +39,13 @@ export default function ProjectScreen() {
   const scroller = useRef<ScrollView>(null);
   const menu = useRef<SheetRef>(null);
   const reviewsAt = useRef(0);
-  const roadAt = useRef(0);
-  const nowAt = useRef(0);
-  const markNow = useCallback((y: number) => { nowAt.current = y; }, []);
+  const [roadStart, setRoadStart] = useState(0);
+  const [view, setView] = useState(0);
+  /**
+   * "From start to finish" has reached the top and stopped: now the road scrolls,
+   * not the page. A few points early, because a page can end a hair short of it.
+   */
+  const [onRoad, setOnRoad] = useState(false);
   const [opening, setOpening] = useState(false);
 
   const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
@@ -75,6 +81,7 @@ export default function ProjectScreen() {
     onRate: () => scroller.current?.scrollTo({ y: reviewsAt.current, animated: true }),
   });
 
+  const goRoad = (there: boolean) => scroller.current?.scrollTo({ y: there ? roadStart : 0, animated: true });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/projects'));
 
   if (!project || !partner) {
@@ -139,10 +146,16 @@ export default function ProjectScreen() {
         <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton>
       </View>
 
-      <ScreenScroll scroller={scroller} refreshing={refreshing} onRefresh={() => { refresh(); reloadFeed(); reloadMoney(); }} contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: t.spacing.xl }}>
+      <ScreenScroll scroller={scroller} refreshing={refreshing} onRefresh={() => { refresh(); reloadFeed(); reloadMoney(); }} contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: 0 }}
+        onLayout={(e) => setView(e.nativeEvent.layout.height)}
+        onScroll={(e) => { const there = roadStart > 0 && e.nativeEvent.contentOffset.y >= roadStart - 12; if (there !== onRoad) setOnRoad(there); }}
+        snapToOffsets={roadStart > 0 ? [roadStart] : undefined}
+        snapToStart={false}
+        showsVerticalScrollIndicator={false}
+      >
         {path.step >= 0 && project.status !== 'cancelled' ? (
           <Pressable
-            onPress={() => scroller.current?.scrollTo({ y: Math.max(0, roadAt.current + nowAt.current - 260), animated: true })}
+            onPress={() => goRoad(true)}
             accessibilityRole="button"
             accessibilityHint="Shows where you are on the road"
           >
@@ -177,20 +190,34 @@ export default function ProjectScreen() {
           </View>
         ) : null}
 
-        <View onLayout={(e) => { roadAt.current = e.nativeEvent.layout.y; }} style={{ gap: 4, marginHorizontal: -t.spacing.screen }}>
-          <View style={{ paddingHorizontal: t.spacing.screen }}><SectionLabel>From start to finish</SectionLabel></View>
-          <ProjectRoad
-            path={path}
-            bubble={closed ? undefined : moment.turn === 'them' && partner.short.length > 14 ? `Waiting for ${brand ? 'the creator' : 'the brand'}` : label}
-            still={project.status === 'cancelled'}
-            onNowAt={markNow}
-            onOpen={(stages) => router.push({
-              pathname: '/projects/[id]/stage/[stage]',
-              params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
-            })}
-          />
+        {/* As tall as the screen, so its title stops at the top and only the road moves under it. */}
+        <View onLayout={(e) => setRoadStart(e.nativeEvent.layout.y)} style={{ height: view || undefined, marginHorizontal: -t.spacing.screen }}>
+          <Pressable
+            onPress={() => goRoad(!onRoad)}
+            accessibilityRole="button"
+            accessibilityLabel={onRoad ? 'From start to finish. Back to the top of the project' : 'From start to finish. Open'}
+            style={({ pressed }) => ({ height: ROAD_TITLE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Txt variant="title3">From start to finish</Txt>
+            {onRoad ? <ChevronUp size={19} color={t.color.contentMuted} /> : <ChevronDown size={19} color={t.color.contentMuted} />}
+          </Pressable>
+          {view > 0 ? (
+            <ProjectRoad
+              path={path}
+              tall={view - ROAD_TITLE}
+              scrolls={onRoad}
+              onLeave={() => goRoad(false)}
+              bubble={closed ? undefined : moment.turn === 'them' && partner.short.length > 14 ? `Waiting for ${brand ? 'the creator' : 'the brand'}` : label}
+              still={project.status === 'cancelled'}
+              onOpen={(stages) => router.push({
+                pathname: '/projects/[id]/stage/[stage]',
+                params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
+              })}
+            >
+              <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
+            </ProjectRoad>
+          ) : null}
         </View>
-        <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
       </ScreenScroll>
 
       {partner.id && !partner.deleted ? (

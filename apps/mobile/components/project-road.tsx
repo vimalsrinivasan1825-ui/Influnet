@@ -7,28 +7,30 @@
  * Everything solid is one Svg behind the page. The pictures, the words and the
  * glow sit over it, so the words are real text and each block is a real button.
  */
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, View, useWindowDimensions } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Check, ChevronRight } from 'lucide-react-native';
 import Svg, { Defs, Ellipse, G, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { ProjectPath } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { ART } from '@/lib/topic-art';
-import { MOMENT_ART } from '@/lib/project-view';
 import { Txt } from '@/components/ui';
 
-/** The ones in assets/road have no floor shadow of their own: it shows as a white edge on a coloured block. */
+/**
+ * Drawn by scripts/road-art.mjs at the same angle as the blocks: 200 units square,
+ * the floor's middle at (100, 150), for a block 92 wide. `tall` is how far each one
+ * stands above that point.
+ */
 const PICTURES = {
-  start: { now: ART.rocket, later: ART.rocket },
-  deal: { now: MOMENT_ART.deal, later: MOMENT_ART.deal },
-  coin: { now: require('@/assets/road/coin.webp'), later: require('@/assets/road/coin-later.webp') },
-  plan: { now: MOMENT_ART.plan, later: require('@/assets/road/plan-later.webp') },
-  camera: { now: require('@/assets/road/camera.webp'), later: require('@/assets/road/camera-later.webp') },
-  laptop: { now: ART.tech, later: require('@/assets/road/laptop-later.webp') },
-  gift: { now: require('@/assets/road/gift.webp'), later: require('@/assets/road/gift-later.webp') },
-  money: { now: require('@/assets/road/money.webp'), later: require('@/assets/road/money-later.webp') },
-  trophy: { now: require('@/assets/road/trophy.webp'), later: require('@/assets/road/trophy-later.webp') },
+  rocket: { now: require('@/assets/road/rocket.webp'), later: require('@/assets/road/rocket-later.webp'), tall: 92 },
+  deal: { now: require('@/assets/road/deal.webp'), later: require('@/assets/road/deal-later.webp'), tall: 85 },
+  coin: { now: require('@/assets/road/coin.webp'), later: require('@/assets/road/coin-later.webp'), tall: 70 },
+  plan: { now: require('@/assets/road/plan.webp'), later: require('@/assets/road/plan-later.webp'), tall: 81 },
+  camera: { now: require('@/assets/road/camera.webp'), later: require('@/assets/road/camera-later.webp'), tall: 67 },
+  laptop: { now: require('@/assets/road/laptop.webp'), later: require('@/assets/road/laptop-later.webp'), tall: 72 },
+  gift: { now: require('@/assets/road/gift.webp'), later: require('@/assets/road/gift-later.webp'), tall: 75 },
+  money: { now: require('@/assets/road/money.webp'), later: require('@/assets/road/money-later.webp'), tall: 75 },
+  trophy: { now: require('@/assets/road/trophy.webp'), later: require('@/assets/road/trophy-later.webp'), tall: 92 },
 } as const;
 
 /** By the first stage behind a line, so a renamed label keeps its picture. */
@@ -36,6 +38,9 @@ const PICTURE_OF: Record<string, keyof typeof PICTURES> = {
   collaboration_started: 'deal', quick_agreement: 'deal', advance_payment: 'coin', content_planning: 'plan',
   shooting_in_progress: 'camera', editing_in_progress: 'laptop', quick_delivery: 'gift', final_payment: 'money', quick_payment: 'money',
 };
+
+/** Room kept for the row after the trophy. */
+const FOOT = 76;
 
 type State = 'done' | 'now' | 'next' | 'skipped';
 interface Place { key: string; label: string; state: State; note: string; art: keyof typeof PICTURES; chip?: string; stages?: string[] }
@@ -86,15 +91,21 @@ function Block({ x, y, s, r, h, paint }: { x: number; y: number; s: number; r: n
   );
 }
 
-export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
+export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeave, children }: {
   path: ProjectPath;
   /** Over the glowing block: "Your turn". */
   bubble?: string;
   /** A cancelled project keeps its road, with nothing glowing. */
   still?: boolean;
   onOpen: (stages: string[]) => void;
-  /** Where the glowing block is, measured from the top of the road. */
-  onNowAt?: (y: number) => void;
+  /** The height of the window the road is seen through. */
+  tall: number;
+  /** False until the window fills the screen: until then a drag moves the page. */
+  scrolls: boolean;
+  /** Pulled down past Start. */
+  onLeave: () => void;
+  /** After the trophy. */
+  children?: ReactNode;
 }) {
   const t = useTheme();
   const width = Math.min(useWindowDimensions().width, 520);
@@ -102,7 +113,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
 
   const day = (at: string | null) => (at ? new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Done');
   const stops: Place[] = [
-    { key: 'start', label: 'Start', state: 'done', note: 'You both said yes', art: 'start' },
+    { key: 'start', label: 'Start', state: 'done', note: 'You both said yes', art: 'rocket' },
     ...path.lines.map((l, i): Place => ({
       key: l.label, state: still && l.state === 'now' ? 'next' : l.state, stages: l.stages,
       // "Shoot done" is only true once it is.
@@ -123,11 +134,28 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
   // The bubble over the glowing block needs room under the words before it.
   const room = nowIndex > 0 && bubble ? 34 : 0;
   const at = (i: number) => ({ x: i % 2 ? width - left : left, y: top + i * row + (i >= nowIndex ? room : 0) });
-  const height = at(stops.length - 1).y + (finished ? 190 : 118);
   const half = reach(side, 20);
 
   const nowY = nowIndex < 0 ? 0 : at(nowIndex).y;
-  useEffect(() => { onNowAt?.(nowY); }, [nowY, onNowAt]);
+  const bubbleTop = nowIndex < 0 ? 0 : nowY - PICTURES[stops[nowIndex].art].tall * (side / 92) * 1.12 - 50;
+
+  // The road opens with the glowing block first: what is finished waits above it,
+  // what is next below. Near the end the page is made long enough for that.
+  const rest = nowIndex < 0 || finished ? 0 : Math.max(0, bubbleTop - 18);
+  const natural = at(stops.length - 1).y + (finished ? 190 : 118);
+  const height = finished || nowIndex < 0 ? natural : Math.max(natural, rest + tall - (children ? FOOT : 0));
+  const from = finished ? Math.max(0, natural + (children ? FOOT : 0) - tall) : rest;
+
+  const scroller = useRef<ScrollView>(null);
+  const placed = useRef(false);
+  const last = useRef(from);
+  // Before the first paint, so nobody sees it travel.
+  useLayoutEffect(() => { scroller.current?.scrollTo({ y: last.current, animated: false }); }, []);
+  useEffect(() => {
+    if (last.current === from) return;
+    last.current = from;
+    scroller.current?.scrollTo({ y: from, animated: placed.current });
+  }, [from]);
 
   // ── Colour ──────────────────────────────────────────────────────────────
   const { brand, brandSoft, surface, surfaceCard, content, white } = t.color;
@@ -157,9 +185,25 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
   }, [moving, nowIndex, pulse]);
 
   const glow = half * 4.2;
-  const art = side * 1.02;
+  const unit = side / 92;
 
   return (
+    <ScrollView
+      ref={scroller}
+      style={{ height: tall }}
+      contentOffset={{ x: 0, y: from }}
+      // Some phones only accept the position once the road has been measured.
+      onContentSizeChange={() => {
+        if (placed.current) return;
+        placed.current = true;
+        scroller.current?.scrollTo({ y: last.current, animated: false });
+      }}
+      scrollEnabled={scrolls}
+      nestedScrollEnabled
+      showsVerticalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScrollEndDrag={(e) => { if (e.nativeEvent.contentOffset.y < -40) onLeave(); }}
+    >
     <View style={{ width, height, alignSelf: 'center' }}>
       <Svg width={width} height={height} style={{ position: 'absolute' }} accessible={false}>
         <Defs>
@@ -194,10 +238,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
         {stops.map((s, i) => {
           const p = at(i);
           return (
-            <G key={s.key}>
-              <Block x={p.x} y={p.y} s={side} r={20} h={s.state === 'now' ? 16 : 12} paint={paintOf(s.state)} />
-              <Ellipse cx={p.x} cy={p.y + 5} rx={half * 0.52} ry={half * 0.24} fill={content} opacity={s.state === 'next' ? 0.07 : 0.22} />
-            </G>
+            <Block key={s.key} x={p.x} y={p.y} s={side} r={20} h={s.state === 'now' ? 16 : 12} paint={paintOf(s.state)} />
           );
         })}
       </Svg>
@@ -229,7 +270,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
         const onLeft = i % 2 === 0;
         const now = s.state === 'now';
         const next = s.state === 'next';
-        const size = now ? art * 1.14 : art;
+        const size = 200 * unit * (now ? 1.12 : 1);
         const open = s.stages && !next ? s.stages : null;
         const textLeft = onLeft ? p.x + half + 16 : 18;
         return (
@@ -244,7 +285,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
           >
             <Animated.View
               style={{
-                position: 'absolute', left: p.x - size / 2, top: 74 + 9 - size, width: size, height: size,
+                position: 'absolute', left: p.x - size / 2, top: 74 - size * 0.75, width: size, height: size,
                 transform: [{ translateY: now ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) : 0 }],
               }}
             >
@@ -277,7 +318,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
         <Animated.View
           pointerEvents="none"
           style={{
-            position: 'absolute', top: nowY - art * 1.14 - 36, maxWidth: width * 0.62,
+            position: 'absolute', top: bubbleTop, maxWidth: width * 0.62,
             ...(nowIndex % 2 ? { right: 14 } : { left: 14 }),
             transform: [{ translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }],
           }}
@@ -289,5 +330,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, onNowAt }: {
         </Animated.View>
       ) : null}
     </View>
+    {children ? <View style={{ height: FOOT, paddingHorizontal: t.spacing.screen }}>{children}</View> : null}
+    </ScrollView>
   );
 }
