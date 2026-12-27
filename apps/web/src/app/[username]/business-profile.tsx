@@ -153,7 +153,7 @@ export async function BusinessProfile({
             <span>
               {inContact
                 ? `${connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
-                : 'Contact details and messages open once this brand accepts your pitch, or you accept its request.'}
+                : 'You can message this brand once it accepts your pitch, or you accept its request.'}
             </span>
           </div>
         )}
@@ -333,9 +333,9 @@ export async function BusinessProfile({
                       >
                         Message
                       </ButtonLink>
-                      <BusinessContactReveal username={username} opened={Boolean(opened?.data)} />
                     </>
                   )}
+                  <BusinessContactReveal username={username} opened={Boolean(opened?.data)} />
                   <div className="mt-5 border-t border-hairline pt-4">
                     <ReportButton variant="link" reportedId={profile.userId} reportedName={displayName} context={{ kind: 'profile' }} />
                   </div>

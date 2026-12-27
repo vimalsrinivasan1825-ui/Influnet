@@ -13,8 +13,7 @@ interface Contact {
 }
 
 /**
- * "Show contact details" for a creator connected with this brand (an accepted
- * request or pitch, or a project). Free reveals 5 businesses lifetime; the server (migration 141) is the
+ * "Show contact details" for any creator who can open this brand's page. Free reveals 5 businesses lifetime; the server (migration 141) is the
  * authority — this only renders the button and what it gets back.
  */
 export function BusinessContactReveal({ username, opened }: { username: string; opened: boolean }) {
