@@ -18,6 +18,10 @@
  * `/projects/[id]/timeline` is for, one tap away via the button below this.
  */
 import { useState } from 'react';
+import { liveClaim, type OutsidePaymentClaim } from '@influnet/core';
+import { endpoints } from '@/lib/api';
+import { useFetch } from '@/lib/use-fetch';
+import { useProjectLive } from '@/lib/realtime';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { Check, Clock, Sparkles } from 'lucide-react-native';
@@ -68,7 +72,26 @@ function Signer({ who, at, mine }: { who: string; at?: string | null; mine: bool
 
 const PAYMENT_STAGES = ['advance_payment', 'final_payment', 'quick_payment'];
 
-export function CurrentStageCard({
+type CardProps = Parameters<typeof StageCard>[0];
+
+/** Where the project is and whose move it is. At a payment step it also asks what the brand has said. */
+export function CurrentStageCard({ projectId, ...props }: Omit<CardProps, 'payment'> & { projectId: string }) {
+  return PAYMENT_STAGES.includes(props.currentStage)
+    ? <PaymentStageCard projectId={projectId} {...props} />
+    : <StageCard {...props} />;
+}
+
+function PaymentStageCard({ projectId, ...props }: Omit<CardProps, 'payment'> & { projectId: string }) {
+  const { data, revalidate } = useFetch(
+    () => endpoints.listProjectPayments<{ claims?: OutsidePaymentClaim[] }>(projectId),
+    { cacheKey: `project-payments:${projectId}` },
+  );
+  useProjectLive(projectId, revalidate);
+  const status = liveClaim(data?.claims, props.currentStage)?.status;
+  return <StageCard {...props} payment={status === 'pending' ? 'waiting' : status === 'rejected' ? 'refused' : null} />;
+}
+
+function StageCard({
   currentStage,
   stageProgress,
   flow,
@@ -76,6 +99,7 @@ export function CurrentStageCard({
   partner,
   onOpenStage,
   onSignOff,
+  payment,
 }: {
   currentStage: string;
   stageProgress: Record<string, any> | null | undefined;
@@ -89,6 +113,8 @@ export function CurrentStageCard({
    * signed. Resolves to an error message, or null on success.
    */
   onSignOff?: () => Promise<string | null>;
+  /** A payment the brand says it made outside Razorpay, waiting for the creator. */
+  payment?: 'waiting' | 'refused' | null;
 }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
@@ -105,7 +131,13 @@ export function CurrentStageCard({
   const creatorAt = stageSignoffAt(stageProgress, currentStage, 'creator');
   const mineAt = side === 'business' ? brandAt : creatorAt;
 
-  const turn = projectTurn({ stage: currentStage, side, stageProgress, flow });
+  const turn = payment === 'waiting'
+    ? side === 'creator'
+      ? { turn: 'you' as const, action: 'Check your account and confirm the payment' }
+      : { turn: 'them' as const, action: 'To confirm they got your payment' }
+    : payment === 'refused' && side === 'business'
+      ? { turn: 'you' as const, action: `${partner} has not received the payment` }
+      : projectTurn({ stage: currentStage, side, stageProgress, flow });
   const canSlide = !!onSignOff && mutual && !mineAt && turn.turn === 'you' && !PAYMENT_STAGES.includes(currentStage);
 
   return (

@@ -403,6 +403,11 @@ function openProjectChannel(projectId: string): RealtimeChannel {
       { event: '*', schema: 'public', table: 'project_change_requests', filter: `project_id=eq.${projectId}` },
       bump,
     )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'project_payment_claims', filter: `project_id=eq.${projectId}` },
+      bump,
+    )
     .subscribe();
 }
 

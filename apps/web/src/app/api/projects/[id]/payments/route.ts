@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { paymentDue } from '@influnet/core';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { captureServer } from '@/lib/analytics-server';
@@ -10,6 +11,7 @@ import {
   RazorpayError,
 } from '@/lib/payments/razorpay';
 import { reconcileProjectPayments } from '@/lib/payments/project-payment';
+import { outsidePaymentClaims } from '@/lib/payments/outside-payment';
 import { serviceRoleClient } from '@/lib/supabase/service';
 
 /**
@@ -72,11 +74,13 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   }
 
   const settled = await reconcile(projectId);
+  const claims = await outsidePaymentClaims(supabase, projectId);
 
   return NextResponse.json({
     configured: isRazorpayConfigured(),
     key_id: isRazorpayConfigured() ? razorpayPublicKeyId() : null,
     settled,
+    claims,
   });
 }
 
@@ -138,11 +142,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     // advance_payment = the agreed advance (or the full budget if no advance
     // was set); final_payment = whatever of the budget the advance didn't cover;
     // quick_payment = the full budget (short flows have no advance).
-    const budget = Number(project.budget);
-    const advance = project.advance_amount != null ? Number(project.advance_amount) : budget;
-    const rupees = stage_key === 'quick_payment'
-      ? budget
-      : stage_key === 'advance_payment' ? advance : budget - advance;
+    const rupees = paymentDue(stage_key, project);
 
     // A payment Razorpay captured but we never heard about must not be charged
     // a second time — which is exactly what happened on 2026-10-15. Settle any
@@ -161,7 +161,21 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return jsonError(409, 'This payment has already been received. Refresh to see the next step.');
     }
 
-    if (!Number.isFinite(rupees) || rupees <= 0) {
+    // The brand already said it paid this another way. Taking the money again
+    // through Razorpay would charge it twice.
+    const { data: waiting } = await supabase
+      .from('project_payment_claims')
+      .select('id')
+      .eq('project_id', projectId)
+      .eq('stage_key', stage_key)
+      .eq('status', 'pending')
+      .limit(1)
+      .maybeSingle();
+    if (waiting) {
+      return jsonError(409, 'You said you already paid this another way. Take that back first to pay with Razorpay.');
+    }
+
+    if (rupees == null) {
       return jsonError(400, 'No agreed amount is set for this stage — agree the terms first.');
     }
     const amountPaise = Math.round(rupees * 100);

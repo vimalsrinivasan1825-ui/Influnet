@@ -1,7 +1,7 @@
 /**
  * The top of a creator's own Profile screen, built to design system v2's
  * "Profile v2" board: the photo full-bleed with the name over a dark scrim, the
- * three numbers a brand judges on in a card that overlaps the photo, then bio,
+ * three numbers a brand judges on in a card that overlaps the photo, then
  * niches, the two primary actions, linked accounts, and the Work grid.
  *
  * Presentation: every number and action comes from app/profile.tsx, which
@@ -49,7 +49,6 @@ export interface ProfileHeroProps {
   followers: string | null;
   engagement: string | null;
   collabs: number;
-  bio: string | null;
   niches: string[];
   instagram: { handle: string | null; followers: string | null };
   youtube: { handle: string | null; subscribers: string | null };
@@ -217,12 +216,8 @@ export function ProfileHero(p: ProfileHeroProps) {
         ))}
       </View>
 
-      {/* ── Bio, niches, actions, accounts ───────────────────── */}
+      {/* ── Niches, actions, accounts ───────────────────── */}
       <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 14 }}>
-        {p.bio ? (
-          <Txt style={{ fontSize: 15.5, lineHeight: 23, color: t.color.contentSoft }}>{p.bio}</Txt>
-        ) : null}
-
         {p.niches.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {p.niches.slice(0, 5).map((n) => (
@@ -310,6 +305,9 @@ export function WorkGrid({
   onDelete: (item: PortfolioItem) => void;
 }) {
   const t = useTheme();
+  // Measured, not a percentage: three of those and two gaps do not fit a 320pt phone.
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((width - t.spacing.screen * 2 - 16) / 3);
 
   const menu = (item: PortfolioItem) => {
     const visible = item.is_visible !== false;
@@ -336,7 +334,7 @@ export function WorkGrid({
             accessibilityRole="button"
             accessibilityLabel={`${item.brand_name ?? item.title}${hidden ? ', hidden' : ''}. Long-press for options.`}
             style={({ pressed }) => ({
-              width: '31.6%',
+              width: tile,
               height: 160,
               borderRadius: 20,
               overflow: 'hidden',

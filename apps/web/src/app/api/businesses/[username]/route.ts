@@ -9,8 +9,9 @@ import { hiddenFromViewer } from '@/lib/test-accounts';
  * creator branch of that page.
  *
  * Business profiles are PRIVATE, unlike creator ones: a business is visible
- * only to itself and to a creator with an established relationship (a collab
- * request or a campaign project). `get_business_eligibility` enforces this in
+ * only to itself, to a creator with an established relationship (a collab
+ * request or a campaign project), and since migration 231 to a creator who can
+ * see one of its live campaigns or has applied to one. `get_business_eligibility` enforces this in
  * the database (SECURITY DEFINER) — a viewer with no access gets NULL back,
  * which this route reports as a 404, exactly like the web page's `notFound()`.
  * There is no path here that leaks "this username exists but you can't see
@@ -60,6 +61,8 @@ export async function GET(
     avatarUrl: string | null;
     completedCollaborations: number;
     totalPartners: number;
+    /** False when a live campaign is the only reason this viewer can see the page. */
+    inContact?: boolean;
   };
 
   const isOwner = user.id === profile.userId;
@@ -79,6 +82,7 @@ export async function GET(
       userId: profile.userId,
       name: profile.companyName || profile.name || 'Business',
       companyName: profile.companyName,
+      ownerName: profile.name,
       location: profile.location || [profile.city, profile.state].filter(Boolean).join(', ') || null,
       industry: profile.industry,
       businessType: profile.businessType,
@@ -96,5 +100,7 @@ export async function GET(
       totalPartners: profile.totalPartners ?? 0,
     },
     isOwner,
+    // Absent before migration 231, when only people in contact got this far.
+    inContact: profile.inContact ?? true,
   });
 }

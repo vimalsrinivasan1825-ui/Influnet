@@ -1,51 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, Switch, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, Linking, Pressable, View } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import * as WebBrowser from 'expo-web-browser';
 import {
+  BadgeCheck,
   Bell,
+  ChevronRight,
   CirclePlay,
+  Eye,
   FileText,
-  Lightbulb,
-  Megaphone,
+  History,
   LifeBuoy,
   LogOut,
   Mail,
   MessageSquareHeart,
-  PlayCircle,
+  Palette,
+  Pencil,
+  RefreshCw,
   Share2,
-  RotateCcw,
   ShieldOff,
   Smartphone,
-  Sparkles,
   Star,
   Trash2,
+  Users,
 } from 'lucide-react-native';
-import { useGuides } from '@/components/guides/use-guides';
 import { useTheme } from '@/lib/theme';
 import { LAST_COMMIT_TIME, nativeBuildLabel } from '@/lib/build-info';
 import { useSession, useSignOutAction } from '@/lib/session';
+import { useAccountSheet } from '@/lib/use-account-sheet';
+import { markAllFetchStale } from '@/lib/fetch-cache';
 import { SUPPORT_EMAIL } from '@influnet/core';
 import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
-import { getPushOsStatus, syncPushToken } from '@/lib/push';
+import { getPushOsStatus } from '@/lib/push';
 import { rateApp } from '@/lib/app-rating';
+import { ProBar } from '@/components/pro-bar';
 import {
+  Avatar,
   Button,
   Card,
-  ListGroup,
-  ListRow,
   ScreenScroll,
-  SectionLabel,
+  SETTING_TINT,
+  SettingsGroup,
+  SettingsRow,
   Sheet,
   Txt,
+  VerifiedBadge,
   type SheetRef,
 } from '@/components/ui';
-
 
 // Only accounts in this list will see internal diagnostic tools in Settings.
 const DEVELOPER_EMAILS = [
@@ -55,8 +60,6 @@ const DEVELOPER_EMAILS = [
 export default function SettingsScreen() {
   const t = useTheme();
   const router = useRouter();
-  const resetGuides = useGuides((s) => s.resetSeen);
-  const guidesSeen = useGuides((s) => s.seen.length);
   const { profile } = useSession();
   const { signOut, signingOut } = useSignOutAction();
   const deleteSheet = useRef<SheetRef>(null);
@@ -85,64 +88,34 @@ export default function SettingsScreen() {
     await signOut();
   };
   const [testingPush, setTestingPush] = useState(false);
-  // Re-engagement nudges opt-out (migration 142). Optimistic — the Switch
-  // shows the new state immediately and reconciles if the PATCH fails.
-  const [nudgesOff, setNudgesOff] = useState<boolean>(Boolean(profile?.nudges_opt_out));
-  useEffect(() => {
-    setNudgesOff(Boolean(profile?.nudges_opt_out));
-  }, [profile]);
+  const isCreator = profile?.role === 'influencer';
+  const isBusiness = profile?.role === 'business_owner';
+  const name = (isBusiness ? profile?.company_name : null) ?? profile?.name ?? 'Your profile';
+  const username = profile?.username ?? null;
 
-  async function toggleNudges(next: boolean) {
-    setNudgesOff(next);
-    const res = await endpoints.updateProfile({ nudges_opt_out: next });
-    if (!res.ok) {
-      setNudgesOff(!next);
-      Alert.alert('Could not save', res.error ?? 'Please try again.');
-    }
+  /** On, off or not asked yet, for the row's right-hand side. */
+  const [pushOn, setPushOn] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      void getPushOsStatus().then((s) => setPushOn(s === 'granted' ? 'On' : 'Off'));
+    }, []),
+  );
+
+  /** Pull the latest numbers from their linked accounts. */
+  const [refreshing, setRefreshing] = useState(false);
+  async function refreshNumbers() {
+    setRefreshing(true);
+    const res = await endpoints.refreshProfile();
+    setRefreshing(false);
+    markAllFetchStale();
+    Alert.alert(res.ok ? 'Your numbers are up to date' : 'Could not refresh', res.ok ? undefined : res.error ?? 'Please try again.');
   }
 
-  /**
-   * Per-category opt-out for admin broadcasts (migration 157). Transactional
-   * notifications — stage changes, payments, messages — are deliberately not
-   * listed: switching those off would break the product, not reduce noise.
-   */
-  const [prefs, setPrefs] = useState<Record<string, { push: boolean; email: boolean }>>({});
-  useEffect(() => {
-    void (async () => {
-      const res = await endpoints.notificationPreferences<{ preferences: Record<string, { push: boolean; email: boolean }> }>();
-      if (res.ok && res.data?.preferences) setPrefs(res.data.preferences);
-    })();
-  }, []);
-
-  async function togglePref(category: 'announcements' | 'promotions' | 'tips', push: boolean) {
-    const previous = prefs[category] ?? { push: true, email: true };
-    setPrefs((p) => ({ ...p, [category]: { ...previous, push } }));
-    const res = await endpoints.setNotificationPreference({ category, push });
-    if (!res.ok) {
-      setPrefs((p) => ({ ...p, [category]: previous }));
-      Alert.alert('Could not save', res.error ?? 'Please try again.');
-    }
-  }
-
-  /**
-   * This phone's notification permission. The app no longer asks on launch, so
-   * this row is the way back for anyone who tapped "Not now" (or "Don't allow"):
-   * undecided → ask now; denied → the OS will not ask again, so open its Settings.
-   */
-  const [pushStatus, setPushStatus] = useState<'undetermined' | 'granted' | 'denied' | null>(null);
-  useEffect(() => {
-    void getPushOsStatus().then(setPushStatus);
-  }, []);
-  async function onPushRow() {
-    if (pushStatus === 'denied') {
-      void Linking.openSettings();
-      return;
-    }
-    if (pushStatus === 'undetermined') {
-      await syncPushToken({ prompt: true });
-      setPushStatus(await getPushOsStatus());
-    }
-  }
+  // The switcher belongs to the tabs, under this screen, so go back to them first.
+  const switchAccount = () => {
+    router.dismissTo('/home');
+    useAccountSheet.getState().open();
+  };
 
   const showDiagnostics =
     Boolean(profile?.email) && DEVELOPER_EMAILS.includes(String(profile?.email).toLowerCase());
@@ -193,192 +166,139 @@ export default function SettingsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScreenScroll>
-        <SectionLabel>Account</SectionLabel>
-        <Card style={{ gap: t.spacing.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {/* Who you are, and the way to your profile. */}
+        <Pressable
+          onPress={() => router.push('/profile')}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}. Open your profile`}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            padding: 16,
+            borderRadius: 24,
+            backgroundColor: pressed ? t.color.surfaceMuted : t.color.surfaceCard,
+          })}
+        >
+          <Avatar uri={isBusiness ? profile?.logo_url : profile?.avatar_url} name={name} size={62} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Txt variant="title2" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</Txt>
+              {profile?.verified_badge ? <VerifiedBadge size={17} /> : null}
+            </View>
+            <Txt variant="footnote" tone="muted" numberOfLines={1}>{profile?.email}</Txt>
             <Txt variant="footnote" tone="muted">
-              Signed in as
-            </Txt>
-            <Txt variant="footnote">{profile?.email}</Txt>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt variant="footnote" tone="muted">
-              Account type
-            </Txt>
-            <Txt variant="footnote">
-              {profile?.role === 'influencer'
-                ? 'Creator'
-                : profile?.role === 'admin'
-                  ? 'Admin'
-                  : 'Business'}
+              {isCreator ? 'Creator' : isBusiness ? 'Business' : 'Admin'}
+              {username ? ` · @${username}` : ''}
             </Txt>
           </View>
-        </Card>
+          <ChevronRight size={18} color={t.color.contentMuted} />
+        </Pressable>
+
+        <ProBar />
 
         {showDiagnostics ? (
-          <>
-            <SectionLabel>Diagnostics (Developer Only)</SectionLabel>
-            <ListGroup>
-              <ListRow
-                title="Test Push Notifications"
-                subtitle={testingPush ? "Registering and verifying token..." : "Verify FCM token registration with server"}
-                left={<Bell size={19} color={t.color.brand} />}
-                onPress={testPushRegistration}
-              />
-            </ListGroup>
-          </>
+          <SettingsGroup title="Developer only">
+            <SettingsRow icon={Bell} title="Test push notifications" busy={testingPush} onPress={testPushRegistration} />
+          </SettingsGroup>
         ) : null}
 
-        {profile?.role === 'influencer' ? (
-          <>
-            <SectionLabel>Your accounts</SectionLabel>
-            <ListGroup>
-              <ListRow
+        {isCreator || isBusiness ? (
+          <SettingsGroup title="Profile">
+            <SettingsRow
+              icon={Pencil}
+              tint={SETTING_TINT.pink}
+              title="Edit profile"
+              hint={isCreator ? 'Name, bio, handles and more' : 'Company details, logo and more'}
+              onPress={() => router.push('/edit-profile')}
+            />
+            {/* Both open the same screen a real visitor gets, inside the app. */}
+            {username ? (
+              <SettingsRow
+                icon={Eye}
+                tint={SETTING_TINT.purple}
+                title="Preview public profile"
+                hint={isCreator ? 'See yourself the way a brand does' : 'See yourself the way a creator does'}
+                onPress={() =>
+                  router.push(
+                    isCreator
+                      ? { pathname: '/creator/[username]', params: { username } }
+                      : { pathname: '/business/[username]', params: { username } },
+                  )
+                }
+              />
+            ) : null}
+            {isCreator ? (
+              <SettingsRow
+                icon={Palette}
+                tint={SETTING_TINT.orange}
+                title="Profile design"
+                hint="Pick a look for each section"
+                onPress={() => router.push('/profile-design')}
+              />
+            ) : null}
+            {isCreator ? (
+              <SettingsRow
+                icon={Share2}
+                tint={SETTING_TINT.blue}
                 title="Social accounts"
-                subtitle="Instagram, YouTube, Facebook and more, with your follower counts"
-                left={<Share2 size={19} color={t.color.brand} />}
+                hint="Instagram, YouTube, Facebook and more"
                 onPress={() => router.push('/social-accounts')}
               />
-              <ListRow
-                title="How to verify"
-                subtitle="Watch a quick guide — copy your link, paste it in your Instagram links"
-                left={<PlayCircle size={19} color={t.color.brand} />}
-                onPress={() => router.push('/verification-guide')}
+            ) : null}
+            {isCreator ? (
+              <SettingsRow
+                icon={BadgeCheck}
+                tint={SETTING_TINT.green}
+                title="Verification"
+                value={profile?.verified_badge ? 'Verified' : 'Not verified'}
+                onPress={() => router.push('/verification')}
               />
-            </ListGroup>
-          </>
-        ) : null}
-
-        {profile?.role === 'business_owner' ? (
-          <>
-            <SectionLabel>Verification</SectionLabel>
-            <ListGroup>
-              <ListRow
+            ) : null}
+            {isBusiness ? (
+              <SettingsRow
+                icon={BadgeCheck}
+                tint={SETTING_TINT.green}
                 title="Verify business email"
-                subtitle="A company-domain address raises your verification score"
-                left={<Mail size={19} color={t.color.brand} />}
+                hint="Raises your verification score"
                 onPress={() => router.push('/verify-business-email' as Href)}
               />
-            </ListGroup>
-          </>
+            ) : null}
+            {isCreator ? (
+              <SettingsRow
+                icon={RefreshCw}
+                tint={SETTING_TINT.teal}
+                title="Refresh my numbers"
+                action
+                hint="Get the latest from your accounts"
+                busy={refreshing}
+                onPress={() => void refreshNumbers()}
+              />
+            ) : null}
+          </SettingsGroup>
         ) : null}
 
-        <SectionLabel>Help</SectionLabel>
-        <ListGroup>
-          <ListRow
-            title="How things work"
-            subtitle="Every short walkthrough, in one place"
-            left={<CirclePlay size={19} color={t.color.brand} />}
-            onPress={() => router.push('/guides' as Href)}
+        <SettingsGroup title="Settings">
+          <SettingsRow
+            icon={Bell}
+            tint={SETTING_TINT.red}
+            title="Notifications"
+            value={pushOn}
+            onPress={() => router.push('/notification-settings')}
           />
-          <ListRow
-            title="Replay product guides"
-            subtitle={
-              guidesSeen > 0
-                ? `${guidesSeen} watched — auto-play them all again`
-                : 'Auto-play a section’s guide the first time you open it'
-            }
-            left={<RotateCcw size={19} color={t.color.contentSoft} />}
-            onPress={() => {
-              resetGuides();
-              Alert.alert('Guides reset', 'Each section’s walkthrough will play once again next time you open it.');
-            }}
-          />
-          <ListRow
-            title="Help & support"
-            subtitle="Ask us anything — a real person reads every request"
-            left={<LifeBuoy size={19} color={t.color.brand} />}
-            onPress={() => router.push('/support')}
-          />
-          <ListRow
-            title="Send feedback"
-            subtitle="An idea, something confusing, or something we got right"
-            left={<MessageSquareHeart size={19} color={t.color.contentSoft} />}
-            onPress={() => router.push('/feedback')}
-          />
-          <ListRow
-            title="Rate Influnet"
-            subtitle={Platform.OS === 'ios' ? 'On the App Store' : 'On Google Play'}
-            left={<Star size={19} color={t.color.brand} />}
-            onPress={() => void rateApp()}
-          />
-        </ListGroup>
+          <SettingsRow icon={Mail} tint={SETTING_TINT.blue} title="Email" hint="Choose which emails you get" onPress={() => router.push('/email-preferences')} />
+          <SettingsRow icon={Smartphone} title="Devices" hint="Phones and browsers signed in" onPress={() => router.push('/devices')} />
+          <SettingsRow icon={ShieldOff} tint={SETTING_TINT.purple} title="Blocked accounts" hint="People who can’t contact you" onPress={() => router.push('/blocked-accounts')} />
+          <SettingsRow icon={History} tint={SETTING_TINT.teal} title="My activity" hint="What has happened on your account" onPress={() => router.push('/activity')} />
+        </SettingsGroup>
 
-        <SectionLabel>Notifications</SectionLabel>
-        <ListGroup>
-          {pushStatus ? (
-            <ListRow
-              title="Push notifications"
-              subtitle={
-                pushStatus === 'granted'
-                  ? 'On for this phone'
-                  : pushStatus === 'denied'
-                    ? 'Off. Open Settings to turn them on'
-                    : 'Get told when it is your move'
-              }
-              left={<Bell size={19} color={t.color.contentSoft} />}
-              onPress={pushStatus === 'granted' ? undefined : () => void onPushRow()}
-            />
-          ) : null}
-          <ListRow
-            title="Email"
-            subtitle="Choose which emails you get"
-            left={<Mail size={19} color={t.color.contentSoft} />}
-            onPress={() => router.push('/email-preferences')}
-          />
-          <ListRow
-            title="Reminders when you're away"
-            subtitle="Unread messages, projects waiting on you, new campaigns"
-            left={<Bell size={19} color={t.color.contentSoft} />}
-            right={
-              <Switch
-                value={!nudgesOff}
-                onValueChange={(on) => toggleNudges(!on)}
-                trackColor={{ true: t.color.brand, false: t.color.hairlineStrong }}
-                thumbColor={t.color.white}
-                style={{ transform: [{ scale: 0.85 }] }}
-                accessibilityLabel="Reminders when you're away"
-              />
-            }
-          />
-          {BROADCAST_PREFS.map((pref) => (
-            <ListRow
-              key={pref.category}
-              title={pref.title}
-              subtitle={pref.subtitle}
-              left={<pref.icon size={19} color={t.color.contentSoft} />}
-              right={
-                <Switch
-                  value={prefs[pref.category]?.push ?? true}
-                  onValueChange={(on) => togglePref(pref.category, on)}
-                  trackColor={{ true: t.color.brand, false: t.color.hairlineStrong }}
-                  thumbColor={t.color.white}
-                  style={{ transform: [{ scale: 0.85 }] }}
-                  accessibilityLabel={pref.title}
-                />
-              }
-            />
-          ))}
-        </ListGroup>
-        <Txt variant="caption" tone="muted" style={{ marginTop: -6, paddingHorizontal: 4 }}>
-          Messages, project updates and payment alerts always come through — those are the product working.
-        </Txt>
-
-        <SectionLabel>Privacy and access</SectionLabel>
-        <ListGroup>
-          <ListRow
-            title="Devices"
-            subtitle="Phones and browsers signed in to your account"
-            left={<Smartphone size={19} color={t.color.contentSoft} />}
-            onPress={() => router.push('/devices')}
-          />
-          <ListRow
-            title="Blocked accounts"
-            subtitle="People who can’t contact you"
-            left={<ShieldOff size={19} color={t.color.contentSoft} />}
-            onPress={() => router.push('/blocked-accounts')}
-          />
-        </ListGroup>
+        <SettingsGroup title="Help">
+          <SettingsRow icon={CirclePlay} tint={SETTING_TINT.orange} title="How things work" hint="Every short walkthrough" onPress={() => router.push('/guides' as Href)} />
+          <SettingsRow icon={LifeBuoy} tint={SETTING_TINT.green} title="Help and support" hint="A real person reads every request" onPress={() => router.push('/support')} />
+          <SettingsRow icon={MessageSquareHeart} tint={SETTING_TINT.pink} title="Send feedback" hint="An idea, or something confusing" onPress={() => router.push('/feedback')} />
+          <SettingsRow icon={Star} tint={SETTING_TINT.gold} title="Rate Influnet" action hint="On Google Play" onPress={() => void rateApp()} />
+          <SettingsRow icon={FileText} title="Legal" hint="Terms, privacy and refunds" onPress={() => router.push('/legal')} />
+        </SettingsGroup>
 
         {profile?.role === 'admin' ? (
           <Card style={{ gap: 4 }}>
@@ -390,41 +310,14 @@ export default function SettingsScreen() {
           </Card>
         ) : null}
 
-        <SectionLabel>Legal</SectionLabel>
-        <ListGroup>
-          {LEGAL_LINKS.map((doc) => (
-            <ListRow
-              key={doc.slug}
-              title={doc.title}
-              subtitle={doc.subtitle}
-              left={<FileText size={19} color={t.color.contentSoft} />}
-              onPress={() => void WebBrowser.openBrowserAsync(`${API_BASE_URL}/legal/${doc.slug}`)}
-            />
-          ))}
-        </ListGroup>
-
-        <SectionLabel>Danger zone</SectionLabel>
-        <ListGroup>
-          <ListRow
-            title="Delete account"
-            subtitle="Permanently remove your account and data"
-            left={<Trash2 size={19} color={t.color.danger} />}
-            onPress={() => deleteSheet.current?.expand()}
-          />
-        </ListGroup>
-
-        <Button
-          label="Sign out"
-          variant="secondary"
-          icon={<LogOut size={16} color={t.color.content} />}
-          // Sign out first, then navigate — never the other way round. Navigating
-          // while the session is still live re-mounts screens that immediately
-          // fetch, and those requests then 401 as the token disappears under
-          // them. useSignOutAction owns that ordering, the '/' destination, the
-          // error handling and the busy state, so every Sign out button agrees.
-          loading={signingOut}
-          onPress={signOut}
-        />
+        <SettingsGroup title="Account">
+          <SettingsRow icon={Users} tint={SETTING_TINT.blue} title="Switch account" hint="Add or move between accounts" onPress={switchAccount} />
+          {/* useSignOutAction signs out first and navigates after. Never the other
+              way round: screens that remount while the session is still live fetch
+              straight away and get a 401. */}
+          <SettingsRow icon={LogOut} title="Sign out" action busy={signingOut} onPress={signOut} />
+          <SettingsRow icon={Trash2} title="Delete account" hint="Removes everything, for good" danger onPress={() => deleteSheet.current?.expand()} />
+        </SettingsGroup>
 
         <Txt variant="caption" tone="muted" center>
           Influnet {nativeBuildLabel() ?? Constants.expoConfig?.version ?? ''}
@@ -534,15 +427,7 @@ export default function SettingsScreen() {
   );
 }
 
-/** Why people leave. Kept short — a long list gets skipped entirely. */
-/** The four published legal pages (apps/web/src/app/legal), opened in the in-app browser. */
-const LEGAL_LINKS: { slug: 'terms' | 'privacy' | 'refunds' | 'contact'; title: string; subtitle: string }[] = [
-  { slug: 'terms', title: 'Terms of Service', subtitle: 'The rules for using Influnet' },
-  { slug: 'privacy', title: 'Privacy Policy', subtitle: 'What we collect and why' },
-  { slug: 'refunds', title: 'Refunds & cancellations', subtitle: 'When a payment can be returned' },
-  { slug: 'contact', title: 'Contact us', subtitle: 'Reach the team' },
-];
-
+/** Why people leave. Kept short: a long list gets skipped entirely. */
 const DELETE_REASONS: { code: string; label: string }[] = [
   { code: 'not_useful', label: "It wasn't useful for me" },
   { code: 'privacy', label: 'Privacy concerns' },
@@ -550,16 +435,4 @@ const DELETE_REASONS: { code: string; label: string }[] = [
   { code: 'found_alternative', label: 'I found another platform' },
   { code: 'bad_experience', label: 'I had a bad experience' },
   { code: 'other', label: 'Something else' },
-];
-
-/** Marketing-ish notification categories a person may switch off (migration 157). */
-const BROADCAST_PREFS: {
-  category: 'announcements' | 'promotions' | 'tips';
-  title: string;
-  subtitle: string;
-  icon: typeof Bell;
-}[] = [
-  { category: 'announcements', title: 'Product announcements', subtitle: 'New features and important changes', icon: Megaphone },
-  { category: 'promotions', title: 'Offers', subtitle: 'Discounts and Pro offers', icon: Sparkles },
-  { category: 'tips', title: 'Tips and guides', subtitle: 'Ideas for getting more out of Influnet', icon: Lightbulb },
 ];

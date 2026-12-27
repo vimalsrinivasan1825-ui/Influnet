@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import * as WebBrowser from 'expo-web-browser';
 import { Check, Clock, Paperclip, RefreshCw, ThumbsUp } from 'lucide-react-native';
 import {
   STAGES,
@@ -13,18 +12,21 @@ import {
   isMutualSignoffStage,
   isSkippableStage,
   stageSkipProposal,
+  liveClaim,
   otherParticipant,
+  paymentDue,
+  type OutsidePaymentClaim,
   type Stage,
 } from '@influnet/core';
 import { useTheme, type Theme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
 import { humanizeStage, timeAgo } from '@/lib/format';
 import { TILE_BG, stageArt } from '@/lib/topic-art';
 import { ArtBanner } from '@/components/detail-screen';
+import { PaymentStep } from '@/components/outside-payment';
 import { AttentionPulse } from '@/components/attention-pulse';
 import type { StageProgressEntry } from '@/components/stage-timeline';
 import {
@@ -70,6 +72,9 @@ interface ProjectDetail {
   status: string;
   current_stage: string;
   flow_key?: string | null;
+  is_barter?: boolean | null;
+  budget?: number | string | null;
+  advance_amount?: number | string | null;
   owner_user_id: string | null;
   counterparty_user_id: string | null;
   stage_progress: Record<string, StageProgressEntry> | null;
@@ -192,11 +197,14 @@ export default function StageScreen() {
   // browser so a business managing things from their phone can still complete
   // the payment stage; it isn't a permanent design, just the honest stopgap.
   //
-  const { data: paymentConfig } = useFetch(
-    () => endpoints.listProjectPayments<{ configured: boolean; settled?: number }>(id),
+  const { data: paymentConfig, revalidate: revalidatePayments } = useFetch(
+    () => endpoints.listProjectPayments<{ configured: boolean; settled?: number; claims?: OutsidePaymentClaim[] }>(id),
     { cacheKey: `project-payments:${id}` }
   );
   const paymentsConfigured = !!paymentConfig?.configured;
+  useProjectLive(id, revalidatePayments);
+  // "I paid another way" (migration 230): the creator's confirmation opens the step.
+  const claim = liveClaim(paymentConfig?.claims, stageKey);
 
   // That GET also settles a payment Razorpay captured whose webhook never
   // arrived (the server asks Razorpay directly). It runs alongside the
@@ -251,6 +259,9 @@ export default function StageScreen() {
 
   // The one checklist row to draw the eye to: the first required item still
   // open that this person can tick. People didn't realise the rows are tappable.
+  const paymentItem = isPaymentStage ? stageItems.find((i) => i.is_gate) : undefined;
+  const awaitingPayment = isCurrent && project?.status === 'active' && paymentsConfigured && !project?.is_barter
+    && !!paymentItem && !paymentItem.done_at;
   const nextItemId = isCurrent && project?.status === 'active'
     ? stageItems.find((i) =>
         i.is_required && !i.done_at && (i.owner_role === 'both' || i.owner_role === myRole)
@@ -381,6 +392,10 @@ export default function StageScreen() {
                 ? 'This step is finished. Nothing more to do here.'
                 : !isCurrent
                   ? 'Not started yet — you will be asked to act when the project reaches this step.'
+                  : awaitingPayment
+                    ? claim?.status === 'pending'
+                      ? isOwner ? `Waiting for ${partner} to confirm your payment.` : 'Check your account, then confirm the payment.'
+                      : isOwner ? 'Make the payment to move on.' : `Waiting for ${partner} to pay.`
                   : usesSignoff && mySignoff && !theirSignoff
                     ? `You have signed off. Waiting for ${partner} to confirm.`
                     : usesSignoff && theirSignoff && !mySignoff
@@ -408,6 +423,22 @@ export default function StageScreen() {
                 </View>
               );
             })() : null}
+
+            {/* In-app checkout is web-only for now — see the note by isPaymentStage. */}
+            {awaitingPayment || (isPaymentStage && claim?.status === 'confirmed') ? (
+              <PaymentStep
+                projectId={id}
+                stage={stageKey}
+                due={paymentDue(stageKey, project ?? {})}
+                isOwner={isOwner}
+                partner={partner}
+                claim={claim}
+                onChanged={() => {
+                  revalidatePayments();
+                  revalidate();
+                }}
+              />
+            ) : null}
 
             {stageItems.length > 0 ? (
               <Card style={{ ...roomy, gap: t.spacing.md }}>
@@ -476,25 +507,11 @@ export default function StageScreen() {
                           ) : null}
                           {paymentLocked ? (
                             <Txt variant="caption" tone="muted">
-                              Opens automatically once the payment is confirmed.
+                              Opens once the payment is confirmed.
                             </Txt>
                           ) : null}
                         </View>
                       </Pressable>
-
-                      {/* In-app checkout is web-only for now — see the note by
-                          isPaymentStage above. Only the payer (business) gets
-                          this; the creator side only ever sees the gate. */}
-                      {paymentLocked && isOwner ? (
-                        <Button
-                          label="Pay on web"
-                          variant="secondary"
-                          size="md"
-                          onPress={() =>
-                            WebBrowser.openBrowserAsync(`${API_BASE_URL}/dashboard/projects/${id}`)
-                          }
-                        />
-                      ) : null}
                     </View>
                   );
                 })}

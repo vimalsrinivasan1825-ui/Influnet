@@ -1,20 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Calendar, Check, Clock, ExternalLink, MapPin,
-  Megaphone, MessageSquare, Users, X, Loader2,
+  ArrowLeft, BadgeCheck, Calendar, Check, ChevronRight, MapPin,
+  Megaphone, MessageSquare, Send, Users, X, Loader2,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import type { CampaignBrand } from "@/lib/business-cards";
+import type { ApplicantCard } from "@/lib/campaign-applicants";
 import { ReportButton } from "@/components/safety/report-dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { SOCIAL_PLATFORMS, PLATFORM_LABEL } from "@/lib/social/types";
@@ -36,6 +40,7 @@ interface Campaign {
   published_at: string;
   expires_at: string;
   business_user?: { id: string; name: string | null } | null;
+  brand?: CampaignBrand | null;
 }
 
 interface Application {
@@ -45,6 +50,7 @@ interface Application {
   status: string;
   created_at: string;
   creator?: { id: string; name: string | null; role?: string } | null;
+  applicant?: ApplicantCard;
 }
 
 export default function CampaignDetailPage() {
@@ -225,7 +231,9 @@ export default function CampaignDetailPage() {
         <ArrowLeft size={16} /> Back
       </button>
 
-      <PageHeader title={campaign.title} subtitle={`By ${campaign.business_user?.name || "Brand"}`} />
+      <PageHeader title={campaign.title} subtitle={`By ${campaign.brand?.name || campaign.business_user?.name || "Brand"}`} />
+
+      {!isOwner && campaign.brand && <BrandBehind brand={campaign.brand} />}
 
       {/* Report or block the brand that posted this campaign (App Store 1.2). Not
           for the brand's own campaign, and only when the owner is still known. */}
@@ -404,15 +412,28 @@ export default function CampaignDetailPage() {
                 <Card key={app.id} className="p-4">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-content">{app.creator?.name || "Creator"}</span>
+                      <div className="flex items-center gap-3">
+                        <Avatar src={app.applicant?.avatarUrl ?? undefined} name={app.creator?.name || "Creator"} size="md" />
+                        <div className="min-w-0">
+                          {app.applicant?.username ? (
+                            <Link href={`/${app.applicant.username}`} className="text-sm font-bold text-content hover:underline">
+                              {app.creator?.name || "Creator"}
+                            </Link>
+                          ) : (
+                            <span className="text-sm font-bold text-content">{app.creator?.name || "Creator"}</span>
+                          )}
+                          <p className="truncate text-xs text-content-muted">
+                            {[app.applicant?.username && "View profile", app.applicant?.niche, app.applicant?.city].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
                         <Badge variant={app.status === "shortlisted" ? "success" : app.status === "declined" ? "danger" : "neutral"} size="sm">{app.status}</Badge>
                       </div>
                       <p className="text-sm text-content-soft mt-1">{app.pitch}</p>
                       {app.proposed_rate && <span className="text-xs text-content-muted">Rate: ₹{app.proposed_rate.toLocaleString()}</span>}
                     </div>
                     {(app.status === "applied" || app.status === "shortlisted") && (
-                      <div className="flex gap-2 shrink-0">
+                      <div className="flex flex-wrap gap-2 sm:max-w-[320px] sm:justify-end">
+                        <SendRequest app={app} />
                         {app.status === "applied" && (
                           <>
                             <Button variant="surface" size="sm" onClick={() => handleApplicationAction(app.id, "decline")}>
@@ -428,6 +449,11 @@ export default function CampaignDetailPage() {
                         </Button>
                       </div>
                     )}
+                    {app.status === "accepted" && app.creator?.id && (
+                      <ButtonLink href={`/dashboard/messages?new=${app.creator.id}`} variant="brand" size="sm" className="shrink-0">
+                        <MessageSquare size={14} /> Message
+                      </ButtonLink>
+                    )}
                   </div>
                 </Card>
               ))}
@@ -436,5 +462,48 @@ export default function CampaignDetailPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Who posted the campaign. Opens the brand's page when it has one. */
+function BrandBehind({ brand }: { brand: CampaignBrand }) {
+  const body = (
+    <Card className="flex items-center gap-4 p-4">
+      <Avatar src={brand.logoUrl ?? undefined} name={brand.name} size="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 font-bold text-content">
+          <span className="truncate">{brand.name}</span>
+          {brand.verified && <BadgeCheck size={16} className="shrink-0 text-ok" aria-label="Verified brand" />}
+        </p>
+        {(brand.industry || brand.city) && (
+          <p className="text-xs text-content-muted">{[brand.industry, brand.city].filter(Boolean).join(" · ")}</p>
+        )}
+        {brand.about && <p className="mt-1 line-clamp-2 text-sm text-content-soft">{brand.about}</p>}
+        {brand.username && <p className="mt-1 text-sm font-semibold text-brand">See who they are</p>}
+      </div>
+      {brand.username && <ChevronRight size={18} className="shrink-0 text-content-muted" />}
+    </Card>
+  );
+  return brand.username ? <Link href={`/${brand.username}`}>{body}</Link> : body;
+}
+
+/** A brand can write to a creator who pitched without accepting the pitch first. */
+function SendRequest({ app }: { app: Application }) {
+  const sent = app.applicant?.requestStatus;
+  if (!app.creator?.id) return null;
+  if (sent === "accepted") {
+    return (
+      <ButtonLink href={`/dashboard/messages?new=${app.creator.id}`} variant="surface" size="sm">
+        <MessageSquare size={14} /> Message
+      </ButtonLink>
+    );
+  }
+  if (sent === "pending" || sent === "on_hold") {
+    return <Button variant="surface" size="sm" disabled>Request sent</Button>;
+  }
+  return (
+    <ButtonLink href={`/dashboard/requests/new?to=${app.creator.id}`} variant="surface" size="sm">
+      <Send size={14} /> Send request
+    </ButtonLink>
   );
 }

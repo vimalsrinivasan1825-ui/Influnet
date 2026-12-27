@@ -10,7 +10,7 @@
  * Always sends the FULL 3-key object on every save, never a partial one — the
  * column is JSONB and a write replaces the whole value.
  */
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import {
   PROFILE_SECTIONS,
   PROFILE_SECTION_LABELS,
@@ -18,7 +18,7 @@ import {
   type ProfileSectionVisibility,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { Card, Txt } from '@/components/ui';
+import { Card, Toggle, Txt } from '@/components/ui';
 
 const SECTION_HINT: Record<string, string> = {
   instagram_posts: 'The grid of your recent Instagram posts.',
@@ -28,13 +28,10 @@ const SECTION_HINT: Record<string, string> = {
 
 export function ProfileVisibilityToggles({
   visibility,
-  savingKey,
-  onChange,
+  onSave,
 }: {
   visibility: ProfileSectionVisibility;
-  /** The section currently mid-save, so its row can show a disabled state rather than double-fire. */
-  savingKey: string | null;
-  onChange: (key: (typeof PROFILE_SECTIONS)[number], next: boolean) => void;
+  onSave: (key: (typeof PROFILE_SECTIONS)[number], next: boolean) => Promise<boolean>;
 }) {
   const t = useTheme();
 
@@ -70,13 +67,10 @@ export function ProfileVisibilityToggles({
                 {SECTION_HINT[key]}
               </Txt>
             </View>
-            <Switch
+            <Toggle
               value={on}
-              disabled={savingKey === key}
-              onValueChange={(next) => onChange(key, next)}
-              trackColor={{ true: t.color.brand, false: t.color.hairlineStrong }}
-              thumbColor={t.color.white}
-              accessibilityLabel={`${on ? 'Hide' : 'Show'} ${PROFILE_SECTION_LABELS[key].toLowerCase()} on your public profile`}
+              onSave={(next) => onSave(key, next)}
+              label={`${PROFILE_SECTION_LABELS[key]} on your public profile`}
             />
           </View>
         );

@@ -42,7 +42,9 @@ export async function POST(
       p_viewer_user_id: user.id,
     });
     if (!profileData) return jsonError(404, 'Profile not found');
-    const businessUserId = (profileData as { userId: string }).userId;
+    const { userId: businessUserId, inContact } = profileData as { userId: string; inContact?: boolean };
+    // Seeing a live campaign opens the page, not the phone number (migration 231).
+    if (inContact === false) return jsonError(403, 'You can see contact details once you and this brand have a request or project together.');
 
     const { data, error } = await (supabase.rpc as any)('reveal_business_contact', {
       p_business_id: businessUserId,

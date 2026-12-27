@@ -50,7 +50,7 @@ function nextStageKey(currentStage: string | undefined, flow?: StageFlow): strin
   return allowed.length === 1 ? allowed[0] : null;
 }
 import { STAGE_GUIDE, isMutualSignoffStage, stageSignoffAt, isSkippableStage, stageSkipProposal } from '@/lib/project-stage-guide';
-import { otherParticipant, DELETED_PARTICIPANT_LABEL } from '@influnet/core';
+import { otherParticipant, DELETED_PARTICIPANT_LABEL, type OutsidePaymentClaim } from '@influnet/core';
 import { Avatar } from '@/components/ui/avatar';
 import { ProjectIcon } from '@/components/dashboard/project-icon';
 import { Badge } from '@/components/ui/badge';
@@ -632,7 +632,7 @@ function StagePipeline({
   advancing, advanceError, onToggleItem, onAdvance,
   requiredDone, mySignoff, otherSignoff, onSignoff, onRevokeSignoff,
   isFinalPayment, myConfirmed, otherConfirmed, onConfirmCompletion,
-  projectId, budget, advanceAmount, paymentsConfigured, paymentKeyId, onPaid,
+  projectId, budget, advanceAmount, paymentsConfigured, paymentKeyId, paymentClaims, partnerName, onPaid,
   flow,
 }: {
   currentStage?: string;
@@ -663,6 +663,8 @@ function StagePipeline({
   advanceAmount?: number | string | null;
   paymentsConfigured: boolean;
   paymentKeyId: string | null;
+  paymentClaims: OutsidePaymentClaim[];
+  partnerName: string;
   onPaid: () => void;
 }) {
   // Payment stages carry a money gate — advance_payment and final_payment on
@@ -806,6 +808,8 @@ function StagePipeline({
                 isDone={!!paymentGateItem?.done_at}
                 configured={paymentsConfigured}
                 keyId={paymentKeyId}
+                claims={paymentClaims}
+                partner={partnerName}
                 onPaid={onPaid}
               />
             )}
@@ -821,6 +825,8 @@ function StagePipeline({
                 isDone={!!paymentGateItem?.done_at}
                 configured={paymentsConfigured}
                 keyId={paymentKeyId}
+                claims={paymentClaims}
+                partner={partnerName}
                 onPaid={onPaid}
               />
             )}
@@ -839,6 +845,8 @@ function StagePipeline({
                       isDone={items.some((it) => it.stage_key === 'final_payment' && it.is_gate && !!it.done_at)}
                       configured={paymentsConfigured}
                       keyId={paymentKeyId}
+                      claims={paymentClaims}
+                      partner={partnerName}
                       onPaid={onPaid}
                     />
                   </div>
@@ -1369,7 +1377,7 @@ function GuidedFlow({
   onProposeSkip, onConfirmSkip, onCancelSkip,
   entries, onOpenCompose, onDeleteEntry,
   isFinalPayment, myConfirmed, otherConfirmed, onConfirmCompletion,
-  projectId, budget, advanceAmount, paymentsConfigured, paymentKeyId, onPaid, onPreviewImage,
+  projectId, budget, advanceAmount, paymentsConfigured, paymentKeyId, paymentClaims, partnerName, onPaid, onPreviewImage,
   flow,
 }: {
   project: any;
@@ -1401,6 +1409,8 @@ function GuidedFlow({
   advanceAmount?: number | string | null;
   paymentsConfigured: boolean;
   paymentKeyId: string | null;
+  paymentClaims: OutsidePaymentClaim[];
+  partnerName: string;
   onPaid: () => void;
   onPreviewImage: (url: string) => void;
 }) {
@@ -1600,6 +1610,8 @@ function GuidedFlow({
               isDone={items.some((it) => it.is_gate && !!it.done_at)}
               configured={paymentsConfigured}
               keyId={paymentKeyId}
+              claims={paymentClaims}
+              partner={partnerName}
               onPaid={onPaid}
             />
           )}
@@ -1615,6 +1627,8 @@ function GuidedFlow({
               isDone={items.some((it) => it.is_gate && !!it.done_at)}
               configured={paymentsConfigured}
               keyId={paymentKeyId}
+              claims={paymentClaims}
+              partner={partnerName}
               onPaid={onPaid}
             />
           )}
@@ -1633,6 +1647,8 @@ function GuidedFlow({
                       isDone={items.some((it) => it.stage_key === 'final_payment' && it.is_gate && !!it.done_at)}
                       configured={paymentsConfigured}
                       keyId={paymentKeyId}
+                      claims={paymentClaims}
+                      partner={partnerName}
                       onPaid={onPaid}
                     />
                   </div>
@@ -1774,7 +1790,10 @@ function GuidedFlow({
  * absent on purpose — nothing a realtime watch on this page can observe changes
  * them, so they stay on the load-on-mount / load-on-action path.
  */
-type Slice = 'project' | 'activity' | 'change_requests' | 'stage_items' | 'stage_entries';
+type Slice = 'project' | 'activity' | 'change_requests' | 'stage_items' | 'stage_entries' | 'payments';
+
+type PaymentsAnswer = { configured: boolean; key_id: string | null; settled?: number; claims?: OutsidePaymentClaim[] };
+const readPayments = (d: PaymentsAnswer) => ({ configured: !!d.configured, keyId: d.key_id ?? null, claims: d.claims ?? [] });
 
 // ─── Main Page ───
 export default function ProjectKanbanPage() {
@@ -1803,9 +1822,10 @@ export default function ProjectKanbanPage() {
   // Server-authoritative payment config (drives Razorpay vs off-platform mode).
   // Seeded from the build-time public key as an optimistic default, then
   // corrected by GET /payments so the UI can never disagree with the server gate.
-  const [paymentConfig, setPaymentConfig] = useState<{ configured: boolean; keyId: string | null }>({
+  const [paymentConfig, setPaymentConfig] = useState<{ configured: boolean; keyId: string | null; claims: OutsidePaymentClaim[] }>({
     configured: PAYMENTS_CONFIGURED,
     keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || null,
+    claims: [],
   });
   const [composeOpen, setComposeOpen] = useState(false);
   const [entryBusy, setEntryBusy] = useState(false);
@@ -1873,7 +1893,7 @@ export default function ProjectKanbanPage() {
         apiFetch<{ activity: any[] }>(`/api/projects/${projectId}/activity`),
         apiFetch<{ change_requests: any[] }>(`/api/projects/${projectId}/change-requests`),
         apiFetch<{ entries: any[] }>(`/api/projects/${projectId}/stage-entries`),
-        apiFetch<{ configured: boolean; key_id: string | null; settled?: number }>(`/api/projects/${projectId}/payments`),
+        apiFetch<PaymentsAnswer>(`/api/projects/${projectId}/payments`),
         apiFetch<{ documents: any[] }>(`/api/projects/${projectId}/documents`),
       ]);
       if (projRes.ok && projRes.data) { const d = projRes.data; setProject(d.project); }
@@ -1892,7 +1912,7 @@ export default function ProjectKanbanPage() {
       if (activityRes.ok && activityRes.data) { setActivity(activityRes.data.activity || []); }
       if (crRes.ok && crRes.data) { setChangeRequests(crRes.data.change_requests || []); }
       if (entriesRes.ok && entriesRes.data) { setStageEntries(entriesRes.data.entries || []); }
-      if (payRes.ok && payRes.data) { setPaymentConfig({ configured: !!payRes.data.configured, keyId: payRes.data.key_id ?? null }); }
+      if (payRes.ok && payRes.data) { setPaymentConfig(readPayments(payRes.data)); }
       // The payments GET just settled a capture whose webhook never came, in
       // parallel with the reads above, so they are stale. Load once more; the
       // second GET finds nothing left to settle, so this cannot loop.
@@ -1977,6 +1997,10 @@ export default function ProjectKanbanPage() {
       const r = await apiFetch<{ entries: any[] }>(`/api/projects/${projectId}/stage-entries`);
       if (r.ok && r.data) setStageEntries(r.data.entries || []);
     })());
+    if (want.has('payments')) jobs.push((async () => {
+      const r = await apiFetch<PaymentsAnswer>(`/api/projects/${projectId}/payments`);
+      if (r.ok && r.data) setPaymentConfig(readPayments(r.data));
+    })());
     try { await Promise.all(jobs); }
     catch (e) { console.error('[project live refresh]', e); }
   }, [projectId]);
@@ -2008,6 +2032,7 @@ export default function ProjectKanbanPage() {
           { table: 'project_stage_items', filters: [`project_id=eq.${projectId}`] },
           { table: 'project_stage_entries', filters: [`project_id=eq.${projectId}`] },
           { table: 'project_change_requests', filters: [`project_id=eq.${projectId}`] },
+          { table: 'project_payment_claims', filters: [`project_id=eq.${projectId}`] },
         ]
       : [],
     onChange: (changed) => {
@@ -2021,6 +2046,7 @@ export default function ProjectKanbanPage() {
       if (changed.has('project_change_requests')) {
         slices.add('change_requests'); slices.add('activity'); slices.add('project');
       }
+      if (changed.has('project_payment_claims')) { slices.add('payments'); slices.add('stage_items'); slices.add('activity'); }
       if (changed.has('project_stage_items')) slices.add('stage_items');
       if (changed.has('project_stage_entries')) slices.add('stage_entries');
       void refreshSlices([...slices]);
@@ -2039,6 +2065,12 @@ export default function ProjectKanbanPage() {
   // full-flow-only STAGE_ACTOR/STAGE_CONFIG constants. flowOf() defaults to
   // 'full' for a null/missing flow_key, which is every project before
   // migration 119 and is the correct default (see project-lifecycle.ts).
+  const partnerName = project
+    ? otherParticipant(
+        project.owner_user_id === userId, project.owner_user_id, project.counterparty_user_id,
+        project.owner, project.counterparty,
+      ).name
+    : 'them';
   const flow: StageFlow = useMemo(() => flowOf({ flow_key: project?.flow_key }), [project?.flow_key]);
   const stageConfig = useMemo(() => stageConfigFor(flow), [flow]);
 
@@ -2634,7 +2666,9 @@ export default function ProjectKanbanPage() {
           advanceAmount={project?.advance_amount}
           paymentsConfigured={paymentConfig.configured}
           paymentKeyId={paymentConfig.keyId}
-          onPaid={() => { setTimeout(() => { void fetchData(); }, 2500); }}
+          paymentClaims={paymentConfig.claims}
+          partnerName={partnerName}
+          onPaid={() => { void fetchData(); setTimeout(() => { void fetchData(); }, 2500); }}
         />
       )}
 
@@ -2704,7 +2738,9 @@ export default function ProjectKanbanPage() {
           advanceAmount={project?.advance_amount}
             paymentsConfigured={paymentConfig.configured}
             paymentKeyId={paymentConfig.keyId}
-            onPaid={() => { setTimeout(() => { void fetchData(); }, 2500); }}
+            paymentClaims={paymentConfig.claims}
+            partnerName={partnerName}
+            onPaid={() => { void fetchData(); setTimeout(() => { void fetchData(); }, 2500); }}
             onPreviewImage={setLightboxImage}
           />
         </div>

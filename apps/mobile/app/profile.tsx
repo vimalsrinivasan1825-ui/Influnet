@@ -1,7 +1,7 @@
 /**
  * Profile.
  *
- * Opened from the avatar at the top right of every tab. It is a screen over the
+ * Opened from the side menu, behind the avatar at the top left of every tab. It is a screen over the
  * tabs, not a tab, so it owns its header and shows a back button.
  *
  * It used to be an account menu: name, avatar, a share button and three
@@ -11,8 +11,8 @@
  * my profile look right now?" was "open a browser".
  *
  * It now reads the same /api/home payload the web dashboard reads, and renders
- * the public profile as the creator's own view of it. The account controls stay,
- * below the content, where they belong.
+ * the public profile as the creator's own view of it. Editing, previewing and
+ * every account control live in Settings.
  */
 import { ActivityIndicator, Alert, Platform, Pressable, Share, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useRouter } from 'expo-router';
@@ -23,30 +23,22 @@ import {
   Camera,
   ChevronRight,
   Eye,
-  Palette,
-  History,
-  LogOut,
-  Pencil,
   Plus,
-  RefreshCw,
   Settings,
   Share2,
-  Sparkles,
-  Star,
   Users,
 } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { publicProfileUrl } from '@/lib/site';
 import { useTheme } from '@/lib/theme';
-import { useSession, useSignOutAction } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import { useInboxCount } from '@/lib/use-inbox-count';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import { PROFILE_CACHE_KEY } from '@/lib/home-data';
 import { formatCount } from '@/lib/format';
-import { useEntitlements } from '@/lib/use-entitlements';
 import { uploadImage } from '@/lib/upload';
 import {
   Avatar,
@@ -55,12 +47,12 @@ import {
   Card,
   ChipWrap,
   Chip,
-  ListGroup,
-  ListRow,
   ProgressBar,
   Screen,
   ScreenScroll,
   SectionLabel,
+  SettingsGroup,
+  SettingsRow,
   SkeletonCard,
   TrendBars,
   Txt,
@@ -68,10 +60,11 @@ import {
   type TrendPoint,
 } from '@/components/ui';
 import { AppHeader } from '@/components/app-header';
-import { useAccountSheet } from '@/lib/use-account-sheet';
 import { Logo } from '@/components/brand/logo';
 import { PostGrid, VideoList } from '@/components/content-grid';
-import { type PortfolioItem } from '@/components/portfolio-grid';
+import { usePortfolio } from '@/lib/use-portfolio';
+import { ProBar } from '@/components/pro-bar';
+import { RatingCard, RatingSummary, type BrandRating } from '@/components/brand-ratings';
 import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
 import { followerRank, isSectionVisible, linkViews, type LinkVisitSummary } from '@influnet/core';
@@ -82,7 +75,6 @@ import {
   type RawConversation,
   type RawConversationProject,
 } from '@/lib/conversations';
-import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
 import type { ApiResult } from '@influnet/api';
 
 interface ViewerTotals {
@@ -144,10 +136,14 @@ interface ProfilePayload {
   reviews: {
     count: number;
     average: number | null;
-    items: { id: string; rating: number; comment: string | null; reviewerName: string; projectTitle: string | null }[];
+    items: BrandRating[];
   } | null;
   counts: { ongoing: number; completed: number };
 }
+
+/** How many show here; the rest are one tap away. */
+const WORK_SHOWN = 3;
+const RATINGS_SHOWN = 2;
 
 /** formatCount renders "—" for an unknown figure; the hero shows its own dash. */
 function known(v: string): string | null {
@@ -159,14 +155,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { profile, loadProfile } = useSession();
   const myUserId = useSession((s) => s.session?.user.id);
-  const { signOut, signingOut } = useSignOutAction();
-  const { entitlements, isPro, enabled: billingEnabled } = useEntitlements();
-  // The switcher belongs to the tabs, under this screen, so go back to them first.
-  const openAccountSheet = () => {
-    router.dismissTo('/home');
-    useAccountSheet.getState().open();
-  };
-  const [refreshingSocial, setRefreshingSocial] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -200,13 +188,7 @@ export default function ProfileScreen() {
     myUserId,
   ).filter((row) => row.name).length;
 
-  /**
-   * Separate fetch rather than another field on /api/home: the portfolio is
-   * Profile-only, and Home — which shares that endpoint — has no use for it.
-   */
-  const { data: portfolio, setData: setPortfolio, refresh: refreshPortfolio } = useFetch<{
-    items: PortfolioItem[];
-  }>(() => endpoints.listPortfolio<{ items: PortfolioItem[] }>(), { cacheKey: 'portfolio' });
+  const { items: portfolioItems, remove: removePortfolioItem, setVisible: togglePortfolioItemVisible } = usePortfolio();
 
   /**
    * The section-visibility switches. Also a separate fetch: /api/home only
@@ -217,7 +199,8 @@ export default function ProfileScreen() {
   const { data: fullProfile, setData: setFullProfile } = useFetch<{
     profile: { profile_section_visibility?: Record<string, boolean> };
   }>(() => endpoints.getProfile(), { cacheKey: 'profile-full' });
-  const [savingSection, setSavingSection] = useState<string | null>(null);
+  const sectionsRef = useRef<Record<string, boolean>>({});
+  const sectionSave = useRef<Promise<unknown>>(Promise.resolve());
 
   /** "Who viewed your profile" — creators only; businesses would get a 403. */
   const inboxCount = useInboxCount();
@@ -258,8 +241,10 @@ export default function ProfileScreen() {
   const audience = data?.audience ?? null;
   const hasAudience =
     !!audience && audience.locations.length + audience.ages.length + audience.genders.length > 0;
-  const portfolioItems = portfolio?.items ?? [];
   const sectionVisibility = fullProfile?.profile?.profile_section_visibility ?? {};
+  useEffect(() => {
+    sectionsRef.current = fullProfile?.profile?.profile_section_visibility ?? {};
+  }, [fullProfile]);
   /**
    * Curated work outranks the scraped feed, matching /c/[username]. This tab
    * exists to show a creator what a brand sees, so the fallback decision has
@@ -272,80 +257,30 @@ export default function ProfileScreen() {
     isSectionVisible(sectionVisibility, 'portfolio') &&
     portfolioItems.some((i) => i.is_visible !== false);
 
-  /** Removes a manual entry. Platform-derived cards have no row to delete. */
-  async function removePortfolioItem(item: PortfolioItem) {
-    await endpoints.deletePortfolioItem(item.id);
-    invalidateFetchCache('portfolio');
-    await refreshPortfolio();
-  }
-
   /**
-   * Shows/hides a manual entry without deleting it.
-   *
-   * The comment here used to claim "optimistic, reverts on failure" while the
-   * code did neither: it invalidated the cache, waited out the full PATCH
-   * round trip, and only THEN refetched. The Switch's `value` prop never
-   * changed until that refetch landed, so a tap did nothing for the ~1s the
-   * request took — RN's Switch still shows its own instantaneous native
-   * animation on tap, so what a creator saw was the switch flip, silently
-   * snap back once React re-rendered with the still-old `is_visible`, then
-   * jump to correct a second later. That's the "glitch, then it turns off
-   * after a second" bug. This now flips the local state immediately (same
-   * pattern as setSectionVisibility above) and reverts only if the PATCH
-   * actually fails.
+   * One section switch. Always PATCHes the FULL current 3-key object: the column
+   * is JSONB and a write replaces the whole value. Saves go one after another,
+   * so two switches tapped quickly cannot overwrite each other's change.
    */
-  async function togglePortfolioItemVisible(item: PortfolioItem, next: boolean) {
-    setPortfolio((prev) =>
-      prev
-        ? { items: prev.items.map((i) => (i.id === item.id ? { ...i, is_visible: next } : i)) }
-        : prev,
-    );
-    const res = await endpoints.setPortfolioItemVisible(item.id, next);
-    if (!res.ok) {
-      setPortfolio((prev) =>
-        prev
-          ? {
-              items: prev.items.map((i) =>
-                i.id === item.id ? { ...i, is_visible: item.is_visible } : i,
-              ),
-            }
-          : prev,
-      );
-      Alert.alert('Could not update that item', res.error ?? undefined);
-      return;
-    }
-    // Success is already reflected optimistically — invalidate so the next
-    // fresh load (a different screen, a relaunch) doesn't read the stale
-    // pre-toggle value out of the module cache.
-    invalidateFetchCache('portfolio');
-  }
-
-  /**
-   * One section toggle. Always PATCHes the FULL current 3-key object — the
-   * column is JSONB and a write replaces the whole value, so sending only the
-   * key that changed would silently re-show whatever this screen hadn't
-   * loaded yet.
-   */
-  async function setSectionVisibility(key: string, next: boolean) {
-    const prevVisibility = sectionVisibility;
-    const nextVisibility = { ...prevVisibility, [key]: next };
-
-    // Optimistic, matching web's ProfileVisibilityEditor: the switch flips the
-    // instant you tap it, and only snaps back if the save actually fails.
-    // Waiting on a PATCH + a separate refetch (the old behaviour) is what made
-    // this feel broken rather than just slow.
-    setFullProfile((prev) =>
-      prev ? { ...prev, profile: { ...prev.profile, profile_section_visibility: nextVisibility } } : prev,
-    );
-    setSavingSection(key);
-    const res = await endpoints.updateProfile({ profile_section_visibility: nextVisibility });
-    setSavingSection(null);
-    if (!res.ok) {
-      setFullProfile((prev) =>
-        prev ? { ...prev, profile: { ...prev.profile, profile_section_visibility: prevVisibility } } : prev,
-      );
+  function saveSection(key: string, next: boolean): Promise<boolean> {
+    const put = (on: boolean | undefined) => {
+      sectionsRef.current = { ...sectionsRef.current };
+      if (on === undefined) delete sectionsRef.current[key];
+      else sectionsRef.current[key] = on;
+      const now = sectionsRef.current;
+      setFullProfile((prev) => (prev ? { ...prev, profile: { ...prev.profile, profile_section_visibility: now } } : prev));
+    };
+    const before = sectionsRef.current[key];
+    put(next);
+    const saving = sectionSave.current.then(async () => {
+      const res = await endpoints.updateProfile({ profile_section_visibility: sectionsRef.current });
+      if (res.ok) return true;
+      put(before);
       Alert.alert('Could not save that', res.error ?? undefined);
-    }
+      return false;
+    });
+    sectionSave.current = saving.catch(() => false);
+    return saving;
   }
 
   // Reach across the most recent posts. Views is the honest measure where
@@ -436,19 +371,6 @@ export default function ProfileScreen() {
     }
   }
 
-  /** Re-pull the social snapshot, then re-read Home so the new numbers land. */
-  async function refreshSocial() {
-    if (refreshingSocial) return;
-    setRefreshingSocial(true);
-    try {
-      await endpoints.refreshProfile();
-      invalidateFetchCache('profile-public');
-      await refresh();
-    } finally {
-      setRefreshingSocial(false);
-    }
-  }
-
   return (
     <Screen padded={false}>
       {/* Creators get the v2 hero: the photo runs under the status bar, so the
@@ -476,7 +398,6 @@ export default function ProfileScreen() {
             followers={known(formatCount(followers))}
             engagement={data?.social?.engagement_rate != null ? `${data.social.engagement_rate}%` : null}
             collabs={data?.counts.completed ?? 0}
-            bio={pp.bio ?? profile?.headline ?? profile?.tagline ?? null}
             niches={pp.niche?.length ? pp.niche : profile?.niche ?? []}
             instagram={{
               handle: pp.instagram_handle ?? null,
@@ -562,15 +483,16 @@ export default function ProfileScreen() {
             </ChipWrap>
           ) : null}
 
-          {publicUrl ? (
-            <Button
-              label="Share your profile"
-              variant="secondary"
-              size="md"
-              onPress={share}
-              icon={<Share2 size={16} color={t.color.content} />}
-            />
-          ) : null}
+          <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+            <View style={{ flex: 1 }}>
+              <Button label="Edit profile" size="md" onPress={() => router.push('/edit-profile')} />
+            </View>
+            {publicUrl ? (
+              <View style={{ flex: 1 }}>
+                <Button label="Share" variant="secondary" size="md" onPress={share} icon={<Share2 size={16} color={t.color.content} />} />
+              </View>
+            ) : null}
+          </View>
         </Card>
         ) : null}
 
@@ -636,6 +558,8 @@ export default function ProfileScreen() {
           </Pressable>
         ) : null}
 
+        <ProBar />
+
         {loading && !data ? <SkeletonCard /> : null}
 
         {/* Nothing captured yet is a state worth naming — an empty profile with
@@ -645,9 +569,9 @@ export default function ProfileScreen() {
             <Txt variant="bodyStrong">Connect your accounts</Txt>
             <Txt variant="footnote" tone="muted">
               Your followers, engagement and recent posts appear here — and on your public
-              profile — once Instagram or YouTube is linked in Settings.
+              profile — once Instagram or YouTube is linked.
             </Txt>
-            <Button label="Open settings" size="md" variant="secondary" onPress={() => router.push('/settings')} />
+            <Button label="Add an account" size="md" variant="secondary" onPress={() => router.push('/social-accounts')} />
           </Card>
         ) : null}
 
@@ -657,8 +581,7 @@ export default function ProfileScreen() {
         {isCreator && fullProfile?.profile?.profile_section_visibility !== undefined ? (
           <ProfileVisibilityToggles
             visibility={sectionVisibility}
-            savingKey={savingSection}
-            onChange={(key, next) => setSectionVisibility(key, next)}
+            onSave={saveSection}
           />
         ) : null}
 
@@ -689,11 +612,16 @@ export default function ProfileScreen() {
             </View>
 
             {portfolioItems.length > 0 ? (
-              <WorkGrid
-                items={portfolioItems}
-                onDelete={removePortfolioItem}
-                onToggleVisible={togglePortfolioItemVisible}
-              />
+              <>
+                <WorkGrid
+                  items={portfolioItems.slice(0, WORK_SHOWN)}
+                  onDelete={removePortfolioItem}
+                  onToggleVisible={togglePortfolioItemVisible}
+                />
+                {portfolioItems.length > WORK_SHOWN ? (
+                  <Button label={`See all ${portfolioItems.length}`} size="md" variant="secondary" onPress={() => router.push('/portfolio')} />
+                ) : null}
+              </>
             ) : (
               <Card style={{ gap: t.spacing.sm }}>
                 <Txt variant="bodyStrong">Show the work you've already done</Txt>
@@ -804,47 +732,14 @@ export default function ProfileScreen() {
         {/* ── Proof of delivered work ─────────────────────────────── */}
         {isCreator && reviews && reviews.count > 0 ? (
           <>
-            <SectionLabel>Brand ratings</SectionLabel>
-            <Card style={{ gap: t.spacing.md }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-                <Txt variant="title2" style={{ fontVariant: ['tabular-nums'] }}>
-                  {reviews.average != null ? reviews.average.toFixed(1) : '—'}
-                </Txt>
-                <View style={{ flexDirection: 'row', gap: 2 }}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Star
-                      key={n}
-                      size={13}
-                      color={n <= Math.round(reviews.average ?? 0) ? t.color.warn : t.color.contentMuted}
-                      fill={n <= Math.round(reviews.average ?? 0) ? t.color.warn : 'transparent'}
-                    />
-                  ))}
-                </View>
-                <Txt variant="footnote" tone="muted">
-                  {reviews.count} {reviews.count === 1 ? 'review' : 'reviews'}
-                </Txt>
-              </View>
-              {reviews.items.slice(0, 3).map((r) => (
-                <View
-                  key={r.id}
-                  style={{ gap: 3, borderTopWidth: 1, borderTopColor: t.color.hairline, paddingTop: t.spacing.sm }}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.spacing.sm }}>
-                    <Txt variant="footnote" style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                      {r.reviewerName}
-                    </Txt>
-                    <Txt variant="footnote" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
-                      {r.rating}/5
-                    </Txt>
-                  </View>
-                  {r.comment ? (
-                    <Txt variant="footnote" tone="soft" numberOfLines={3}>
-                      {r.comment}
-                    </Txt>
-                  ) : null}
-                </View>
-              ))}
-            </Card>
+            <Txt style={{ fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.5 }}>Brand ratings</Txt>
+            <RatingSummary average={reviews.average} count={reviews.count} />
+            {reviews.items.slice(0, RATINGS_SHOWN).map((r) => (
+              <RatingCard key={r.id} rating={r} lines={3} />
+            ))}
+            {reviews.count > RATINGS_SHOWN ? (
+              <Button label={`View all ${reviews.count}`} size="md" variant="secondary" onPress={() => router.push('/reviews')} />
+            ) : null}
           </>
         ) : null}
 
@@ -882,145 +777,15 @@ export default function ProfileScreen() {
           </Card>
         ) : null}
 
-        <SectionLabel>Manage</SectionLabel>
-        <ListGroup>
-          <ListRow
-            title="Edit profile"
-            subtitle={isCreator ? 'Name, bio, handles and more' : 'Company details, logo and more'}
-            left={<Pencil size={19} color={t.color.contentSoft} />}
-            onPress={() => router.push('/edit-profile')}
-          />
-          {/*
-            Previewing your own profile stays INSIDE the app, for both roles.
-
-            This used to hand the URL to expo-web-browser, which drops the
-            owner into a Safari/Chrome sheet with our web login state, an
-            address bar and no way back into the tab they came from. It reads
-            as leaving the product, and it was the one complaint that made this
-            screen feel unfinished.
-
-            A creator gets /creator/[username]; a business gets
-            /business/[username]. Both render the same view a real visitor
-            gets, natively, from the same endpoints the respective web pages
-            are built from, so the numbers cannot drift — see the header
-            comments on those two files. Each detects `isOwner` and shows
-            "This is what others see" instead of a CTA. The creator screen
-            keeps one row down to the fuller web page for the few things only
-            it carries (packages, media kit); the business one does not, since
-            business profiles have no such extra web-only content.
-          */}
-          {username ? (
-            <ListRow
-              title="Preview public profile"
-              subtitle={isCreator ? 'See yourself the way a brand does' : 'See yourself the way a creator does'}
-              left={<Eye size={19} color={t.color.contentSoft} />}
-              style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-              onPress={() =>
-                router.push(
-                  isCreator
-                    ? { pathname: '/creator/[username]', params: { username } }
-                    : { pathname: '/business/[username]', params: { username } },
-                )
-              }
-            />
-          ) : null}
-          {isCreator ? (
-            <>
-              <ListRow
-                title="Customize public profile"
-                subtitle="Pick a design for each section, then publish"
-                left={<Palette size={19} color={t.color.contentSoft} />}
-                style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-                onPress={() => router.push('/profile-design')}
-              />
-              <ListRow
-                title={refreshingSocial ? 'Refreshing…' : 'Refresh my numbers'}
-                style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-                subtitle={
-                  data?.social?.fetched_at
-                    ? `Last updated ${new Date(data.social.fetched_at).toLocaleDateString()}`
-                    : 'Pull the latest from your linked accounts'
-                }
-                left={<RefreshCw size={19} color={t.color.contentSoft} />}
-                onPress={refreshSocial}
-              />
-              <ListRow
-                title="Verification & Trust Badge"
-                subtitle={verified ? 'Verified account · Re-verify & Refresh' : 'Get verified'}
-                left={<BadgeCheck size={19} color={verified ? t.color.brand : t.color.contentSoft} />}
-                style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-                onPress={() => router.push('/verification')}
-              />
-            </>
-          ) : null}
-          <ListRow
-            title="Switch account"
-            subtitle="Add or move between accounts — or hold your picture on any tab"
-            left={<Users size={19} color={t.color.contentSoft} />}
-            onPress={openAccountSheet}
-          />
-          {billingEnabled ? (
-            <ListRow
-              title={isPro ? 'Influnet Pro' : 'Plan & billing'}
-              subtitle={
-                isPro
-                  ? 'Everything unlocked · manage your plan'
-                  : entitlements
-                    ? HIDE_PRO_PURCHASE
-                    ? 'You’re on the Free plan'
-                    : 'You’re on Free — see what Pro adds'
-                    : 'View your plan'
-              }
-              left={
-                isPro ? (
-                  <View
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 8,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: t.color.brandSoft,
-                      borderWidth: 1,
-                      borderColor: t.color.brandSoft,
-                    }}
-                  >
-                    <Sparkles size={16} color={t.color.brand} />
-                  </View>
-                ) : (
-                  <Sparkles size={19} color={t.color.contentSoft} />
-                )
-              }
-              style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-              onPress={() => router.push('/billing' as any)}
-            />
-          ) : null}
-          <ListRow
-            title="My activity"
-            subtitle="Everything that's happened on your account"
-            left={<History size={19} color={t.color.contentSoft} />}
-            style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
-            onPress={() => router.push('/activity')}
-          />
-          <ListRow
+        {/* Everything you change lives in Settings: one door, not ten rows. */}
+        <SettingsGroup>
+          <SettingsRow
+            icon={Settings}
             title="Settings"
-            subtitle="Account, notifications, blocked users"
-            left={<Settings size={19} color={t.color.contentSoft} />}
-            style={{ borderTopWidth: 1, borderTopColor: t.color.hairline }}
+            hint="Profile, notifications, privacy and account"
             onPress={() => router.push('/settings')}
           />
-        </ListGroup>
-
-        <Button
-          label="Sign out"
-          variant="secondary"
-          icon={<LogOut size={16} color={t.color.content} />}
-          // Navigation, error handling and the busy state all live in
-          // useSignOutAction so every Sign out button in the app behaves the
-          // same — see the hook for why each part is there.
-          loading={signingOut}
-          onPress={signOut}
-        />
+        </SettingsGroup>
 
         {/* Signs off the screen the way an About panel would — and gives the
             mark a home on the one tab that is entirely about you. */}

@@ -475,6 +475,7 @@ export default function ProjectDetailScreen() {
                   flow={flow}
                   side={isOwner ? 'business' : 'creator'}
                   partner={partner}
+                  projectId={id}
                   onOpenStage={() => router.push(`/projects/${id}/stage/${project.current_stage}`)}
                   onSignOff={async () => {
                     const res = await endpoints.updateProject(id, {

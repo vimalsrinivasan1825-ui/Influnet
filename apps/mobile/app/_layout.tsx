@@ -227,6 +227,10 @@ export default function RootLayout() {
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
               <Stack.Screen name="creator/[username]" options={{ headerShown: false }} />
               <Stack.Screen name="business/[username]" options={{ title: '' }} />
+              <Stack.Screen name="portfolio/index" options={{ title: 'Your work' }} />
+              <Stack.Screen name="reviews" options={{ title: 'Brand ratings' }} />
+              <Stack.Screen name="notification-settings" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="legal" options={{ title: 'Legal' }} />
               <Stack.Screen name="portfolio/add" options={{ title: 'Add past work' }} />
               {/* Campaign and project own their header: a picture with round
                   buttons over it (components/detail-screen.tsx). */}

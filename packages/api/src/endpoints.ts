@@ -307,6 +307,22 @@ export function createEndpoints(api: ApiClient) {
     listProjectPayments: <T = unknown>(id: string) => api.get<T>(`/api/projects/${id}/payments`),
     createProjectPayment: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/payments`, body),
+    /** Where to upload the payment screenshot. PUT the file to `upload_url`, then send `path`. */
+    signPaymentProof: <T = unknown>(id: string, body: { content_type: string }) =>
+      api.post<T>(`/api/projects/${id}/payments/outside/proof`, body),
+    /** The brand: "I paid this another way". */
+    claimOutsidePayment: <T = unknown>(id: string, body: {
+      stage_key: string;
+      method: string;
+      reference?: string;
+      proof_path?: string;
+    }) => api.post<T>(`/api/projects/${id}/payments/outside`, body),
+    /** The creator confirms or refuses it; the brand can take it back. */
+    answerOutsidePayment: <T = unknown>(id: string, body: {
+      claim_id: string;
+      action: 'confirm' | 'reject' | 'withdraw';
+      reason?: string;
+    }) => api.patch<T>(`/api/projects/${id}/payments/outside`, body),
     listReviews: <T = unknown>(id: string) => api.get<T>(`/api/projects/${id}/reviews`),
     createReview: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/reviews`, body),

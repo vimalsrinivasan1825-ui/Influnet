@@ -3,8 +3,9 @@
  * app/creator/[username].tsx.
  *
  * Business profiles are PRIVATE, unlike a creator's public one: only the
- * business itself and a creator with an established relationship (a collab
- * request or a campaign project) can see it. /api/businesses/[username]
+ * business itself, a creator with an established relationship (a collab
+ * request or a campaign project), and a creator who can see one of its live
+ * campaigns (migration 231) can see it. /api/businesses/[username]
  * enforces that in the database via get_business_eligibility — anyone else
  * gets a 404 here, exactly like the web page at /<username> does.
  *
@@ -53,6 +54,7 @@ interface BusinessProfileView {
   userId: string;
   name: string;
   companyName: string | null;
+  ownerName?: string | null;
   location: string | null;
   industry: string | null;
   businessType: string | null;
@@ -73,6 +75,8 @@ interface BusinessProfileView {
 interface BusinessProfileResponse {
   data: BusinessProfileView;
   isOwner: boolean;
+  /** False when only a campaign connects them: no messaging, no contact details. */
+  inContact?: boolean;
 }
 
 function monthYear(iso: string | null): string | null {
@@ -122,11 +126,12 @@ export default function BusinessDetail() {
 
   const biz = res?.data;
   const isOwner = res?.isOwner ?? biz?.userId === myUserId;
+  const inContact = res?.inContact ?? true;
 
   /**
    * "Message this brand" opens a conversation directly rather than routing
-   * through /requests/new. Reaching this screen at all already proved a
-   * relationship exists — the eligibility RPC 404s otherwise — so this is
+   * through /requests/new. Shown only when `inContact` says a request or
+   * project already exists, so this is
    * "continue the conversation," the same action web's sidebar button takes
    * it to (`/dashboard/messages?new=...`), not "ask to work together."
    */
@@ -190,8 +195,9 @@ export default function BusinessDetail() {
               >
                 <Lock size={16} color={t.color.brand} style={{ marginTop: 2 }} />
                 <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>
-                  This brand profile is private. You can see it because you have an active
-                  request or project with them — it isn&apos;t visible to anyone else.
+                  {inContact
+                    ? 'You can see this page because you have a request or project with this brand.'
+                    : 'You can see this page because of this brand’s campaign. You can message each other once they accept your application or send you a request.'}
                 </Txt>
               </Card>
             ) : null}
@@ -202,6 +208,7 @@ export default function BusinessDetail() {
                 <Txt variant="title1" center>
                   {biz.name}
                 </Txt>
+                {biz.ownerName && biz.ownerName !== biz.name ? <Txt variant="callout">Run by {biz.ownerName}</Txt> : null}
                 {biz.industry || biz.location ? (
                   <Txt variant="callout" tone="muted">
                     {[biz.industry, biz.location].filter(Boolean).join(' · ')}
@@ -252,7 +259,7 @@ export default function BusinessDetail() {
               </>
             ) : null}
 
-            {!isOwner ? (
+            {!isOwner && inContact ? (
               <>
                 <SectionLabel>Contact</SectionLabel>
                 <Card style={{ gap: t.spacing.sm }}>
@@ -389,7 +396,7 @@ export default function BusinessDetail() {
         />
       ) : null}
 
-      {biz && res ? (
+      {biz && res && (isOwner || inContact) ? (
         <StickyFooter>
           {isOwner ? (
             <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />

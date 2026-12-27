@@ -18,8 +18,8 @@ export function AppHeader({
   showSearch = true,
   showAvatar = true,
   showBack = false,
-  // Every tab carries the logo at the top left (owner, 2026-12-26). A screen with
-  // a back button there does not.
+  // Every tab carries your photo at the left and the logo at the right (owner,
+  // 2026-12-27). A screen with a back button has neither.
   showLogo = !showBack,
 }: {
   title: string;
@@ -32,9 +32,9 @@ export function AppHeader({
    * does NOT force it on for a creator; see the render below.
    */
   showSearch?: boolean;
-  /** The mark on the left. On by default: it's how the app signs its screens. */
+  /** The mark on the right. On by default: it's how the app signs its screens. */
   showLogo?: boolean;
-  /** The profile avatar on the right, on every tab. Off on Profile itself. */
+  /** The profile avatar on the left, on every tab. Off on Profile itself. */
   showAvatar?: boolean;
   /**
    * A back chevron on the far left, for screens pushed over the tabs that own
@@ -87,7 +87,7 @@ export function AppHeader({
         </Pressable>
       ) : null}
 
-      {showLogo ? <Logo size={width < 350 ? 30 : 36} /> : null}
+      {showAvatar ? <ProfileAvatarButton size={44} /> : null}
 
       <View style={{ flex: 1, gap: 2 }}>
         {subtitle ? (
@@ -166,7 +166,7 @@ export function AppHeader({
         </Pressable>
       ) : null}
 
-      {showAvatar ? <ProfileAvatarButton size={44} /> : null}
+      {showLogo ? <Logo size={width < 350 ? 30 : 36} /> : null}
     </View>
   );
 }

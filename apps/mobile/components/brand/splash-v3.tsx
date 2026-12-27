@@ -16,7 +16,7 @@
  *
  * Leaving, nothing fades. The pink goes up and the white goes down, with Home
  * already there behind them, while the logo shrinks and flies to its place at the
- * top left of Home. On any other first screen it leaves with the pink.
+ * top right of Home. On any other first screen it leaves with the pink.
  * Reduce Motion shows the finished frame and a plain fade.
  */
 import { useEffect, useRef, useState } from 'react';

@@ -1,6 +1,6 @@
 /**
- * Home's logo row: the logo, who you are, today's star, and the two places you go
- * from here. It sits on the coloured top (home-hero.tsx), so everything is white.
+ * Home's top row: your photo and name, today's star, the two places you go from
+ * here, and the logo at the right (owner, 2026-12-27). It sits on the coloured top (home-hero.tsx), so everything is white.
  *
  * Home does not use `AppHeader` because it is the one tab with no page title.
  */
@@ -55,10 +55,8 @@ export function HomeHeader({
           One row, because these are all "who am I / where do I go" chrome and
           the slides below are the content. */}
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
-        {/* The mark is pink, so it needs white under it on a coloured ground. The
-            opening animation's logo lands exactly here. */}
-        <View style={{ opacity: landing ? 0 : 1, width: spot.disc, height: spot.disc, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
-          <Logo size={spot.mark} />
+        <View style={{ borderRadius: 21, borderWidth: 2, borderColor: t.color.white }}>
+          <ProfileAvatarButton size={38} />
         </View>
         <View pointerEvents="none" style={{ flex: 1 }}>
           <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: t.color.white, fontWeight: '600', lineHeight: 17 }}>
@@ -126,8 +124,10 @@ export function HomeHeader({
           ) : null}
         </Pressable>
 
-        <View style={{ borderRadius: 21, borderWidth: 2, borderColor: t.color.white }}>
-          <ProfileAvatarButton size={38} />
+        {/* The mark is pink, so it needs white under it on a coloured ground. The
+            opening animation's logo lands exactly here. */}
+        <View style={{ opacity: landing ? 0 : 1, width: spot.disc, height: spot.disc, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={spot.mark} />
         </View>
       </View>
     </View>

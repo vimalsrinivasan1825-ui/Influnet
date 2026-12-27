@@ -130,3 +130,31 @@ export async function uploadImage(
   }
   return { url: data.secure_url, publicId: data.public_id as string };
 }
+
+/**
+ * A payment screenshot. Not Cloudinary: it goes to the project's own private
+ * storage, where only the two people on the project can open it. Returns the
+ * path to send with the claim.
+ */
+export async function uploadPaymentProof(projectId: string, image: PickedImage): Promise<string> {
+  const type = image.mimeType === 'image/png' || image.mimeType === 'image/webp' ? image.mimeType : 'image/jpeg';
+  const sign = await endpoints.signPaymentProof<{ path: string; upload_url: string }>(projectId, { content_type: type });
+  if (!sign.ok || !sign.data) throw new Error(sign.error || 'Could not start the upload.');
+  const { path, upload_url } = sign.data;
+
+  const form = new FormData();
+  form.append('cacheControl', '3600');
+  form.append('', { uri: image.uri, name: image.fileName || 'payment', type } as unknown as Blob);
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', upload_url);
+    xhr.timeout = 60_000;
+    xhr.onload = () => (xhr.status < 300
+      ? resolve()
+      : reject(new Error(xhr.status === 413 ? 'That screenshot is too large.' : 'The screenshot did not upload. Please try again.')));
+    xhr.onerror = () => reject(new Error('Network error during upload. Check your connection.'));
+    xhr.ontimeout = () => reject(new Error('The upload timed out. Please try again.'));
+    xhr.send(form);
+  });
+  return path;
+}

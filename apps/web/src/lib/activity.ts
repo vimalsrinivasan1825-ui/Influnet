@@ -18,6 +18,8 @@ export type ActivityType =
   | 'terms_change_rejected'
   | 'terms_edited'
   | 'payment_paid'
+  | 'payment_claimed'
+  | 'payment_rejected'
   | 'completion_confirmed'
   | 'project_completed'
   | 'cancellation_requested'

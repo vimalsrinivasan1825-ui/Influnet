@@ -73,7 +73,7 @@ export function homeLogoSpot(width: number, top: number, screenPad: number) {
   const small = width < 350;
   const disc = small ? 34 : 42;
   const pad = small ? 14 : screenPad;
-  return { disc, mark: small ? 22 : 27, pad, x: pad + disc / 2, y: top + BAR - 4 - 42 / 2 };
+  return { disc, mark: small ? 22 : 27, pad, x: width - pad - disc / 2, y: top + BAR - 4 - 42 / 2 };
 }
 
 export interface HeroScroll {

@@ -177,13 +177,21 @@ campaign**. Do not "tighten" the request rule to approved-only without asking. A
 new write path for either table needs no new check (the triggers cover it), but its
 route should still return a clear 403 rather than surface the trigger's error.
 
-## Payment gates open only on a capture Razorpay confirms
+## Payment gates open on a Razorpay capture, or on the creator's word
 
 When Razorpay is configured, the gate checklist items for `advance_payment`,
 `final_payment` and `quick_payment` cannot be ticked by hand — they open when
 Razorpay confirms a real capture. Amounts are derived server-side from the
 agreed terms and never taken from the client. Don't add a bypass "for testing";
 the audit suite drives real test-mode orders and signs its own webhooks.
+
+The one other way in (migration 230, asked for by the owner 2026-12-27): the brand
+says it paid **outside** Razorpay, with the method and a screenshot, and the
+**creator** confirms the money arrived. The brand's word never opens a gate.
+`claim_outside_payment()` and `answer_outside_payment()` enforce who may do what
+and derive the amount; `project_payment_claims` takes no direct writes.
+Confirming adds a normal `paid` row to `project_payments` with its `method`
+(`razorpay` for the rest), so every total and invoice already includes it.
 
 Razorpay confirms it two ways, both through `settleCapturedProjectPayment()` in
 `lib/payments/project-payment.ts`: the signed webhook, and a server-to-server

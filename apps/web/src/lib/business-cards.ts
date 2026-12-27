@@ -50,3 +50,46 @@ export async function businessCards(ids: string[]): Promise<Map<string, Business
   }
   return out;
 }
+
+/** Who is behind a campaign, for a creator deciding whether to apply. */
+export interface CampaignBrand {
+  name: string;
+  /** Slug of the brand's page, or null when it has none. */
+  username: string | null;
+  logoUrl: string | null;
+  industry: string | null;
+  city: string | null;
+  about: string | null;
+  verified: boolean;
+}
+
+/**
+ * CALLERS MUST HAVE CHECKED THAT THE VIEWER MAY SEE THE CAMPAIGN. Never add
+ * contact details here: those stay behind reveal_business_contact().
+ */
+export async function campaignBrand(businessUserId: string, fallbackName?: string | null): Promise<CampaignBrand | null> {
+  if (!businessUserId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const serviceClient = createServerClient();
+  const [{ data, error }, { data: owner }] = await Promise.all([
+    serviceClient
+      .from('business_profiles')
+      .select('company_name, username, logo_url, industry, city, mission, brand_story, trusted_partner')
+      .eq('user_id', businessUserId)
+      .maybeSingle(),
+    serviceClient.from('profiles').select('verification_status').eq('id', businessUserId).maybeSingle(),
+  ]);
+  if (error || !data) return null;
+  const b = data as unknown as {
+    company_name: string | null; username: string | null; logo_url: string | null; industry: string | null;
+    city: string | null; mission: string | null; brand_story: string | null; trusted_partner: boolean | null;
+  };
+  return {
+    name: b.company_name || fallbackName || 'Brand',
+    username: b.username || null,
+    logoUrl: b.logo_url,
+    industry: b.industry,
+    city: b.city,
+    about: b.mission || b.brand_story,
+    verified: Boolean(b.trusted_partner) || (owner as { verification_status?: string } | null)?.verification_status === 'verified',
+  };
+}
