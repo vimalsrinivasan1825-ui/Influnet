@@ -352,7 +352,7 @@ export default function CampaignDetailScreen() {
 
         {campaign.deliverables ? (
           <View style={{ gap: 6 }}>
-            <Txt variant="title3">What you make</Txt>
+            <Txt variant="title3">{isOwner ? 'What they make' : 'What you make'}</Txt>
             <Txt variant="body" tone="soft">{campaign.deliverables}</Txt>
             {campaign.delivery_by ? (
               <Txt variant="footnote" tone="muted">
@@ -398,7 +398,10 @@ export default function CampaignDetailScreen() {
             label={state === 'live' ? 'Save' : state === 'draft' ? 'Publish' : 'Open it'}
             variant="brand"
             loading={busy === 'reopen'}
-            onPress={async () => { if (await patch('reopen', { status: 'live', expires_at: endOfDay(until) })) reopenSheet.current?.close(); }}
+            onPress={async () => {
+              if (endOfDay(until) < new Date().toISOString()) return setError('That day has passed. Pick a later one.');
+              if (await patch('reopen', { status: 'live', expires_at: endOfDay(until) })) reopenSheet.current?.close();
+            }}
           />
         </Sheet>
       </>
