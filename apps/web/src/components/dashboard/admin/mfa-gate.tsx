@@ -100,7 +100,7 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
             <ShieldAlert className="size-4 shrink-0 text-warn" />
             <span className="flex-1">
               Your admin account is protected by a password only. Add an authenticator app so a leaked
-              password can&apos;t open the console.
+              password can&apos;t open the admin pages.
             </span>
             <Button size="sm" variant="brand" onClick={() => setState({ kind: "enroll", forced: false })}>
               Set up two-factor
@@ -257,7 +257,7 @@ function Enroll({ forced, onCancel }: { forced: boolean; onCancel?: () => void }
         <>
           Scan this with Google Authenticator, Microsoft Authenticator, 1Password or any authenticator
           app, then enter the code it shows.
-          {forced && " The admin console requires it for every team member."}
+          {forced && " The admin pages require it for every team member."}
         </>
       }
     >

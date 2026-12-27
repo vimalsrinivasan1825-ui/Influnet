@@ -61,7 +61,7 @@ export function AdminSectionGate({ children }: { children: React.ReactNode }) {
   if (!access) {
     return (
       <Refusal
-        title="No console access"
+        title="No admin access"
         body="Your account is not an active member of the admin team, or it has been disabled. Ask the person who added you."
       />
     );
@@ -116,7 +116,7 @@ function Refusal({ title, body, backHref }: { title: string; body: string; backH
       {backHref && (
         <div className="mt-6">
           <ButtonLink href={backHref} variant="brand" size="default">
-            Go to your console
+            Back to the dashboard
           </ButtonLink>
         </div>
       )}
