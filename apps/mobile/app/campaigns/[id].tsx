@@ -95,7 +95,7 @@ const STEP_OF: Record<string, number> = { applied: 0, shortlisted: 1, accepted: 
 export default function CampaignDetailScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, apply } = useLocalSearchParams<{ id: string; apply?: string }>();
   const myUserId = useSession((s) => s.session?.user.id);
   const role = useSession((s) => s.profile?.role ?? null);
 
@@ -159,6 +159,14 @@ export default function CampaignDetailScreen() {
       setEditInitialised(true);
     }
   }, [campaign, editInitialised]);
+
+  // "Apply" on the brand's page lands here with the form already open.
+  const openApply = apply === '1' && role === 'influencer' && campaign?.status === 'live' && !isOwner && !myApplication;
+  useEffect(() => {
+    if (!openApply) return;
+    const timer = setTimeout(() => applySheet.current?.expand(), 350);
+    return () => clearTimeout(timer);
+  }, [openApply]);
 
   function togglePlatform(list: string[], set: (v: string[]) => void, p: string) {
     set(list.includes(p) ? list.filter((x) => x !== p) : [...list, p]);
@@ -317,7 +325,7 @@ export default function CampaignDetailScreen() {
             accessibilityRole={brandPage ? 'button' : undefined}
             accessibilityLabel={brandPage ? `See who ${brandName} is` : undefined}
             disabled={!brandPage}
-            onPress={() => brandPage && router.push({ pathname: '/business/[username]', params: { username: brandPage } })}
+            onPress={() => brandPage && router.push({ pathname: '/business/[username]', params: { username: brandPage, campaign: campaign.id } })}
             style={({ pressed }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 16, opacity: pressed ? 0.8 : 1 },
               t.shadows.card,
