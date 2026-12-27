@@ -74,7 +74,7 @@ import { PostGrid, VideoList } from '@/components/content-grid';
 import { type PortfolioItem } from '@/components/portfolio-grid';
 import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
-import { followerRank, isSectionVisible, type LinkVisitSummary } from '@influnet/core';
+import { followerRank, isSectionVisible, linkViews, type LinkVisitSummary } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
 import {
@@ -235,7 +235,7 @@ export default function ProfileScreen() {
 
   // Everyone who opened the link, signed in or not. An older server sends only the signed-in total.
   const visits = viewerSummary?.visits;
-  const viewed = visits ? visits.guests + visits.members : viewerSummary?.total ?? 0;
+  const viewed = visits ? linkViews(visits).total : viewerSummary?.total ?? 0;
 
   const isCreator = (data?.role ?? profile?.role) === 'influencer';
   const pp = data?.public_profile ?? {};

@@ -34,7 +34,7 @@ export function LinkVisits({ visits }: { visits: LinkVisitSummary }) {
         <View style={{ gap: 2 }}>
           <Txt variant="title3">Where they came from</Txt>
           <Txt variant="caption" tone="muted">
-            {`${formatCount(visits.guests)} without an account, ${formatCount(visits.opens)} ${visits.opens === 1 ? 'open' : 'opens'}${visits.today ? `, ${visits.today} today` : ''}`}
+            {`${formatCount(visits.guests)} ${visits.guests === 1 ? 'visitor' : 'visitors'} without an account, ${formatCount(visits.opens)} ${visits.opens === 1 ? 'view' : 'views'}`}
           </Txt>
         </View>
         {top.map((s) => {
@@ -68,7 +68,7 @@ export function LinkVisits({ visits }: { visits: LinkVisitSummary }) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt variant="bodyStrong" numberOfLines={1}>{r.source === 'direct' || r.source === 'unknown' ? 'Someone' : `Someone from ${visitSourceLabel(r.source)}`}</Txt>
               <Txt variant="caption" tone="muted" numberOfLines={1}>
-                {[r.device ? DEVICE[r.device] : null, timeAgo(r.seen_at), r.opens > 1 ? `${r.opens} opens` : null].filter(Boolean).join(' · ')}
+                {[r.device ? DEVICE[r.device] : null, timeAgo(r.seen_at), r.opens > 1 ? `${r.opens} views` : null].filter(Boolean).join(' · ')}
               </Txt>
             </View>
           </View>

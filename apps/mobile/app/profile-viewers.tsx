@@ -22,7 +22,7 @@ import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { formatCount, timeAgo } from '@/lib/format';
-import type { LinkVisitSummary } from '@influnet/core';
+import { linkViews, type LinkVisitSummary } from '@influnet/core';
 import { LinkVisits } from '@/components/link-visits';
 import {
   Avatar,
@@ -80,7 +80,7 @@ function profileHref(v: Viewer): Href | null {
 }
 
 function seenLine(lastViewedAt: string, viewCount: number): string {
-  return `${timeAgo(lastViewedAt)}${viewCount > 1 ? ` · ${viewCount} visits` : ''}`;
+  return `${timeAgo(lastViewedAt)}${viewCount > 1 ? ` · ${viewCount} views` : ''}`;
 }
 
 export default function ProfileViewersScreen() {
@@ -94,7 +94,8 @@ export default function ProfileViewersScreen() {
   );
 
   const visits = data?.visits ?? null;
-  const views = visits ? visits.guests + visits.members : 0;
+  const split = visits ? linkViews(visits) : null;
+  const views = split?.total ?? 0;
   const hidden = data?.hidden ?? [];
   // An older server sends only a count for the rest; show it as one line.
   const unlistedLocked = data ? Math.max(0, data.locked - hidden.length) : 0;
@@ -136,8 +137,8 @@ export default function ProfileViewersScreen() {
                 {visits ? formatCount(views) : data.total}
               </Txt>
               <Txt variant="caption" tone="muted">
-                {visits
-                  ? `${views === 1 ? 'view' : 'views'} in the last ${visits.window_days} days: ${formatCount(visits.members)} on Influnet, ${formatCount(visits.guests)} without an account`
+                {visits && split
+                  ? `${views === 1 ? 'view' : 'views'} in the last ${visits.window_days} days: ${formatCount(split.members)} on Influnet, ${formatCount(split.guests)} without an account`
                   : data.total === 1 ? 'person viewed your profile' : 'people viewed your profile'}
                 {!visits && typeof data.thisWeek === 'number' && data.thisWeek > 0 ? ` · ${data.thisWeek} this week` : ''}
               </Txt>
