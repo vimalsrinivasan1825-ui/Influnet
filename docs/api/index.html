@@ -3968,7 +3968,7 @@ const spec = {
           "campaigns"
         ],
         "operationId": "patch_campaigns_by_id_applications_by_appId",
-        "summary": "Shortlist, accept or reject an application.",
+        "summary": "Shortlist, accept or decline an application (owner), or withdraw it (creator). The creator is notified.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/campaigns/[id]/applications/[appId]/route.ts`",
         "security": [
           {
@@ -4040,7 +4040,7 @@ const spec = {
           "campaigns"
         ],
         "operationId": "post_campaigns_by_id_applications",
-        "summary": "Apply to a campaign as a creator.",
+        "summary": "Apply to a campaign as a creator. The brand is notified.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `campaigns:apply` 10/0.007s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/campaigns/[id]/applications/route.ts`",
         "security": [
           {
@@ -4087,7 +4087,7 @@ const spec = {
           "campaigns"
         ],
         "operationId": "get_campaigns_by_id",
-        "summary": "One campaign. Returns `{campaign}`, with `campaign.brand` (name, username, logoUrl, industry, city, about, verified).",
+        "summary": "One campaign, live or the caller's own; a creator who applied keeps it after it closes. Returns `{campaign}`, with `campaign.brand` (name, username, logoUrl, industry, city, about, verified).",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/campaigns/[id]/route.ts`",
         "security": [
           {
@@ -4139,7 +4139,7 @@ const spec = {
           "campaigns"
         ],
         "operationId": "get_campaigns",
-        "summary": "List campaigns. Returns `{campaigns}`.",
+        "summary": "List campaigns. Returns `{campaigns, total}`, each with `brand_name`. `mine=true`: the brand's own, any status, with `waiting` (pitches without an answer). `applied=true`: what the creator applied to, closed ones included, with `my_application`. `saved=true`: what they saved.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `campaigns:create` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/campaigns/route.ts`",
         "security": [
           {

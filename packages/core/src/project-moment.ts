@@ -69,7 +69,7 @@ export type ProjectAct =
 /** The 3D picture on the card. Each client owns its own files. */
 export type MomentArt = 'deal' | 'money' | 'coin' | 'plan' | 'camera' | 'rocket' | 'eyes' | 'trophy' | 'chat';
 
-export interface ProjectMoment {
+export interface ProjectMoment<A extends string = ProjectAct> {
   /** 'you' is your turn, 'them' is theirs, 'none' is finished or closed. */
   turn: 'you' | 'them' | 'none';
   title: string;
@@ -77,8 +77,8 @@ export interface ProjectMoment {
   art: MomentArt;
   /** What the other side wrote, shown on the card. */
   note?: { by: string; body: string } | null;
-  primary?: { label: string; act: ProjectAct };
-  secondary?: { label: string; act: ProjectAct };
+  primary?: { label: string; act: A };
+  secondary?: { label: string; act: A };
 }
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;

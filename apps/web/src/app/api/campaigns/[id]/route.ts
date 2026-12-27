@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { campaignBrand } from '@/lib/business-cards';
+import { campaignForApplicant } from '@/lib/campaign-access';
 import { requireLiveCampaignQuota } from '@/lib/entitlements';
 
 const PatchSchema = z.object({
@@ -37,22 +38,20 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     const { id } = await context.params;
 
-    const { data: campaign, error } = await supabase
+    const { data: open } = await supabase
       .from('campaigns')
       .select(`
         *,
         business_user:profiles!campaigns_business_user_id_fkey(id, name, role)
       `)
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (error || !campaign) return jsonError(404, 'Campaign not found');
-
-    // Live campaigns are public; own campaigns are visible in any state
-    const isOwner = campaign.business_user_id === user.id;
-    if (campaign.status !== 'live' && !isOwner) {
-      return jsonError(404, 'Campaign not found');
-    }
+    // A creator who applied keeps it after it closes, to read the answer and
+    // reach the chat. Row security alone hides it from them.
+    const seen = open && (open.status === 'live' || open.business_user_id === user.id) ? open : null;
+    const campaign = seen ?? (await campaignForApplicant(supabase, user.id, id));
+    if (!campaign) return jsonError(404, 'Campaign not found');
 
     // Who is behind it. Safe now: this viewer may see the campaign.
     const brand = await campaignBrand(campaign.business_user_id, (campaign.business_user as { name?: string | null } | null)?.name);

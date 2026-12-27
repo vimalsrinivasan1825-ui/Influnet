@@ -35,3 +35,4 @@ export * from './nudges';
 export * from './outside-payment';
 export * from './project-moment';
 export * from './deal-change';
+export * from './campaign-moment';

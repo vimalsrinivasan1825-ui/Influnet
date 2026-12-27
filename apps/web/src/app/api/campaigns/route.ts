@@ -6,6 +6,8 @@
  *
  * GET filters: q, category, platform, min_followers, max_followers, sort (newest|closing_soon)
  * Only returns live, non-expired campaigns by default.
+ * ?applied=true: the campaigns this creator applied to, each with `my_application`.
+ * ?saved=true: the ones they saved.
  *
  * `q` is full-text (migration 144), and is the one a creator actually reaches
  * for: `category` only matches a tag the brand happened to pick, so someone
@@ -26,6 +28,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { appliedCampaigns, savedCampaigns, waitingApplicants } from '@/lib/campaign-access';
+import { businessCards } from '@/lib/business-cards';
 
 const ListQuerySchema = z.object({
   /**
@@ -46,6 +50,10 @@ const ListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   offset: z.coerce.number().int().nonnegative().default(0),
   mine: z.coerce.boolean().default(false),
+  /** A creator's own applications, newest first, closed campaigns included. */
+  applied: z.coerce.boolean().default(false),
+  /** Campaigns the creator saved with the heart. */
+  saved: z.coerce.boolean().default(false),
 });
 
 const CreateSchema = z.object({
@@ -65,6 +73,13 @@ const CreateSchema = z.object({
   expires_at: z.string().datetime().optional(),
 });
 
+/** The brand's own name beside each campaign, not the person who runs the account. */
+async function withBrandNames<T extends object>(rows: T[]) {
+  const owner = (r: T) => (r as { business_user?: { id?: string } | null }).business_user?.id ?? '';
+  const cards = await businessCards(rows.map(owner));
+  return rows.map((r) => ({ ...r, brand_name: cards.get(owner(r))?.companyName ?? null })) as (T & { id: string; brand_name: string | null })[];
+}
+
 export async function GET(req: Request) {
   try {
     const auth = await withAuth(req);
@@ -76,8 +91,14 @@ export async function GET(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'Validation failed', details: parsed.error.format() }, { status: 400 });
     }
-    const { q, category, platform, min_followers, max_followers, sort, limit, offset, mine } =
+    const { q, category, platform, min_followers, max_followers, sort, limit, offset, mine, applied, saved } =
       parsed.data;
+
+    if (applied || saved) {
+      const own = await (applied ? appliedCampaigns : savedCampaigns)(supabase, user.id, offset, offset + limit - 1);
+      if ('error' in own) return jsonError(500, 'Failed to fetch campaigns', own.error);
+      return NextResponse.json({ campaigns: await withBrandNames(own.campaigns), total: own.total });
+    }
 
     /**
      * Built as a function because it may need to run twice — see the
@@ -152,7 +173,12 @@ export async function GET(req: Request) {
     }
     if (error) return jsonError(500, 'Failed to fetch campaigns', error);
 
-    return NextResponse.json({ campaigns: campaigns ?? [], total: count ?? 0 });
+    const rows = await withBrandNames(campaigns ?? []);
+    const waiting = mine ? await waitingApplicants(supabase, user.id, rows.map((c) => c.id)) : null;
+    return NextResponse.json({
+      campaigns: waiting ? rows.map((c) => ({ ...c, waiting: waiting.get(c.id) ?? 0 })) : rows,
+      total: count ?? 0,
+    });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }

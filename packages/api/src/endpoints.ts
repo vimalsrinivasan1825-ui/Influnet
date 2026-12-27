@@ -145,6 +145,11 @@ export function createEndpoints(api: ApiClient) {
      *  live board otherwise never shows a draft, even to its own owner. */
     campaigns: <T = unknown>(opts?: {
       mine?: boolean;
+      /** What this creator applied to, each with `my_application`. */
+      applied?: boolean;
+      /** What this creator saved. */
+      saved?: boolean;
+      offset?: number;
       /** Free-text keyword search over the board. Campaigns only — nothing to
        *  do with discover(), which searches creators. */
       q?: string;
@@ -153,6 +158,9 @@ export function createEndpoints(api: ApiClient) {
     }) => {
       const params = new URLSearchParams();
       if (opts?.mine) params.set('mine', 'true');
+      if (opts?.applied) params.set('applied', 'true');
+      if (opts?.saved) params.set('saved', 'true');
+      if (opts?.offset) params.set('offset', String(opts.offset));
       if (opts?.q) params.set('q', opts.q);
       if (opts?.category) params.set('category', opts.category);
       if (opts?.sort) params.set('sort', opts.sort);

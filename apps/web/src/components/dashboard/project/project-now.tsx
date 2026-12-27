@@ -16,22 +16,22 @@ export function MomentArtImage({ art, className }: { art: ProjectMoment['art']; 
   return <img src={`/projects/${art}.webp`} alt="" className={cn('object-contain', className)} />;
 }
 
-export const isLoud = (m: ProjectMoment) => m.turn === 'you' || (m.turn === 'none' && m.art === 'trophy');
+export const isLoud = (m: Pick<ProjectMoment, 'turn' | 'art'>) => m.turn === 'you' || (m.turn === 'none' && m.art === 'trophy');
 
-export function NowCard({ moment, label, title, line, busy, error, onAct, action, children }: {
-  moment: ProjectMoment;
+export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, busy, error, onAct, action, children }: {
+  moment: ProjectMoment<A>;
   label: string;
   title?: string;
   line?: string;
-  busy?: ProjectAct | null;
+  busy?: A | null;
   error?: string | null;
-  onAct?: (act: ProjectAct) => void;
+  onAct?: (act: A) => void;
   /** The list's own button, in place of the job's. */
   action?: ReactNode;
   children?: ReactNode;
 }) {
   const loud = isLoud(moment);
-  const button = (b: { label: string; act: ProjectAct }, second: boolean) => (
+  const button = (b: { label: string; act: A }, second: boolean) => (
     <button
       key={b.act}
       type="button"
