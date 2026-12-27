@@ -10,8 +10,9 @@ import { invalidateEntitlements, resolveEntitlements } from '@/lib/entitlements'
  * The count-check-insert is atomic inside reveal_business_contact() (migration
  * 141) behind an advisory lock. An already-revealed business never re-charges.
  *
- * Only once the two are connected: an accepted request or pitch, or a project
- * (migration 233). Seeing the brand's campaign or applying to it is not enough.
+ * Any brand whose page the creator can open, including from a campaign they have
+ * not applied to (migration 234). Messaging it still needs a yes (233). A brand
+ * with no contact details costs nothing.
  *
  * Envelope: `{ contact, used }` on success, `used` being how many brands this
  * creator has opened so far; 402 `{ error, feature, used, limit }` at
@@ -42,8 +43,7 @@ export async function POST(
       p_viewer_user_id: user.id,
     });
     if (!profileData) return jsonError(404, 'Profile not found');
-    const { userId: businessUserId, inContact } = profileData as { userId: string; inContact?: boolean };
-    if (inContact !== true) return jsonError(403, 'You can see contact details once this brand accepts your pitch or you accept its request.');
+    const { userId: businessUserId } = profileData as { userId: string };
 
     const { data, error } = await (supabase.rpc as any)('reveal_business_contact', {
       p_business_id: businessUserId,

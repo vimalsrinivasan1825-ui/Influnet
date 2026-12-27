@@ -82,7 +82,7 @@ export async function GET(
   const isCreator = role === 'influencer' && !isOwner;
   const [campaigns, opened, connectedBecause] = await Promise.all([
     isCreator ? brandCampaigns(supabase, profile.userId, user.id) : [],
-    isCreator && inContact
+    isCreator
       ? supabase.from('business_contact_reveals').select('business_id').eq('creator_id', user.id).eq('business_id', profile.userId).maybeSingle()
       : null,
     isCreator && inContact ? connectionReason(supabase, profile.userId, user.id) : null,
