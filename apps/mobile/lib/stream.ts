@@ -16,7 +16,7 @@
  * created by /api/stream/channel, which enforces that the caller is actually a
  * participant.
  */
-import { StreamChat } from 'stream-chat';
+import { StreamChat, type Channel } from 'stream-chat';
 import Constants from 'expo-constants';
 import { endpoints } from './api';
 
@@ -158,15 +158,42 @@ export async function getStreamClient(): Promise<StreamChat | null> {
 }
 
 /**
+ * The conversation's channel if this phone already has it live (the inbox loads
+ * the recent ones), so opening one needs no request at all.
+ */
+export function heldConversationChannel(conversationId: string): Channel | null {
+  if (!client || !connectedUserId) return null;
+  const channel = client.activeChannels[`messaging:conv_${conversationId}`];
+  return channel?.initialized && !channel.disconnected ? channel : null;
+}
+
+/**
  * The channel backing a conversation.
  *
- * /api/stream/channel is called first so the channel exists and both members
- * are registered under their real names — creating it client-side would skip
- * the participant check that route performs.
+ * Stream is asked for it first: nearly always it is there and we are in it. Only
+ * when it is not does /api/stream/channel make it, with both members under their
+ * real names — creating it client-side would skip the participant check that
+ * route performs.
  */
 export async function getConversationChannel(conversationId: string, otherUserId: string) {
   const instance = await getStreamClient();
   if (!instance) return null;
+
+  const held = heldConversationChannel(conversationId);
+  if (held) return held;
+  const found = await withTimeout(
+    instance.queryChannels(
+      { type: 'messaging', cid: { $eq: `messaging:conv_${conversationId}` }, members: { $in: [instance.userID!] } },
+      [],
+      { watch: true, state: true, presence: true, limit: 1 },
+    ),
+    CONNECT_TIMEOUT_MS,
+    'stream channel lookup',
+  ).catch(() => []);
+  if (found[0]) {
+    lastFailureReason = null;
+    return found[0];
+  }
 
   let ensured;
   try {
@@ -190,7 +217,7 @@ export async function getConversationChannel(conversationId: string, otherUserId
   // apps/web/src/lib/stream.ts. This must stay in step with that.
   const channel = instance.channel('messaging', `conv_${conversationId}`);
   try {
-    await withTimeout(channel.watch(), CONNECT_TIMEOUT_MS, 'stream channel watch');
+    await withTimeout(channel.watch({ presence: true }), CONNECT_TIMEOUT_MS, 'stream channel watch');
   } catch (err) {
     lastFailureReason = 'channel_failed';
     if (__DEV__) console.warn('[stream] channel watch failed:', err);

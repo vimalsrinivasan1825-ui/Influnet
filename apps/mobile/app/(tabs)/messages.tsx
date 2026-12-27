@@ -50,6 +50,7 @@ import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch, invalidateFetchCache } from '@/lib/use-fetch';
 import { formatCurrency, formatInboxTime } from '@/lib/format';
+import { warmChats } from '@/lib/chat-cache';
 import { useInboxLive, type InboxLive } from '@/lib/use-inbox-live';
 import {
   toConversationRows,
@@ -150,6 +151,12 @@ export default function MessagesScreen() {
   // inbox that promotes unread above recent is an inbox where the reply you
   // just got is not where you last saw it.
   const allChats = toConversationRows(data?.conversations, data?.projects, myUserId, data?.proposals);
+
+  // Read the top chats off the disk now, so tapping one paints at once.
+  const topIds = allChats.slice(0, 12).map((c) => c.id).join();
+  useEffect(() => {
+    if (topIds) warmChats(topIds.split(','));
+  }, [topIds]);
 
   // Only projects with no conversation yet. The rest are the same threads
   // `allChats` already lists, and listing a thread twice makes the shorter
