@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
@@ -45,6 +46,8 @@ interface CollabDetail {
   receiver?: { name: string | null; role: string | null } | null;
   /** Only set when the sender is a business; null once Influnet approves them. */
   sender_business_approval_status?: string | null;
+  /** Opens the other side's page. Absent on an older server. */
+  other_username?: string | null;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -104,6 +107,24 @@ export default function RequestDetail() {
     return () => clearTimeout(timer);
   }, [action, canAct]);
 
+  /** `leave`: the request is answered, so the chat takes this screen's place. */
+  async function openChat(leave = false) {
+    if (!otherId) return;
+    setBusy(true);
+    const res = await endpoints.createConversation<{ conversation: { id: string } }>({ other_user_id: otherId });
+    setBusy(false);
+    const chat = res.data?.conversation?.id;
+    const to = { pathname: '/conversations/[id]' as const, params: { id: chat ?? '', name: otherName ?? '' } };
+    if (chat) return leave ? router.replace(to) : router.push(to);
+    if (leave) router.replace('/messages');
+    else setActionError(res.error ?? 'Could not open the chat.');
+  }
+
+  const page = collab?.other_username;
+  const openProfile = page ? () => router.push(other?.role === 'business_owner'
+    ? { pathname: '/business/[username]', params: { username: page } }
+    : { pathname: '/creator/[username]', params: { username: page } }) : undefined;
+
   async function setStatus(status: 'accepted' | 'declined' | 'pending' | 'on_hold' | 'cancelled') {
     setBusy(true);
     setActionError(null);
@@ -124,7 +145,7 @@ export default function RequestDetail() {
     // anyone commits to a project. Take the user straight to it.
     if (status === 'accepted') {
       void maybeAskForPush('request_accepted');
-      router.replace('/messages');
+      await openChat(true);
     }
     else refresh();
   }
@@ -141,14 +162,21 @@ export default function RequestDetail() {
             <ArtBanner art={PROJECT_ART[lookForProject(title ?? body, collab.id).glyph]} />
 
             <View style={{ gap: t.spacing.md, marginTop: t.spacing.sm }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable
+                onPress={openProfile}
+                disabled={!openProfile}
+                accessibilityRole={openProfile ? 'button' : undefined}
+                accessibilityLabel={openProfile ? `See ${otherName ?? 'their'} profile` : undefined}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+              >
                 <Avatar name={otherName ?? undefined} seed={otherId} size={34} />
                 <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
                   {otherName ?? 'Someone'}
                 </Txt>
                 {isHeld ? <Badge label="On hold" tone="neutral" /> : null}
                 {unverifiedSender ? <Badge label="Not verified yet" tone="neutral" /> : null}
-              </View>
+                {openProfile ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}
+              </Pressable>
               <View style={{ gap: 4 }}>
                 <Txt variant="title1">{title ?? 'Collaboration request'}</Txt>
                 <Txt variant="footnote" tone="muted">
@@ -204,6 +232,10 @@ export default function RequestDetail() {
             onPress={() => setStatus(isHeld ? 'pending' : 'on_hold')}
             loading={busy}
           />
+        </StickyFooter>
+      ) : collab?.status === 'accepted' ? (
+        <StickyFooter>
+          <Button label="Open the chat" variant="brand" onPress={() => void openChat()} loading={busy} />
         </StickyFooter>
       ) : canReopen ? (
         <StickyFooter>

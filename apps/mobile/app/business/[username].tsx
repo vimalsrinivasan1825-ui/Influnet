@@ -91,6 +91,7 @@ export default function BusinessDetail() {
   const router = useRouter();
   const { username } = useLocalSearchParams<{ username: string }>();
   const myUserId = useSession((s) => s.session?.user.id);
+  const isCreator = useSession((s) => s.profile?.role) === 'influencer';
   const [messaging, setMessaging] = useState(false);
   const reportSheet = useRef<SheetRef>(null);
   const [revealing, setRevealing] = useState(false);
@@ -147,7 +148,7 @@ export default function BusinessDetail() {
         pathname: '/conversations/[id]',
         params: { id: res.data.conversation.id, name: biz.name },
       });
-    }
+    } else Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
   }
 
   const stats = biz
@@ -396,10 +397,13 @@ export default function BusinessDetail() {
         />
       ) : null}
 
-      {biz && res && (isOwner || inContact) ? (
+      {biz && res && (isOwner || inContact || isCreator) ? (
         <StickyFooter>
           {isOwner ? (
             <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
+          ) : !inContact ? (
+            // Not in contact yet: applying is how a creator gets to talk to them.
+            <Button label="See campaigns" onPress={() => router.navigate('/campaigns')} />
           ) : (
             <Button label="Message this brand" loading={messaging} onPress={() => void messageBrand()} />
           )}

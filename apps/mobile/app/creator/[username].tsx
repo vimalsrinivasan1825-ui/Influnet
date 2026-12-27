@@ -34,6 +34,8 @@ interface CreatorProfileResponse {
   ctaLabel: string;
   ctaAction: CtaAction;
   ctaProjectId: string | null;
+  /** They already said yes to this brand. Absent on an older server. */
+  canMessage?: boolean;
   userId: string;
   availabilityStatus: string | null;
 }
@@ -44,6 +46,7 @@ export default function CreatorDetail() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const myRole = useSession((s) => s.profile?.role);
   const [sendingPeer, setSendingPeer] = useState(false);
+  const [opening, setOpening] = useState(false);
   const reportSheet = useRef<SheetRef>(null);
 
   // Only used for the action footer — the profile itself is the WebView.
@@ -54,6 +57,15 @@ export default function CreatorDetail() {
   const name = res?.data?.name;
 
   const canReport = !!res && !res.isOwner && !!res.userId;
+
+  async function message() {
+    if (!res) return;
+    setOpening(true);
+    const r = await endpoints.createConversation<{ conversation: { id: string } }>({ other_user_id: res.userId });
+    setOpening(false);
+    if (r.ok && r.data?.conversation?.id) router.push({ pathname: '/conversations/[id]', params: { id: r.data.conversation.id, name: name ?? username } });
+    else Alert.alert('Could not open the chat', r.error ?? 'Please try again.');
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surface }}>
@@ -82,7 +94,9 @@ export default function CreatorDetail() {
           nothing here. */}
       {res && !res.isOwner && res.ctaAction !== 'view_only' && res.ctaAction !== 'edit' ? (
         <StickyFooter>
-          <Button
+          {res.canMessage ? <Button label="Message" loading={opening} onPress={() => void message()} /> : null}
+          {res.canMessage && res.ctaAction !== 'view_project' ? null : <Button
+            variant={res.canMessage ? 'secondary' : undefined}
             label={res.ctaLabel}
             disabled={res.ctaAction === 'request_sent'}
             onPress={() => {
@@ -92,7 +106,7 @@ export default function CreatorDetail() {
                 router.push({ pathname: '/projects/[id]', params: { id: res.ctaProjectId } });
               }
             }}
-          />
+          />}
         </StickyFooter>
       ) : res && !res.isOwner && myRole === 'influencer' ? (
         <StickyFooter>
