@@ -2,7 +2,9 @@
 
 import React, { useState } from 'react';
 import { Info, ShieldCheck, Loader2, CreditCard } from 'lucide-react';
+import { liveClaim, outsidePaymentWay, type OutsidePaymentClaim } from '@influnet/core';
 import { apiFetch } from '@/lib/api-client';
+import { PaidAnotherWay, PendingClaim } from '@/components/dashboard/outside-payment';
 import { Button } from '@/components/ui/button';
 
 // Razorpay Checkout global (loaded on demand).
@@ -31,6 +33,9 @@ function loadRazorpayScript(): Promise<boolean> {
 /**
  * Payment gate for a project's advance/final/quick payment stage.
  *
+ * Outside Razorpay (UPI, bank, card, cash): the brand sends the details and a
+ * screenshot, and the creator confirms. See outside-payment.tsx.
+ *
  * Two modes, chosen at build time by NEXT_PUBLIC_RAZORPAY_KEY_ID:
  *  - MANUAL (default): honest notice that money moves off-platform; the business
  *    marks the checklist item done above once paid. Influnet processes nothing.
@@ -54,6 +59,8 @@ export function PaymentGate({
   onPaid,
   configured: configuredProp,
   keyId,
+  claims,
+  partner = 'the creator',
 }: {
   projectId: number | string;
   stageKey: 'advance_payment' | 'final_payment' | 'quick_payment';
@@ -67,7 +74,11 @@ export function PaymentGate({
   // Falls back to the build-time public key only when not provided.
   configured?: boolean;
   keyId?: string | null;
+  /** Payments the brand says it made outside Razorpay (GET /payments). */
+  claims?: OutsidePaymentClaim[];
+  partner?: string;
 }) {
+  const claim = liveClaim(claims, stageKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,10 +103,16 @@ export function PaymentGate({
   }
 
   // ── Razorpay mode ───────────────────────────────────────────────────────────
+  if (claim?.status === 'pending' && !isDone) {
+    return <PendingClaim projectId={projectId} claim={claim} isBrand={userRole === 'business'} partner={partner} onChanged={onPaid} />;
+  }
+
   if (isDone) {
     return (
       <div className="mt-2 flex items-center gap-2 rounded-lg border border-ok/30 bg-ok/5 px-3 py-2 text-[0.6875rem] font-semibold text-ok">
-        <ShieldCheck size={13} className="shrink-0" /> Payment received via Razorpay.
+        <ShieldCheck size={13} className="shrink-0" /> {claim?.status === 'confirmed'
+          ? `₹${claim.amount.toLocaleString('en-IN')} paid ${outsidePaymentWay(claim.method)}, confirmed by the creator.`
+          : 'Payment received via Razorpay.'}
       </div>
     );
   }
@@ -103,7 +120,8 @@ export function PaymentGate({
   if (userRole !== 'business') {
     return (
       <div className="mt-2 flex items-center gap-2 rounded-lg border border-hairline bg-surface-muted px-3 py-2 text-[0.6875rem] text-content-muted">
-        <Info size={13} className="shrink-0" /> Waiting for the client to pay {amountLabel} securely via Razorpay.
+        <Info size={13} className="shrink-0" /> Waiting for the brand to pay {amountLabel}. If they pay you directly, they can send
+        the proof here and you confirm it.
       </div>
     );
   }
@@ -162,6 +180,7 @@ export function PaymentGate({
       </Button>
       <span className="text-[0.625rem] text-content-muted">Secured by Razorpay · the gate opens automatically once payment is confirmed.</span>
       {error && <span className="text-[0.625rem] font-semibold text-warn">{error}</span>}
+      <PaidAnotherWay projectId={projectId} stageKey={stageKey} partner={partner} refused={claim} onChanged={onPaid} />
     </div>
   );
 }
