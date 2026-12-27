@@ -3991,7 +3991,7 @@
           "campaigns"
         ],
         "operationId": "get_campaigns_by_id_applications",
-        "summary": "Applications to a campaign (owner) or the caller's own (creator).",
+        "summary": "Applications to a campaign (owner) or the caller's own (creator). For the owner each row has `applicant` (username, avatarUrl, niche, city, requestStatus).",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `campaigns:apply` 10/0.007s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/campaigns/[id]/applications/route.ts`",
         "security": [
           {
@@ -4073,7 +4073,7 @@
           "campaigns"
         ],
         "operationId": "get_campaigns_by_id",
-        "summary": "One campaign. Returns `{campaign}`.",
+        "summary": "One campaign. Returns `{campaign}`, with `campaign.brand` (name, username, logoUrl, industry, city, about, verified).",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/campaigns/[id]/route.ts`",
         "security": [
           {

@@ -19,8 +19,9 @@ import { ButtonLink } from '@/components/ui/button';
 import { BusinessContactReveal } from '@/components/public-profile/business-contact-reveal';
 
 // Business profiles are PRIVATE. Unlike creator profiles they are never public:
-// a business is only visible to itself and to a creator who has an established
-// relationship with it (a collab request or a campaign project). Access is
+// a business is only visible to itself, to a creator who has an established
+// relationship with it (a collab request or a campaign project), and to a
+// signed-in creator who can see one of its live campaigns (migration 231). Access is
 // enforced in the DB by get_business_eligibility — an anonymous visitor, or a
 // creator with no relationship, gets NULL and this page 404s, even if the
 // business shared their link.
@@ -47,6 +48,7 @@ interface Eligibility {
   avatarUrl: string | null;
   completedCollaborations: number;
   totalPartners: number;
+  inContact?: boolean;
 }
 
 function formatMonthYear(iso: string | null): string | null {
@@ -86,6 +88,8 @@ export async function BusinessProfile({
 
   const profile = data as Eligibility;
   const isOwner = user.id === profile.userId;
+  // Absent before migration 231, when only people in contact got this far.
+  const inContact = profile.inContact ?? true;
 
   // Fire-and-forget view recording, mirroring what creator-profile.tsx does for
   // creators (migration 113). Businesses had no view tracking at all, so a brand
@@ -134,8 +138,9 @@ export async function BusinessProfile({
           <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-brand/20 bg-brand-soft px-4 py-3 text-sm font-medium text-content-soft">
             <Lock size={16} className="mt-0.5 shrink-0 text-brand" />
             <span>
-              This brand profile is private. You can see it because you have an active request or
-              project with them — it is not visible to anyone else.
+              {inContact
+                ? 'You can see this page because you have a request or project with this brand.'
+                : 'You can see this page because of this brand’s campaign.'}
             </span>
           </div>
         )}
@@ -167,6 +172,9 @@ export async function BusinessProfile({
                 <p className="text-content-soft text-lg font-medium mb-4 max-w-2xl">
                   {profile.mission || 'This brand partners with creators on Influnet.'}
                 </p>
+                {profile.name && profile.name !== displayName && (
+                  <p className="mb-4 text-sm font-semibold text-content">Run by {profile.name}</p>
+                )}
                 <div className="flex flex-wrap items-center gap-4 text-sm font-semibold text-content-muted">
                   {location && (
                     <div className="flex items-center gap-1.5 bg-surface-muted px-3 py-1.5 rounded-xl border border-hairline">
@@ -264,14 +272,24 @@ export async function BusinessProfile({
                 </>
               ) : (
                 <>
-                  <h3 className="font-black text-content text-lg mb-2">Working together?</h3>
+                  <h3 className="font-black text-content text-lg mb-2">{inContact ? 'Working together?' : 'Want to work with them?'}</h3>
                   <p className="text-content-soft text-sm font-medium mb-6">
-                    Message this brand to discuss the collaboration.
+                    {inContact
+                      ? 'Message this brand to discuss the collaboration.'
+                      : 'Apply to their campaign. You can message each other once they accept or send you a request.'}
                   </p>
-                  <ButtonLink href={`/dashboard/messages?new=${profile.userId}`} variant="brand" className="w-full justify-center">
-                    Message
-                  </ButtonLink>
-                  <BusinessContactReveal username={username} />
+                  {inContact ? (
+                    <>
+                      <ButtonLink href={`/dashboard/messages?new=${profile.userId}`} variant="brand" className="w-full justify-center">
+                        Message
+                      </ButtonLink>
+                      <BusinessContactReveal username={username} />
+                    </>
+                  ) : (
+                    <ButtonLink href="/dashboard/campaigns" variant="brand" className="w-full justify-center">
+                      See campaigns
+                    </ButtonLink>
+                  )}
                   <div className="mt-5 border-t border-hairline pt-4">
                     <ReportButton variant="link" reportedId={profile.userId} reportedName={displayName} context={{ kind: 'profile' }} />
                   </div>

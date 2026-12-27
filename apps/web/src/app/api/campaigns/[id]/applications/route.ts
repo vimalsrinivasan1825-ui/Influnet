@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { hiddenFromViewer } from '@/lib/test-accounts';
 import { creatorsLevelUp } from '@/lib/level-up';
+import { applicantCards } from '@/lib/campaign-applicants';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -66,9 +67,14 @@ export async function GET(
     const shown = list.filter((a) => !hiddenTest.has(a.creator_user_id ?? a.creator?.id));
     // Level, badges, rating and usual reply time beside each applicant, for the
     // brand choosing between them. `level_up` is absent while the game is off.
-    const levels = isOwner ? await creatorsLevelUp(shown.map((a) => a.creator_user_id)) : new Map();
+    const ids = shown.map((a) => a.creator_user_id);
+    const [levels, cards] = isOwner ? await Promise.all([creatorsLevelUp(ids), applicantCards(user.id, ids)]) : [new Map(), new Map()];
     return NextResponse.json({
-      applications: shown.map((a) => (levels.has(a.creator_user_id) ? { ...a, level_up: levels.get(a.creator_user_id) } : a)),
+      applications: shown.map((a) => ({
+        ...a,
+        ...(levels.has(a.creator_user_id) ? { level_up: levels.get(a.creator_user_id) } : {}),
+        ...(cards.has(a.creator_user_id) ? { applicant: cards.get(a.creator_user_id) } : {}),
+      })),
     });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
