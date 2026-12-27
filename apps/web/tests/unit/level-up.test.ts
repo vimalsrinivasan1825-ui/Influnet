@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  BADGES, BADGE_KEYS, LEVELS, badgeProgress, earnRows, levelCount, levelCountUp, levelForFollowers,
+  BADGES, BADGE_KEYS, LEVELS, badgeProgress, earnedDay, earnRows, levelDay, levelCount, levelCountUp, levelForFollowers,
   levelProgress, levelRange, nextCelebration, openCardDue, replyBand, starReason, starStreak, type LevelUp,
 } from '@influnet/core';
 
@@ -84,6 +84,18 @@ describe('badges', () => {
       expect(existsSync(join(ROOT, `apps/web/public/level-up/${k}.webp`)), `web ${k}`).toBe(true);
       expect(existsSync(join(ROOT, `apps/mobile/assets/level-up/${k}.webp`)), `mobile ${k}`).toBe(true);
     }
+  });
+});
+
+describe('earned dates', () => {
+  it('are the day it was in India', () => {
+    expect(earnedDay('2026-12-24T18:29:59Z')).toBe('24 Dec 2026');
+    expect(earnedDay('2026-12-31T18:30:00+00:00')).toBe('1 Jan 2027');
+    expect([earnedDay(null), earnedDay('soon')]).toEqual([null, null]);
+  });
+  it('say nothing for a level nobody recorded, or an older server', () => {
+    const l = { level_dates: [{ level: 2, reached_at: '2026-12-25T06:00:00Z' }] };
+    expect([levelDay(l, 2), levelDay(l, 1), levelDay({}, 2)]).toEqual(['25 Dec 2026', null, null]);
   });
 });
 

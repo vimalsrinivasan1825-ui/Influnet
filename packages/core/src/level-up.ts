@@ -125,6 +125,21 @@ export const BADGES: BadgeInfo[] = [
 
 export const badgeInfo = (key: string): BadgeInfo | null => BADGES.find((b) => b.key === key) ?? null;
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "25 Dec 2026", as the day was in India. Null when there is no date. Written
+ *  by hand because not every phone's engine can format in a named time zone. */
+export function earnedDay(iso: string | null | undefined): string | null {
+  const at = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(at)) return null;
+  const d = new Date(at + 330 * 60_000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** The day this level was first reached, or null when it was never recorded. */
+export const levelDay = (l: Pick<LevelUp, 'level_dates'>, level: number): string | null =>
+  earnedDay(l.level_dates?.find((d) => d.level === level)?.reached_at);
+
 // ── Reply time ───────────────────────────────────────────────────────────────
 
 /** "Within 1 hour". Null when there is too little to judge by. */
@@ -173,6 +188,9 @@ export interface LevelUp {
   };
   week: { day: string; opened: boolean }[];
   badges: { key: BadgeKey; earned_at: string; new: boolean }[];
+  /** When each level was first reached (migration 228). Absent from an older
+   *  server or a saved copy, and a level that was jumped over has no date. */
+  level_dates?: { level: number; reached_at: string }[];
   progress: {
     requests: number;
     reply_minutes: number | null;
