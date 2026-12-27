@@ -8,6 +8,7 @@ import { checkContent, contentProblemBody } from '@/lib/content-filter';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
+import { campaignBrand } from '@/lib/business-cards';
 import { requireLiveCampaignQuota } from '@/lib/entitlements';
 
 const PatchSchema = z.object({
@@ -53,7 +54,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       return jsonError(404, 'Campaign not found');
     }
 
-    return NextResponse.json({ campaign });
+    // Who is behind it. Safe now: this viewer may see the campaign.
+    const brand = await campaignBrand(campaign.business_user_id, (campaign.business_user as { name?: string | null } | null)?.name);
+    return NextResponse.json({ campaign: { ...campaign, brand } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
