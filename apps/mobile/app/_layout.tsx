@@ -237,7 +237,7 @@ export default function RootLayout() {
               {/* Unregistered screens fall back to their file path as the title —
                   this one showed "campaigns/[id]" in the header. */}
               <Stack.Screen name="campaigns/[id]" options={{ headerShown: false }} />
-              <Stack.Screen name="campaigns/new" options={{ title: 'New campaign' }} />
+              <Stack.Screen name="campaigns/new" options={{ title: 'New campaign', ...whiteScreen }} />
               <Stack.Screen name="requests/new" options={{ title: 'Send a request' }} />
               <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
               <Stack.Screen name="conversations/[id]" options={{ title: '', ...whiteScreen }} />

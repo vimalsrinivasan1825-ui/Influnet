@@ -184,12 +184,12 @@ export function FactList({ rows }: { rows: { label: string; value: string }[] })
 }
 
 /** Two or three headline facts side by side. */
-export function FactTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+export function FactTiles({ tiles }: { tiles: { label: string; value: string; wide?: boolean }[] }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       {tiles.map((f) => (
-        <View key={f.label} style={[{ flex: 1, borderRadius: 20, backgroundColor: t.color.surfaceCard, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }, tileShadow()]}>
+        <View key={f.label} style={[{ flex: f.wide ? 1.35 : 1, borderRadius: 20, backgroundColor: t.color.surfaceCard, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }, tileShadow()]}>
           <Txt variant="caption" tone="muted">
             {f.label}
           </Txt>

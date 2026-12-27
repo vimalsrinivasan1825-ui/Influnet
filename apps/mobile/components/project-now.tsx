@@ -21,15 +21,15 @@ const DEEP = '#8d0650';
  * The one coloured card on the page: what to do now. Coloured when it is your
  * turn or the work is finished, quiet while the other side has it.
  */
-export function NowCard({ moment, label, title, line, busy, error, onAct, action, children }: {
-  moment: ProjectMoment;
+export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, busy, error, onAct, action, children }: {
+  moment: ProjectMoment<A>;
   label: string;
   /** The list shows the job as `line` under the project's own name. */
   title?: string;
   line?: string;
-  busy?: ProjectAct | null;
+  busy?: A | null;
   error?: string | null;
-  onAct?: (act: ProjectAct) => void;
+  onAct?: (act: A) => void;
   /** One button of the list's own, in place of the job's. */
   action?: { label: string; onPress: () => void };
   children?: ReactNode;
@@ -41,7 +41,7 @@ export function NowCard({ moment, label, title, line, busy, error, onAct, action
   const soft = loud ? t.color.white : t.color.contentSoft;
   const art = narrow ? 84 : 108;
 
-  const button = (b: { label: string; act: ProjectAct }, second: boolean) => (
+  const button = (b: { label: string; act: A }, second: boolean) => (
     <Button
       key={b.act}
       label={b.label}

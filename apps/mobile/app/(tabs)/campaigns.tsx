@@ -1,325 +1,328 @@
 /**
- * Campaigns — browse open campaigns and manage applications.
+ * Campaigns.
  *
- * A bottom tab as of the nav rework: it took the Profile tab's slot (Profile
- * moved to the avatar top-right). Web has the campaign board too, so mobile is
- * no longer ahead of it here.
+ * A creator finds work here, and comes back to what they applied to and saved.
+ * A brand sees its own campaigns first, with the one that needs an answer on
+ * top, and can look at everyone else's.
  *
- * ── THE SEARCH IS THIS SCREEN'S OWN ───────────────────────────────────
- *
- * Deliberately NOT the global search in the header, which looks up creators
- * (/api/discover). This one hits /api/campaigns?q= and searches campaigns and
- * nothing else. Two searches that look alike and return different kinds of
- * thing would be worse than one, so they are kept visually distinct: this is an
- * inline field on the board, that one is a pushed screen behind a magnifier.
- *
- * `q` is full-text over title, categories, platforms, location, description and
- * deliverables (migration 144), so "restaurants" finds a campaign tagged
- * "Food & Cooking" whose description mentions a restaurant. The old `category`
- * filter matched one exact tag a brand happened to pick and was useless to
- * anyone who did not already know the tag vocabulary — the suggestion rail
- * below now teaches that vocabulary instead of requiring it.
+ * The search is this screen's own: /api/campaigns?q= looks through campaigns
+ * only (title, topics, city, description), not the creator lookup in the header.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, RefreshControl, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Pressable, View, RefreshControl } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, X } from 'lucide-react-native';
-import { liftShadow, useTheme } from '@/lib/theme';
+import {
+  APPLICATION_WORD, brandCampaignMoment, campaignBrandName, campaignDaysLabel, campaignPay, campaignState,
+  type CampaignRow,
+} from '@influnet/core';
+import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { useFetch } from '@/lib/use-fetch';
 import { fetchShared, hasFetchCache, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
 import { campaignsKey } from '@/lib/home-data';
 import { ART, campaignArt } from '@/lib/topic-art';
 import {
-  Button,
-  Screen,
-  ScreenScroll,
-  Field,
-  Txt,
-  EmptyState,
-  PressableScale,
-  ErrorState,
-  SkeletonCard,
+  Appear, Button, EmptyState, ErrorState, Field, PressableScale, Screen, ScreenScroll, SegmentedControl, SkeletonCard, Txt,
 } from '@/components/ui';
 import { CampaignTile, budgetLabel, daysLeft } from '@/components/campaign-tile';
+import { CampaignRowCard } from '@/components/campaign-row';
+import { NowCard } from '@/components/project-now';
 import { TopicRail } from '@/components/topic-rail';
 import { AppHeader } from '@/components/app-header';
 import { PlatformMark } from '@/components/platform-mark';
 
-interface Campaign {
-  id: string;
-  title: string;
-  description: string;
-  platforms: string[];
-  budget_min: number | null;
-  budget_max: number | null;
-  delivery_by: string | null;
-  follower_min: number | null;
-  categories: string[];
-  location: string | null;
-  expires_at: string;
-  status: string;
-  business_user?: { id: string; name: string | null } | null;
-}
+type Tab = 'browse' | 'applied' | 'saved' | 'mine';
+interface Page { campaigns: CampaignRow[]; total?: number }
+/** What the parent's pull to refresh asks a tab to do. */
+interface TabProps { pull: number; onDone: () => void }
+
+const SEGMENTS: Record<'creator' | 'brand', { value: Tab; label: string }[]> = {
+  creator: [{ value: 'browse', label: 'Find work' }, { value: 'applied', label: 'Applied' }, { value: 'saved', label: 'Saved' }],
+  brand: [{ value: 'mine', label: 'My campaigns' }, { value: 'browse', label: 'Everyone' }],
+};
 
 export default function CampaignsScreen() {
   const t = useTheme();
-  const router = useRouter();
-  const role = useSession((s) => s.profile?.role ?? null);
-  const isBusiness = role === 'business_owner';
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const isBrand = useSession((s) => s.profile?.role) === 'business_owner';
+  const segments = SEGMENTS[isBrand ? 'brand' : 'creator'];
+  const [{ tab, side }, setTab] = useState<{ tab: Tab | null; side: 'below' | 'left' | 'right' }>({ tab: null, side: 'below' });
+  // The role can arrive a moment after the screen, so the first tab follows it.
+  const now = tab && segments.some((s) => s.value === tab) ? tab : segments[0].value;
+  const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  // A brand's draft never appears on the live board — "mine" is the only way to
-  // find it again once they've navigated away from where they created it.
-  const [view, setView] = useState<'browse' | 'mine'>('browse');
-  const [query, setQuery] = useState('');
+  const onDone = useCallback(() => setRefreshing(false), []);
+
   // A topic tapped on Home. `at` changes on every tap, so the same topic twice
   // still applies after the box was cleared here.
-  const { q: linkedQuery, at } = useLocalSearchParams<{ q?: string; at?: string }>();
-  useEffect(() => {
-    if (!linkedQuery) return;
-    setView('browse');
-    setQuery(linkedQuery);
-  }, [linkedQuery, at]);
+  const { q: linked, at } = useLocalSearchParams<{ q?: string; at?: string }>();
+  useEffect(() => { if (linked) setTab({ tab: 'browse', side: 'below' }); }, [linked, at]);
 
-  /** Bumped per request so a slow response can't overwrite a newer one. */
-  const requestId = useRef(0);
-
-  const fetchCampaigns = useCallback(async (v: 'browse' | 'mine', q: string, force = false) => {
-    const id = ++requestId.current;
-    const ask = () =>
-      endpoints.campaigns<{ campaigns: Campaign[] }>({
-        mine: v === 'mine',
-        // A topic such as "Fashion & Beauty" is two tags. The search reads the
-        // words as AND, so a campaign tagged only "beauty" would never match.
-        q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
-      });
-    // Only the plain list is saved; a search is a new question every time.
-    const key = q.trim() ? null : campaignsKey(v === 'mine');
-    const res = key ? await fetchShared(key, ask, { force }) : await ask();
-    if (id !== requestId.current) return; // a newer keystroke already won
-    if (res.ok && res.data) {
-      setCampaigns(res.data.campaigns || []);
-      setError(null);
-    } else if (force || !key || !hasFetchCache(key)) {
-      setError(res.error || 'Failed to load campaigns');
-    }
-    setLoading(false);
-    setRefreshing(false);
-  }, []);
-
-  // Debounced: a keystroke should not be a request. 300ms is the same beat the
-  // creator search uses, so the two feel like one product.
-  useEffect(() => {
-    if (!query.trim()) {
-      // The saved list at once; the server only when that copy is out of date.
-      const key = campaignsKey(view === 'mine');
-      const saved = peekFetchCache<{ campaigns: Campaign[] }>(key);
-      if (saved) {
-        requestId.current += 1; // a slower search must not replace this
-        setCampaigns(saved.campaigns || []);
-        setError(null);
-        setLoading(false);
-        setRefreshing(false);
-        if (!isFetchFresh(key)) void fetchCampaigns(view, '');
-        return;
-      }
-    }
-    setLoading(true);
-    const timer = setTimeout(() => void fetchCampaigns(view, query), query ? 300 : 0);
-    return () => clearTimeout(timer);
-  }, [fetchCampaigns, view, query]);
-
-  const trimmed = query.trim();
-  const searching = trimmed.length > 0;
-  const reload = () => {
-    setRefreshing(true);
-    void fetchCampaigns(view, query, true);
-  };
-
-  // Back on this tab: the list may have moved on, or Home may have a newer one.
-  const latest = useRef({ view, query });
-  latest.current = { view, query };
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      const now = latest.current;
-      if (now.query.trim()) return;
-      const key = campaignsKey(now.view === 'mine');
-      if (!isFetchFresh(key)) void fetchCampaigns(now.view, '');
-      else setCampaigns(peekFetchCache<{ campaigns: Campaign[] }>(key)?.campaigns ?? []);
-    }, [fetchCampaigns]),
-  );
-
-  const header = (
-    <>
-      <AppHeader title="Campaigns" />
-
-      <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.xs }}>
-        {/* The header runs full-bleed (ScreenScroll cancels its gutter for it),
-            and ChipRail pads itself — everything else here needs the gutter. */}
-        <View style={{ paddingHorizontal: t.spacing.screen }}>
-          <Field
-            placeholder="Search campaigns"
-            value={query}
-            onChangeText={setQuery}
-            autoCorrect={false}
-            returnKeyType="search"
-            left={<Search size={17} color={t.color.contentMuted} />}
-            right={
-              searching ? (
-                <Pressable
-                  onPress={() => setQuery('')}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                >
-                  <X size={16} color={t.color.contentMuted} />
-                </Pressable>
-              ) : null
-            }
-          />
-        </View>
-
-        {/* Tapping a topic runs it as a real query, so the box always shows
-            what produced the results. */}
-        <View style={{ paddingHorizontal: t.spacing.screen }}>
-          <TopicRail
-            selected={trimmed}
-            onSelect={(s) => setQuery(trimmed.toLowerCase() === s.toLowerCase() ? '' : s)}
-          />
-        </View>
-
-        {isBusiness ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: t.spacing.sm,
-              paddingHorizontal: t.spacing.screen,
-            }}
-          >
-            <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-              {(['browse', 'mine'] as const).map((v) => (
-                <Pressable key={v} onPress={() => setView(v)}>
-                  <View
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: t.radii.sm,
-                      backgroundColor: view === v ? t.color.brand : t.color.surfaceMuted,
-                    }}
-                  >
-                    <Txt
-                      variant="caption"
-                      style={{
-                        color: view === v ? t.color.white : t.color.contentMuted,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {v === 'browse' ? 'Browse' : 'My campaigns'}
-                    </Txt>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-            <Button
-              variant="secondary"
-              size="md"
-              label="New"
-              icon={<Plus size={14} color={t.color.content} />}
-              onPress={() => router.push('/campaigns/new' as any)}
-              inline
-            />
-          </View>
-        ) : null}
-
-        {/* Says what the list is answering. Without it a filtered board and an
-            empty board look identical, and a creator concludes there is no work
-            rather than that their word found none. */}
-        {searching && !loading && !error ? (
-          <Txt variant="caption" tone="muted" style={{ paddingHorizontal: t.spacing.screen }}>
-            {campaigns.length === 0
-              ? `No campaigns for “${trimmed}”`
-              : `${campaigns.length} ${campaigns.length === 1 ? 'campaign' : 'campaigns'} for “${trimmed}”`}
-          </Txt>
-        ) : null}
-      </View>
-    </>
-  );
+  const reload = () => { setRefreshing(true); setPull((n) => n + 1); };
+  const order = (v: Tab) => segments.findIndex((s) => s.value === v);
 
   return (
     <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll
-        header={header}
+        header={<AppHeader title="Campaigns" />}
         refreshing={refreshing}
         onRefresh={reload}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} />}
+        contentContainerStyle={{ gap: t.spacing.lg }}
       >
-        {loading ? (
-          <>
-            <SkeletonCard />
-            <SkeletonCard />
-          </>
-        ) : error ? (
-          <ErrorState message={error} onRetry={reload} />
-        ) : campaigns.length === 0 ? (
-          <EmptyState
-            art={searching ? ART.search : ART.megaphone}
-            title={
-              searching
-                ? `Nothing matches “${trimmed}”`
-                : view === 'mine'
-                  ? "You haven't created a campaign yet"
-                  : 'No campaigns'
-            }
-            body={
-              searching
-                ? 'Try a broader word, or pick one of the topics above.'
-                : view === 'mine'
-                  ? 'Tap "New" to publish your first one.'
-                  : 'Check back soon for open opportunities.'
-            }
-          />
-        ) : (
-          <>
-            {/* One big card first, then two columns: one thing to look at
-                before a board to scan. */}
-            <FeaturedCampaign
-              c={campaigns[0]}
-              mine={view === 'mine'}
-              onPress={() => router.push(`/campaigns/${campaigns[0].id}` as any)}
-            />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22, marginTop: t.spacing.md }}>
-              {campaigns.slice(1).map((c) => (
-                <View key={c.id} style={{ width: '48%' }}>
-                  <CampaignTile c={c} showBrand={view !== 'mine'} onPress={() => router.push(`/campaigns/${c.id}` as any)} />
-                </View>
-              ))}
-            </View>
-          </>
-        )}
+        <SegmentedControl segments={segments} value={now} onChange={(v) => setTab({ tab: v, side: order(v) > order(now) ? 'right' : 'left' })} />
+        <Appear key={now} from={side} distance={32} style={{ gap: t.spacing.lg }}>
+          {now === 'browse' ? <Browse pull={pull} onDone={onDone} linked={linked} at={at} />
+            : now === 'mine' ? <Mine pull={pull} onDone={onDone} />
+              : <Own key={now} kind={now} pull={pull} onDone={onDone} onBrowse={() => setTab({ tab: 'browse', side: 'left' })} />}
+        </Appear>
       </ScreenScroll>
     </Screen>
   );
 }
 
+/** Refresh when the page is pulled down, and say when it is done. */
+function usePull({ pull, onDone }: TabProps, refresh: () => void, busy: boolean) {
+  const seen = useRef(pull);
+  const run = useRef(refresh);
+  run.current = refresh;
+  useEffect(() => {
+    if (pull === seen.current) return;
+    seen.current = pull;
+    run.current();
+  }, [pull]);
+  useEffect(() => { if (!busy) onDone(); }, [busy, onDone]);
+}
+
+/** A creator's applied or saved campaigns. */
+function Own({ kind, onBrowse, ...pull }: { kind: 'applied' | 'saved'; onBrowse: () => void } & TabProps) {
+  const router = useRouter();
+  const { data, error, loading, refreshing, refresh } = useFetch(
+    () => endpoints.campaigns<Page>({ [kind]: true }), { cacheKey: `campaigns:${kind}` },
+  );
+  usePull(pull, refresh, refreshing);
+  if (loading) return <><SkeletonCard /><SkeletonCard /></>;
+  if (error && !data) return <ErrorState message={error} onRetry={refresh} />;
+  const list = data?.campaigns ?? [];
+  if (list.length === 0) {
+    return (
+      <EmptyState
+        art={kind === 'applied' ? ART.plane : ART.gift}
+        title={kind === 'applied' ? 'Nothing sent yet' : 'Nothing saved yet'}
+        body={kind === 'applied' ? 'Campaigns you apply to show up here, with the answer.' : 'Tap the heart on a campaign to keep it here.'}
+        actionLabel="Find work"
+        onAction={onBrowse}
+      />
+    );
+  }
+  return list.map((c) => {
+    const mine = c.my_application?.status;
+    const days = daysLeft(c.expires_at);
+    return (
+      <CampaignRowCard
+        key={c.id} id={c.id} title={c.title} categories={c.categories}
+        meta={[campaignBrandName(c), mine && c.my_application?.proposed_rate ? `₹${c.my_application.proposed_rate.toLocaleString('en-IN')}` : campaignPay(c.budget_min, c.budget_max)].filter(Boolean).join(' · ')}
+        status={mine ? APPLICATION_WORD[mine] ?? 'Sent' : days ? campaignDaysLabel(days) : 'Open'}
+        loud={mine === 'accepted' || mine === 'shortlisted'}
+        onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } })}
+      />
+    );
+  });
+}
+
+/** The brand's own. The one that needs an answer is the big card on top. */
+function Mine(pull: TabProps) {
+  const t = useTheme();
+  const router = useRouter();
+  const approval = useSession((s) => s.profile?.approval_status);
+  const { data, error, loading, refreshing, refresh } = useFetch(
+    () => endpoints.campaigns<Page>({ mine: true }), { cacheKey: campaignsKey(true) },
+  );
+  usePull(pull, refresh, refreshing);
+  if (loading) return <><SkeletonCard /><SkeletonCard /></>;
+  if (error && !data) return <ErrorState message={error} onRetry={refresh} />;
+
+  const all = (data?.campaigns ?? []).map((c) => ({ c, m: brandCampaignMoment(c, c.waiting ?? 0) }));
+  const over = (c: CampaignRow) => ['closed', 'removed'].includes(campaignState(c));
+  // Pitches waiting come first, then a draft or one that ran out, then the rest.
+  const rank = ({ c, m }: (typeof all)[number]) => (campaignState(c) === 'live' && c.waiting ? 0 : m.turn === 'you' ? 1 : 2);
+  const live = all.filter(({ c }) => !over(c)).sort((a, b) => rank(a) - rank(b));
+  const done = all.filter(({ c }) => over(c));
+  const next = live[0]?.m.turn === 'you' ? live[0] : null;
+  const rest = next ? live.slice(1) : live;
+  const open = (c: CampaignRow) => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } });
+  const card = ({ c, m }: (typeof all)[number]) => (
+    <CampaignRowCard
+      key={c.id} id={c.id} title={c.title} categories={c.categories}
+      meta={campaignPay(c.budget_min, c.budget_max) ?? ''} status={m.title} loud={m.turn === 'you'} onPress={() => open(c)}
+    />
+  );
+  const heading = (label: string) => <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{label}</Txt>;
+
+  return (
+    <>
+      {next ? (
+        <NowCard moment={next.m} label="Your turn" title={next.m.title} line={next.c.title} action={{ label: 'Open', onPress: () => open(next.c) }} />
+      ) : null}
+      {all.length === 0 ? (
+        <EmptyState art={ART.megaphone} title="Let creators come to you" body="Say what you need and what you pay. Creators who like it apply, and you choose." />
+      ) : null}
+      {approval && approval !== 'approved' ? (
+        <View style={{ borderRadius: 22, padding: 16, gap: 4, backgroundColor: t.color.surface }}>
+          <Txt variant="bodyStrong">{approval === 'rejected' ? 'Your business was not approved' : 'We are still checking your business'}</Txt>
+          <Txt variant="footnote" tone="soft">
+            {approval === 'rejected' ? 'You cannot post a campaign. Write to support if this looks wrong.' : 'You can post a campaign as soon as it is approved, usually in 1 to 2 working days.'}
+          </Txt>
+          {approval === 'rejected' ? <Button label="Write to support" variant="secondary" size="md" onPress={() => router.push('/support')} style={{ marginTop: 8 }} /> : null}
+        </View>
+      ) : (
+        <Button
+          label="New campaign" variant={next || all.length ? 'secondary' : 'brand'}
+          icon={<Plus size={19} color={next || all.length ? t.color.content : t.color.white} />}
+          onPress={() => router.push('/campaigns/new')}
+        />
+      )}
+      {rest.length > 0 ? <>{heading(next ? 'Also going on' : 'Going on')}{rest.map(card)}</> : null}
+      {done.length > 0 ? <>{heading('Closed')}{done.map(card)}</> : null}
+    </>
+  );
+}
+
+/** Everything open right now: search, topics, one big card, then the board. */
+function Browse({ linked, at, ...pull }: { linked?: string; at?: string } & TabProps) {
+  const t = useTheme();
+  const router = useRouter();
+  const [query, setQuery] = useState(linked ?? '');
+  useEffect(() => { if (linked) setQuery(linked); }, [linked, at]);
+  const saved = peekFetchCache<Page>(campaignsKey(false));
+  const [page, setPage] = useState<Page | null>(query ? null : saved ?? null);
+  const [loading, setLoading] = useState(!page);
+  const [busy, setBusy] = useState<'pull' | 'more' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** Bumped per request, so a slow answer cannot replace a newer one. */
+  const asked = useRef(0);
+
+  const ask = useCallback((q: string, offset = 0) => endpoints.campaigns<Page>({
+    // A topic such as "Fashion & Beauty" is two tags. The search reads the
+    // words as AND, so a campaign tagged only "beauty" would never match.
+    q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
+    offset: offset || undefined,
+  }), []);
+
+  const load = useCallback(async (q: string, force = false) => {
+    const id = ++asked.current;
+    // Only the plain list is kept; a search is a new question every time.
+    const key = q.trim() ? null : campaignsKey(false);
+    const res = key ? await fetchShared(key, () => ask(q), { force }) : await ask(q);
+    if (id !== asked.current) return;
+    if (res.ok && res.data) { setPage(res.data); setError(null); }
+    else if (force || !key || !hasFetchCache(key)) setError(res.error || 'Could not load campaigns.');
+    setLoading(false);
+    setBusy(null);
+  }, [ask]);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      const kept = peekFetchCache<Page>(campaignsKey(false));
+      if (kept) {
+        asked.current += 1; // a slower search must not replace this
+        setPage(kept); setError(null); setLoading(false); setBusy(null);
+        if (!isFetchFresh(campaignsKey(false))) void load('');
+        return;
+      }
+    }
+    setLoading(true);
+    const timer = setTimeout(() => void load(query), query ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [load, query]);
+
+  // Back on this tab: the list may have moved on, or Home may have a newer one.
+  const latest = useRef(query);
+  latest.current = query;
+  const first = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (first.current) { first.current = false; return; }
+    if (latest.current.trim()) return;
+    if (!isFetchFresh(campaignsKey(false))) void load('');
+  }, [load]));
+
+  const reload = () => { setBusy('pull'); void load(query, true); };
+  usePull(pull, reload, busy === 'pull');
+
+  async function more() {
+    const id = asked.current;
+    setBusy('more');
+    const res = await ask(query, page?.campaigns.length ?? 0);
+    if (id !== asked.current) return;
+    setBusy(null);
+    if (!res.ok || !res.data) return setError(res.error || 'Could not load more.');
+    const have = new Set(page?.campaigns.map((c) => c.id));
+    setPage({ total: res.data.total, campaigns: [...(page?.campaigns ?? []), ...res.data.campaigns.filter((c) => !have.has(c.id))] });
+  }
+
+  const word = query.trim();
+  const list = page?.campaigns ?? [];
+  const open = (c: CampaignRow) => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } });
+
+  return (
+    <>
+      <Field
+        placeholder="Food, sarees, Chennai"
+        accessibilityLabel="Search campaigns"
+        value={query}
+        onChangeText={setQuery}
+        autoCorrect={false}
+        returnKeyType="search"
+        left={<Search size={17} color={t.color.contentMuted} />}
+        right={word ? (
+          <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+            <X size={16} color={t.color.contentMuted} />
+          </Pressable>
+        ) : null}
+      />
+      {/* Tapping a topic runs it as a real search, so the box always shows what
+          produced the results. */}
+      <TopicRail selected={word} onSelect={(s) => setQuery(word.toLowerCase() === s.toLowerCase() ? '' : s)} />
+
+      {loading ? <><SkeletonCard /><SkeletonCard /></>
+        : error && list.length === 0 ? <ErrorState message={error} onRetry={reload} />
+          : list.length === 0 ? (
+            <EmptyState
+              art={word ? ART.search : ART.megaphone}
+              title={word ? `Nothing for “${word}”` : 'Nothing open right now'}
+              body={word ? 'Try a shorter word, or pick a topic above.' : 'New campaigns show up here as brands post them.'}
+              actionLabel={word ? 'Show everything' : undefined}
+              onAction={word ? () => setQuery('') : undefined}
+            />
+          ) : (
+            <>
+              {word ? <Txt variant="footnote" tone="muted">{`${page?.total ?? list.length} for “${word}”`}</Txt> : null}
+              {/* One big card first: one thing to look at before a board to scan. */}
+              <FeaturedCampaign c={list[0]} onPress={() => open(list[0])} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }}>
+                {list.slice(1).map((c) => (
+                  <View key={c.id} style={{ width: '48%' }}>
+                    <CampaignTile c={{ ...c, business_user: { id: c.business_user?.id ?? '', name: campaignBrandName(c) } }} onPress={() => open(c)} />
+                  </View>
+                ))}
+              </View>
+              {error ? <Txt variant="footnote" tone="danger">{error}</Txt> : null}
+              {(page?.total ?? 0) > list.length ? <Button label="Show more" variant="secondary" loading={busy === 'more'} onPress={() => void more()} /> : null}
+            </>
+          )}
+    </>
+  );
+}
+
 /** The lead campaign: its object large on a white card, title above, pay and action below. */
-function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; onPress: () => void }) {
+function FeaturedCampaign({ c, onPress }: { c: CampaignRow; onPress: () => void }) {
   const t = useTheme();
   const art = campaignArt(c.categories, c.id);
   const days = daysLeft(c.expires_at);
   const budget = budgetLabel(c.budget_min, c.budget_max);
-  const brand = c.business_user?.name || 'Brand';
-  const draft = mine && c.status !== 'live' ? c.status : null;
+  const brand = campaignBrandName(c);
 
   return (
     <PressableScale
@@ -330,7 +333,7 @@ function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; on
       <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: 32, padding: 20 }, t.shadows.card]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Txt variant="footnote" numberOfLines={1} tone="soft" style={{ flex: 1, fontWeight: '700' }}>
-            {draft ? 'Not published yet' : brand}
+            {brand}
           </Txt>
           {(c.platforms ?? []).slice(0, 3).map((p) => (
             <PlatformMark key={p} platform={p} size={26} />
@@ -348,11 +351,11 @@ function FeaturedCampaign({ c, mine, onPress }: { c: Campaign; mine: boolean; on
               <Txt variant="title2" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>{budget}</Txt>
             ) : null}
             {days != null ? (
-              <Txt variant="footnote" tone="muted">{days === 1 ? 'Last day to apply' : `${days} days left to apply`}</Txt>
+              <Txt variant="footnote" tone="muted">{campaignDaysLabel(days)}</Txt>
             ) : null}
           </View>
           <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: t.color.brand, justifyContent: 'center' }}>
-            <Txt variant="callout" style={{ fontWeight: '700', color: t.color.white }}>{mine ? 'Open' : 'View brief'}</Txt>
+            <Txt variant="callout" style={{ fontWeight: '700', color: t.color.white }}>See it</Txt>
           </View>
         </View>
       </View>

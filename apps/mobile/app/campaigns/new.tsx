@@ -1,111 +1,199 @@
 /**
- * New campaign — mobile parity with web's /dashboard/campaigns/new.
- *
- * Was entirely missing: a business owner could browse and manage campaigns
- * from the app but had no way to create one, so publishing a campaign was a
- * web-only action. Same fields, same validation as web (a brief needs 50
- * characters of description or deliverables, and at least one platform,
- * before it can go live — enforced server-side either way).
+ * Post a campaign, or with `?id=` change one. What a creator needs to decide
+ * comes first; the rest is behind "More details". The rules (a full sentence
+ * about the work, one platform) are the server's, said here before it says no.
  */
-import { useState } from 'react';
-import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import {
+  CAMPAIGN_PLATFORMS, CAMPAIGN_PLATFORM_NAME, CAMPAIGN_TOPICS, EMPTY_CAMPAIGN, campaignBody, campaignFormOf, campaignFormProblem, campaignState,
+  type CampaignForm, type CampaignRow, type CampaignState,
+} from '@influnet/core';
 import { endpoints } from '@/lib/api';
-import { useTheme } from '@/lib/theme';
-import { Button, Card, ChipWrap, Chip, Field, ScreenScroll, Txt } from '@/components/ui';
+import { tileShadow, useTheme } from '@/lib/theme';
+import { useSession } from '@/lib/session';
+import { ART, topicArt } from '@/lib/topic-art';
+import { CityField } from '@/components/city-field';
+import { DateField } from '@/components/date-field';
+import { PlatformMark } from '@/components/platform-mark';
+import { Button, EmptyState, ErrorState, Field, PressableScale, ScreenScroll, SkeletonCard, Txt } from '@/components/ui';
 
-const CATEGORIES = ['fashion', 'beauty', 'tech', 'food', 'travel', 'fitness', 'lifestyle', 'gaming'];
-const PLATFORMS = ['instagram', 'youtube', 'facebook', 'twitter'];
-const PLATFORM_LABEL: Record<string, string> = {
-  instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X',
-};
+const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+const digits = (v: string) => v.replace(/[^0-9]/g, '');
 
-export default function NewCampaignScreen() {
+export default function CampaignFormScreen() {
   const t = useTheme();
   const router = useRouter();
-  const [saving, setSaving] = useState(false);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const approval = useSession((s) => s.profile?.approval_status);
+  const [form, setForm] = useState<CampaignForm>(EMPTY_CAMPAIGN);
+  const [state, setState] = useState<CampaignState>('draft');
+  const [loaded, setLoaded] = useState(!id);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [more, setMore] = useState(!!id);
+  const [busy, setBusy] = useState<'publish' | 'save' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The draft made by a publish that then failed: a second tap must not make another. */
+  const [made, setMade] = useState<string | null>(null);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [deliverables, setDeliverables] = useState('');
-  const [budgetMin, setBudgetMin] = useState('');
-  const [budgetMax, setBudgetMax] = useState('');
-  const [followerMin, setFollowerMin] = useState('');
-  const [location, setLocation] = useState('');
-  const [categories, setCategories] = useState<string[]>([]);
-  const [platforms, setPlatforms] = useState<string[]>([]);
-
-  const toggle = (list: string[], set: (v: string[]) => void, value: string) =>
-    set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
-
-  async function submit() {
-    setError(null);
-    if (!title.trim()) return setError('Give your campaign a title.');
-    if (description.trim().length < 50 && deliverables.trim().length < 50) {
-      return setError('Add at least 50 characters of description or deliverables.');
-    }
-    if (platforms.length === 0) return setError('Pick at least one platform.');
-
-    setSaving(true);
-    const res = await endpoints.createCampaign<{ campaign: { id: string } }>({
-      title: title.trim(),
-      description: description.trim(),
-      deliverables: deliverables.trim(),
-      budget_min: budgetMin ? Number(budgetMin) : undefined,
-      budget_max: budgetMax ? Number(budgetMax) : undefined,
-      follower_min: followerMin ? Number(followerMin) : undefined,
-      location: location.trim() || undefined,
-      categories,
-      platforms,
+  useEffect(() => {
+    if (!id) return;
+    setFailed(null);
+    void endpoints.getCampaign<{ campaign: CampaignRow }>(id).then((res) => {
+      const c = res.data?.campaign;
+      if (!c) return setFailed(res.error ?? 'Could not load this campaign.');
+      setForm(campaignFormOf(c));
+      setState(campaignState(c));
+      setLoaded(true);
     });
-    setSaving(false);
-    if (res.ok && res.data?.campaign?.id) {
-      router.replace(`/campaigns/${res.data.campaign.id}` as any);
-    } else {
-      setError(res.error ?? 'Could not create the campaign.');
+  }, [id, attempt]);
+
+  const set = <K extends keyof CampaignForm>(key: K, value: CampaignForm[K]) => { setForm((f) => ({ ...f, [key]: value })); setError(null); };
+  const toggle = (key: 'platforms' | 'categories', v: string) => set(key, form[key].includes(v) ? form[key].filter((x) => x !== v) : [...form[key], v]);
+  const draft = state === 'draft';
+
+  async function send(publish: boolean) {
+    if (busy) return;
+    // One that creators can already see must stay complete.
+    const problem = campaignFormProblem(form, publish || !draft);
+    if (problem) return setError(problem);
+    setBusy(publish ? 'publish' : 'save');
+    setError(null);
+    const target = id ?? made;
+    const res = target
+      ? await endpoints.updateCampaign<{ campaign: { id: string } }>(target, { ...campaignBody(form, true), ...(publish ? { status: 'live' } : {}) })
+      : await endpoints.createCampaign<{ campaign: { id: string } }>(campaignBody(form, false));
+    const saved = target ?? res.data?.campaign?.id;
+    if (!res.ok || !saved) { setBusy(null); return setError(res.error ?? 'Could not save this.'); }
+    if (publish && !target) {
+      setMade(saved);
+      const live = await endpoints.updateCampaign(saved, { status: 'live' });
+      if (!live.ok) { setBusy(null); return setError(`Saved as a draft, but not published. ${live.error ?? 'Please try again.'}`); }
     }
+    setBusy(null);
+    if (id && router.canGoBack()) router.back();
+    else router.replace({ pathname: '/campaigns/[id]', params: { id: saved } });
   }
 
+  const title = <Stack.Screen options={{ title: id ? 'Edit campaign' : 'New campaign' }} />;
+  if (!id && approval && approval !== 'approved') {
+    return (
+      <ScreenScroll>
+        {title}
+        <EmptyState
+          art={ART.badge}
+          title={approval === 'rejected' ? 'Your business was not approved' : 'Almost there'}
+          body={approval === 'rejected' ? 'You cannot post a campaign. Write to support if this looks wrong.' : 'We are still checking your business, usually 1 to 2 working days. You can post a campaign after that.'}
+          actionLabel="Write to support"
+          onAction={() => router.push('/support')}
+        />
+      </ScreenScroll>
+    );
+  }
+  if (failed) return <ScreenScroll>{title}<ErrorState message={failed} onRetry={() => setAttempt((n) => n + 1)} /></ScreenScroll>;
+  if (!loaded) return <ScreenScroll>{title}<SkeletonCard /><SkeletonCard /></ScreenScroll>;
+
+  const label = (words: string, note?: string) => (
+    <View style={{ gap: 1 }}>
+      <Txt variant="title3">{words}</Txt>
+      {note ? <Txt variant="footnote" tone="muted">{note}</Txt> : null}
+    </View>
+  );
+
   return (
-    <ScreenScroll>
-      <View style={{ gap: t.spacing.lg }}>
-        <View style={{ gap: 2 }}>
-          <Txt variant="title2">New campaign</Txt>
-          <Txt variant="footnote" tone="muted">Describe what you need and find the right creator.</Txt>
+    <ScreenScroll contentContainerStyle={{ gap: t.spacing['2xl'] }}>
+      {title}
+      <View style={{ gap: 10 }}>
+        {label('What is it called?')}
+        <Field accessibilityLabel="Campaign name" value={form.title} onChangeText={(v) => set('title', v)} placeholder="Pongal saree reels" maxLength={200} autoCapitalize="sentences" />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        {label('What should they make?', 'One full sentence at least.')}
+        <Field accessibilityLabel="What should they make?" value={form.deliverables} onChangeText={(v) => set('deliverables', v)} placeholder="1 reel of 30 seconds and 2 stories, wearing the saree we send you" multiline maxLength={4000} />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        {label('Where will it be posted?')}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {CAMPAIGN_PLATFORMS.map((p) => {
+            const on = form.platforms.includes(p);
+            return (
+              <Pressable
+                key={p}
+                onPress={() => toggle('platforms', p)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={CAMPAIGN_PLATFORM_NAME[p]}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingLeft: 12, paddingRight: 17, borderRadius: 25, borderWidth: 2, borderColor: on ? t.color.brand : t.color.hairline, backgroundColor: on ? t.color.brandSoft : t.color.surfaceCard }}
+              >
+                <PlatformMark platform={p} size={24} />
+                <Txt variant="callout" style={{ fontWeight: '700' }}>{CAMPAIGN_PLATFORM_NAME[p]}</Txt>
+              </Pressable>
+            );
+          })}
         </View>
+      </View>
 
-        <Card style={{ gap: t.spacing.md }}>
-          <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Summer collection launch" />
-          <Field label="Description" value={description} onChangeText={setDescription} placeholder="What is this campaign about?" multiline />
-          <Field label="Deliverables" value={deliverables} onChangeText={setDeliverables} placeholder="What do you expect from the creator?" multiline />
-          <Field label="Budget min (₹)" value={budgetMin} onChangeText={(v) => setBudgetMin(v.replace(/[^0-9]/g, ''))} placeholder="5000" keyboardType="number-pad" />
-          <Field label="Budget max (₹)" value={budgetMax} onChangeText={(v) => setBudgetMax(v.replace(/[^0-9]/g, ''))} placeholder="25000" keyboardType="number-pad" />
-          <Field label="Min followers" value={followerMin} onChangeText={(v) => setFollowerMin(v.replace(/[^0-9]/g, ''))} placeholder="10000" keyboardType="number-pad" />
-          <Field label="Location" value={location} onChangeText={setLocation} placeholder="Mumbai" />
+      <View style={{ gap: 10 }}>
+        {label('What is it about?', 'Creators in these topics find it first.')}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 }}>
+          {CAMPAIGN_TOPICS.map((c) => {
+            const on = form.categories.includes(c);
+            return (
+              <PressableScale key={c} onPress={() => toggle('categories', c)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={cap(c)} style={{ width: '23%' }}>
+                <View style={[{ aspectRatio: 1, borderRadius: 22, backgroundColor: t.color.surfaceCard, borderWidth: 2.5, borderColor: on ? t.color.brand : t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
+                  <Image source={topicArt(c)} contentFit="contain" accessible={false} style={{ width: '60%', height: '60%' }} />
+                </View>
+                <Txt variant="caption" center numberOfLines={1} style={{ marginTop: 7, fontWeight: on ? '800' : '600', color: on ? t.color.brand : t.color.contentSoft }}>{cap(c)}</Txt>
+              </PressableScale>
+            );
+          })}
+        </View>
+      </View>
 
-          <View style={{ gap: 6 }}>
-            <Txt variant="footnote" tone="soft">Platforms *</Txt>
-            <ChipWrap>
-              {PLATFORMS.map((p) => (
-                <Chip key={p} label={PLATFORM_LABEL[p]} selected={platforms.includes(p)} onPress={() => toggle(platforms, setPlatforms, p)} />
-              ))}
-            </ChipWrap>
-          </View>
+      <View style={{ gap: 10 }}>
+        {label('What do you pay?', 'For one creator. Campaigns with a price get more answers.')}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Field label="From" value={form.budgetMin} onChangeText={(v) => set('budgetMin', digits(v))} placeholder="5000" keyboardType="number-pad" left={<Txt variant="callout" tone="muted">₹</Txt>} containerStyle={{ flex: 1 }} />
+          <Field label="Up to" value={form.budgetMax} onChangeText={(v) => set('budgetMax', digits(v))} placeholder="25000" keyboardType="number-pad" left={<Txt variant="callout" tone="muted">₹</Txt>} containerStyle={{ flex: 1 }} />
+        </View>
+      </View>
 
-          <View style={{ gap: 6 }}>
-            <Txt variant="footnote" tone="soft">Categories</Txt>
-            <ChipWrap>
-              {CATEGORIES.map((c) => (
-                <Chip key={c} label={c} selected={categories.includes(c)} onPress={() => toggle(categories, setCategories, c)} />
-              ))}
-            </ChipWrap>
-          </View>
+      <View style={{ gap: t.spacing.lg }}>
+        <Pressable
+          onPress={() => setMore((m) => !m)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: more }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderTopWidth: 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
+        >
+          <View style={{ flex: 1 }}>{label('More details', 'All optional: your story, dates, city, followers')}</View>
+          {more ? <ChevronUp size={20} color={t.color.contentMuted} /> : <ChevronDown size={20} color={t.color.contentMuted} />}
+        </Pressable>
+        {more ? (
+          <>
+            <Field label="About the campaign" value={form.description} onChangeText={(v) => set('description', v)} placeholder="Your product, who it is for, the feeling you want" multiline maxLength={4000} />
+            <DateField label="Last day to apply" value={form.lastDay} onChange={(v) => set('lastDay', v)} />
+            <DateField label="Work needed by" value={form.deliveryBy} onChange={(v) => set('deliveryBy', v)} />
+            <CityField label="City" value={form.location} onChangeText={(v) => set('location', v)} placeholder="Anywhere" maxLength={200} />
+            <Field label="Followers, at least" value={form.followerMin} onChangeText={(v) => set('followerMin', digits(v))} placeholder="Any" keyboardType="number-pad" />
+          </>
+        ) : null}
+      </View>
 
-          {error ? <Txt variant="footnote" style={{ color: t.color.danger }}>{error}</Txt> : null}
-
-          <Button label="Create campaign" onPress={submit} loading={saving} />
-        </Card>
+      <View style={{ gap: 10 }}>
+        {error ? <Txt variant="callout" tone="danger" accessibilityLiveRegion="polite">{error}</Txt> : null}
+        {draft ? (
+          <>
+            <Button label="Publish" variant="brand" loading={busy === 'publish'} disabled={!!busy} onPress={() => void send(true)} />
+            <Button label="Keep as a draft" variant="secondary" loading={busy === 'save'} disabled={!!busy} onPress={() => void send(false)} />
+          </>
+        ) : <Button label="Save changes" variant="brand" loading={busy === 'save'} disabled={!!busy} onPress={() => void send(false)} />}
+        {draft ? <Txt variant="footnote" tone="muted" center>{form.lastDay ? 'Creators see it as soon as you publish.' : 'Creators see it as soon as you publish. It stays open for about a month.'}</Txt> : null}
       </View>
     </ScreenScroll>
   );
