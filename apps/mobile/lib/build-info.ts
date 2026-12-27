@@ -14,7 +14,7 @@ import { requireOptionalNativeModule } from 'expo';
  * The Update ID and OTA date shown beside it come from expo-updates at runtime
  * and need no maintenance.
  */
-export const LAST_COMMIT_TIME = '2026-12-27T12:04:35Z';
+export const LAST_COMMIT_TIME = '2026-12-27T12:06:34Z';
 
 /**
  * The INSTALLED binary's version and build number, e.g. "1.0.0 (8)", asked of

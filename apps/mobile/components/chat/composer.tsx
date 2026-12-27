@@ -4,7 +4,7 @@
  * connection waits in the thread and goes when there is one.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, View } from 'react-native';
+import { Alert, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { ArrowUp, ClipboardPaste, FileText, Plus, X } from 'lucide-react-native';
@@ -15,7 +15,10 @@ import { useTheme } from '@/lib/theme';
 /** The picture on the clipboard as a file to send, or null. iOS may ask first. */
 export async function copiedImage(): Promise<OutgoingFile | null> {
   const img = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.9 }).catch(() => null);
-  if (!img?.data) return null;
+  if (!img?.data) {
+    Alert.alert("Couldn't paste that image", 'Tap + and choose it from Photos.');
+    return null;
+  }
   return { uri: img.data, name: `pasted-${Date.now()}.jpg`, mime: 'image/jpeg', image: true };
 }
 
@@ -32,8 +35,8 @@ export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onS
   const t = useTheme();
   const [text, setText] = useState(draft);
   const [canPaste, setCanPaste] = useState(false);
-  /** Offered once until they leave and return: a picture can sit there for days. */
-  const offered = useRef(false);
+  /** The one on the clipboard has been pasted: do not offer it again. */
+  const used = useRef(false);
 
   useEffect(() => {
     if (draft) setText((now) => now || draft);
@@ -46,26 +49,40 @@ export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onS
 
   // Asks only whether there is one, which shows no permission prompt.
   const lookForImage = async () => {
-    if (offered.current) return;
-    if (await Clipboard.hasImageAsync().catch(() => false)) {
-      offered.current = true;
-      setCanPaste(true);
-    }
+    if (used.current) return;
+    setCanPaste(await Clipboard.hasImageAsync().catch(() => false));
   };
 
-  // Copying a picture means leaving for another app, and coming back with the
-  // keyboard still up is not a new focus.
+  // This button is the only way to paste a picture: the keyboard's own paste
+  // needs a text box that accepts pictures, and React Native's does not.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      offered.current = false;
-      setCanPaste(false);
+    void lookForImage();
+    const again = () => {
+      used.current = false;
       void lookForImage();
+    };
+    // Android hides the clipboard until the window has focus, which comes after
+    // 'active', so looking on 'active' there finds nothing.
+    const back = Platform.OS === 'android'
+      ? AppState.addEventListener('focus', () => void lookForImage())
+      : AppState.addEventListener('change', (state) => {
+          if (state === 'active') again();
+        });
+    // Something new was copied while the app was open, a screenshot say.
+    const copied = Clipboard.addClipboardListener(again);
+    // Android does not report what was copied while the app was away.
+    const away = AppState.addEventListener('change', (state) => {
+      if (state === 'background') used.current = false;
     });
-    return () => sub.remove();
+    return () => {
+      back.remove();
+      copied.remove();
+      away.remove();
+    };
   }, []);
 
   const paste = async () => {
+    used.current = true;
     setCanPaste(false);
     const file = await copiedImage();
     if (file) onFiles([...files, file]);
@@ -108,10 +125,10 @@ export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onS
         <Pressable
           onPress={paste}
           accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginLeft: 14, marginTop: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: t.radii.pill, backgroundColor: t.color.surfaceMuted }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginLeft: 14, marginTop: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: t.radii.pill, backgroundColor: t.color.brandSoft }}
         >
-          <ClipboardPaste size={15} color={t.color.content} />
-          <Txt variant="footnote" style={{ fontWeight: '600' }}>Paste copied image</Txt>
+          <ClipboardPaste size={15} color={t.color.brand} />
+          <Txt variant="footnote" style={{ fontWeight: '700', color: t.color.brand }}>Paste copied image</Txt>
         </Pressable>
       ) : null}
 
