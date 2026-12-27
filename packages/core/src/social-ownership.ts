@@ -32,7 +32,7 @@ export function hasBioLine(bio: string): boolean {
   // NFKC reads the fancy letters bio-font apps produce; zero-width characters
   // come along with text pasted from phones.
   const text = bio.normalize('NFKC').replace(/[\u200B-\u200F\uFEFF]/g, '');
-  return /\bno\s*[-:]?\s*d\.?m\.?\W?s?\b/i.test(text) && /influnet/i.test(text);
+  return /\bno[\s:-]*d\.?m\.?\W?s?\b/i.test(text) && /influnet/i.test(text);
 }
 
 const GUIDES: Partial<Record<SocialNetwork, OwnershipGuide>> = {
