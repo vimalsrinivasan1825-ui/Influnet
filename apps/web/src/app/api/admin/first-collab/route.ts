@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin, type AdminAction } from '@/lib/admin-audit';
-import { nudgeNow, reviewViews, startCollabFor } from '@/lib/first-collab';
+import { nudgeNow, remindCollab, reviewViews, startCollabFor } from '@/lib/first-collab';
 import { originFromHeaders } from '@/lib/site';
 
 /**
@@ -12,9 +12,11 @@ import { originFromHeaders } from '@/lib/site';
  * PATCH  { collab_mode?, nudge_mode?, min_followers?, delay_minutes? }
  *                                       → { ok }. SUPER ADMIN ONLY: it decides who
  *                                         gets messages.
- * POST   { action, user_id, … }         → { ok, outcome? }
+ * POST   { action, user_id, … }         → { ok, outcome?, push? }
  *   start        give one creator the collab now
- *   nudge        send one creator today's reminder now
+ *   nudge        send one creator today's most urgent reminder now, or with
+ *                about: 'collab' the one about their Influnet collab
+ *                (`push` says whether their phone got it)
  *   review       { ok, views?, note? } a screenshot of views
  *   help_done    they have been contacted
  *   reward_done  the free time was added to a paid plan by hand
@@ -28,7 +30,7 @@ const Settings = z
 const user_id = z.string().uuid();
 const Action = z.discriminatedUnion('action', [
   z.object({ action: z.literal('start'), user_id }),
-  z.object({ action: z.literal('nudge'), user_id }),
+  z.object({ action: z.literal('nudge'), user_id, about: z.literal('collab').optional() }),
   z.object({ action: z.literal('review'), user_id, ok: z.boolean(), views: z.number().int().min(0).max(1_000_000_000).optional(), note: z.string().trim().max(300).optional() }),
   z.object({ action: z.literal('help_done'), user_id }),
   z.object({ action: z.literal('reward_done'), user_id }),
@@ -84,15 +86,19 @@ export async function POST(req: Request) {
     const b = parsed.data;
     const sb = auth.supabase;
     let outcome: string | null = null;
+    let push: string | undefined;
 
     switch (b.action) {
       case 'start':
-        if (!(await startCollabFor(b.user_id))) return jsonError(409, 'This creator already has the collab, or is not a creator');
+      case 'nudge': {
+        const sent = b.action === 'start' ? await startCollabFor(b.user_id) : b.about ? await remindCollab(b.user_id) : await nudgeNow(b.user_id);
+        if (!sent) {
+          return jsonError(409, b.action === 'start' ? 'This creator already has the collab, or is not a creator'
+            : b.about ? 'Their collab is finished, or they do not have one' : 'Nothing to say to them now, or they turned reminders off');
+        }
+        ({ title: outcome, push } = sent);
         break;
-      case 'nudge':
-        outcome = await nudgeNow(b.user_id);
-        if (!outcome) return jsonError(409, 'Nothing to say to them now, or they turned reminders off');
-        break;
+      }
       case 'review':
         if (!b.ok && !b.note) return jsonError(400, 'Say what is wrong, the creator will read it');
         outcome = await reviewViews(b.user_id, b.ok, b.views ?? null, b.note ?? null);
@@ -116,8 +122,8 @@ export async function POST(req: Request) {
         }
       }
     }
-    await auditAdmin({ actorId: auth.user.id, actorEmail: auth.user.email, action: AUDIT[b.action], targetId: b.user_id, targetType: 'user', metadata: { ...b, outcome }, req });
-    return adminJson(req, { ok: true, outcome });
+    await auditAdmin({ actorId: auth.user.id, actorEmail: auth.user.email, action: AUDIT[b.action], targetId: b.user_id, targetType: 'user', metadata: { ...b, outcome, ...(push ? { push } : {}) }, req });
+    return adminJson(req, { ok: true, outcome, ...(push ? { push } : {}) });
   } catch (error) {
     return jsonError(500, 'Could not do that', error);
   }

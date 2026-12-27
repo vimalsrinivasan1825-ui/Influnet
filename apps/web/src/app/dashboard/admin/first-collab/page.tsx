@@ -49,9 +49,9 @@ export default function FirstCollabAdminPage() {
   const row = data?.rows?.find((r: any) => r.user_id === open);
 
   const send = async (method: "PATCH" | "POST", body: Record<string, unknown>, done: string): Promise<boolean> => {
-    setMsg("");
+    setMsg(body.action === "start" || body.action === "nudge" ? "Sending, and checking whether their phone got it…" : "");
     const res = await apiFetch<any>("/api/admin/first-collab", { method, body: JSON.stringify(body) });
-    setMsg(res.ok ? (res.data?.outcome && body.action === "nudge" ? `Sent: ${res.data.outcome}` : done) : res.error || "That did not work.");
+    setMsg(res.ok ? (res.data?.push ? `“${res.data.outcome}”. ${res.data.push}` : done) : res.error || "That did not work.");
     if (res.ok) reload();
     return res.ok;
   };
@@ -60,7 +60,11 @@ export default function FirstCollabAdminPage() {
     <AdminPage eyebrow="Engagement" title="First collab & nudges" subtitle="Influnet's own collab, and the daily reminders" icon={<Rocket />} error={error}
       actions={<Button variant="surface" size="lg" onClick={reload}>Refresh</Button>}>
       {data?.settings && <Switches data={data} isSuper={isSuper} send={send} />}
-      {msg && <p role="status" className="text-sm font-semibold text-content">{msg}</p>}
+      {msg && (
+        <p role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-4 rounded-lg bg-content px-4 py-3 text-sm font-semibold text-surface-card shadow-lg">
+          {msg}<button type="button" className="shrink-0 underline underline-offset-4" onClick={() => setMsg("")}>Close</button>
+        </p>
+      )}
 
       <KpiRow loading={loading} columns={4} items={[
         { label: "Screenshots to check", value: nf.format(w.proof ?? 0), tone: w.proof ? "warning" : "success" },
@@ -180,8 +184,9 @@ function StartForm({ send }: { send: Send }) {
             <li key={p.user_id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1 text-sm"><b className="text-content">{p.name || "—"}</b> <span className="text-content-muted">{p.username ? `@${p.username}` : p.email}</span></span>
               {p.is_test && <Badge size="sm" variant="neutral">Test</Badge>}
-              <Button variant="surface" size="sm" disabled={p.has_collab} onClick={() => void send("POST", { action: "start", user_id: p.user_id }, "Sent. They have the request now.").then((ok) => ok && void search())}>{p.has_collab ? "Has it" : "Send the collab"}</Button>
-              <Button variant="surface" size="sm" onClick={() => void send("POST", { action: "nudge", user_id: p.user_id }, "Sent.")}>Send a reminder</Button>
+              <Button variant="surface" size="sm" disabled={p.has_collab} onClick={() => void send("POST", { action: "start", user_id: p.user_id }, "Sent. They have the request now.").then((ok) => ok && void search())}>{p.has_collab ? "Has the collab" : "Send the collab"}</Button>
+              {p.has_collab && <Button variant="brand" size="sm" onClick={() => void send("POST", { action: "nudge", about: "collab", user_id: p.user_id }, "Sent.")}>Remind about the collab</Button>}
+              <Button variant="surface" size="sm" onClick={() => void send("POST", { action: "nudge", user_id: p.user_id }, "Sent.")}>Send today&apos;s reminder</Button>
             </li>
           ))}
         </ul>
@@ -225,7 +230,8 @@ function Person({ row: r, canManage, send, onClose }: { row: any; canManage: boo
     <SectionCard eyebrow={r.username ? `@${r.username}` : "Creator"} title={r.name || "Creator"}
       action={<div className="flex flex-wrap gap-2">
         <Link href={`/dashboard/admin/users/${r.user_id}`} className="inline-flex h-8 items-center rounded-lg px-3 text-sm font-semibold text-content-soft underline-offset-4 hover:underline">Open account</Link>
-        {canManage && <Button variant="surface" size="sm" onClick={() => void act({ action: "nudge" }, "Sent.")}>Send a reminder now</Button>}
+        {canManage && r.status !== "won" && r.status !== "missed" && <Button variant="brand" size="sm" onClick={() => void act({ action: "nudge", about: "collab" }, "Sent.")}>Remind about the collab</Button>}
+        {canManage && <Button variant="surface" size="sm" onClick={() => void act({ action: "nudge" }, "Sent.")}>Send today&apos;s reminder</Button>}
         {canManage && r.is_test && <Button variant="surface" size="sm" onClick={() => { if (window.confirm("Start this test account again from nothing?")) void act({ action: "reset" }, "Reset.").then(onClose); }}>Start again</Button>}
         <Button variant="surface" size="sm" onClick={onClose}>Close</Button>
       </div>}>

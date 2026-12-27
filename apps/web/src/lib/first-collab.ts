@@ -7,6 +7,7 @@ import { captureException } from '@/lib/observability';
 import { fetchInstagramProfile, isInstagramProviderConfigured } from '@/lib/instagram';
 import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
+import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
 import { logger } from '@/lib/logger';
 
@@ -80,11 +81,13 @@ export async function firstCollabState(userId: string): Promise<FirstCollabState
   };
 }
 
+type OnPush = (sent: PushAttempt[] | null) => void;
+
 /** Send news about their own collab now. Outside the one-a-day limit. */
-async function news(userId: string, reason: string, title: string, body: string) {
+async function news(userId: string, reason: string, title: string, body: string, onPush?: OnPush) {
   const row = must(await db().from('nudge_log').insert({ user_id: userId, reason, title, news: true }).select('id').single()) as { id: number };
   if (dryRun()) return;
-  await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id });
+  await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), onPush });
 }
 
 export type StepResult = { ok: true } | { ok: false; status: number; error: string };
@@ -259,23 +262,56 @@ export async function reviewViews(userId: string, ok: boolean, views: number | n
   return out.outcome;
 }
 
-export async function startCollabFor(userId: string): Promise<boolean> {
-  const made = must(await db().rpc('first_collab_start', { p_user: userId })) as boolean;
-  if (made) await sendOffer(userId);
-  return made;
+export async function startCollabFor(userId: string): Promise<SentByHand | null> {
+  if (!(must(await db().rpc('first_collab_start', { p_user: userId })) as boolean)) return null;
+  return byHand((onPush) => sendOffer(userId, 0, onPush).then(() => OFFER));
 }
 
-async function sendOffer(userId: string, followers = 0) {
-  await news(userId, 'collab_offer', 'Influnet wants to collab with you',
-    followers ? `You have ${followers.toLocaleString('en-IN')} followers and your first request is here.` : 'Your first request is here.');
+/** What an admin sent, and whether a phone took it. */
+export interface SentByHand { title: string; push: string }
+
+async function byHand(send: (onPush: OnPush) => Promise<string | null>): Promise<SentByHand | null> {
+  let sent: PushAttempt[] | null = null;
+  const title = await send((s) => { sent = s; });
+  if (!title) return null;
+  return { title, push: dryRun() ? 'Nothing was sent: this server only records messages.' : await pushOutcome(sent) };
+}
+
+const OFFER = 'Influnet wants to collab with you';
+
+async function sendOffer(userId: string, followers = 0, onPush?: OnPush) {
+  await news(userId, 'collab_offer', OFFER,
+    followers ? `You have ${followers.toLocaleString('en-IN')} followers and your first request is here.` : 'Your first request is here.', onPush);
 }
 
 /** Today's reminder for one person, now. Null when there is nothing to say to them. */
-export async function nudgeNow(userId: string): Promise<string | null> {
-  return (await sendNudges(userId, 1)).titles[0] ?? null;
+export function nudgeNow(userId: string): Promise<SentByHand | null> {
+  return byHand(async (onPush) => (await sendNudges(userId, 1, onPush)).titles[0] ?? null);
 }
 
-async function sendNudges(userId: string | null, limit: number): Promise<{ sent: number; titles: string[] }> {
+/** The reminder about their Influnet collab, even when something else is more urgent. */
+export function remindCollab(userId: string): Promise<SentByHand | null> {
+  return byHand(async (onPush) => {
+    const sb = db();
+    const c = must(await sb.from('first_collabs').select(COLUMNS).eq('user_id', userId).maybeSingle()) as FirstCollab | null;
+    if (!c || c.status === 'won' || c.status === 'missed') return null;
+    const today = indiaDay();
+    const step = c.status === 'planned' ? (c.post_on === today ? 'today' : c.post_on! > today ? 'tomorrow' : 'late')
+      : c.status === 'counting' && Date.parse(c.count_until!) <= Date.now() ? 'final' : c.status;
+    const reason = `collab_${step}`;
+    const { count } = await sb.from('nudge_log').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('reason', reason);
+    const t = nudgeText(reason, count ?? 0, {
+      goal: c.goal_views, followers: c.followers, idea: c.idea, views: c.views,
+      days_left: c.count_until ? Math.max(0, Math.ceil((Date.parse(c.count_until) - Date.now()) / DAY)) : 0,
+    });
+    // "Tomorrow is reel day" would be untrue for a day further off.
+    const title = step === 'tomorrow' && c.post_on !== indiaDay(1) ? 'Your reel day is coming up' : t!.title;
+    await news(userId, reason, title, t!.body, onPush);
+    return title;
+  });
+}
+
+async function sendNudges(userId: string | null, limit: number, onPush?: OnPush): Promise<{ sent: number; titles: string[] }> {
   const sb = db();
   const rows = must(await sb.rpc('nudge_claim', { p_limit: limit, p_user: userId })) as { id: number; user_id: string; reason: string; variant: number; detail: Record<string, unknown> | null }[];
   const titles: string[] = [];
@@ -284,7 +320,7 @@ async function sendNudges(userId: string | null, limit: number): Promise<{ sent:
       const t = nudgeText(r.reason, r.variant, r.detail);
       if (!t) return;
       await sb.from('nudge_log').update({ title: t.title }).eq('id', r.id);
-      if (!dryRun()) await notifyUser({ userId: r.user_id, type: 'nudge', ...t, inline: true, nudgeId: r.id });
+      if (!dryRun()) await notifyUser({ userId: r.user_id, type: 'nudge', ...t, inline: true, nudgeId: r.id, onPush });
       titles.push(t.title);
     }));
   }
