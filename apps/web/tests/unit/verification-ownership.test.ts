@@ -3,6 +3,7 @@ import {
   bioContainsMarker,
   bioLinksToUsername,
   hasVerifiedInstagramClaim,
+  ownUsername,
   profileLinksToUsername,
   profileMarker,
   rescoreAfterOwnership,
@@ -484,10 +485,37 @@ describe('hasVerifiedInstagramClaim', () => {
     const { db } = claimDb({ handle: null, verifiedHandles: ['priya_ig'] });
     await expect(hasVerifiedInstagramClaim(db, 'u1', 'influencer')).resolves.toBe(false);
   });
+});
 
-  it('reads the business profile for a business account', async () => {
-    const { db, queries } = claimDb({ verifiedHandles: ['priya_ig'] });
-    await hasVerifiedInstagramClaim(db, 'u1', 'business_owner');
-    expect(queries[0].table).toBe('social_account_claims');
+describe('a business reading its own profile', () => {
+  // The real database refuses a signed-in business these columns directly, so
+  // this stand-in does too: only the owner lookup answers.
+  function businessDb(claims: { handle: string }[]) {
+    return {
+      from(table: string) {
+        const result =
+          table === 'business_profiles'
+            ? { data: null, error: { message: 'permission denied for table business_profiles' } }
+            : { data: claims, error: null };
+        const chain: Record<string, unknown> = {};
+        for (const m of ['select', 'eq']) chain[m] = () => chain;
+        chain.limit = async () => result;
+        chain.maybeSingle = async () => result;
+        return chain;
+      },
+      rpc: async (fn: string) =>
+        fn === 'get_own_business_profile'
+          ? { data: { username: 'acme', instagram_handle: '@Acme' }, error: null }
+          : { data: null, error: null },
+    };
+  }
+
+  it('finds its username, so it can start proving ownership', async () => {
+    expect(await ownUsername(businessDb([]), 'b1', 'business_owner')).toBe('acme');
+  });
+
+  it('shows Instagram as verified only when the claim exists', async () => {
+    expect(await hasVerifiedInstagramClaim(businessDb([{ handle: 'acme' }]), 'b1', 'business_owner')).toBe(true);
+    expect(await hasVerifiedInstagramClaim(businessDb([]), 'b1', 'business_owner')).toBe(false);
   });
 });

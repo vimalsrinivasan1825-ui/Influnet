@@ -73,6 +73,27 @@ function columnsOf(select: string): string[] {
     .map((c) => c.split(':').pop()!.trim());
 }
 
+/**
+ * `.from(table)` where `table` was picked with a ternary. SELECT_RE cannot see
+ * the name, which is how three reads of a business's own username and handle
+ * shipped broken. Checked against every guarded table the variable can hold.
+ */
+const VAR_SELECT_RE = /\.from\(\s*([A-Za-z_]\w*)\s*\)\s*\.select\(\s*['"`]([^'"`]*)['"`]/g;
+
+function variableViolations(source: string): { index: number; table: string; bad: string[] }[] {
+  return [...source.matchAll(VAR_SELECT_RE)].flatMap((m) => {
+    const assigned = [...source.matchAll(new RegExp(`\\b${m[1]}\\s*=\\s*([^;]*);`, 'g'))].map((a) => a[1]).join(' ');
+    return Object.entries(GRANTED)
+      .filter(([table]) => new RegExp(`['"]${table}['"]`).test(assigned))
+      .map(([table, granted]) => ({
+        index: m.index!,
+        table,
+        bad: columnsOf(m[2]).filter((c) => c === '*' || !granted.has(c)),
+      }))
+      .filter((v) => v.bad.length > 0);
+  });
+}
+
 describe('column-level SELECT grants', () => {
   it('no caller-scoped query selects a column authenticated cannot read', () => {
     const violations: string[] = [];
@@ -92,6 +113,10 @@ describe('column-level SELECT grants', () => {
           violations.push(`${rel}:${line} ${m[1]} → ${bad.join(', ')}`);
         }
       }
+      for (const v of variableViolations(source)) {
+        const line = source.slice(0, v.index).split('\n').length;
+        violations.push(`${rel}:${line} ${v.table} → ${v.bad.join(', ')}`);
+      }
     }
 
     expect(violations, 'Use an RPC (e.g. get_own_business_profile) or a narrow service-role read').toEqual([]);
@@ -101,5 +126,11 @@ describe('column-level SELECT grants', () => {
     const sample = `sb.from('profiles').select('role, is_super_admin')`;
     const [m] = [...sample.matchAll(SELECT_RE)];
     expect(columnsOf(m[2]).filter((c) => !GRANTED.profiles.has(c))).toEqual(['is_super_admin']);
+  });
+
+  it('sees through a table name held in a variable', () => {
+    const sample = `const table = biz ? 'business_profiles' : 'influencer_profiles';
+      await db.from(table).select('username')`;
+    expect(variableViolations(sample).map((v) => v.bad)).toEqual([['username']]);
   });
 });
