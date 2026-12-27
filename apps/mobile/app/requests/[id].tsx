@@ -89,6 +89,12 @@ export default function RequestDetail() {
   const unverifiedSender =
     isIncoming && collab?.sender_business_approval_status && collab.sender_business_approval_status !== 'approved';
 
+  // Read now, so it stops counting as unread on Home.
+  const unanswered = isIncoming && collab?.status === 'pending';
+  useEffect(() => {
+    if (unanswered) void endpoints.markCollabsOpened([id]);
+  }, [unanswered, id]);
+
   const asked = useRef(false);
   useEffect(() => {
     if (!action || !canAct || asked.current) return;

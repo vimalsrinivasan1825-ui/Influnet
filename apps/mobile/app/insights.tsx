@@ -125,7 +125,7 @@ export default function InsightsScreen() {
           title={a?.profile_views ? undefined : 'No views yet'}
           note={
             !a?.profile_views
-              ? isCreator ? 'Share your profile link to get seen.' : 'Creators check your page before replying.'
+              ? isCreator ? 'Share your link. Everyone who opens it is counted.' : 'Creators check your page before replying.'
               : delta ? `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta)}% on the month before` : undefined
           }
         />
@@ -137,7 +137,7 @@ export default function InsightsScreen() {
             facts={facts}
           />
           <View style={{ gap: 10 }}>
-            {isCreator ? <Button label="Who viewed your profile" onPress={() => open('/profile-viewers')} /> : null}
+            {isCreator ? <Button label="See who and where from" onPress={() => open('/profile-viewers')} /> : null}
             <Button label="See your profile" variant={isCreator ? 'secondary' : 'primary'} onPress={() => open('/profile')} />
           </View>
         </>

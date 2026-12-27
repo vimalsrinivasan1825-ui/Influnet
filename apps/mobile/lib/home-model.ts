@@ -59,6 +59,11 @@ interface HomeAnalytics {
   funnel: {
     received: number;
     accepted: number;
+    /** Absent on an older backend. `waiting` has no answer yet; `not_opened` of those was never read. */
+    waiting?: number | null;
+    on_hold?: number | null;
+    not_opened?: number | null;
+    declined?: number | null;
     completed: number;
     accept_rate: number | null;
     completion_rate: number | null;
@@ -157,6 +162,10 @@ export interface HomePayload {
     follower_rank?: number | null;
     /** Their Instagram bio was read and does not carry our line. */
     bio_line_missing?: boolean;
+    /** Followers across every linked account. */
+    total_followers?: number | null;
+    /** Every linked account, biggest first. Absent on an older backend. */
+    connected_socials?: { platform: string; followers: number | null }[] | null;
     /** Accounts brands cannot see until they are proven. */
     unverified_socials?: string[] | null;
   } | null;

@@ -7,7 +7,10 @@
  * "A brand in Food & Beverage from Bengaluru". It's a READ gate on the server,
  * never a 402: the screen always renders.
  *
- * `hidden` and `thisWeek` are newer than this app's first release; an older
+ * People who opened the link without an account come back as counts in `visits`:
+ * how many, from which app and when, never who.
+ *
+ * `hidden`, `thisWeek` and `visits` are newer than this app's first release; an older
  * server simply omits them and the screen falls back to the locked count.
  */
 import { useCallback } from 'react';
@@ -18,7 +21,9 @@ import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
-import { timeAgo } from '@/lib/format';
+import { formatCount, timeAgo } from '@/lib/format';
+import type { LinkVisitSummary } from '@influnet/core';
+import { LinkVisits } from '@/components/link-visits';
 import {
   Avatar,
   Button,
@@ -58,6 +63,7 @@ interface Payload {
   shown: number;
   locked: number;
   thisWeek?: number;
+  visits?: LinkVisitSummary | null;
 }
 
 function roleLabel(role: Role | undefined): string | null {
@@ -87,6 +93,8 @@ export default function ProfileViewersScreen() {
     { cacheKey: 'profile-viewers' },
   );
 
+  const visits = data?.visits ?? null;
+  const views = visits ? visits.guests + visits.members : 0;
   const hidden = data?.hidden ?? [];
   // An older server sends only a count for the rest; show it as one line.
   const unlistedLocked = data ? Math.max(0, data.locked - hidden.length) : 0;
@@ -101,11 +109,11 @@ export default function ProfileViewersScreen() {
         </>
       ) : error ? (
         <ErrorState message={error} onRetry={refresh} />
-      ) : !data || data.total === 0 ? (
+      ) : !data || (data.total === 0 && !visits?.guests) ? (
         <EmptyState
           icon={<Eye size={22} color={t.color.brand} />}
           title="No profile views yet"
-          body="When a brand or creator opens your profile, they'll show up here. Share your link to get seen."
+          body="Everyone who opens your link is counted here, with or without an Influnet account. Share it to get seen."
         />
       ) : (
         <>
@@ -125,15 +133,20 @@ export default function ProfileViewersScreen() {
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Txt style={{ fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.6 }}>
-                {data.total}
+                {visits ? formatCount(views) : data.total}
               </Txt>
               <Txt variant="caption" tone="muted">
-                {data.total === 1 ? 'person viewed your profile' : 'people viewed your profile'}
-                {typeof data.thisWeek === 'number' && data.thisWeek > 0 ? ` · ${data.thisWeek} this week` : ''}
+                {visits
+                  ? `${views === 1 ? 'view' : 'views'} in the last ${visits.window_days} days: ${formatCount(visits.members)} on Influnet, ${formatCount(visits.guests)} without an account`
+                  : data.total === 1 ? 'person viewed your profile' : 'people viewed your profile'}
+                {!visits && typeof data.thisWeek === 'number' && data.thisWeek > 0 ? ` · ${data.thisWeek} this week` : ''}
               </Txt>
             </View>
           </Card>
 
+          {visits && visits.guests > 0 ? <LinkVisits visits={visits} /> : null}
+
+          {visits && data.total > 0 ? <Txt variant="title3" style={{ marginTop: t.spacing.sm }}>On Influnet</Txt> : null}
           <View style={{ gap: t.spacing.sm }}>
             {data.viewers.map((v) => {
               const href = profileHref(v);

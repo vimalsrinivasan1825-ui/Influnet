@@ -38,6 +38,7 @@ const FRESH_MS: Record<string, number> = {
   'personal-projects': 5 * MINUTE,
   reminders: 5 * MINUTE,
   socials: 5 * MINUTE,
+  'social-analytics': 5 * MINUTE,
 };
 
 export const freshFor = (key: string): number => FRESH_MS[key] ?? 0;

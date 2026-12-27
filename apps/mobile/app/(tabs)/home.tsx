@@ -4,8 +4,14 @@
  * ── SHAPE (client's order, 2026-12-26) ────────────────────────────────
  *
  *   coloured top (logo row, then level, stars, getting verified, all badges) →
- *   money → four shortcuts → projects and views, side by side → visitors →
- *   anything to verify → projects → campaigns → topics
+ *   creator: link views and socials, side by side, right under the coloured top →
+ *   requests → four shortcuts → news → projects and visitors, side by side →
+ *   money → anything to verify
+ *   brand: money → four shortcuts → projects and views → awaiting → the rest
+ *
+ * On day one a creator has no money and no project, so guides and sharing stand
+ * there instead. Creators see campaigns, and topics to search them by, only when
+ * there is a live one (owner, 2026-12-27).
  *
  * Everything down to the data cards fits on the first screen of an ordinary
  * phone. That is the point of this layout: a new section goes BELOW the data
@@ -24,12 +30,12 @@
  * see projectTurn() in @influnet/core.
  */
 import { useEffect } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
-import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
+import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, SOCIAL_NETWORKS, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -55,7 +61,7 @@ import { RankCard } from '@/components/rank-card';
 import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
 import { HomeHeader } from '@/components/home-header';
 import { NeedShortcuts, type Need, type Shortcut } from '@/components/home-needs';
-import { HomeTiles, TileBars, TileShares, type Tile } from '@/components/home-tiles';
+import { HomeTiles, TileBars, type Tile } from '@/components/home-tiles';
 import { HomeBrowseCampaigns, buildSetupSteps, setupSlide } from '@/components/home-setup-card';
 import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsRail } from '@/components/home-campaigns-rail';
@@ -66,6 +72,9 @@ import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
 import { platformLabel } from '@/components/platform-mark';
+import { SocialStack } from '@/components/social-stack';
+import { useRequestCounts } from '@/lib/use-request-counts';
+import { HomeRequestsCard } from '@/components/home-requests-card';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { AppRatingPrompt } from '@/components/app-rating-prompt';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
@@ -161,6 +170,7 @@ export default function HomeScreen() {
   const money = home?.money ?? null;
   const waiting = home?.waiting ?? null;
   const funnel = analytics?.funnel;
+  const requestCounts = useRequestCounts(funnel, userId);
 
   /** Quiet projects, by id — a mark on the project's own card. */
   const stalledDays = new Map((analytics?.stalled ?? []).map((s) => [s.id, s.idle_days]));
@@ -402,38 +412,45 @@ export default function HomeScreen() {
     chart: hasTrend ? <TileBars color={SUBJECT.money} values={m.months.map((x) => x.value)} /> : undefined,
     onPress: insight('money'),
   };
+  const views = attention?.profile_views ?? 0;
+  const small = useWindowDimensions().width < 350;
+  const viewsTile: Tile = {
+    key: 'profile',
+    art: HOME_ART.views,
+    label: isCreator ? 'Link views' : 'Your page',
+    figure: attention ? `${formatCount(views)} ${views === 1 ? 'view' : 'views'}` : 'Views',
+    note: !views ? 'Share your link' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention?.window_days ?? 30} days`,
+    onPress: insight('profile'),
+  };
+
+  // An older server sends no list; the two names it does send stand in.
+  const socials = pub?.connected_socials?.map((s) => s.platform)
+    ?? [pub?.instagram_handle ? 'instagram' : null, pub?.youtube_handle ? 'youtube' : null].filter((k) => k !== null);
+  const socialsTile: Tile = {
+    key: 'socials',
+    art: <SocialStack networks={socials} size={small ? 62 : 84} />,
+    label: 'Socials',
+    figure: socials.length ? `${socials.length} of ${SOCIAL_NETWORKS.length}` : 'Connect',
+    note: socials.length ? 'Connected' : 'Add accounts',
+    onPress: () => router.push(socials.length ? '/social-analytics' : '/social-accounts'),
+  };
   const dataTiles: Tile[] = [
     {
       key: 'projects',
       art: HOME_ART.projects,
       label: 'Projects',
       figure: `${active} active`,
-      note: yourMove.length > 0 ? `${yourMove.length} ${yourMove.length === 1 ? 'is' : 'are'} your move` : active > 0 ? 'With your partners' : `${counts?.completed ?? 0} finished`,
+      note: yourMove.length > 0 ? `${yourMove.length} ${yourMove.length === 1 ? 'is' : 'are'} your move` : active > 0 ? 'In progress' : `${counts?.completed ?? 0} finished`,
       onPress: () => router.push('/projects'),
     },
-    {
-      key: 'profile',
-      art: HOME_ART.views,
-      label: isCreator ? 'Your profile' : 'Your page',
-      figure: attention ? `${formatCount(attention.profile_views)} ${attention.profile_views === 1 ? 'view' : 'views'}` : 'Views',
-      note: !attention?.profile_views ? 'Share it to get seen' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention.window_days} days`,
-      onPress: insight('profile'),
-    },
+    ...(isCreator ? [] : [viewsTile]),
     isCreator
       ? {
           key: 'visitors',
           art: HOME_ART.visitors,
-          wide: true,
-          label: 'Where visitors go',
-          figure: `${formatCount(reach?.clicks ?? 0)} ${reach?.clicks === 1 ? 'tap' : 'taps'}`,
-          note: channels[0] ? `Most to ${platformLabel(channels[0].link_type)}` : 'No link taps yet',
-          chart: channels[0] ? (
-            <TileShares
-              color={SUBJECT.visitors}
-              networks={channels.map((c) => c.link_type)}
-              parts={[channels[0].clicks, channels[1]?.clicks ?? 0, channels.slice(2).reduce((n, c) => n + c.clicks, 0)]}
-            />
-          ) : undefined,
+          label: 'Link taps',
+          figure: formatCount(reach?.clicks ?? 0),
+          note: channels[0] ? `Top: ${platformLabel(channels[0].link_type)}` : 'From your profile',
           onPress: insight('visitors'),
         }
       : {
@@ -445,24 +462,21 @@ export default function HomeScreen() {
           note: 'Proposals with creators',
           onPress: () => router.push(dealsHref),
         },
+    ...(isCreator ? [moneyTile] : []),
   ];
 
   const username = pub?.username ?? null;
-  const linked = [pub?.instagram_handle, pub?.youtube_handle].filter(Boolean).length;
-  const openCampaigns = data?.campaigns?.length ?? 0;
   const badges = levelUp?.badges.length ?? 0;
   const shareProfile = () =>
     username ? void Share.share({ message: publicProfileUrl(username) }).catch(() => {}) : router.push('/edit-profile');
 
-  /** Day one: four places to start, instead of four zeros. */
+  /** Day one: places to go. A creator's link views and socials stand above these. */
   const startTiles: Tile[] = isCreator
     ? [
-        { key: 'camps', label: 'Open campaigns', figure: openCampaigns ? `${openCampaigns} open` : 'Browse', note: 'Brands hiring', art: ART.megaphone, onPress: () => router.push('/campaigns') },
-        { key: 'link', label: 'Your channels', figure: `${linked} linked`, note: linked ? 'Add another' : 'Add one', art: ART.camera, onPress: () => router.push('/social-accounts') },
         levelUp
           ? { key: 'badges', label: 'Badges', figure: `${badges} of ${BADGES.length}`, note: 'See them all', art: ART.trophy, onPress: () => router.push('/level') }
           : { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
-        { key: 'share', label: 'Your profile', figure: 'Share it', note: 'Get visitors', art: ART.chat, onPress: shareProfile },
+        { key: 'share', label: 'Your profile', figure: 'Share it', note: 'Get more views', art: ART.plane, onPress: shareProfile },
       ]
     : [
         { key: 'find', label: 'Creators', figure: 'Find one', note: 'Send a request', art: ART.search, onPress: () => router.push('/search') },
@@ -498,7 +512,7 @@ export default function HomeScreen() {
         { key: 'find', art: ART.search, title: 'Find a creator', body: 'Look them up and send a request', button: 'Search', onPress: go('/search') },
       );
     } else if (!levelUp && slides.length === 0) {
-      slides.push({ key: 'campaigns', art: ART.megaphone, title: 'Find paid work', body: 'Brands post campaigns here', button: 'Browse', onPress: go('/campaigns') });
+      slides.push({ key: 'share', art: HOME_ART.views, title: 'Share your profile', body: 'See who opens your link', button: 'Share', onPress: shareProfile });
     }
   }
   if (levelUp) {
@@ -570,24 +584,36 @@ export default function HomeScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : (
           <>
+            {isCreator ? (
+              <Appear index={nextStep()}>
+                <HomeTiles tiles={[viewsTile, socialsTile]} />
+              </Appear>
+            ) : null}
+
+            {isCreator && requestCounts ? (
+              <Appear index={nextStep()}>
+                <HomeRequestsCard counts={requestCounts} onPress={() => router.push('/requests')} />
+              </Appear>
+            ) : null}
+
+            {/* What is waiting on them. A brand sees its money first. */}
+            {firstRun || isCreator ? null : (
+              <Appear index={nextStep()}>
+                <HomeTiles tiles={[moneyTile]} />
+              </Appear>
+            )}
+            {firstRun ? null : (
+              <Appear index={nextStep()}>
+                <NeedShortcuts items={shortcuts} />
+              </Appear>
+            )}
+
             {/* News, at most four times in an account's life. */}
             {milestone ? (
               <Appear index={nextStep()}>
                 <HomeMilestoneCard milestone={milestone} onAcknowledge={acknowledge} />
               </Appear>
             ) : null}
-
-            {/* The money, then how much else is waiting. */}
-            {firstRun ? null : (
-              <>
-                <Appear index={nextStep()}>
-                  <HomeTiles tiles={[moneyTile]} />
-                </Appear>
-                <Appear index={nextStep()}>
-                  <NeedShortcuts items={shortcuts} />
-                </Appear>
-              </>
-            )}
 
             {/* ── How it is going ───────────────────────────────────── */}
             <Appear index={nextStep()}>
@@ -648,13 +674,12 @@ export default function HomeScreen() {
             ) : null}
 
             {/* ── Campaigns ─────────────────────────────────────────── */}
-            {/* The rail when there is something on the board. With nothing on
-                it: a card that explains campaigns to someone on day one, a
-                one-line row for everyone else. */}
-            {railCampaigns.length > 0 ? null : (
+            {/* The rail when there is something on the board. With nothing on it
+                a creator sees nothing; a brand is asked to post one. */}
+            {railCampaigns.length > 0 || isCreator ? null : (
               <Appear index={nextStep()}>
                 {showSetup ? (
-                  <HomeBrowseCampaigns isCreator={isCreator} />
+                  <HomeBrowseCampaigns isCreator={false} />
                 ) : (
                   <Pressable
                     onPress={() => router.push('/campaigns' as never)}
@@ -669,9 +694,9 @@ export default function HomeScreen() {
                   >
                     <Image source={MEGAPHONE} contentFit="contain" accessible={false} style={{ width: 52, height: 52 }} />
                     <View style={{ flex: 1, gap: 1 }}>
-                      <Txt variant="bodyStrong">{isCreator ? 'Browse campaigns' : 'Post a campaign'}</Txt>
+                      <Txt variant="bodyStrong">Post a campaign</Txt>
                       <Txt variant="footnote" tone="muted">
-                        {isCreator ? 'See what brands are looking for.' : 'Let creators come to you.'}
+                        Let creators come to you.
                       </Txt>
                     </View>
                     <ChevronRight size={18} color={t.color.contentMuted} />
@@ -684,7 +709,7 @@ export default function HomeScreen() {
                 compute one. See the note in home-campaigns-rail.tsx. */}
             <HomeCampaignsRail campaigns={railCampaigns} isCreator={isCreator} />
 
-            {isCreator ? (
+            {isCreator && railCampaigns.length > 0 ? (
               <Appear index={nextStep()}>
                 <HomeSection title="Browse by topic" />
                 <TopicRail
