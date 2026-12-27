@@ -64,6 +64,9 @@ export type AnalyticsEvent =
   | 'payment_started'
   | 'payment_succeeded'
   | 'payment_failed'
+  | 'payment_claimed'
+  | 'payment_claim_confirmed'
+  | 'payment_claim_rejected'
   // Voice of the customer
   | 'support_ticket_opened'
   | 'feedback_submitted'

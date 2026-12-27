@@ -32,3 +32,4 @@ export * from './inbox';
 export * from './app-rating';
 export * from './first-collab';
 export * from './nudges';
+export * from './outside-payment';

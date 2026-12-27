@@ -7324,6 +7324,135 @@ const spec = {
         }
       }
     },
+    "/api/projects/{id}/payments/outside/proof": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "post_projects_by_id_payments_outside_proof",
+        "summary": "A one-time upload address for a payment screenshot, in the project's private folder.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `payments:proof` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/projects/[id]/payments/outside/proof/route.ts`\n\nReturns `{ path, upload_url }`. PUT the picture to `upload_url`, then send `path` as `proof_path`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "payments:proof",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/payments/outside": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "post_projects_by_id_payments_outside",
+        "summary": "The brand says it paid a payment step outside Razorpay. The amount comes from the agreed terms.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `payments:outside` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/projects/[id]/payments/outside/route.ts`\n\nReturns `{ claim_id }`. Nothing opens until the creator confirms.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "payments:outside",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "patch_projects_by_id_payments_outside",
+        "summary": "The creator confirms or refuses an outside payment; the brand can take it back. Confirming opens the payment step.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `payments:outside` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/projects/[id]/payments/outside/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "payments:outside",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/projects/{id}/payments": {
       "parameters": [
         {
@@ -7340,8 +7469,8 @@ const spec = {
           "projects"
         ],
         "operationId": "get_projects_by_id_payments",
-        "summary": "GET: report whether in-app payments are available (drives the UI mode), and settle any unpaid order Razorpay has in fact captured.",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `payments:create` 12/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/projects/[id]/payments/route.ts`",
+        "summary": "Payment set-up for a project and the payments the brand says it made outside Razorpay.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `payments:create` 12/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/projects/[id]/payments/route.ts`\n\n`{ configured, key_id, settled, claims }`. `claims` is newest first, amounts in rupees; `proof_url` opens for an hour.",
         "security": [
           {
             "bearerAuth": []

@@ -681,6 +681,21 @@
   "POST /api/projects/{id}/payments": {
     "summary": "Create a Razorpay order for a payment gate. The amount comes from the agreed terms, never from the client."
   },
+  "GET /api/projects/{id}/payments": {
+    "summary": "Payment set-up for a project and the payments the brand says it made outside Razorpay.",
+    "notes": "`{ configured, key_id, settled, claims }`. `claims` is newest first, amounts in rupees; `proof_url` opens for an hour."
+  },
+  "POST /api/projects/{id}/payments/outside": {
+    "summary": "The brand says it paid a payment step outside Razorpay. The amount comes from the agreed terms.",
+    "notes": "Returns `{ claim_id }`. Nothing opens until the creator confirms."
+  },
+  "PATCH /api/projects/{id}/payments/outside": {
+    "summary": "The creator confirms or refuses an outside payment; the brand can take it back. Confirming opens the payment step."
+  },
+  "POST /api/projects/{id}/payments/outside/proof": {
+    "summary": "A one-time upload address for a payment screenshot, in the project's private folder.",
+    "notes": "Returns `{ path, upload_url }`. PUT the picture to `upload_url`, then send `path` as `proof_path`."
+  },
   "DELETE /api/profile": {
     "summary": "Delete the caller's account. The tombstone is written first; deletion fails closed."
   },

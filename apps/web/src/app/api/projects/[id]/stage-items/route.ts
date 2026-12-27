@@ -148,7 +148,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           .limit(1)
           .maybeSingle();
         if (!paid) {
-          return jsonError(403, 'This step opens only once the payment is confirmed. Use the Pay button to complete it.');
+          return jsonError(403, 'This step opens once the payment is confirmed. Pay with Razorpay, or choose “I paid another way” so the creator can confirm it.');
         }
       }
     }
