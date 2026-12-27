@@ -5,15 +5,16 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolveEntitlements } from '@/lib/entitlements';
 import { createServerClient } from '@/lib/supabase/server';
 import { describeViewer } from '@/lib/profile-viewers';
+import { getOwnLinkVisits } from '@/lib/profile-visits';
 
 /**
  * "Who viewed your profile" — LinkedIn-style, gated by plan.
  *
  * Source: profile_views (migration 012/075), one row per (creator, viewer,
  * day) for every SIGNED-IN visitor — brands AND other creators. It used to read
- * creator_profile_views, which only ever held brands. Signed-out visitors are
- * not recorded anywhere (record_profile_view needs a session), so they can't
- * appear here.
+ * creator_profile_views, which only ever held brands. Signed-out visitors
+ * have no name to show, so they come back as counts in `visits` (migration 226):
+ * how many, from which app, on what device. Null when it could not be read.
  *
  * The read gate: the most recent `limits.profileViewers` viewers come back
  * identified (name, photo, profile link). Everyone after that comes back in
@@ -21,7 +22,7 @@ import { describeViewer } from '@/lib/profile-viewers';
  * Bengaluru", "A Fashion creator from Chennai" — with no id that could be
  * looked up. Pro (or subscriptions switched off) identifies everyone.
  *
- * Envelope: `{ viewers, hidden, total, shown, locked, thisWeek }`.
+ * Envelope: `{ viewers, hidden, total, shown, locked, thisWeek, visits }`.
  * `viewers`, `total`, `shown` and `locked` keep their old meaning so installed
  * apps that predate `hidden` render exactly as before. `businessId` is kept on
  * each viewer for those apps; it now holds the viewer's id whatever the role.
@@ -111,18 +112,21 @@ export async function GET(req: Request) {
     });
     if (limited) return limited;
 
-    const { data: rows, error } = await supabase
-      .from('profile_views')
-      .select('viewer_user_id, viewed_at')
-      .eq('influencer_user_id', user.id)
-      .not('viewer_user_id', 'is', null)
-      .order('viewed_at', { ascending: false })
-      .limit(MAX_ROWS);
+    const [{ data: rows, error }, visits] = await Promise.all([
+      supabase
+        .from('profile_views')
+        .select('viewer_user_id, viewed_at')
+        .eq('influencer_user_id', user.id)
+        .not('viewer_user_id', 'is', null)
+        .order('viewed_at', { ascending: false })
+        .limit(MAX_ROWS),
+      getOwnLinkVisits(supabase),
+    ]);
 
     if (error) {
       // Table missing on an environment behind on migrations — an empty list
       // beats a broken screen.
-      return NextResponse.json({ viewers: [], hidden: [], total: 0, shown: 0, locked: 0, thisWeek: 0, degraded: true });
+      return NextResponse.json({ viewers: [], hidden: [], total: 0, shown: 0, locked: 0, thisWeek: 0, visits, degraded: true });
     }
 
     // One entry per viewer, most recent first; viewCount = days they came back.
@@ -180,6 +184,7 @@ export async function GET(req: Request) {
       shown: viewers.length,
       locked: hidden.length,
       thisWeek,
+      visits,
     });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);

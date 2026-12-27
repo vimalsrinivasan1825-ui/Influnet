@@ -6,8 +6,8 @@
 // not-yet-available analytics with mock data, controlled by a flag. Flip the flag
 // off (or pass ?mock=0) once real `social_connections` data is wired in.
 
-import { PRICE_TIERS, cleanProfileLinks, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank, type ProfileLink } from '@influnet/core';
-import type { CreatorSocial } from '@influnet/core';
+import { audienceBreakdown, PRICE_TIERS, cleanProfileLinks, creatorLevel as getCreatorLevel, followerRank, profileOrigin, profilePostKey, type FollowerRank, type ProfileLink } from '@influnet/core';
+import type { AudienceBreakdown, CreatorSocial } from '@influnet/core';
 import type { AvailabilityStatus } from '@influnet/types';
 import { publicOrigin } from '@/lib/site';
 import type { PublicPortfolioItem } from './get-portfolio';
@@ -198,6 +198,8 @@ export interface CreatorProfileView {
   creatingSince: number | null;
   /** Every connected network with its count, biggest first (migration 209). */
   socials: CreatorSocial[];
+  /** Followers added up across those accounts, and per network. */
+  totalAudience: AudienceBreakdown;
   /**
    * Whether the creator is currently taking work on. Free to every viewer on
    * purpose: it is the first thing a brand needs and the cheapest way to stop
@@ -683,13 +685,14 @@ function buildShowcase(
 function buildHeadlineNumbers(
   ig: InstagramSnapshotView | null,
   yt: YouTubeSnapshotInput | null,
-  igFollowers: number,
-  ytSubs: number,
+  audience: AudienceBreakdown,
   reach: ProfileStat,
 ): HeadlineNumber[] {
   const out: HeadlineNumber[] = [];
-  if (ytSubs > 0) out.push({ value: formatCount(ytSubs), label: 'YouTube subscribers' });
-  if (igFollowers > 0) out.push({ value: formatCount(igFollowers), label: 'Instagram followers' });
+  const [first, ...rest] = audience.networks;
+  // Several accounts: the total here, each network in the strip above it.
+  if (rest.length) out.push({ value: formatCount(audience.total), label: 'Total followers' });
+  else if (first) out.push({ value: formatCount(first.followers), label: `${first.label} ${first.unit}` });
   if (ig?.avgViews != null && ig.avgViews > 0) out.push({ value: formatCount(ig.avgViews), label: 'Avg views per reel' });
   else if (yt?.avgViews != null && yt.avgViews > 0) out.push({ value: formatCount(yt.avgViews), label: 'Avg views per video' });
   if (ig?.engagementRate != null) out.push({ value: `${ig.engagementRate}%`, label: 'Engagement rate' });
@@ -720,20 +723,28 @@ export function buildCreatorProfileView(
   const { lead, accent } = splitSubtitle(profile);
   const username = cleanHandle(profile.username);
 
-  const igFollowersReal = ig?.followerCount ?? profile.instagramFollowers ?? 0;
+  const igCount = ig?.followerCount ?? profile.instagramFollowers ?? 0;
   // A captured channel beats the self-reported number — the creator types the
   // latter and it goes stale the day after they type it.
-  const ytSubsReal = yt?.subscriberCount ?? profile.youtubeSubscribers ?? 0;
-  const audienceSize = igFollowersReal + ytSubsReal + (profile.tiktokFollowers ?? 0);
+  const ytCount = yt?.subscriberCount ?? profile.youtubeSubscribers ?? 0;
+  const totalAudience = audienceBreakdown(opts.socials ?? [], { instagram: igCount, youtube: ytCount });
+  const onNetwork = (key: string) => totalAudience.networks.find((n) => n.platform === key)?.followers ?? 0;
+  const igFollowersReal = onNetwork('instagram');
+  const ytSubsReal = onNetwork('youtube');
+  const audienceSize = totalAudience.total;
+  const several = totalAudience.networks.length > 1;
   const reachStat = computeReachStat(ig?.posts ?? [], yt?.videos ?? [], audienceSize);
 
   // Hero stat chips
+  // With several accounts the figure is all of them together. One network's count
+  // under a bare "Followers" undersold the creator (user report, 2026-12-27).
+  const followersStat: ProfileStat = useMock
+    ? { label: 'Followers', value: MOCK.instagram.followers }
+    : { label: several ? 'Total followers' : 'Followers', value: formatCount(audienceSize) };
   const heroStats: ProfileStat[] = [
-    useMock ? { label: '30-Day Reach', value: MOCK.reach } : reachStat,
-    {
-      label: 'Followers',
-      value: useMock ? MOCK.instagram.followers : formatCount(igFollowersReal),
-    },
+    // "Total Audience" is the same sum, so it is left out beside "Total followers".
+    ...(useMock ? [{ label: '30-Day Reach', value: MOCK.reach }] : several && reachStat.label === 'Total Audience' ? [] : [reachStat]),
+    followersStat,
   ];
   if (ig?.engagementRate != null) {
     heroStats.push({ label: 'Engagement', value: `${ig.engagementRate}%` });
@@ -788,7 +799,7 @@ export function buildCreatorProfileView(
   // Main stat cards
   const stats: ProfileStat[] = [
     useMock ? { label: '30-Day Reach', value: MOCK.reach } : reachStat,
-    { label: 'Followers', value: useMock ? MOCK.instagram.followers : formatCount(igFollowersReal) },
+    followersStat,
   ];
   if (ig?.engagementRate != null) {
     stats.push({ label: 'Engagement', value: `${ig.engagementRate}%` });
@@ -917,6 +928,7 @@ export function buildCreatorProfileView(
     creatorLevel: audienceSize > 0 ? getCreatorLevel(audienceSize, !!(ig || yt)) : null,
     creatingSince: profile.creatingSince ?? null,
     socials: opts.socials ?? [],
+    totalAudience,
     availability: profile.availabilityStatus ?? null,
     // Never mocked, same as the portfolio: every tile is a claim about a real post.
     showcase: buildShowcase(ig, yt, opts.portfolio ?? []),
@@ -927,7 +939,7 @@ export function buildCreatorProfileView(
           { value: MOCK.instagram.avgViews, label: 'Avg views per reel' },
           { value: MOCK.engagement, label: 'Engagement rate' },
         ]
-      : buildHeadlineNumbers(ig, yt, igFollowersReal, ytSubsReal, reachStat),
+      : buildHeadlineNumbers(ig, yt, totalAudience, reachStat),
   };
 }
 

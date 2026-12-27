@@ -4228,6 +4228,43 @@
         }
       }
     },
+    "/api/collabs/opened": {
+      "post": {
+        "tags": [
+          "collabs"
+        ],
+        "operationId": "post_collabs_opened",
+        "summary": "POST /api/collabs/opened { ids } → { ok: true } \"I have read these requests.\" Only the person a request was sent to can mark it, and only they are told: it feed",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `collabs:opened` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/collabs/opened/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "collabs:opened",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/collabs/peer": {
       "post": {
         "tags": [
@@ -5092,8 +5129,8 @@
           "creators"
         ],
         "operationId": "post_creators_by_username_visit",
-        "summary": "\"Someone opened this creator's profile.\" Sent once by the public page after it loads; see lib/profile-visits.ts for who counts as a visitor and why this cannot flood the table.",
-        "description": "**Access:** Public; a Supabase access token is read when present.\n\n**Rate limits:** `profile:visit` 600/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creators/[username]/visit/route.ts`",
+        "summary": "\"Someone opened this creator's profile.\" Sent by the public page each time it loads; see lib/profile-visits.ts for who counts as a visitor and why this cannot flood the table.",
+        "description": "**Access:** Public; a Supabase access token is read when present.\n\n**Rate limits:** `profile:visit` 3000/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creators/[username]/visit/route.ts`",
         "security": [
           {},
           {
@@ -5104,7 +5141,7 @@
         "x-rate-limits": [
           {
             "bucket": "profile:visit",
-            "limit": 600,
+            "limit": 3000,
             "windowSeconds": 60
           }
         ],
@@ -6687,6 +6724,43 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/profile/social-analytics": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "get_profile_social_analytics",
+        "summary": "All of a creator's social accounts in one place: GET → { accounts, total_followers }.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:social-analytics` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/social-analytics/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:social-analytics",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

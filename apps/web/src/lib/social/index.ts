@@ -90,7 +90,7 @@ const youtubeHandler: SocialHandler = {
       // A channel that resolves is public by definition — YouTube has no
       // private-channel equivalent that still serves a feed.
       isPrivate: false,
-      postsCount: null,
+      postsCount: channel.videoCount,
       recentPosts: channel.videos.map((v) => ({
         url: v.url,
         id: v.videoId,

@@ -44,6 +44,8 @@ export interface YouTubeChannel {
   handle: string;
   /** Read off the channel page; null when the markup didn't yield it. */
   subscriberCount: number | null;
+  /** Every video on the channel, from the same header. The feed only has the latest. */
+  videoCount: number | null;
   /**
    * Channel name and avatar, for the signup "is this you?" card. Without them
    * a connected YouTube account rendered as a bare handle and a number, which
@@ -224,6 +226,26 @@ export function extractOwnerSubscriberCount(html: string, handle: string): numbe
 }
 
 /**
+ * How many videos this channel has made, from the page's own header. It stands alone
+ * ("1.8K videos") or after the audience ("21.5 million subscribers, 1.8K videos").
+ */
+export function extractOwnerVideoCount(html: string): number | null {
+  const header = extractInlineJson(html, 'var ytInitialData = ')?.header;
+  const rows =
+    header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.metadata?.contentMetadataViewModel?.metadataRows ?? [];
+  for (const row of rows) {
+    for (const part of row?.metadataParts ?? []) {
+      const m = /(?:^|[\s,])(\d[\d.,]*)\s*(thousand|million|[KM])?\s*videos?$/i.exec((part?.accessibilityLabel || part?.text?.content || '').trim());
+      if (!m) continue;
+      const unit = m[2]?.toLowerCase();
+      const n = Number(m[1].replace(/,/g, '')) * (!unit ? 1 : unit.startsWith('m') ? 1e6 : 1e3);
+      if (Number.isFinite(n)) return Math.round(n);
+    }
+  }
+  return null;
+}
+
+/**
  * Handle → channel id. Returns the id plus whatever the page told us about
  * subscribers, since we already paid for the fetch.
  */
@@ -232,13 +254,14 @@ export async function resolveChannel(
 ): Promise<{
   channelId: string;
   subscriberCount: number | null;
+  videoCount: number | null;
   title: string | null;
   avatarUrl: string | null;
 } | null> {
   if (isChannelId(handle)) {
     // Already an id; the feed works directly, and everything the channel page
     // would have told us stays unknown.
-    return { channelId: handle, subscriberCount: null, title: null, avatarUrl: null };
+    return { channelId: handle, subscriberCount: null, videoCount: null, title: null, avatarUrl: null };
   }
 
   // hl/gl pin the response to English: the parsers below match the word
@@ -280,6 +303,7 @@ export async function resolveChannel(
   return {
     channelId: idMatch[1],
     subscriberCount,
+    videoCount: extractOwnerVideoCount(html),
     title: title ? decode(title) : null,
     avatarUrl: avatar ?? null,
   };
@@ -433,6 +457,7 @@ export async function getYouTubeChannel(rawHandle: string | null | undefined): P
       channelId: resolved.channelId,
       handle,
       subscriberCount: resolved.subscriberCount,
+      videoCount: resolved.videoCount,
       title: resolved.title ?? (feedAuthor ? decode(feedAuthor) : null),
       avatarUrl: resolved.avatarUrl,
       videos: parseVideoFeed(xml),
@@ -455,8 +480,8 @@ function serviceClient(): SupabaseClient | null {
  * the Instagram snapshot uses — so the public profile and the dashboard read
  * both platforms through one shape.
  *
- * `posts_count` is deliberately null: the feed carries recent uploads only, and
- * showing "12 videos" for a channel with 400 would be a lie.
+ * `posts_count` is the channel's own total or null, never the length of the
+ * feed: showing "12 videos" for a channel with 400 would be a lie.
  */
 export async function captureYouTubeSnapshot(userId: string, channel: YouTubeChannel): Promise<boolean> {
   const supabase = serviceClient();
@@ -475,14 +500,17 @@ export async function captureYouTubeSnapshot(userId: string, channel: YouTubeCha
   // drop the creator's public profile from "2.5M subscribers" to nothing on a
   // single bad fetch, which is a worse failure than showing yesterday's number.
   let followerCount = channel.subscriberCount;
-  if (followerCount === null) {
-    const { data: prior } = await supabase
+  let videoCount = channel.videoCount;
+  if (followerCount === null || videoCount === null) {
+    const { data } = await supabase
       .from('social_snapshots')
-      .select('follower_count')
+      .select('follower_count, posts_count')
       .eq('user_id', userId)
       .eq('platform', 'youtube')
       .maybeSingle();
-    followerCount = (prior as { follower_count: number | null } | null)?.follower_count ?? null;
+    const prior = data as { follower_count: number | null; posts_count: number | null } | null;
+    followerCount ??= prior?.follower_count ?? null;
+    videoCount ??= prior?.posts_count ?? null;
   }
 
   const { error } = await supabase.from('social_snapshots').upsert(
@@ -491,7 +519,7 @@ export async function captureYouTubeSnapshot(userId: string, channel: YouTubeCha
       platform: 'youtube',
       handle: channel.handle.toLowerCase(),
       follower_count: followerCount,
-      posts_count: null,
+      posts_count: videoCount,
       avg_views: avgViews,
       engagement_rate: null,
       is_verified: false,

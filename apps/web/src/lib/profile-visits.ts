@@ -13,13 +13,18 @@
  * cannot be used: influnet.io shows profiles by proxying the app, so every
  * signed-out visitor arrives from the marketing site's address.
  *
+ * WHAT ELSE A VISIT KEEPS (migration 226)
+ * The app or site it came from, phone/tablet/computer, and how many times the
+ * page was opened that day. Who a signed-out person IS cannot be known.
+ *
  * WHY IT CANNOT FLOOD
- * The browser sends one beacon after the page loads (crawlers that run no
- * script never do), the table keeps one row per visitor per day, the route is
- * rate-limited, and record_profile_visit() refuses past 5,000 rows per profile
+ * The browser sends one beacon per page load (crawlers that run no script
+ * never do), the table keeps one row per visitor per day, the route is
+ * rate-limited, and record_profile_visit() refuses past 20,000 rows per profile
  * per day. Nothing is logged on success.
  */
 import { createHash } from 'node:crypto';
+import type { LinkVisitSummary } from '@influnet/core';
 import { crossesTestBoundary } from '@/lib/test-accounts';
 import { createClient } from '@supabase/supabase-js';
 import { logger } from './logger';
@@ -36,6 +41,77 @@ export function isBotUserAgent(ua: string | null): boolean {
   return !ua || BOT_UA.test(ua);
 }
 
+export type VisitSource =
+  | 'instagram' | 'youtube' | 'facebook' | 'twitter' | 'linkedin' | 'threads' | 'whatsapp'
+  | 'telegram' | 'snapchat' | 'search' | 'influnet' | 'other' | 'direct';
+
+/**
+ * In-app browsers name themselves, and are the surest sign: many apps send no
+ * referrer. Threads before Instagram: its browser can mention both.
+ */
+const APP_UA: [RegExp, VisitSource][] = [
+  [/barcelona/i, 'threads'],
+  [/instagram/i, 'instagram'],
+  [/\bFB(AN|AV|_IAB)\b/, 'facebook'],
+  [/linkedinapp/i, 'linkedin'],
+  [/snapchat/i, 'snapchat'],
+  [/twitter/i, 'twitter'],
+  [/whatsapp/i, 'whatsapp'],
+  [/telegram/i, 'telegram'],
+];
+
+const HOSTS: [RegExp, VisitSource][] = [
+  [/(^|\.)threads\.(net|com)$/, 'threads'],
+  [/(^|\.)instagram\.com$/, 'instagram'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
+  [/(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$/, 'facebook'],
+  [/(^|\.)(twitter\.com|x\.com|t\.co)$/, 'twitter'],
+  [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'linkedin'],
+  [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'],
+  [/(^|\.)(telegram\.org|telegram\.me|t\.me)$/, 'telegram'],
+  [/(^|\.)snapchat\.com$/, 'snapchat'],
+  [/(^|\.)influnet\.io$/, 'influnet'],
+  [/^(www\.)?(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com)$/, 'search'],
+];
+
+/** Android apps arrive as android-app://com.instagram.android, not as a site. */
+const PACKAGES: [RegExp, VisitSource][] = [
+  [/instagram\.barcelona/, 'threads'],
+  [/instagram/, 'instagram'],
+  [/youtube/, 'youtube'],
+  [/facebook/, 'facebook'],
+  [/twitter/, 'twitter'],
+  [/linkedin/, 'linkedin'],
+  [/whatsapp/, 'whatsapp'],
+  [/telegram/, 'telegram'],
+  [/snapchat/, 'snapchat'],
+  [/googlequicksearchbox/, 'search'],
+];
+
+/** Where a visit came from. 'direct': no app or site said, as when a link is typed or pasted. */
+export function visitSource(ua: string | null, referrer: unknown): VisitSource {
+  const app = APP_UA.find(([re]) => re.test(ua ?? ''));
+  if (app) return app[1];
+  if (typeof referrer !== 'string' || !referrer) return 'direct';
+  let url: URL;
+  try {
+    url = new URL(referrer.slice(0, 500));
+  } catch {
+    return 'direct';
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol === 'android-app:') return PACKAGES.find(([re]) => re.test(host))?.[1] ?? 'other';
+  return HOSTS.find(([re]) => re.test(host))?.[1] ?? 'other';
+}
+
+export type VisitDevice = 'phone' | 'tablet' | 'computer';
+
+export function visitDevice(ua: string | null): VisitDevice {
+  const s = ua ?? '';
+  if (/ipad|tablet|android(?!.*mobile)/i.test(s)) return 'tablet';
+  return /iphone|ipod|android|mobile/i.test(s) ? 'phone' : 'computer';
+}
+
 function anonKey(visitorId: string): string {
   const salt =
     process.env.PROFILE_REACH_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || 'influnet-reach';
@@ -50,6 +126,8 @@ export async function recordProfileVisit(opts: {
   viewerUserId: string | null;
   /** The browser's own id, used only when signed out. */
   visitorId: string | null;
+  source?: VisitSource;
+  device?: VisitDevice;
 }): Promise<boolean> {
   if (opts.viewerUserId && opts.viewerUserId === opts.profileUserId) return false;
   // A test account's visit is not counted on a real profile (migration 212),
@@ -69,11 +147,19 @@ export async function recordProfileVisit(opts: {
     p_profile_user_id: opts.profileUserId,
     p_visitor_key: key,
     p_visitor_user_id: opts.viewerUserId,
+    p_source: opts.source ?? null,
+    p_device: opts.device ?? null,
   });
   if (error) {
-    // PGRST202 = function missing, i.e. migration 205 not applied yet.
+    // PGRST202 = function missing, i.e. migration 226 not applied yet.
     logger.warn('profile-visit: not recorded (non-fatal)', { error: error.message });
     return false;
   }
   return data === true;
+}
+
+/** The caller's own link visits. Null means "could not be read", which is not zero. */
+export async function getOwnLinkVisits(supabase: any, days = 30): Promise<LinkVisitSummary | null> {
+  const { data, error } = await supabase.rpc('get_own_link_visits', { p_days: days });
+  return error || !data ? null : (data as LinkVisitSummary);
 }

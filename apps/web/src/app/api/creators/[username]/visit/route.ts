@@ -1,6 +1,6 @@
 /**
- * "Someone opened this creator's profile." Sent once by the public page after
- * it loads; see lib/profile-visits.ts for who counts as a visitor and why this
+ * "Someone opened this creator's profile." Sent by the public page each
+ * time it loads; see lib/profile-visits.ts for who counts as a visitor and why this
  * cannot flood the table.
  *
  * Always answers 204, like link-click: an unknown username, a bot, a duplicate
@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
-import { isBotUserAgent, isVisitorId, recordProfileVisit } from '@/lib/profile-visits';
+import { isBotUserAgent, isVisitorId, recordProfileVisit, visitDevice, visitSource } from '@/lib/profile-visits';
 import { logger } from '@/lib/logger';
 
 const noContent = () => new NextResponse(null, { status: 204 });
@@ -35,15 +35,16 @@ export async function POST(
   // record_profile_visit() is what bounds the table.
   const limited = await enforceRateLimit(req, {
     bucket: 'profile:visit',
-    limit: 600,
+    limit: 3000,
     windowMs: 60_000,
   });
   if (limited) return limited;
 
-  if (isBotUserAgent(req.headers.get('user-agent'))) return noContent();
+  const ua = req.headers.get('user-agent');
+  if (isBotUserAgent(ua)) return noContent();
 
   try {
-    const body = (await req.json().catch(() => null)) as { visitor?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { visitor?: unknown; ref?: unknown } | null;
     const visitorId = isVisitorId(body?.visitor) ? body!.visitor as string : null;
     const viewerUserId = await viewerFromCookies();
     if (!viewerUserId && !visitorId) return noContent();
@@ -63,7 +64,13 @@ export async function POST(
       .maybeSingle();
     if (!creator?.user_id) return noContent();
 
-    await recordProfileVisit({ profileUserId: creator.user_id, viewerUserId, visitorId });
+    await recordProfileVisit({
+      profileUserId: creator.user_id,
+      viewerUserId,
+      visitorId,
+      source: visitSource(ua, body?.ref),
+      device: visitDevice(ua),
+    });
   } catch (error) {
     logger.warn('profile-visit: not recorded (non-fatal)', {
       error: error instanceof Error ? error.message : String(error),

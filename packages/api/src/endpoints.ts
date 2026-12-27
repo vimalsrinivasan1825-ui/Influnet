@@ -243,6 +243,8 @@ export function createEndpoints(api: ApiClient) {
       api.post<T>('/api/collabs/peer', body),
     getCollab: <T = unknown>(id: string) => api.get<T>(`/api/collabs/${id}`),
     /** Status changes PATCH the collection with { id, status } — not /collabs/:id. */
+    /** The creator has read these: they stop counting as unread on Home. */
+    markCollabsOpened: (ids: string[]) => api.post<{ ok: boolean }>('/api/collabs/opened', { ids }),
     updateCollabStatus: <T = unknown>(id: string, status: string) =>
       api.patch<T>('/api/collabs', { id, status }),
 
@@ -313,6 +315,8 @@ export function createEndpoints(api: ApiClient) {
     listSocials: <T = unknown>() => api.get<T>('/api/profile/socials'),
     saveSocial: <T = unknown>(body: { platform: string; handle: string; followers?: number | null }) =>
       api.put<T>('/api/profile/socials', body),
+    /** Every account's numbers and recent posts, as last captured. */
+    socialAnalytics: <T = unknown>() => api.get<T>('/api/profile/social-analytics'),
     /** Reads the count from the network. */
     countSocial: <T = unknown>(platform: string) => api.postSlow<T>('/api/profile/socials', { platform }),
     removeSocial: <T = unknown>(platform: string) => api.del<T>('/api/profile/socials', { platform }),

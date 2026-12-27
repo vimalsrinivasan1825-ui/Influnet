@@ -139,8 +139,9 @@ describe('buildCreatorProfileView — real mode', () => {
   it('uses real follower counts and no fake content', () => {
     expect(view.usingMock).toBe(false);
     expect(view.featured).toEqual([]);
-    const followers = view.stats.find((s) => s.label === 'Followers');
-    expect(followers?.value).toBe('248K');
+    // Two networks: the figure is both together, not Instagram's alone.
+    const followers = view.stats.find((s) => s.label === 'Total followers');
+    expect(followers?.value).toBe('340K');
     // no engagement chip without real data
     expect(view.stats.map((s) => s.label)).not.toContain('Engagement');
   });
@@ -399,5 +400,30 @@ describe('rate: one starting price for everyone', () => {
     );
     expect(view.priceLabel).toBeNull();
     expect(view.negotiable).toBeNull();
+  });
+});
+
+describe('buildCreatorProfileView — followers across several accounts', () => {
+  const social = (platform: string, followers: number | null) =>
+    ({ platform, handle: 'x', followers, source: 'platform', updated_at: null }) as never;
+  const person = { userId: 'u9', name: 'Three', username: 'three', instagramFollowers: 1000 };
+
+  it('adds every network up, and keeps each one', () => {
+    const v = buildCreatorProfileView(person, {
+      useMock: false,
+      socials: [social('instagram', 1200), social('youtube', 3000), social('facebook', 800), social('linkedin', null)],
+    });
+    // The list's own number wins over the profile's, so nothing is counted twice.
+    expect(v.totalAudience.total).toBe(5000);
+    expect(v.totalAudience.networks.map((n) => [n.label, n.followers])).toEqual([['YouTube', 3000], ['Instagram', 1200], ['Facebook', 800]]);
+    expect(v.heroStats).toEqual([{ label: 'Total followers', value: '5K' }]);
+    expect(v.headlineNumbers[0]).toEqual({ label: 'Total followers', value: '5K' });
+  });
+
+  it('names the network when there is only one', () => {
+    const v = buildCreatorProfileView(person, { useMock: false, socials: [social('facebook', null)] });
+    expect(v.totalAudience.networks).toHaveLength(1);
+    expect(v.headlineNumbers[0]).toEqual({ label: 'Instagram followers', value: '1K' });
+    expect(v.heroStats.map((x) => x.label)).toContain('Followers');
   });
 });
