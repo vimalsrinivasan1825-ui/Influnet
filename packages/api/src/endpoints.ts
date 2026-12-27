@@ -67,6 +67,11 @@ export function createEndpoints(api: ApiClient) {
     /** Broadcast push/in-app open tracking (migration 157). */
     markNotificationOpened: <T = unknown>(deliveryId: number) =>
       api.post<T>('/api/notifications/opened', { deliveryId }),
+    /** A daily reminder was tapped (migration 224). */
+    markNudgeOpened: <T = unknown>(nudgeId: number) => api.post<T>('/api/notifications/opened', { nudgeId }),
+    /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
+    firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
+    firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),
     /** In-app announcements (banners/pop-ups) the admin has broadcast. */
     announcements: <T = unknown>() => api.get<T>('/api/announcements'),
     markAnnouncement: <T = unknown>(broadcastId: string, action: 'seen' | 'dismissed' | 'clicked') =>

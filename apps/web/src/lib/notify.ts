@@ -100,6 +100,8 @@ export interface NotifyInput {
    * job's response goes out.
    */
   inline?: boolean;
+  /** nudge_log row (migration 224): the app sends it back when the push is tapped. */
+  nudgeId?: number;
 }
 
 // A service-role client is required because a notification is written for a
@@ -132,6 +134,7 @@ async function sendPush(
   title: string,
   body: string,
   link: string | null,
+  nudgeId?: number,
 ): Promise<void> {
   try {
     // Push is a best-effort side channel: the user's action already succeeded
@@ -164,7 +167,7 @@ async function sendPush(
         body,
         // The mobile app reads this on tap to deep-link — see
         // lib/notification-link.ts's toMobileHref().
-        data: link ? { link } : undefined,
+        data: link || nudgeId ? { ...(link ? { link } : {}), ...(nudgeId ? { nudge_id: nudgeId } : {}) } : undefined,
       })),
       'expo_push',
     );
@@ -316,7 +319,7 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
     // Both swallow their own errors.
     const deliver = async () => {
       await Promise.all([
-        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null),
+        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId),
         maybeEmail(input),
       ]);
     };

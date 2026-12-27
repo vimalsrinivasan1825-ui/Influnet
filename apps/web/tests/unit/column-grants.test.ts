@@ -43,6 +43,7 @@ const GRANTED: Record<string, Set<string>> = {
 const SERVICE_ROLE_FILES = [
   /^app\/api\/admin\//, // withAdmin / withSuperAdmin hand back a service client
   /^app\/api\/projects\/\[id\]\/documents\/route\.tsx$/, // `admin` client
+  /^lib\/first-collab\.ts$/, // db() is always the service client
   /^lib\/notify\.ts$/, // sendPush(sb) receives its service client
 ];
 
