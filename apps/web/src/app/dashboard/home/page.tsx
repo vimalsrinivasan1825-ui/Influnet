@@ -501,6 +501,31 @@ export default function HomePage() {
         </Reveal>
       )}
 
+      {isCreator && (pp.connected_socials ?? []).length > 0 && (
+        <Reveal>
+          <Link href="/dashboard/socials">
+            <Card interactive className="flex items-center gap-4 p-5">
+              <div className="flex shrink-0 -space-x-2">
+                {(pp.connected_socials as { platform: string }[]).slice(0, 4).map((s) => (
+                  <span key={s.platform} className="flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface-card shadow-sm">
+                    <PlatformMark platform={s.platform} size={24} />
+                  </span>
+                ))}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold text-content">
+                  {pp.total_followers ? `${compact(pp.total_followers)} followers` : "Your socials"}
+                </p>
+                <p className="text-xs text-content-soft">
+                  All your numbers and recent posts from {pp.connected_socials.length} {pp.connected_socials.length === 1 ? "account" : "accounts"} in one place
+                </p>
+              </div>
+              <ArrowRight className="size-4 shrink-0 text-content-muted" />
+            </Card>
+          </Link>
+        </Reveal>
+      )}
+
       {/* Collaboration counters — separate from audience analytics so the two
           kinds of number are not read as one set. */}
       {/* Each counter is a shortcut, not a decoration — the whole point of

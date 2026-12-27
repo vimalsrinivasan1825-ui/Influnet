@@ -115,13 +115,14 @@ function facts(ctx: ProfileContext): string[] {
   ].filter((f): f is string => !!f);
 }
 
+const PLATFORM_DOT: Record<string, string> = { instagram: '#d62976', youtube: '#ff0033', facebook: '#1877f2', twitter: '#111111', linkedin: '#0a66c2' };
+
 function platformChips(ctx: ProfileContext) {
-  return ctx.data.headlineNumbers
-    .filter((n) => /subscribers|followers/i.test(n.label))
-    .map((n) => ({
-      label: `${n.label.startsWith('YouTube') ? 'YouTube' : 'Instagram'} ${n.value}`,
-      color: n.label.startsWith('YouTube') ? '#ff0033' : '#d62976',
-    }));
+  const { total, networks } = ctx.data.totalAudience;
+  return [
+    ...(networks.length > 1 ? [{ label: `${shortCount(total)} total followers`, color: 'currentColor' }] : []),
+    ...networks.map((n) => ({ label: `${n.label} ${shortCount(n.followers)}`, color: PLATFORM_DOT[n.platform] ?? 'currentColor' })),
+  ];
 }
 
 function kindLabel(item: ShowcaseItem) {
@@ -220,8 +221,15 @@ export function LevelStrip({ ctx }: { ctx: ProfileContext }) {
 export function SocialsStrip({ ctx }: { ctx: ProfileContext }) {
   const rows = ctx.data.socials ?? [];
   if (rows.length === 0) return null;
+  const { total, networks } = ctx.data.totalAudience;
   return (
     <nav className={cx(s.wrap, s.socials)} aria-label={`${ctx.firstName}'s social accounts`}>
+      {networks.length > 1 && (
+        <div className={s.socialTotal}>
+          <b>{shortCount(total)}</b>
+          <small>Total followers on {networks.length} accounts</small>
+        </div>
+      )}
       {rows.map((r) => {
         const net = socialNetwork(r.platform);
         const href = socialProfileUrl(r.platform, r.handle);

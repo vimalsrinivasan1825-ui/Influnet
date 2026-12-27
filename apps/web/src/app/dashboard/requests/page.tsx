@@ -106,6 +106,20 @@ export default function RequestsPage() {
     init();
   }, []);
 
+  // This page shows each request in full, so listing one is reading it. Told once
+  // per request; it clears the Unread figure on the creator's Home.
+  const toldOpened = useRef(new Set<string>());
+  useEffect(() => {
+    if (!userId) return;
+    const ids = requests
+      .filter((r) => r.to_user_id === userId && r.status === "pending" && !toldOpened.current.has(r.id))
+      .map((r) => r.id)
+      .slice(0, 200);
+    if (!ids.length) return;
+    ids.forEach((id) => toldOpened.current.add(id));
+    void apiFetch("/api/collabs/opened", { method: "POST", body: JSON.stringify({ ids }) });
+  }, [requests, userId]);
+
   const refreshRequests = async () => {
     const res = await apiFetch<{ collabs: CollabRequest[]; has_more?: boolean }>(`/api/collabs?limit=${limit.current}`);
     if (res.ok && res.data) {

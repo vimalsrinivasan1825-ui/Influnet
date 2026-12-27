@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, Lock, Sparkles } from "lucide-react";
+import { visitSourceLabel, type LinkVisitSummary } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,8 @@ interface Payload {
   total: number;
   shown: number;
   locked: number;
+  /** People without an account: counted, never named. */
+  visits?: LinkVisitSummary | null;
 }
 
 function timeAgo(iso: string): string {
@@ -47,6 +50,50 @@ function timeAgo(iso: string): string {
   if (days < 30) return `${days}d ago`;
   const months = Math.floor(days / 30);
   return months === 1 ? "1mo ago" : `${months}mo ago`;
+}
+
+function LinkVisits({ visits }: { visits: LinkVisitSummary }) {
+  const total = visits.guests + visits.members;
+  return (
+    <Card className="flex flex-col gap-4 p-5">
+      <div>
+        <p className="text-3xl font-semibold tabular-nums text-content">{total.toLocaleString("en-IN")}</p>
+        <p className="text-xs text-content-muted">
+          {total === 1 ? "view" : "views"} in the last {visits.window_days} days: {visits.members} on Influnet, {visits.guests} without an account
+        </p>
+      </div>
+      {visits.guests > 0 && (
+        <>
+          <div className="flex flex-col gap-2.5 border-t border-hairline pt-4">
+            <p className="text-sm font-bold text-content">Where they came from</p>
+            {visits.sources.map((s) => (
+              <div key={s.source} className="flex items-center gap-3 text-xs">
+                <span className="w-32 shrink-0 font-semibold text-content-soft">{visitSourceLabel(s.source)}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted">
+                  <span className="block h-full rounded-full bg-info" style={{ width: `${Math.max((s.visitors / visits.guests) * 100, 3)}%` }} />
+                </span>
+                <span className="w-8 shrink-0 text-right font-bold tabular-nums text-content">{s.visitors}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2 border-t border-hairline pt-4">
+            <p className="text-sm font-bold text-content">Latest visitors without an account</p>
+            <p className="text-xs text-content-muted">They were not signed in, so we cannot know their name.</p>
+            {visits.recent.slice(0, 8).map((r, i) => (
+              <p key={`${r.seen_at}-${i}`} className="flex justify-between gap-3 text-xs">
+                <span className="font-semibold text-content">
+                  {r.source === "direct" || r.source === "unknown" ? "Someone" : `Someone from ${visitSourceLabel(r.source)}`}
+                </span>
+                <span className="shrink-0 text-content-muted">
+                  {[r.device, r.opens > 1 ? `${r.opens} opens` : null, timeAgo(r.seen_at)].filter(Boolean).join(" · ")}
+                </span>
+              </p>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
+  );
 }
 
 export default function ProfileViewersPage() {
@@ -66,7 +113,7 @@ export default function ProfileViewersPage() {
     <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
       <PageHeader
         title="Who viewed your profile"
-        subtitle="Brands and creators who opened your profile, most recent first."
+        subtitle="Everyone who opened your profile link, with or without an Influnet account."
       />
 
       {loading ? (
@@ -75,14 +122,16 @@ export default function ProfileViewersPage() {
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
         </div>
-      ) : !data || data.total === 0 ? (
+      ) : !data || (data.total === 0 && !data.visits?.guests) ? (
         <EmptyState
           icon={<Eye className="size-6" />}
           title="No profile views yet"
-          description="When a brand or creator opens your profile, they'll show up here."
+          description="Share your link. Everyone who opens it is counted here."
         />
       ) : (
         <div className="mt-4 flex flex-col gap-2">
+          {data.visits && <LinkVisits visits={data.visits} />}
+          {data.visits && data.total > 0 && <h2 className="mt-3 text-sm font-bold text-content">On Influnet</h2>}
           {data.viewers.map((v) => (
             <Card key={v.businessId} className="flex items-center gap-3 p-3">
               <Avatar name={v.name} src={v.avatarUrl} size="sm" />

@@ -2177,6 +2177,32 @@
   padding-block: 28px;
   border-bottom: 1px solid var(--line);
 }
+.socials {
+  align-items: center;
+}
+.socialTotal {
+  padding-right: 28px;
+  border-right: 1px solid var(--line);
+}
+.socialTotal b {
+  display: block;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.socialTotal small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .socialTotal {
+    flex-basis: 100%;
+    padding-right: 0;
+    border-right: 0;
+  }
+}
 .social {
   display: inline-flex;
   align-items: center;

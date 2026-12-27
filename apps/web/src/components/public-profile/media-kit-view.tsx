@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { NetworkMark } from '@/components/icons/social';
 import styles from './media-kit.module.css';
 import type { MediaKitView, AudienceSlice } from '@/lib/public-profile/media-kit';
 
@@ -176,9 +177,7 @@ export default function MediaKitViewComponent({ data, qrSvg, isOwner, ctaHref, c
                     <div className={styles.fstack}>
                       {data.heroChips.map((c) => (
                         <div className={styles.fcard} key={c.label}>
-                          <span className={styles.fi} style={{ background: c.label === 'Subscribers' ? 'var(--yt)' : 'var(--ig)' }}>
-                            {c.label === 'Subscribers' ? <YtPlay /> : <IgLogo />}
-                          </span>
+                          <NetworkMark network={c.platform ?? 'instagram'} size={28} />
                           <div><b>{c.value}</b><small>{c.label}</small></div>
                         </div>
                       ))}

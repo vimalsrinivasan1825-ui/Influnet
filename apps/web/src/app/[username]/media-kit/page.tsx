@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import type { Metadata } from 'next';
 import { createRSCClient } from '@/lib/supabase/server-rsc';
 import MediaKitViewComponent from '@/components/public-profile/media-kit-view';
+import { getCreatorSocials } from '@/lib/public-profile/get-socials';
 import { buildMediaKitView, type MediaKitReview } from '@/lib/public-profile/media-kit';
 import type { RawPublicProfile } from '@/lib/public-profile/creator-profile';
 import { getInstagramSnapshot } from '@/lib/public-profile/get-instagram-snapshot';
@@ -62,13 +63,14 @@ export default async function MediaKitPage({
   const profile = await getProfile(username);
   if (!profile?.userId) notFound();
 
-  const [instagram, reviews] = await Promise.all([
+  const rsc = await createRSCClient();
+  const [instagram, reviews, socials] = await Promise.all([
     getInstagramSnapshot(profile.userId),
     getReviews(profile.userId),
+    getCreatorSocials(rsc, profile.userId),
   ]);
 
   // Viewer → CTA (same basics as the profile page; the media kit is brand-facing).
-  const rsc = await createRSCClient();
   const {
     data: { user },
   } = await rsc.auth.getUser();
@@ -95,7 +97,7 @@ export default async function MediaKitPage({
   const hdrs = await headers();
   const origin = profileOrigin(originFromHeaders(hdrs));
 
-  const view = buildMediaKitView(profile, instagram, reviews, { origin });
+  const view = buildMediaKitView(profile, instagram, reviews, { origin, socials });
 
   // Real scannable QR of the public profile URL (SVG, transparent background —
   // the box behind it is white).
