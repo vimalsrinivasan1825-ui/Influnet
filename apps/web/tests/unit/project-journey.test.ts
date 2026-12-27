@@ -24,7 +24,9 @@ import {
   STAGES,
   STAGE_ACTOR,
   ALLOWED_TRANSITIONS,
+  isCreatorOnlyStage,
   isMutualSignoffStage,
+  STAGE_FLOWS,
   isSkippableStage,
   projectTurn,
   type Stage,
@@ -38,11 +40,12 @@ const SIDES: Side[] = ['business', 'creator'];
  * action-zone branches derive it. 'signoff' is the mutual path; the rest are
  * the dedicated controls.
  */
-function controlFor(stage: Stage): 'signoff' | 'review_fork' | 'resubmit' | 'completion' | 'terminal' {
+function controlFor(stage: Stage): 'signoff' | 'review_fork' | 'resubmit' | 'completion' | 'creator_only' | 'terminal' {
   if (stage === 'project_completed') return 'terminal';
   if (stage === 'sent_for_review') return 'review_fork';
   if (stage === 'revisions') return 'resubmit';
   if (stage === 'final_payment') return 'completion';
+  if (isCreatorOnlyStage(stage, STAGE_FLOWS.full)) return 'creator_only';
   if (isMutualSignoffStage(stage)) return 'signoff';
   // Anything reaching here has no branch on either client — the exact shape of
   // the sent_for_review bug.
@@ -134,7 +137,7 @@ describe('the full project journey', () => {
     // approve their own draft.
     for (const stage of STAGES) {
       const control = controlFor(stage);
-      if (control === 'review_fork' || control === 'resubmit') {
+      if (control === 'review_fork' || control === 'resubmit' || control === 'creator_only') {
         expect(STAGE_ACTOR[stage], stage).not.toBe('either');
       }
     }

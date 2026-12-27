@@ -4,9 +4,10 @@
 // The stage machine has three different ways to leave a stage and it matters
 // which one a test uses:
 //   • mutual sign-off  — both sides PATCH {action:'signoff'}; the second one
-//                        flips the stage. Used by 8 of the 12 stages.
+//                        flips the stage. Used by 6 of the 12 stages.
 //   • advance          — a single actor PATCHes {action:'advance'}; used by the
-//                        NON_SIGNOFF stages (sent_for_review, revisions,
+//                        NON_SIGNOFF stages (shooting and editing by the
+//                        creator, sent_for_review, revisions,
 //                        final_payment, project_completed).
 //   • skip             — propose_skip + confirm_skip, for skippable stages.
 // Every one of them is gated on the stage's REQUIRED checklist items being
@@ -22,6 +23,7 @@ export const STAGES = [
 ];
 
 export const NON_SIGNOFF_STAGES = new Set([
+  'shooting_in_progress', 'editing_in_progress',
   'sent_for_review', 'revisions', 'final_payment', 'project_completed',
 ]);
 

@@ -141,16 +141,28 @@ live update, marks everything out of date at once.
 
 Leaving a stage is not always `advance`:
 
-- **Mutual sign-off** — 8 of the 12 stages. Both sides PATCH
-  `{action:'signoff'}`; the second one moves the stage.
+- **Mutual sign-off** — 6 of the 12 stages. Both sides PATCH
+  `{action:'signoff'}`; the second one moves the stage. Send `stage_key` with it:
+  if the project has moved on meanwhile, nothing is signed and the answer is
+  `alreadyMoved`.
 - **`advance`** — the `NON_SIGNOFF_STAGES`: `sent_for_review` (a fork, needs an
-  explicit `stage_key`), `revisions`.
+  explicit `stage_key`), `revisions`, and `shooting_in_progress` /
+  `editing_in_progress`, which **the creator finishes alone** (migration 232, asked
+  for by the owner 2026-12-27). An old app's `signoff` there from the creator is
+  treated as `advance`; from the brand it is a 409.
 - **`confirm_completion`** — `final_payment` only. `advance` is refused there.
 
 `ALLOWED_TRANSITIONS` in `packages/core` is the single source of truth, and it
 is **not** the array order: `revisions` is followed in `STAGES` by
 `final_approval`, but its only legal edge goes *back* to `sent_for_review`.
 Walking the array skips the re-review a brand is supposed to do.
+
+People never see the twelve stages. `projectMoment()` in
+`packages/core/src/project-moment.ts` turns them into four steps and one job with
+one button, for the app and the website alike, and `runProjectAct()` holds the
+calls behind each button. Change the words or the button there, not in a screen.
+It needs `project.now` from `/api/projects` (`lib/project-now.ts`): paid, claim
+pending, draft sent, change asked for.
 
 ## Writing to `stage_progress` (jsonb)
 

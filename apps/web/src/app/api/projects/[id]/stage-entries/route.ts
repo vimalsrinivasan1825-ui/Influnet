@@ -14,6 +14,9 @@ const PostSchema = z.object({
   link_url: httpUrl.optional(),
   file_url: httpUrl.optional(),
   file_name: z.string().max(300).optional(),
+  // 'submission': the creator hands in the plan, the draft or the work.
+  // 'change': the brand asks for something to be different (migration 232).
+  kind: z.enum(['update', 'submission', 'change']).default('update'),
 }).refine((e) => (e.body && e.body.trim()) || e.link_url || e.file_url, {
   message: 'An update needs a message, a link, or a file.',
 });
@@ -47,7 +50,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     const { data: rows, error: rowsErr } = await supabase
       .from('project_stage_entries')
-      .select('id, stage_key, author_user_id, body, link_url, file_path, file_name, created_at')
+      .select('id, stage_key, author_user_id, body, link_url, file_path, file_name, kind, created_at')
       .eq('project_id', projectId)
       .order('created_at', { ascending: true });
 
@@ -69,6 +72,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       link_url: r.link_url,
       file_name: r.file_name,
       file_url: r.file_path,
+      kind: r.kind,
       created_at: r.created_at,
     }));
 
@@ -97,11 +101,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const { project, error } = await loadParticipantProject(supabase, projectId, user.id);
     if (error) return error;
 
-    const { stage_key, body, link_url, file_url, file_name } = parsed.data;
+    const { stage_key, body, link_url, file_url, file_name, kind } = parsed.data;
+    // Whose turn it is hangs on these two, so each belongs to one side.
+    const isBrand = project.owner_user_id === user.id;
+    if (kind === 'change' && !isBrand) return jsonError(403, 'Only the brand can ask for a change here.');
+    if (kind === 'submission' && isBrand) return jsonError(403, 'Only the creator can hand in work here.');
 
     const { data: created, error: insErr } = await supabase
       .from('project_stage_entries')
-      .insert({ project_id: projectId, stage_key, author_user_id: user.id, body: body || null, link_url: link_url || null, file_path: file_url || null, file_name: file_name || null })
+      .insert({ project_id: projectId, stage_key, author_user_id: user.id, body: body || null, link_url: link_url || null, file_path: file_url || null, file_name: file_name || null, kind })
       .select()
       .single();
     if (insErr) return jsonError(500, 'Could not post the update', insErr);
@@ -116,8 +124,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       await notifyUser({
         userId: counterpartyId,
         type: 'project_stage',
-        title: `${projectLabel}: new update`,
-        body: `The ${senderRole} sent an update. Review it and reply.`,
+        title: kind === 'change' ? `${projectLabel}: a change was asked for` : kind === 'submission' ? `${projectLabel}: ready for you to check` : `${projectLabel}: new update`,
+        body: kind === 'change' ? 'The brand asked for a change. Open it to see what.' : kind === 'submission' ? 'The creator sent it over. Have a look.' : `The ${senderRole} sent an update. Review it and reply.`,
         link: projectLink,
         email: {
           templateId: 'project_stage',

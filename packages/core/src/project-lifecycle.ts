@@ -171,7 +171,12 @@ export const STAGE_FLOWS: Record<FlowKey, StageFlow> = {
       project_completed: null,
     },
     labels: FULL_LABELS,
-    nonSignoffStages: new Set(['sent_for_review', 'revisions', 'final_payment', 'project_completed']),
+    // Shooting and editing are the creator's own work, so only the creator's tap
+    // finishes them (owner's decision, 2026-12-27; migration 232).
+    nonSignoffStages: new Set([
+      'shooting_in_progress', 'editing_in_progress',
+      'sent_for_review', 'revisions', 'final_payment', 'project_completed',
+    ]),
     nonSkippableStages: new Set([
       'advance_payment', 'final_payment', 'final_approval',
       'sent_for_review', 'revisions', 'project_completed',
