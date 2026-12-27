@@ -103,6 +103,12 @@ const money = (v: unknown) =>
   v == null || v === "" ? null : `₹${Number(v).toLocaleString("en-IN")}`;
 
 /**
+ * The last answer per person and chat, for this visit. Going back to a chat then shows its
+ * card at once, instead of pushing the messages down when it arrives.
+ */
+const seen = new Map<string, DealState>();
+
+/**
  * The deal card that sits above a conversation.
  *
  * It carries the negotiation from "a request landed" all the way to "the
@@ -124,8 +130,9 @@ export function DealPanel({
   userId?: string | null;
   onProjectCreated?: () => void;
 }) {
-  const [deal, setDeal] = useState<DealState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const seenKey = `${userId}:${conversationId}`;
+  const [deal, setDeal] = useState<DealState | null>(() => seen.get(seenKey) ?? null);
+  const [loading, setLoading] = useState(() => !seen.has(seenKey));
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
   const [prefill, setPrefill] = useState<ProposalSummary | null>(null);
@@ -138,16 +145,19 @@ export function DealPanel({
 
   const load = useCallback(async () => {
     const res = await apiFetch<DealState>(`/api/conversations/${conversationId}/deal`);
-    if (res.ok && res.data) setDeal(res.data);
+    if (res.ok && res.data) {
+      seen.set(seenKey, res.data);
+      setDeal(res.data);
+    }
     setLoading(false);
-  }, [conversationId]);
+  }, [conversationId, seenKey]);
 
   useEffect(() => {
-    setLoading(true);
+    setLoading(!seen.has(seenKey));
     setComposing(false);
     setPrefill(null);
     load();
-  }, [load]);
+  }, [seenKey, load]);
 
   // This panel had NO realtime of its own — it loaded once on mount and
   // nothing told it the other side had acted. respond_to_proposal's accept

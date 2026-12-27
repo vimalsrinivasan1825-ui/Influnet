@@ -1,20 +1,23 @@
 "use client";
 
-import { Suspense, useEffect, useState, useRef } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
-import { fetchStreamToken } from "@/lib/stream-token";
-import { StreamChat } from "stream-chat";
+import type { Channel as StreamChannel, StreamChat } from "stream-chat";
+import { dropSavedChat, readSavedChats, saveChat } from "@/lib/chat-store";
 import {
-  Chat,
-  Channel,
-  MessageList,
-  MessageComposer,
-  Window,
-  ChannelHeader,
-} from "stream-chat-react";
-import "stream-chat-react/dist/css/index.css";
+  KEPT_MESSAGES,
+  channelName,
+  heldChannel,
+  loadRecentChannels,
+  openChat,
+  restoreChannels,
+  savedForm,
+  settleChannel,
+  useChatConnection,
+} from "@/lib/stream-client";
 import { MessageSquare, Plus, FolderKanban, MoreVertical, Pin, PinOff, Trash2, Loader2, ArrowLeft, Flag } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
@@ -22,7 +25,9 @@ import { DealPanel } from "@/components/dashboard/deal-panel";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { cn } from "@/lib/utils";
 
-const STREAM_KEY = process.env.NEXT_PUBLIC_STREAM_API_KEY!;
+// The kit is large; the list on the left does not need it.
+const loadThread = () => import("@/components/dashboard/chat-thread").then((m) => m.ChatThread);
+const ChatThread = dynamic(loadThread, { ssr: false, loading: () => <ThreadSkeleton /> });
 
 interface Participant {
   user_id: string;
@@ -31,7 +36,7 @@ interface Participant {
 interface Conversation {
   id: string;
   participants?: Participant[];
-  messages?: { body?: string; content?: string }[];
+  messages?: { body?: string; content?: string; created_at?: string; sender_user_id?: string }[];
   /** The caller's own pin state — /api/conversations sets this per row. */
   pinned?: boolean;
   updated_at?: string;
@@ -43,53 +48,55 @@ interface ProjectConversation {
   partner?: { id?: string; name?: string; company_name?: string; username?: string; avatar_url?: string | null };
 }
 
-// ── Stream Connection Hook ──────────────────────────────────────────
-function useStreamConnect(userId: string | null) {
-  const [client, setClient] = useState<StreamChat | null>(null);
-  const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
-  const clientRef = useRef<StreamChat | null>(null);
+/** Bubbles where the messages will be, for a chat this browser has never opened. */
+function ThreadSkeleton() {
+  return (
+    <div role="status" aria-label="Loading messages" className="flex flex-1 flex-col justify-end gap-3 p-6">
+      {["w-52", "ml-auto w-64", "w-72", "ml-auto w-40", "w-44"].map((w, i) => (
+        <div key={i} className={cn("h-10 animate-pulse rounded-2xl bg-surface-muted", w)} />
+      ))}
+    </div>
+  );
+}
 
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
+interface SavedList {
+  conversations: Conversation[];
+  projects: ProjectConversation[];
+  hasMore: boolean;
+}
 
-    const connect = async () => {
-      setStatus("connecting");
-      try {
-        const c = StreamChat.getInstance(STREAM_KEY);
-        if (c.userID === userId) {
-          clientRef.current = c;
-          if (!cancelled) {
-            setClient(c);
-            setStatus("connected");
-          }
-          return;
-        }
-        if (c.userID) await c.disconnectUser();
+/** "14:05" today, "Mon" this week, "3 Dec" before that. */
+function shortWhen(at: string | Date | null | undefined): string {
+  if (!at) return "";
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  if (now.getTime() - d.getTime() < 6 * 86_400_000) return d.toLocaleDateString("en-IN", { weekday: "short" });
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
 
-        const res = await fetchStreamToken(userId);
-        if (!res.ok || !res.data) throw new Error(res.error || "Failed to get Stream token");
-        const data = res.data;
+/** What the list shows about a chat that the server's list cannot know: it changes while you look. */
+interface LiveRow {
+  unread: number;
+  text: string | null;
+  mine: boolean;
+  at: string | Date | null;
+  typing: boolean;
+}
 
-        await c.connectUser({ id: userId, name: data.name || "User" }, data.token);
-        clientRef.current = c;
-        if (!cancelled) {
-          setClient(c);
-          setStatus("connected");
-        }
-      } catch (err) {
-        console.error("[Stream] Connection failed:", err);
-        if (!cancelled) setStatus("error");
-      }
-    };
-
-    connect();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  return { client, status };
+function liveRow(client: StreamChat, conversationId: string): LiveRow | null {
+  const channel = heldChannel(client, conversationId);
+  if (!channel) return null;
+  const last = [...channel.state.latestMessages].reverse().find((m) => m.type !== "deleted" && !m.deleted_at);
+  const photo = last?.attachments?.some((a) => a.type === "image" && !a.og_scrape_url);
+  return {
+    unread: channel.countUnread(),
+    text: last ? last.text || (photo ? "Photo" : last.attachments?.length ? "Attachment" : "") : null,
+    mine: last?.user?.id === client.userID,
+    at: last?.created_at ?? null,
+    typing: Object.keys(channel.state.typing).some((id) => id !== client.userID),
+  };
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -114,8 +121,6 @@ function MessagesContent() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
-  const [, setActiveChannelId] = useState<string | null>(null);
-  const [, setActiveProjectTitle] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [menuOpenConv, setMenuOpenConv] = useState<string | null>(null);
@@ -123,14 +128,20 @@ function MessagesContent() {
   // arrives (App Store 1.2 / Google UGC policy apply to the web twin too).
   const [reportTarget, setReportTarget] = useState<{ id: string; name: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [activeChannel, setActiveChannel] = useState<ReturnType<StreamChat["channel"]> | null>(null);
+  const [activeChannel, setActiveChannel] = useState<StreamChannel | null>(null);
+  /** The chat on screen now, for answers that arrive after another was opened. */
+  const openId = useRef<string | null>(null);
+  const [openFailed, setOpenFailed] = useState(false);
   // Who this conversation is with, resolved from our own tables. The Stream
   // channel name is shared by both members, so it can never be the partner's
   // name — that is what made each side see themselves in the header.
   const [activePartner, setActivePartner] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<Record<string, boolean>>({});
 
-  const { client: streamClient, status: streamStatus } = useStreamConnect(userId);
+  const [streamClient, setStreamClient] = useState<StreamChat | null>(null);
+  const streamStatus = useChatConnection((s) => s.status);
+  /** Goes up whenever a chat's own state moved, so the list is drawn again. */
+  const [moved, setMoved] = useState(0);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -140,17 +151,105 @@ function MessagesContent() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  /** Chats the server has answered for in this visit; null until the first answer. */
+  const live = useRef<Set<string> | null>(null);
+
+  /** Bring a chat shown from its saved copy up to date, without taking it off the screen. */
+  const catchUp = async (channel: StreamChannel) => {
+    try {
+      if (!live.current?.has(channel.cid)) await channel.watch({ presence: true });
+      live.current?.add(channel.cid);
+      await settleChannel(channel);
+      if (document.visibilityState === "visible" && channel.countUnread() > 0) await channel.markRead();
+    } catch {
+      // The saved messages stay on screen.
+    }
+  };
+
   useEffect(() => {
+    let gone = false;
+    void loadThread();
     (async () => {
-      const sb = createClient();
-      const {
-        data: { user },
-      } = await sb.auth.getUser();
-      if (user) setUserId(user.id);
-      await fetchConversations();
-      setLoading(false);
+      // Read from this browser, so the page can open without the network.
+      const { data: { session } } = await createClient().auth.getSession();
+      const me = session?.user.id;
+      if (gone) return;
+      if (!me) {
+        await fetchConversations();
+        setLoading(false);
+        return;
+      }
+      setUserId(me);
+      const fresh = fetchConversations(me);
+      const [saved, chat] = await Promise.all([readSavedChats(me), openChat(me)]);
+      if (gone) return;
+      const list = saved.get("list") as SavedList | undefined;
+      saved.delete("list");
+      if (chat) {
+        restoreChannels(chat.client, saved.values());
+        setStreamClient(chat.client);
+        void chat.ready.then(async () => {
+          if (gone) return;
+          const recent = await loadRecentChannels(chat.client).catch(() => []);
+          if (gone) return;
+          live.current = new Set(recent.map((c) => c.cid));
+          setMoved((n) => n + 1);
+          // The chat on screen may have been showing its saved copy.
+          const shown = openId.current && heldChannel(chat.client, openId.current);
+          if (shown) await catchUp(shown);
+        });
+      }
+      if (list && !answered.current) {
+        setConversations(list.conversations);
+        setProjects(list.projects);
+        setHasMore(list.hasMore);
+        setLoading(false);
+      }
+      await fresh;
+      if (!gone) setLoading(false);
     })();
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Redraw the list as chats move, and keep the device's copy up to date.
+  useEffect(() => {
+    if (!streamClient || !userId) return;
+    let redraw: ReturnType<typeof setTimeout> | undefined;
+    const changed = new Set<string>();
+    let saving: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      saving = undefined;
+      if (streamClient.userID !== userId) return;
+      for (const cid of changed) {
+        const channel = streamClient.activeChannels[cid];
+        if (channel?.initialized && channel.id) void saveChat(userId, channel.id, savedForm(channel));
+      }
+      changed.clear();
+    };
+    const { unsubscribe } = streamClient.on((e) => {
+      if (e.type === "health.check") return;
+      redraw ??= setTimeout(() => {
+        redraw = undefined;
+        setMoved((n) => n + 1);
+      }, 60);
+      if (e.type === "typing.start" || e.type === "typing.stop" || e.type.startsWith("user.")) return;
+      if (e.cid) changed.add(e.cid);
+      // Everything was just read again from the server.
+      else if (e.type === "connection.recovered" || e.type === "channels.queried") Object.keys(streamClient.activeChannels).forEach((cid) => changed.add(cid));
+      if (changed.size) saving ??= setTimeout(save, 1200);
+    });
+    const now = () => saving && (clearTimeout(saving), save());
+    window.addEventListener("pagehide", now);
+    return () => {
+      unsubscribe();
+      clearTimeout(redraw);
+      now();
+      window.removeEventListener("pagehide", now);
+    };
+  }, [streamClient, userId]);
 
   // Deep-link from a notification (?conv=…). This has to wait for BOTH the
   // conversation list and the Stream client: openConversation() resolves the
@@ -178,8 +277,7 @@ function MessagesContent() {
     }
 
     deepLinked.current = convFromUrl;
-    const other = conv?.participants?.find((p) => p.user_id !== userId)?.profile;
-    openConversation(convFromUrl, otherId, project?.title || other?.name || "Chat");
+    openConversation(convFromUrl, otherId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, loading, streamClient, conversations, projects, userId]);
 
@@ -224,7 +322,9 @@ function MessagesContent() {
     };
   }, [streamClient, conversations, projects, userId]);
 
-  const fetchConversations = async () => {
+  /** True once the server has answered: the saved list must not replace that. */
+  const answered = useRef(false);
+  const fetchConversations = async (me = userId) => {
     try {
       const { limit, include } = wanted.current;
       const res = await apiFetch<{ conversations: Conversation[]; projects: ProjectConversation[]; has_more?: boolean }>(
@@ -238,6 +338,8 @@ function MessagesContent() {
         setConversations(convs);
         setProjects(res.data.projects || []);
         setHasMore(!!res.data.has_more);
+        answered.current = true;
+        if (me) void saveChat(me, "list", { conversations: convs, projects: res.data.projects || [], hasMore: !!res.data.has_more } satisfies SavedList);
       }
     } catch (e) {
       console.error(e);
@@ -251,48 +353,57 @@ function MessagesContent() {
     setLoadingMore(false);
   };
 
-  const ensureChannel = async (convId: string, otherUserId: string) => {
-    if (!streamClient) return null;
-    const channelId = `conv_${convId}`;
-    await apiFetch("/api/stream/channel", {
+  /** For a chat this browser does not hold. Nearly always it exists; if not, the server makes it. */
+  const fetchChannel = async (client: StreamChat, convId: string, otherUserId: string) => {
+    const [found] = await client.queryChannels(
+      { type: "messaging", cid: { $eq: `messaging:${channelName(convId)}` }, members: { $in: [client.userID!] } },
+      [],
+      { watch: true, state: true, presence: true, limit: 1, message_limit: KEPT_MESSAGES },
+    );
+    if (found) return found;
+    const made = await apiFetch("/api/stream/channel", {
       method: "POST",
       body: JSON.stringify({ conversationId: convId, otherUserId }),
     });
-    const channel = streamClient.channel("messaging", channelId);
-    await channel.watch();
+    if (!made.ok) throw new Error(made.error || "Could not open the chat");
+    const channel = client.channel("messaging", channelName(convId));
+    await channel.watch({ presence: true });
     return channel;
   };
 
-  const openConversation = async (convId: string, otherUserId?: string, title?: string) => {
-    setActiveConvId(convId);
-    if (title) setActiveProjectTitle(title);
-
+  const openConversation = async (convId: string, otherUserId?: string) => {
     const conv = conversations.find((c) => c.id === convId);
-    const otherProfile = conv?.participants?.find((p) => p.user_id !== userId)?.profile;
+    const other = conv?.participants?.find((p) => p.user_id !== userId);
     const projectPartner = projects.find((p) => p.conversation_id === convId)?.partner;
-    setActivePartner(
-      otherProfile?.name || projectPartner?.company_name || projectPartner?.name || null,
-    );
-
-    if (!otherUserId) {
-      otherUserId = conv?.participants?.find((p) => p.user_id !== userId)?.user_id;
+    const otherId = otherUserId ?? other?.user_id ?? projectPartner?.id;
+    // All in one go, so another person's messages are never under this name.
+    const held = streamClient && heldChannel(streamClient, convId);
+    openId.current = convId;
+    setOpenFailed(false);
+    setActiveConvId(convId);
+    setActivePartner(other?.profile?.name || projectPartner?.company_name || projectPartner?.name || null);
+    setActiveChannel(held || null);
+    if (held) {
+      if (live.current && !live.current.has(held.cid)) void catchUp(held);
+      return;
     }
-    if (streamClient && otherUserId) {
-      try {
-        const channel = await ensureChannel(convId, otherUserId);
-        if (channel) {
-          setActiveChannel(channel);
-          setActiveChannelId(`messaging:conv_${convId}`);
-        }
-      } catch (err) {
-        console.error("[Stream] Failed to open channel:", err);
-      }
+    if (!streamClient || !otherId) {
+      setOpenFailed(true);
+      return;
+    }
+    try {
+      const channel = await fetchChannel(streamClient, convId, otherId);
+      live.current?.add(channel.cid);
+      if (openId.current === convId) setActiveChannel(channel);
+    } catch (err) {
+      console.error("[Stream] Failed to open channel:", err);
+      if (openId.current === convId) setOpenFailed(true);
     }
   };
 
   const startProjectConversation = async (project: ProjectConversation) => {
     if (project.conversation_id) {
-      openConversation(project.conversation_id, project.partner?.id, project.title);
+      openConversation(project.conversation_id, project.partner?.id);
       return;
     }
     const partnerId = project.partner?.id;
@@ -303,9 +414,9 @@ function MessagesContent() {
         body: JSON.stringify({ other_user_id: partnerId }),
       });
       if (res.ok && res.data?.conversation) {
-        setActiveProjectTitle(project.title);
         await fetchConversations();
-        openConversation(res.data.conversation.id, partnerId, project.title);
+        openConversation(res.data.conversation.id, partnerId);
+        setActivePartner(project.partner?.company_name || project.partner?.name || null);
       }
     } catch (e) {
       console.error(e);
@@ -330,11 +441,11 @@ function MessagesContent() {
     try {
       const res = await apiFetch(`/api/conversations/${convId}`, { method: "DELETE" });
       if (res.ok) {
+        if (userId) void dropSavedChat(userId, channelName(convId));
         if (activeConvId === convId) {
+          openId.current = null;
           setActiveConvId(null);
-          setActiveChannelId(null);
           setActiveChannel(null);
-          setActiveProjectTitle(null);
           setActivePartner(null);
         }
         await fetchConversations();
@@ -343,6 +454,22 @@ function MessagesContent() {
       console.error(e);
     }
   };
+
+  /** Pinned first, then by the newest message, counting ones that just arrived. */
+  const rows = useMemo(() => {
+    const at = (r: { c: Conversation; live: LiveRow | null }) =>
+      Math.max(r.live?.at ? new Date(r.live.at).getTime() : 0, r.c.updated_at ? new Date(r.c.updated_at).getTime() : 0);
+    return conversations
+      .map((c) => ({ c, live: streamClient ? liveRow(streamClient, c.id) : null }))
+      .sort((a, b) => Number(!!b.c.pinned) - Number(!!a.c.pinned) || at(b) - at(a));
+    // `moved` stands for the chats' own state, which React cannot see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations, streamClient, moved]);
+
+  const closeConversation = useCallback(() => {
+    openId.current = null;
+    setActiveConvId(null);
+  }, []);
 
   if (loading) {
     return (
@@ -364,16 +491,10 @@ function MessagesContent() {
       >
         <div className="flex items-center justify-between px-4 pb-2 pt-4">
           <h2 className="text-base font-semibold tracking-tight text-content">Messages</h2>
-          {streamStatus === "connecting" && <Loader2 className="size-3.5 animate-spin text-content-muted" />}
+          {streamStatus === "offline" && <span className="text-xs font-semibold text-content-muted">Offline</span>}
         </div>
 
         <div ref={menuRef} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-2">
-          {streamStatus === "error" && (
-            <div className="mb-2 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">
-              Chat connection issue — messages may not update in real time.
-            </div>
-          )}
-
           {/* Active projects */}
           {projects.length > 0 && (
             <>
@@ -422,14 +543,17 @@ function MessagesContent() {
               {conversations.length > 0 && (
                 <SectionLabel>{conversations.some((c) => c.pinned) ? "Pinned" : "Chats"}</SectionLabel>
               )}
-              {conversations.map((c, i) => {
+              {rows.map(({ c, live }, i) => {
                 const other = c.participants?.find((p) => p.user_id !== userId)?.profile;
                 const otherId = c.participants?.find((p) => p.user_id !== userId)?.user_id;
                 const isActive = activeConvId === c.id;
                 const isMenuOpen = menuOpenConv === c.id;
                 const lastMsg = c.messages?.[c.messages.length - 1];
+                const unread = isActive ? 0 : (live?.unread ?? 0);
+                const preview = live?.text ?? lastMsg?.body ?? lastMsg?.content;
+                const mine = live?.text != null ? live.mine : lastMsg?.sender_user_id === userId;
                 const firstUnpinned =
-                  !c.pinned && i > 0 && !!conversations[i - 1]?.pinned;
+                  !c.pinned && i > 0 && !!rows[i - 1]?.c.pinned;
                 return (
                   <div key={c.id} className="contents">
                   {firstUnpinned && <SectionLabel>Chats</SectionLabel>}
@@ -440,7 +564,8 @@ function MessagesContent() {
                     )}
                   >
                     <button
-                      onClick={() => openConversation(c.id, other?.user_id, other?.name || "Chat")}
+                      data-chat={c.id}
+                      onClick={() => openConversation(c.id, otherId)}
                       className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-muted"
                     >
                       <div className="relative">
@@ -452,10 +577,28 @@ function MessagesContent() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1 truncate text-[0.8125rem] font-bold text-content">
                           {c.pinned && <Pin className="size-3 shrink-0 text-content-muted" />}
-                          <span className="truncate">{other?.name || "Unknown"}</span>
+                          <span className="min-w-0 flex-1 truncate">{other?.name || "Unknown"}</span>
+                          <span className={cn("shrink-0 text-[0.625rem] font-semibold", unread ? "text-brand" : "text-content-muted")}>
+                            {shortWhen(live?.at ?? c.updated_at)}
+                          </span>
                         </span>
-                        <span className="block truncate text-[0.6875rem] font-medium text-content-soft">
-                          {lastMsg ? lastMsg.body || lastMsg.content || "" : "No messages yet"}
+                        <span className="flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate text-[0.6875rem]",
+                              live?.typing ? "font-semibold text-brand" : unread ? "font-bold text-content" : "font-medium text-content-soft",
+                            )}
+                          >
+                            {live?.typing ? "typing…" : preview == null ? "No messages yet" : `${mine ? "You: " : ""}${preview}`}
+                          </span>
+                          {unread > 0 && (
+                            <span
+                              aria-label={`${unread} unread`}
+                              className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-brand px-1 text-[0.625rem] font-bold text-white"
+                            >
+                              {unread > 99 ? "99+" : unread}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </button>
@@ -544,7 +687,7 @@ function MessagesContent() {
       >
         {activeConvId && (
           <button
-            onClick={() => setActiveConvId(null)}
+            onClick={closeConversation}
             className="flex items-center gap-2 border-b border-hairline px-4 py-3 text-sm font-semibold text-content-soft transition-colors hover:text-content md:hidden"
           >
             <ArrowLeft className="size-4" /> Back to conversations
@@ -558,7 +701,7 @@ function MessagesContent() {
             key={activeConvId}
             conversationId={activeConvId}
             userId={userId}
-            onProjectCreated={fetchConversations}
+            onProjectCreated={() => void fetchConversations()}
           />
         )}
         {!activeConvId ? (
@@ -569,31 +712,25 @@ function MessagesContent() {
             <p className="text-sm font-bold text-content">Select a conversation</p>
             <p className="mt-1 text-xs text-content-muted">Choose a project or chat from the sidebar.</p>
           </div>
-        ) : streamStatus === "connecting" ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3">
-            <Loader2 className="size-6 animate-spin text-brand" />
-            <p className="text-sm font-semibold text-content-soft">Connecting…</p>
-          </div>
         ) : streamClient && activeChannel ? (
-          <Chat client={streamClient}>
-            <Channel channel={activeChannel}>
-              <Window>
-                {/* Title comes from our data, not the channel, so each side
-                    sees the OTHER person. Falls back to a neutral label rather
-                    than undefined — that would let Stream fall through to the
-                    shared channel name, which is exactly the poisoned value
-                    this fix exists to bypass on already-created channels. */}
-                <ChannelHeader title={activePartner ?? "Chat"} />
-                <MessageList />
-                <MessageComposer />
-              </Window>
-            </Channel>
-          </Chat>
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3">
-            <Loader2 className="size-6 animate-spin text-brand" />
-            <p className="text-sm font-semibold text-content-soft">Loading conversation…</p>
+          <ChatThread
+            client={streamClient}
+            channel={activeChannel}
+            title={activePartner ?? "Chat"}
+            offline={streamStatus === "offline"}
+          />
+        ) : openFailed ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
+            <p className="text-sm font-semibold text-content-soft">This chat could not be opened.</p>
+            <button
+              onClick={() => void openConversation(activeConvId)}
+              className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white"
+            >
+              Try again
+            </button>
           </div>
+        ) : (
+          <ThreadSkeleton />
         )}
       </div>
 

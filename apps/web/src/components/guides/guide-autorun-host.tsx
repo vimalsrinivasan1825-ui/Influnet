@@ -57,8 +57,13 @@ export function GuideAutoRunHost({ role }: { role?: UserRole | null }) {
 
   if (!candidate) return null;
 
+  // In a chat the bottom right is the newest message and Send, so the card sits
+  // over the foot of the chat list. On a phone there is only the list or the
+  // chat, and it stays above the message box.
+  const inChat = pathname?.startsWith("/dashboard/messages");
+
   return (
-    <div className="fixed bottom-4 right-4 z-[110] w-72 animate-in fade-in slide-in-from-bottom-2 duration-300">
+    <div className={`fixed ${inChat ? "bottom-28 right-4 md:bottom-4 md:right-auto md:left-[calc(var(--sidebar-w)+1rem)]" : "bottom-4 right-4"} z-[110] w-72 animate-in fade-in slide-in-from-bottom-2 duration-300`}>
       <div className="relative overflow-hidden rounded-2xl border border-hairline bg-surface-card shadow-[var(--shadow-pop)]">
         <button
           type="button"

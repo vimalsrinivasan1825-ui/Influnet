@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/lib/supabase/client';
+import { clearSavedChats } from '@/lib/chat-store';
 import { removeWebActive } from '@/lib/web-accounts';
 import { captureBrowserError } from '@/lib/observability-client';
 
@@ -24,6 +25,7 @@ async function leaveEndedSession(token: string, code: string) {
     // end the login that is meant to stay.
     await createClient().auth.signOut({ scope: 'local' });
   } finally {
+    await clearSavedChats();
     removeWebActive();
     localStorage.removeItem('influnet_user');
     window.location.assign(`/login?ended=${code === 'session_removed' ? 'removed' : 'replaced'}`);

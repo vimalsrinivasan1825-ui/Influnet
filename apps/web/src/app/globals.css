@@ -434,13 +434,25 @@ button {
   }
 }
 
-/* Align Stream Chat's built-in theme with the brand accent */
-.str-chat {
-  --str-chat__primary-color: var(--brand);
-  --str-chat__active-primary-color: var(--brand-strong);
-  --str-chat__primary-color-low-emphasis: var(--brand-soft);
-  --str-chat__background-color: var(--surface-card);
-  --str-chat__secondary-background-color: var(--surface-muted);
-  --str-chat__border-radius-circle: 9999px;
-  --str-chat__font-family: inherit;
+/* Stream Chat in Influnet's colours and font. Its whole palette hangs off the
+   brand scale. Doubled selector: its own stylesheet loads after this one. */
+.str-chat.str-chat {
+  --str-chat__font-family-geist: var(--font-plus-jakarta);
+  --str-chat__brand-50: color-mix(in srgb, var(--brand) 6%, var(--surface-card));
+  --str-chat__brand-100: color-mix(in srgb, var(--brand) 12%, var(--surface-card));
+  --str-chat__brand-150: color-mix(in srgb, var(--brand) 18%, var(--surface-card));
+  --str-chat__brand-200: color-mix(in srgb, var(--brand) 28%, var(--surface-card));
+  --str-chat__brand-300: color-mix(in srgb, var(--brand) 45%, var(--surface-card));
+  --str-chat__brand-400: color-mix(in srgb, var(--brand) 75%, var(--surface-card));
+  --str-chat__brand-500: var(--brand);
+  --str-chat__brand-600: var(--brand-strong);
+  --str-chat__brand-700: color-mix(in srgb, var(--brand-strong) 85%, black);
+  --str-chat__brand-800: color-mix(in srgb, var(--brand-strong) 60%, black);
+  --str-chat__brand-900: var(--content);
+}
+.str-chat__message-text a {
+  color: var(--brand-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
