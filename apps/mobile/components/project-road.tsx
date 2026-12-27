@@ -323,7 +323,8 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
             transform: [{ translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }],
           }}
         >
-          <View style={{ borderRadius: 999, backgroundColor: content, paddingHorizontal: 15, paddingVertical: 9 }}>
+          {/* Always wide enough to reach over its pointer, which stays above the block. */}
+          <View style={{ minWidth: left + 12, alignItems: 'center', borderRadius: 999, backgroundColor: content, paddingHorizontal: 15, paddingVertical: 9 }}>
             <Txt variant="footnote" numberOfLines={1} style={{ color: white, fontWeight: '800' }}>{bubble}</Txt>
           </View>
           <View style={{ position: 'absolute', bottom: -4, width: 12, height: 12, backgroundColor: content, transform: [{ rotate: '45deg' }], ...(nowIndex % 2 ? { right: left - 20 } : { left: left - 20 }) }} />
