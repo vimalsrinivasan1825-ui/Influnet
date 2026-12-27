@@ -10,9 +10,9 @@ import { Button, Card, Field, KeyboardAvoider, ScreenScroll, StickyFooter, Txt }
 export default function NewRequest() {
   const t = useTheme();
   const router = useRouter();
-  const { to, name } = useLocalSearchParams<{ to: string; name?: string }>();
+  const { to, name, title: startTitle } = useLocalSearchParams<{ to: string; name?: string; title?: string }>();
 
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(startTitle ?? '');
   const [description, setDescription] = useState('');
   const [budget, setBudget] = useState('');
   const [busy, setBusy] = useState(false);

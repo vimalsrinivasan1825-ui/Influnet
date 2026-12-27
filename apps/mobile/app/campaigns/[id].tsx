@@ -15,10 +15,10 @@
 import type { PublicLevelUp } from '@influnet/core';
 import { CreatorProof } from '@/components/level-up/creator-proof';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, Check, Heart, MessageSquare, X } from 'lucide-react-native';
+import { ArrowRight, BadgeCheck, Check, ChevronRight, Heart, MessageSquare, Send, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
@@ -61,6 +61,16 @@ interface Campaign {
   location: string | null;
   status: string;
   business_user?: { id: string; name: string | null } | null;
+  /** Who is behind it. Absent on an older server. */
+  brand?: {
+    name: string;
+    username: string | null;
+    logoUrl: string | null;
+    industry: string | null;
+    city: string | null;
+    about: string | null;
+    verified: boolean;
+  } | null;
 }
 
 interface Application {
@@ -71,6 +81,8 @@ interface Application {
   creator?: { id: string; name: string | null } | null;
   /** Level, badges, rating and reply time. Null when Level Up is off. */
   level_up?: PublicLevelUp | null;
+  /** Brand only: enough to open the creator's page and write to them. */
+  applicant?: { username: string | null; avatarUrl: string | null; niche: string | null; city: string | null; requestStatus: string | null };
 }
 
 const PLATFORM_NAME: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X' };
@@ -222,6 +234,18 @@ export default function CampaignDetailScreen() {
     refresh();
   }
 
+  async function messageCreator(app: Application) {
+    if (!app.creator?.id) return;
+    setActingOn(app.id);
+    const res = await endpoints.createConversation<{ conversation: { id: string } }>({ other_user_id: app.creator.id });
+    setActingOn(null);
+    if (res.ok && res.data?.conversation?.id) {
+      router.push({ pathname: '/conversations/[id]', params: { id: res.data.conversation.id, name: app.creator.name ?? 'Creator' } });
+    } else {
+      Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
+    }
+  }
+
   if (loading) {
     return (
       <DetailScreen>
@@ -254,6 +278,8 @@ export default function CampaignDetailScreen() {
     ...(campaign.platforms.length > 1 ? campaign.platforms.map((p) => PLATFORM_NAME[p] ?? cap(p)) : []),
   ];
   const canApply = role === 'influencer' && !isOwner && !myApplication && campaign.status === 'live';
+  const brandName = campaign.brand?.name || campaign.business_user?.name || 'Brand';
+  const brandPage = campaign.brand?.username ?? null;
   const step = myApplication ? STEP_OF[myApplication.status] : undefined;
 
   return (
@@ -285,14 +311,34 @@ export default function CampaignDetailScreen() {
       }
     >
         <View style={{ gap: t.spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Avatar name={campaign.business_user?.name} seed={campaign.business_user?.id} size={34} />
-            <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {campaign.business_user?.name || 'Brand'}
-            </Txt>
-          </View>
           <Txt variant="title1">{campaign.title}</Txt>
           <FactTiles tiles={tiles} />
+          <Pressable
+            accessibilityRole={brandPage ? 'button' : undefined}
+            accessibilityLabel={brandPage ? `See who ${brandName} is` : undefined}
+            disabled={!brandPage}
+            onPress={() => brandPage && router.push({ pathname: '/business/[username]', params: { username: brandPage } })}
+            style={({ pressed }) => [
+              { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 16, opacity: pressed ? 0.8 : 1 },
+              t.shadows.card,
+            ]}
+          >
+            <Avatar uri={campaign.brand?.logoUrl} name={brandName} seed={campaign.business_user?.id} size={54} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{brandName}</Txt>
+                {campaign.brand?.verified ? <BadgeCheck size={16} color={t.color.ok} accessibilityLabel="Verified brand" /> : null}
+              </View>
+              {campaign.brand?.industry || campaign.brand?.city ? (
+                <Txt variant="footnote" tone="muted" numberOfLines={1}>
+                  {[campaign.brand.industry, campaign.brand.city].filter(Boolean).join(' · ')}
+                </Txt>
+              ) : null}
+              {campaign.brand?.about ? <Txt variant="footnote" tone="soft" numberOfLines={2}>{campaign.brand.about}</Txt> : null}
+              {brandPage && !isOwner ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>See who they are</Txt> : null}
+            </View>
+            {brandPage ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}
+          </Pressable>
         </View>
 
         {/* This creator's own application, as steps rather than a status word. */}
@@ -423,7 +469,24 @@ export default function CampaignDetailScreen() {
               applications.map((app) => (
                 <Card key={app.id} style={{ gap: t.spacing.sm }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-                    <Txt variant="bodyStrong" style={{ flex: 1 }}>{app.creator?.name || 'Creator'}</Txt>
+                    <Pressable
+                      accessibilityRole={app.applicant?.username ? 'button' : undefined}
+                      accessibilityLabel={app.applicant?.username ? `Open ${app.creator?.name || 'this creator'}'s profile` : undefined}
+                      disabled={!app.applicant?.username}
+                      onPress={() => app.applicant?.username && router.push({ pathname: '/creator/[username]', params: { username: app.applicant.username } })}
+                      style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, opacity: pressed ? 0.7 : 1 })}
+                    >
+                      <Avatar uri={app.applicant?.avatarUrl} name={app.creator?.name} seed={app.creator?.id} size={48} />
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Txt variant="bodyStrong" numberOfLines={1}>{app.creator?.name || 'Creator'}</Txt>
+                        {app.applicant?.niche || app.applicant?.city ? (
+                          <Txt variant="footnote" tone="muted" numberOfLines={1}>{[app.applicant.niche, app.applicant.city].filter(Boolean).join(' · ')}</Txt>
+                        ) : null}
+                        {app.applicant?.username ? (
+                          <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>View profile</Txt>
+                        ) : null}
+                      </View>
+                    </Pressable>
                     <Badge
                       label={app.status}
                       tone={app.status === 'shortlisted' || app.status === 'accepted' ? 'ok' : app.status === 'declined' ? 'danger' : 'neutral'}
@@ -436,6 +499,22 @@ export default function CampaignDetailScreen() {
                   ) : null}
                   {(app.status === 'applied' || app.status === 'shortlisted') && (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+                      {!app.creator?.id ? null : app.applicant?.requestStatus === 'accepted' ? (
+                        <Button variant="secondary" size="md" label="Message" icon={<MessageSquare size={14} color={t.color.content} />} loading={actingOn === app.id} onPress={() => messageCreator(app)} inline />
+                      ) : app.applicant?.requestStatus === 'pending' || app.applicant?.requestStatus === 'on_hold' ? (
+                        <Button variant="secondary" size="md" label="Request sent" disabled onPress={() => {}} inline />
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          label="Send request"
+                          icon={<Send size={14} color={t.color.content} />}
+                          onPress={() =>
+                            router.push({ pathname: '/requests/new', params: { to: app.creator!.id, name: app.creator?.name ?? 'Creator', title: campaign.title } })
+                          }
+                          inline
+                        />
+                      )}
                       {app.status === 'applied' && (
                         <>
                           <Button
@@ -469,6 +548,9 @@ export default function CampaignDetailScreen() {
                       />
                     </View>
                   )}
+                  {app.status === 'accepted' && app.creator?.id ? (
+                    <Button variant="primary" size="md" label="Message" icon={<MessageSquare size={14} color={t.color.white} />} loading={actingOn === app.id} onPress={() => messageCreator(app)} />
+                  ) : null}
                 </Card>
               ))
             )}
@@ -477,11 +559,11 @@ export default function CampaignDetailScreen() {
 
         {/* Report or block the brand that posted this campaign (App Store 1.2). */}
         {!isOwner && campaign.business_user?.id ? (
-          <ReportLink name={campaign.business_user.name || 'this brand'} onPress={() => reportSheet.current?.expand()} />
+          <ReportLink name={brandName} onPress={() => reportSheet.current?.expand()} />
         ) : null}
     </DetailScreen>
 
-    <Sheet ref={applySheet} title={`Apply to ${campaign.business_user?.name || 'this brand'}`}>
+    <Sheet ref={applySheet} title={`Apply to ${brandName}`}>
       <Field
         label="Why you?"
         value={pitch}
@@ -512,7 +594,7 @@ export default function CampaignDetailScreen() {
       <ReportSheet
         sheetRef={reportSheet}
         reportedId={campaign.business_user.id}
-        reportedName={campaign.business_user.name || 'this brand'}
+        reportedName={brandName}
         context={{ kind: 'campaign', campaignId: campaign.id }}
       />
     ) : null}
