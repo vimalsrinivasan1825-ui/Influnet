@@ -27,11 +27,11 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { BADGES, levelByNumber, levelCountUp, levelProgress, type LevelUp } from '@influnet/core';
+import { levelByNumber, LEVELS, levelCountUp, levelProgress, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIntro } from '@/lib/intro';
 import { FOLD_FOOT, HERO_FOOT, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
-import { BADGE_ART } from '@/lib/level-up-art';
+import { LEVEL_ART } from '@/lib/level-up-art';
 import { Txt } from '@/components/ui';
 import { HeroGround, HeroMotion } from './home-hero-motion';
 import { LevelBar } from './level-up/level-bar';
@@ -53,8 +53,8 @@ export interface HeroSlide {
   onPress?: () => void;
   /** Instead of title, body and picture: the creator's level. */
   level?: LevelUp;
-  /** Instead of one picture: every badge in a row, locked unless its key is here. */
-  badges?: string[];
+  /** Instead of one picture: all ten level badges stacked, this one in front. */
+  stack?: number;
 }
 
 /** One line at full size, or two smaller ones: a project step can be a sentence. */
@@ -105,35 +105,47 @@ function LevelWords({ level: l, tall }: { level: LevelUp; tall: boolean }) {
   );
 }
 
-/** One of the row. They stand in a shallow arc and arrive one after another. */
-function BadgeInRow({ badge, at, size, held, come, clock }: { badge: (typeof BADGES)[number]; at: number; size: number; held: boolean; come: SharedValue<number>; clock: SharedValue<number> }) {
-  const t = useTheme();
-  const mid = (BADGES.length - 1) / 2;
-  const low = Math.pow(Math.abs(at - mid) / mid, 2) * size * 0.16;
+/** Left of the front badge, then right of it. Ten do not split evenly, so one side has five. */
+const LEFT = 4;
+const RIGHT = 5;
+/** Each one behind, against the one in front of it. */
+const SHRINK = 0.82;
+/** How much of its own width each one shows. */
+const PEEK = 0.5;
+
+/** Where the middle of the badge `n` places from the front stands, in front-badge widths. */
+const reach = (n: number) => {
+  let x = 0;
+  for (let i = 1; i <= n; i++) x += (i === 1 ? 0.62 : PEEK) * Math.pow(SHRINK, i - 1) * 0.94;
+  return x;
+};
+
+function StackedBadge({ level, off, front, middle, come, clock }: { level: (typeof LEVELS)[number]; off: number; front: number; middle: number; come: SharedValue<number>; clock: SharedValue<number> }) {
+  const n = Math.abs(off);
+  const size = Math.round(front * Math.pow(SHRINK, n));
+  const x = Math.sign(off) * reach(n) * front;
   const move = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, come.value * 1.6 - at * 0.12));
-    return { opacity: p, transform: [{ translateY: low + (1 - p) * 26 + Math.sin(clock.value * 1.85 + at * 0.9) * 2 }, { scale: 0.6 + p * 0.4 }] };
+    // The front one lands first; the rest slide out from behind it.
+    const p = Math.min(1, Math.max(0, come.value * 1.7 - n * 0.14));
+    return { opacity: Math.min(1, p * 2), transform: [{ translateX: -x * (1 - p) }, { translateY: Math.sin(clock.value * 1.6 + n * 0.7) * (n ? 1.2 : 2) }, { scale: 0.7 + p * 0.3 }] };
   });
-  const chip = Math.round(size * 0.36);
   return (
-    <Animated.View style={[{ width: size, height: size }, move]}>
-      <Image source={BADGE_ART[badge.key]} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
-      {held ? null : (
-        <View style={{ position: 'absolute', right: -1, bottom: -1, width: chip, height: chip, borderRadius: chip / 2, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
-          <Lock size={Math.round(chip * 0.56)} strokeWidth={2.6} color={t.color.content} />
-        </View>
-      )}
+    <Animated.View style={[{ position: 'absolute', left: middle + x - size / 2, bottom: 0, width: size, height: size, zIndex: 10 - n }, move]}>
+      <Image source={LEVEL_ART[level.key]} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
     </Animated.View>
   );
 }
 
-/** Words and button on one line, the badges lined up under them. */
-function BadgeRow({ slide, width, stage, tall, words, come, clock }: { slide: HeroSlide; width: number; stage: number; tall: boolean; words: object; come: SharedValue<number>; clock: SharedValue<number> }) {
+/** Words and button on one line, the ten badges stacked under them. */
+function BadgeStack({ slide, width, stage, tall, words, come, clock }: { slide: HeroSlide; width: number; stage: number; tall: boolean; words: object; come: SharedValue<number>; clock: SharedValue<number> }) {
   const t = useTheme();
-  const n = BADGES.length;
   const head = tall ? 54 : 42;
-  const gap = tall ? 16 : 4;
-  const size = Math.floor(Math.min((width - (n - 1) * 5) / n, (stage - head - gap) / 1.2));
+  const gap = tall ? 8 : 2;
+  // As tall as there is room for, unless the longer side would run off the edge.
+  const edge = reach(RIGHT) + Math.pow(SHRINK, RIGHT) / 2;
+  const front = Math.floor(Math.min(stage - head - gap, width / 2 / edge));
+  const at = Math.max(0, LEVELS.findIndex((l) => l.level === slide.stack));
+  const places = Array.from({ length: LEFT + RIGHT + 1 }, (_, i) => i - LEFT);
   return (
     <View style={{ flex: 1, justifyContent: 'center', gap }}>
       <Animated.View style={[{ height: head, flexDirection: 'row', alignItems: 'center', gap: 10 }, words]}>
@@ -146,8 +158,11 @@ function BadgeRow({ slide, width, stage, tall, words, come, clock }: { slide: He
           <ArrowRight size={15} strokeWidth={2.5} color={t.color.content} />
         </View>
       </Animated.View>
-      <View style={{ height: size * 1.16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        {BADGES.map((b, i) => <BadgeInRow key={b.key} badge={b} at={i} size={size} held={!!slide.badges?.includes(b.key)} come={come} clock={clock} />)}
+      <View style={{ height: front }}>
+        {places.map((off) => {
+          const level = LEVELS[(at + off + LEVELS.length) % LEVELS.length];
+          return <StackedBadge key={level.key} level={level} off={off} front={front} middle={width / 2} come={come} clock={clock} />;
+        })}
       </View>
     </View>
   );
@@ -227,7 +242,7 @@ function Slide({ slide, on, clock, playing, still, size, room, wide, tall, onSte
         onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
         style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed && press ? 0.7 : 1 })}
       >
-        {slide.badges ? <BadgeRow slide={slide} width={room.width} stage={room.height} tall={tall} words={words} come={come} clock={clock} /> : <>
+        {slide.stack ? <BadgeStack slide={slide} width={room.width} stage={room.height} tall={tall} words={words} come={come} clock={clock} /> : <>
         <Animated.View style={[{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }, words]}>
           {slide.level && here ? <LevelWords level={slide.level} tall={tall} /> : <SlideWords slide={slide} wide={wide} tall={tall} />}
         </Animated.View>

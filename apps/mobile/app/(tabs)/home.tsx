@@ -29,7 +29,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
-import { BADGES, flowOf, followerRank, levelByNumber, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
+import { BADGES, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -487,7 +487,7 @@ export default function HomeScreen() {
     }
   }
   if (levelUp) {
-    slides.push({ key: 'badges', badges: levelUp.badges.map((b) => b.key), title: 'All badges', body: `You have ${badges} of ${BADGES.length}`, button: 'See all', onPress: go('/level?show=badges') });
+    slides.push({ key: 'badges', stack: level?.level ?? 1, title: 'All badges', body: level ? `You are at level ${level.level} of ${LEVELS.length}` : `${LEVELS.length} levels to reach`, button: 'See all', onPress: go('/level?show=badges') });
   }
 
   /** The next account to prove. Null once there is none left. */
