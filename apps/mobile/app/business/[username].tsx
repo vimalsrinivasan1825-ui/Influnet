@@ -77,7 +77,7 @@ interface BusinessProfileView {
 interface BusinessProfileResponse {
   data: BusinessProfileView;
   isOwner: boolean;
-  /** An accepted request or pitch, or a project. Without it: no messages, no contact details. */
+  /** An accepted request or pitch, or a project. Without it: no messages. */
   inContact?: boolean;
   /** Why, as a sentence: "You worked together on …". */
   connectedBecause?: string | null;
@@ -225,7 +225,7 @@ export default function BusinessDetail() {
                 <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>
                   {inContact
                     ? `${res.connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
-                    : 'Contact details and messages open once this brand accepts your pitch, or you accept its request.'}
+                    : 'You can message this brand once it accepts your pitch, or you accept its request.'}
                 </Txt>
               </Card>
             ) : null}
@@ -316,7 +316,7 @@ export default function BusinessDetail() {
               </>
             ) : null}
 
-            {!isOwner && inContact ? (
+            {!isOwner ? (
               <>
                 <SectionLabel>Contact</SectionLabel>
                 <Card style={{ gap: t.spacing.sm }}>
