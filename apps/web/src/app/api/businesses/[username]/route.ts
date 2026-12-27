@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { hiddenFromViewer } from '@/lib/test-accounts';
+import { brandCampaigns } from '@/lib/brand-campaigns';
 
 /**
  * JSON twin of /<username>'s business branch (apps/web's
@@ -24,7 +25,7 @@ export async function GET(
 ) {
   const auth = await withAuth(req);
   if (!auth.ok) return auth.res;
-  const { supabase, user } = auth;
+  const { supabase, user, role } = auth;
 
   const { username } = await params;
 
@@ -61,7 +62,7 @@ export async function GET(
     avatarUrl: string | null;
     completedCollaborations: number;
     totalPartners: number;
-    /** False when a live campaign is the only reason this viewer can see the page. */
+    /** True once a request or pitch was accepted, or they have a project (migration 233). */
     inContact?: boolean;
   };
 
@@ -77,6 +78,15 @@ export async function GET(
     }).then(() => {}, () => {});
   }
 
+  const inContact = isOwner || profile.inContact === true;
+  const isCreator = role === 'influencer' && !isOwner;
+  const [campaigns, opened] = await Promise.all([
+    isCreator ? brandCampaigns(supabase, profile.userId, user.id) : [],
+    isCreator && inContact
+      ? supabase.from('business_contact_reveals').select('business_id').eq('creator_id', user.id).eq('business_id', profile.userId).maybeSingle()
+      : null,
+  ]);
+
   return NextResponse.json({
     data: {
       userId: profile.userId,
@@ -87,7 +97,7 @@ export async function GET(
       industry: profile.industry,
       businessType: profile.businessType,
       teamSize: profile.teamSize,
-      website: profile.website,
+      website: inContact ? profile.website : null,
       mission: profile.mission,
       brandStory: profile.brandStory,
       products: profile.products,
@@ -100,7 +110,9 @@ export async function GET(
       totalPartners: profile.totalPartners ?? 0,
     },
     isOwner,
-    // Absent before migration 231, when only people in contact got this far.
-    inContact: profile.inContact ?? true,
+    inContact,
+    /** The creator already opened these contact details, so seeing them again is free. */
+    contactOpened: Boolean(opened?.data),
+    campaigns,
   });
 }
