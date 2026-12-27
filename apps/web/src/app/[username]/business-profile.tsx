@@ -16,6 +16,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
+import { brandCampaigns, campaignForButton, connectionReason } from '@/lib/brand-campaigns';
 import { BusinessContactReveal } from '@/components/public-profile/business-contact-reveal';
 
 // Business profiles are PRIVATE. Unlike creator profiles they are never public:
@@ -60,8 +61,11 @@ function formatMonthYear(iso: string | null): string | null {
 
 export async function BusinessProfile({
   params,
+  searchParams,
 }: {
   params: Promise<{ username: string }>;
+  /** `campaign`: the one the creator was reading when they opened this page. */
+  searchParams?: Promise<{ campaign?: string }>;
 }) {
   const { username } = await params;
 
@@ -88,8 +92,17 @@ export async function BusinessProfile({
 
   const profile = data as Eligibility;
   const isOwner = user.id === profile.userId;
-  // Absent before migration 231, when only people in contact got this far.
-  const inContact = profile.inContact ?? true;
+  // An accepted request or pitch, or a project (migration 233).
+  const inContact = profile.inContact === true;
+  const [campaigns, opened, connectedBecause] = isOwner
+    ? [[], null, null]
+    : await Promise.all([
+        brandCampaigns(rsc, profile.userId, user.id),
+        rsc.from('business_contact_reveals').select('business_id').eq('creator_id', user.id).eq('business_id', profile.userId).maybeSingle(),
+        inContact ? connectionReason(rsc, profile.userId, user.id) : null,
+      ]);
+  const forCampaign = campaignForButton(campaigns, (await searchParams)?.campaign, inContact);
+  const canApply = forCampaign !== null && !forCampaign.myStatus;
 
   // Fire-and-forget view recording, mirroring what creator-profile.tsx does for
   // creators (migration 113). Businesses had no view tracking at all, so a brand
@@ -139,8 +152,8 @@ export async function BusinessProfile({
             <Lock size={16} className="mt-0.5 shrink-0 text-brand" />
             <span>
               {inContact
-                ? 'You can see this page because you have a request or project with this brand.'
-                : 'You can see this page because of this brand’s campaign.'}
+                ? `${connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
+                : 'You can message this brand once it accepts your pitch, or you accept its request.'}
             </span>
           </div>
         )}
@@ -218,7 +231,7 @@ export async function BusinessProfile({
               <p className="text-content-soft leading-relaxed text-[15px] font-medium whitespace-pre-wrap">
                 {profile.brandStory || 'No brand story provided yet.'}
               </p>
-              {profile.website && (
+              {inContact && profile.website && (
                 <a
                   href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
                   target="_blank"
@@ -229,6 +242,24 @@ export async function BusinessProfile({
                 </a>
               )}
             </div>
+
+            {campaigns.length > 0 && (
+              <div className="bg-surface-card rounded-3xl p-6 md:p-8 border border-hairline shadow-[var(--shadow-card)] mb-8">
+                <h2 className="text-xl font-black text-content mb-4">Open campaigns</h2>
+                <ul className="flex flex-col divide-y divide-hairline">
+                  {campaigns.map((c) => (
+                    <li key={c.id}>
+                      <Link href={`/dashboard/campaigns/${c.id}`} className="flex items-center justify-between gap-4 py-3 hover:underline">
+                        <span className="min-w-0 truncate text-[15px] font-semibold text-content">{c.title}</span>
+                        <span className="shrink-0 text-sm font-semibold text-content-muted">
+                          {c.myStatus ? { applied: 'Applied', shortlisted: 'Shortlisted', accepted: 'Accepted', declined: 'Not picked' }[c.myStatus] : 'Open'}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Products / Services */}
             {(profile.products || profile.services) && (
@@ -275,21 +306,36 @@ export async function BusinessProfile({
                   <h3 className="font-black text-content text-lg mb-2">{inContact ? 'Working together?' : 'Want to work with them?'}</h3>
                   <p className="text-content-soft text-sm font-medium mb-6">
                     {inContact
-                      ? 'Message this brand to discuss the collaboration.'
-                      : 'Apply to their campaign. You can message each other once they accept or send you a request.'}
+                      ? canApply
+                        ? `Apply to “${forCampaign.title}”, or message them.`
+                        : 'Message this brand to discuss the collaboration.'
+                      : canApply
+                        ? 'Send them your pitch. You can message each other once they accept it.'
+                        : forCampaign
+                          ? 'Your pitch is with them. You can message each other once they accept it.'
+                          : 'They have no open campaign right now.'}
                   </p>
-                  {inContact ? (
-                    <>
-                      <ButtonLink href={`/dashboard/messages?new=${profile.userId}`} variant="brand" className="w-full justify-center">
-                        Message
-                      </ButtonLink>
-                      <BusinessContactReveal username={username} />
-                    </>
-                  ) : (
-                    <ButtonLink href="/dashboard/campaigns" variant="brand" className="w-full justify-center">
-                      See campaigns
+                  {(forCampaign || !inContact) && (
+                    <ButtonLink
+                      href={forCampaign ? `/dashboard/campaigns/${forCampaign.id}${canApply ? '?apply=1' : ''}` : '/dashboard/campaigns'}
+                      variant="brand"
+                      className="w-full justify-center"
+                    >
+                      {canApply ? 'Apply with your pitch' : forCampaign ? 'See your application' : 'See other campaigns'}
                     </ButtonLink>
                   )}
+                  {inContact && (
+                    <>
+                      <ButtonLink
+                        href={`/dashboard/messages?new=${profile.userId}`}
+                        variant={forCampaign ? 'surface' : 'brand'}
+                        className={forCampaign ? 'mt-3 w-full justify-center' : 'w-full justify-center'}
+                      >
+                        Message
+                      </ButtonLink>
+                    </>
+                  )}
+                  <BusinessContactReveal username={username} opened={Boolean(opened?.data)} />
                   <div className="mt-5 border-t border-hairline pt-4">
                     <ReportButton variant="link" reportedId={profile.userId} reportedName={displayName} context={{ kind: 'profile' }} />
                   </div>

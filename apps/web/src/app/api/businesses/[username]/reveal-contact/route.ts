@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { resolveEntitlements } from '@/lib/entitlements';
+import { invalidateEntitlements, resolveEntitlements } from '@/lib/entitlements';
 
 /**
  * Reveal a business owner's direct contact details to the calling creator.
@@ -10,11 +10,12 @@ import { resolveEntitlements } from '@/lib/entitlements';
  * The count-check-insert is atomic inside reveal_business_contact() (migration
  * 141) behind an advisory lock. An already-revealed business never re-charges.
  *
- * Only reachable for a business the creator can already SEE — the same
- * relationship gate the profile itself uses (get_business_eligibility). No
- * relationship → 404, exactly like the profile route.
+ * Any brand whose page the creator can open, including from a campaign they have
+ * not applied to (migration 234). Messaging it still needs a yes (233). A brand
+ * with no contact details costs nothing.
  *
- * Envelope: `{ contact }` on success; 402 `{ error, feature, used, limit }` at
+ * Envelope: `{ contact, used }` on success, `used` being how many brands this
+ * creator has opened so far; 402 `{ error, feature, used, limit }` at
  * the cap.
  */
 export async function POST(
@@ -42,9 +43,7 @@ export async function POST(
       p_viewer_user_id: user.id,
     });
     if (!profileData) return jsonError(404, 'Profile not found');
-    const { userId: businessUserId, inContact } = profileData as { userId: string; inContact?: boolean };
-    // Seeing a live campaign opens the page, not the phone number (migration 231).
-    if (inContact === false) return jsonError(403, 'You can see contact details once you and this brand have a request or project together.');
+    const { userId: businessUserId } = profileData as { userId: string };
 
     const { data, error } = await (supabase.rpc as any)('reveal_business_contact', {
       p_business_id: businessUserId,
@@ -73,7 +72,14 @@ export async function POST(
       );
     }
 
-    return NextResponse.json({ contact: result.contact });
+    // The plan is cached for a minute, so without this the count on screen stays old.
+    invalidateEntitlements(user.id);
+    const { count } = await supabase
+      .from('business_contact_reveals')
+      .select('business_id', { count: 'exact', head: true })
+      .eq('creator_id', user.id);
+
+    return NextResponse.json({ contact: result.contact, used: count ?? null });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }

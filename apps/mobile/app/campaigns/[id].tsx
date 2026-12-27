@@ -5,7 +5,7 @@
  *
  * What the coloured card says comes from campaign-moment.ts in packages/core.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, BadgeCheck, ChevronRight, EllipsisVertical, Heart } from 'lucide-react-native';
@@ -52,7 +52,7 @@ const ORDER: Record<string, number> = { applied: 0, shortlisted: 1, accepted: 2 
 export default function CampaignDetailScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, apply } = useLocalSearchParams<{ id: string; apply?: string }>();
   const me = useSession((s) => s.session?.user.id);
   const role = useSession((s) => s.profile?.role ?? null);
 
@@ -114,6 +114,14 @@ export default function CampaignDetailScreen() {
     if (res.ok && chat) router.push({ pathname: '/conversations/[id]', params: { id: chat, name } });
     else Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
   }
+
+  // "Apply" on the brand's page lands here with the form already open.
+  const openApply = apply === '1' && role === 'influencer' && !!campaign && campaignState(campaign) === 'live' && !isOwner && !myApplication && !data?.appsError;
+  useEffect(() => {
+    if (!openApply) return;
+    const timer = setTimeout(() => applySheet.current?.expand(), 350);
+    return () => clearTimeout(timer);
+  }, [openApply]);
 
   if (loading) return <DetailScreen><SkeletonCard /><SkeletonCard /></DetailScreen>;
   if (loadError || !campaign) {
@@ -292,7 +300,7 @@ export default function CampaignDetailScreen() {
             accessibilityRole={brandPage ? 'button' : undefined}
             accessibilityLabel={brandPage ? `See who ${brandName} is` : undefined}
             disabled={!brandPage}
-            onPress={() => brandPage && router.push({ pathname: '/business/[username]', params: { username: brandPage } })}
+            onPress={() => brandPage && router.push({ pathname: '/business/[username]', params: { username: brandPage, campaign: campaign.id } })}
             style={({ pressed }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 16, opacity: pressed ? 0.8 : 1 },
               t.shadows.card,
@@ -310,7 +318,7 @@ export default function CampaignDetailScreen() {
                 </Txt>
               ) : null}
               {campaign.brand?.about ? <Txt variant="footnote" tone="soft" numberOfLines={2}>{campaign.brand.about}</Txt> : null}
-              {brandPage && !isOwner ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>See who they are</Txt> : null}
+              {brandPage && !isOwner ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>See who they are</Txt> : null}
             </View>
             {brandPage ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}
           </Pressable>
@@ -321,7 +329,7 @@ export default function CampaignDetailScreen() {
           <View style={{ gap: 6 }}>
             <Txt variant="title3">What you sent</Txt>
             <Txt variant="body" tone="soft">{myApplication.pitch}</Txt>
-            {myApplication.proposed_rate ? <Txt variant="callout" style={{ fontWeight: '700' }}>Your price: {formatCurrency(myApplication.proposed_rate)}</Txt> : null}
+            {myApplication.proposed_rate ? <Txt variant="callout" style={{ fontWeight: '600' }}>Your price: {formatCurrency(myApplication.proposed_rate)}</Txt> : null}
             {myApplication.status === 'applied' || myApplication.status === 'shortlisted' ? (
               <Button variant="secondary" size="md" label="Take it back" onPress={withdraw} style={{ marginTop: 8 }} />
             ) : null}

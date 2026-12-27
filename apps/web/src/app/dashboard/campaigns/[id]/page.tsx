@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowLeft, BadgeCheck, ChevronRight, Heart } from 'lucide-react';
 import {
@@ -55,7 +55,7 @@ export default function CampaignPage() {
   const [appsError, setAppsError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ text: string; retry: boolean } | null>(null);
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(useSearchParams().get('apply') === '1' ? 'apply' : null); // `?apply=1` comes from the brand's page
   const [busy, setBusy] = useState<CampaignAct | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -231,7 +231,7 @@ export default function CampaignPage() {
         {canApply && <WideButton variant="brand" onClick={() => show('apply')}>Apply</WideButton>}
         {creator && !mine && appsError && state === 'live' && <p role="alert" className="text-content-soft">Could not check if you applied. <button type="button" className="font-bold! text-brand-strong hover:underline" onClick={() => void load()}>Try again</button></p>}
 
-        {!isOwner && campaign.brand && <BrandBehind brand={campaign.brand} />}
+        {!isOwner && campaign.brand && <BrandBehind brand={campaign.brand} campaignId={campaign.id} />}
 
         {mine && (
           <section className="flex flex-col items-start gap-2">
@@ -271,7 +271,7 @@ export default function CampaignPage() {
         )}
       </div>
 
-      {open === 'apply' && (
+      {open === 'apply' && canApply && (
         <Dialog title="Apply" onClose={close}>
           <form className="flex flex-col gap-4" onSubmit={(e) => {
             e.preventDefault();
@@ -323,7 +323,7 @@ export default function CampaignPage() {
 }
 
 /** Who posted the campaign. Opens the brand's page when it has one. */
-function BrandBehind({ brand }: { brand: CampaignBrand }) {
+function BrandBehind({ brand, campaignId }: { brand: CampaignBrand; campaignId: string }) {
   const look = 'flex items-center gap-4 rounded-[26px] border border-hairline p-4';
   const body = (
     <>
@@ -337,5 +337,5 @@ function BrandBehind({ brand }: { brand: CampaignBrand }) {
       {brand.username && <ChevronRight className="size-5 shrink-0 text-content-muted" />}
     </>
   );
-  return brand.username ? <Link href={`/${brand.username}`} className={cn(look, 'hover:bg-surface-muted')}>{body}</Link> : <div className={look}>{body}</div>;
+  return brand.username ? <Link href={`/${brand.username}?campaign=${campaignId}`} className={cn(look, 'hover:bg-surface-muted')}>{body}</Link> : <div className={look}>{body}</div>;
 }

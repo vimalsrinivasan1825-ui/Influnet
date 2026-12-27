@@ -16,11 +16,12 @@
  * "Preview public profile" row for why leaving the app reads as broken).
  */
 import { useRef, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Briefcase,
   CalendarDays,
+  ChevronRight,
   Globe,
   Handshake,
   Lock,
@@ -41,6 +42,7 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   ErrorState,
   ScreenScroll,
   SectionLabel,
@@ -75,9 +77,15 @@ interface BusinessProfileView {
 interface BusinessProfileResponse {
   data: BusinessProfileView;
   isOwner: boolean;
-  /** False when only a campaign connects them: no messaging, no contact details. */
+  /** An accepted request or pitch, or a project. Without it: no messages. */
   inContact?: boolean;
+  /** Why, as a sentence: "You worked together on …". */
+  connectedBecause?: string | null;
+  contactOpened?: boolean;
+  campaigns?: { id: string; title: string; expiresAt: string | null; myStatus: 'applied' | 'shortlisted' | 'accepted' | 'declined' | null }[];
 }
+
+const MY_STATUS = { applied: 'Applied', shortlisted: 'Shortlisted', accepted: 'Accepted', declined: 'Not picked' } as const;
 
 function monthYear(iso: string | null): string | null {
   if (!iso) return null;
@@ -89,9 +97,8 @@ function monthYear(iso: string | null): string | null {
 export default function BusinessDetail() {
   const t = useTheme();
   const router = useRouter();
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, campaign: fromCampaign } = useLocalSearchParams<{ username: string; campaign?: string }>();
   const myUserId = useSession((s) => s.session?.user.id);
-  const isCreator = useSession((s) => s.profile?.role) === 'influencer';
   const [messaging, setMessaging] = useState(false);
   const reportSheet = useRef<SheetRef>(null);
   const [revealing, setRevealing] = useState(false);
@@ -101,12 +108,14 @@ export default function BusinessDetail() {
     email: string | null;
     website: string | null;
   } | null>(null);
+  const [usedNow, setUsedNow] = useState<number | null>(null);
   const { entitlements, isPro, refresh: refreshEnt } = useEntitlements();
 
   async function revealContact() {
     setRevealing(true);
     const res = await endpoints.revealBusinessContact<{
       contact: { name: string | null; phone: string | null; email: string | null; website: string | null };
+      used?: number | null;
     }>(username);
     setRevealing(false);
     if (!res.ok || !res.data) {
@@ -117,6 +126,7 @@ export default function BusinessDetail() {
       return;
     }
     setContact(res.data.contact);
+    setUsedNow(res.data.used ?? null);
     refreshEnt();
   }
 
@@ -127,12 +137,23 @@ export default function BusinessDetail() {
 
   const biz = res?.data;
   const isOwner = res?.isOwner ?? biz?.userId === myUserId;
-  const inContact = res?.inContact ?? true;
+  // Unknown counts as not connected: never offer a stranger the message button.
+  const inContact = isOwner || res?.inContact === true;
+  const campaigns = res?.campaigns ?? [];
+  const cameFrom = campaigns.find((c) => c.id === fromCampaign);
+  // The campaign the main button is about: the one they came from, and no other.
+  // Once connected, the chat leads unless that campaign still needs an answer.
+  const forCampaign = inContact
+    ? cameFrom && cameFrom.myStatus !== 'accepted' && cameFrom.myStatus !== 'declined' ? cameFrom : undefined
+    : cameFrom ?? campaigns.find((c) => !c.myStatus) ?? campaigns[0];
+  const cap = entitlements?.subscriptionsEnabled && !isPro ? entitlements.limits.contactReveals : null;
+  const countLine =
+    typeof cap === 'number' ? `${usedNow ?? entitlements?.usage.contactReveals ?? 0} of ${cap} free contacts used.` : null;
 
   /**
    * "Message this brand" opens a conversation directly rather than routing
-   * through /requests/new. Shown only when `inContact` says a request or
-   * project already exists, so this is
+   * through /requests/new. Shown only when `inContact` says one side has
+   * accepted the other (the server refuses it otherwise), so this is
    * "continue the conversation," the same action web's sidebar button takes
    * it to (`/dashboard/messages?new=...`), not "ask to work together."
    */
@@ -148,7 +169,9 @@ export default function BusinessDetail() {
         pathname: '/conversations/[id]',
         params: { id: res.data.conversation.id, name: biz.name },
       });
-    } else Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
+    } else {
+      Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
+    }
   }
 
   const stats = biz
@@ -176,7 +199,11 @@ export default function BusinessDetail() {
         {loading ? (
           <SkeletonCard />
         ) : error ? (
-          <ErrorState message={error} onRetry={refresh} />
+          error === 'Profile not found' ? (
+            <EmptyState title="This page isn't open to you" body="The brand may have closed its campaign." actionLabel="See other campaigns" onAction={() => router.push('/campaigns')} />
+          ) : (
+            <ErrorState message={error} onRetry={refresh} />
+          )
         ) : !biz || !res ? (
           <ErrorState message="You don't have access to this profile." />
         ) : (
@@ -197,8 +224,8 @@ export default function BusinessDetail() {
                 <Lock size={16} color={t.color.brand} style={{ marginTop: 2 }} />
                 <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>
                   {inContact
-                    ? 'You can see this page because you have a request or project with this brand.'
-                    : 'You can see this page because of this brand’s campaign. You can message each other once they accept your application or send you a request.'}
+                    ? `${res.connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
+                    : 'You can message this brand once it accepts your pitch, or you accept its request.'}
                 </Txt>
               </Card>
             ) : null}
@@ -244,6 +271,35 @@ export default function BusinessDetail() {
               </Card>
             ) : null}
 
+            {!isOwner && campaigns.length > 0 ? (
+              <>
+                <SectionLabel>Open campaigns</SectionLabel>
+                <Card style={{ paddingVertical: t.spacing.xs }}>
+                  {campaigns.map((c, i) => (
+                    <Pressable
+                      key={c.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${c.title}`}
+                      onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } })}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: t.spacing.sm,
+                        minHeight: 56,
+                        borderTopWidth: i ? 1 : 0,
+                        borderColor: t.color.hairline,
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Txt variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>{c.title}</Txt>
+                      <Txt variant="footnote" tone="muted">{c.myStatus ? MY_STATUS[c.myStatus] : 'Open'}</Txt>
+                      <ChevronRight size={18} color={t.color.contentMuted} />
+                    </Pressable>
+                  ))}
+                </Card>
+              </>
+            ) : null}
+
             {biz.brandStory ? (
               <>
                 <SectionLabel>About the brand</SectionLabel>
@@ -251,7 +307,7 @@ export default function BusinessDetail() {
                   <Txt variant="body" tone="soft">
                     {biz.brandStory}
                   </Txt>
-                  {biz.website ? (
+                  {inContact && biz.website ? (
                     <Txt variant="footnote" style={{ color: t.color.brand, marginTop: t.spacing.md, fontWeight: '600' }}>
                       <Globe size={13} color={t.color.brand} /> {biz.website.replace(/^https?:\/\//, '')}
                     </Txt>
@@ -260,7 +316,7 @@ export default function BusinessDetail() {
               </>
             ) : null}
 
-            {!isOwner && inContact ? (
+            {!isOwner ? (
               <>
                 <SectionLabel>Contact</SectionLabel>
                 <Card style={{ gap: t.spacing.sm }}>
@@ -301,14 +357,13 @@ export default function BusinessDetail() {
                           This brand hasn&apos;t added contact details yet.
                         </Txt>
                       ) : null}
+                      {countLine ? <Txt variant="caption" tone="muted">{countLine}</Txt> : null}
                     </>
                   ) : (
                     <>
                       <Txt variant="footnote" tone="muted">
                         See this brand&apos;s direct phone and email.
-                        {entitlements?.subscriptionsEnabled && !isPro && typeof entitlements.limits.contactReveals === 'number'
-                          ? ` Free reveals ${entitlements.usage.contactReveals}/${entitlements.limits.contactReveals} used.`
-                          : ''}
+                        {res.contactOpened ? ' You already opened this one, so it is free to see again.' : countLine ? ` ${countLine}` : ''}
                       </Txt>
                       <Button
                         label="Show contact details"
@@ -329,7 +384,7 @@ export default function BusinessDetail() {
                 <Card style={{ gap: t.spacing.md }}>
                   {biz.products ? (
                     <View style={{ gap: 2 }}>
-                      <Txt variant="footnote" style={{ fontWeight: '700' }}>
+                      <Txt variant="footnote" style={{ fontWeight: '600' }}>
                         Products
                       </Txt>
                       <Txt variant="body" tone="soft">
@@ -339,7 +394,7 @@ export default function BusinessDetail() {
                   ) : null}
                   {biz.services ? (
                     <View style={{ gap: 2 }}>
-                      <Txt variant="footnote" style={{ fontWeight: '700' }}>
+                      <Txt variant="footnote" style={{ fontWeight: '600' }}>
                         Services
                       </Txt>
                       <Txt variant="body" tone="soft">
@@ -397,7 +452,7 @@ export default function BusinessDetail() {
         />
       ) : null}
 
-      {biz && res && (isOwner || inContact || isCreator) ? (
+      {biz && res && (inContact || forCampaign) ? (
         <StickyFooter>
           {isOwner ? (
             <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
@@ -405,7 +460,30 @@ export default function BusinessDetail() {
             // Not in contact yet: applying is how a creator gets to talk to them.
             <Button label="See campaigns" onPress={() => router.navigate('/campaigns')} />
           ) : (
-            <Button label="Message this brand" loading={messaging} onPress={() => void messageBrand()} />
+            <>
+              {forCampaign && !forCampaign.myStatus ? (
+                <Button
+                  label="Apply with your pitch"
+                  variant="brand"
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id, apply: '1' } })}
+                />
+              ) : forCampaign ? (
+                <Button
+                  label="See your application"
+                  variant={inContact ? 'primary' : 'secondary'}
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id } })}
+                />
+              ) : null}
+              {inContact ? (
+                <Button
+                  label="Message this brand"
+                  variant={forCampaign ? 'secondary' : 'primary'}
+                  size={forCampaign ? 'md' : undefined}
+                  loading={messaging}
+                  onPress={() => void messageBrand()}
+                />
+              ) : null}
+            </>
           )}
         </StickyFooter>
       ) : null}

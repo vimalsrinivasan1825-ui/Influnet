@@ -34,7 +34,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   try {
     const auth = await withAuth(req);
     if (!auth.ok) return auth.res;
-    const { supabase, user } = auth;
+    const { supabase, user, role } = auth;
 
     const { id } = await context.params;
 
@@ -55,6 +55,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     // Who is behind it. Safe now: this viewer may see the campaign.
     const brand = await campaignBrand(campaign.business_user_id, (campaign.business_user as { name?: string | null } | null)?.name);
+    // Only creators can open another account's brand page, so nobody else gets a link to it.
+    if (brand && role !== 'influencer' && campaign.business_user_id !== user.id) brand.username = null;
     return NextResponse.json({ campaign: { ...campaign, brand } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);

@@ -98,7 +98,7 @@ export default async function PublicProfilePage({
   searchParams,
 }: {
   params: Promise<{ username: string }>;
-  searchParams: Promise<{ mock?: string; app?: string; design?: string; customize?: string }>;
+  searchParams: Promise<{ mock?: string; app?: string; design?: string; customize?: string; campaign?: string }>;
 }) {
   const { username } = await params;
   const lower = username.toLowerCase();
@@ -111,5 +111,5 @@ export default async function PublicProfilePage({
   }
   // Nobody holds this username — a real 404, not a sign-in prompt.
   if (!(await usernameExists(username))) notFound();
-  return <BusinessProfile params={params} />;
+  return <BusinessProfile params={params} searchParams={searchParams} />;
 }
