@@ -44,6 +44,7 @@ import { useSession, useSignOutAction } from '@/lib/session';
 import { useInboxCount } from '@/lib/use-inbox-count';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
+import { PROFILE_CACHE_KEY } from '@/lib/home-data';
 import { formatCount } from '@/lib/format';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { uploadImage } from '@/lib/upload';
@@ -94,6 +95,8 @@ interface ProfilePayload {
     instagram_handle?: string | null;
     youtube_handle?: string | null;
     instagram_followers?: number | null;
+    /** Every linked account together. Absent on an older backend. */
+    total_followers?: number | null;
     youtube_subscribers?: number | null;
     avatar_url?: string | null;
     company_name?: string | null;
@@ -169,7 +172,7 @@ export default function ProfileScreen() {
 
   const { data, loading, refreshing, refresh } = useFetch<ProfilePayload>(
     () => endpoints.home<ProfilePayload>(),
-    { cacheKey: 'profile-public' },
+    { cacheKey: PROFILE_CACHE_KEY },
   );
 
   /**
@@ -347,10 +350,12 @@ export default function ProfileScreen() {
       value: post.views ?? (post.likes ?? 0) + (post.comments ?? 0),
     }));
 
-  // Exactly the figures on the public page, in the same order.
+  const followers = pp.total_followers ?? data?.social?.followers ?? pp.instagram_followers ?? null;
+  // The figures on the public page, in the same order. Followers is every linked
+  // account together; the public page lists each proven account by itself.
   const stats = isCreator
     ? [
-        { label: 'Followers', value: formatCount(data?.social?.followers ?? pp.instagram_followers ?? null) },
+        { label: 'Followers', value: formatCount(followers) },
         {
           label: 'Engagement',
           value: data?.social?.engagement_rate != null ? `${data.social.engagement_rate}%` : '—',
@@ -458,7 +463,7 @@ export default function ProfileScreen() {
             city={data?.profile.location ?? profile?.location ?? null}
             photoUrl={avatar ?? null}
             verified={!!verified}
-            followers={known(formatCount(data?.social?.followers ?? pp.instagram_followers ?? null))}
+            followers={known(formatCount(followers))}
             engagement={data?.social?.engagement_rate != null ? `${data.social.engagement_rate}%` : null}
             collabs={data?.counts.completed ?? 0}
             bio={pp.bio ?? profile?.headline ?? profile?.tagline ?? null}

@@ -1,7 +1,7 @@
 /**
  * Screen / Card / SectionCard / Divider — the containers everything sits in.
  */
-import { useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -91,12 +91,18 @@ export function ScreenScroll({
   padded = true,
   centerShort,
   header,
+  scroller,
+  spinner,
   contentContainerStyle,
   ...rest
 }: ScrollViewProps & {
   children: ReactNode;
+  /** For a screen that scrolls itself, such as a button that jumps to a section. */
+  scroller?: RefObject<ScrollView | null>;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** For a page whose top is coloured and runs under the status bar. */
+  spinner?: { color: string; offset: number };
   padded?: boolean;
   /**
    * Screen title rendered inside the scroll flow rather than pinned above it.
@@ -147,7 +153,7 @@ export function ScreenScroll({
   // animation first, or we measure the viewport mid-flight and scroll to where
   // it used to be.
   useEffect(() => {
-    if (kb.shown) reveal(kb.duration + 60);
+    if (kb.shown) reveal(kb.duration + 120);
   }, [kb.shown, kb.top, kb.duration, reveal]);
 
   const { onScroll: onScrollProp, onContentSizeChange: onContentSizeProp, onLayout: onLayoutProp, ...scrollProps } = rest;
@@ -186,7 +192,10 @@ export function ScreenScroll({
           to measure against. */}
       <View ref={viewportRef} collapsable={false} style={{ flex: 1 }}>
     <ScrollView
-      ref={scrollRef}
+      ref={(node) => {
+        scrollRef.current = node;
+        if (scroller) scroller.current = node;
+      }}
       // Transparent so the Screen's brand wash shows through. The opaque
       // background lives on Screen (and on the Stack's contentStyle for pushed
       // routes), never on the scroller itself.
@@ -217,7 +226,8 @@ export function ScreenScroll({
           <RefreshControl
             refreshing={!!refreshing}
             onRefresh={onRefresh}
-            tintColor={t.color.contentMuted}
+            tintColor={spinner?.color ?? t.color.contentMuted}
+            progressViewOffset={spinner?.offset}
           />
         ) : undefined
       }

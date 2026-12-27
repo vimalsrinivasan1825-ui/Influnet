@@ -1,10 +1,4 @@
-/**
- * Everything else waiting on a decision, as plain rows on the page.
- *
- * Replaces the "You have N things to review" card: a row per item says the same
- * thing in the order it matters, and every row goes to its own place instead of
- * one shared "Review now" button that only ever opened the first.
- */
+/** Things still to do that nobody is waiting on, as plain rows: one tap, one place each. */
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
@@ -14,12 +8,8 @@ import { Txt } from '@/components/ui';
 export interface InboxItem {
   key: string;
   icon: ReactNode;
-  /** How many decisions this row stands for. */
-  count: number;
   title: string;
   body: string;
-  /** Button label when this item leads the screen instead of being a row. */
-  button: string;
   onPress: () => void;
 }
 

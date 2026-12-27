@@ -12,7 +12,12 @@
  *
  * The finished splash is held about 5.5s, or until the user taps. If the app is
  * still loading after the animation, a thin progress bar and status line appear at the
- * bottom. Reduce Motion shows the finished frame and a plain fade.
+ * bottom.
+ *
+ * Leaving, nothing fades. The pink goes up and the white goes down, with Home
+ * already there behind them, while the logo shrinks and flies to its place at the
+ * top left of Home. On any other first screen it leaves with the pink.
+ * Reduce Motion shows the finished frame and a plain fade.
  */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -30,6 +35,10 @@ import Animated, {
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePathname } from 'expo-router';
+import { useTheme } from '@/lib/theme';
+import { homeLogoSpot } from '@/lib/home-hero';
+import { introOver } from '@/lib/intro';
 import { Txt } from '@/components/ui';
 import { LOGO_SOURCE } from './logo';
 import { Wordmark, WORDMARK_EM } from './wordmark';
@@ -47,8 +56,14 @@ const TOTAL = 2250;
 const HOLD = 5500;
 /** Hand over regardless of loading. */
 const MAX_HOLD = 14000;
+/** The pink, the white and the logo are in place by here, so it may leave. */
+const SETTLED = 1520;
+/** Leaving: the screens part, then the logo lands. */
+const LEAVE = 1000;
 
 const easeOut = Easing.bezier(0.2, 0.9, 0.25, 1).factory();
+/** Quick away, soft landing. */
+const land = Easing.bezier(0.6, 0, 0.15, 1).factory();
 const easeInOut = Easing.bezier(0.75, 0, 0.2, 1).factory();
 
 /** 0→1 progress of `clock` (ms) between start and start+dur, eased. */
@@ -122,6 +137,13 @@ export function BrandSplash({
 
   const clock = useSharedValue(reduced ? TOTAL : 0);
   const fade = useSharedValue(1);
+  /** ms into leaving. */
+  const out = useSharedValue(0);
+  const t = useTheme();
+  const path = usePathname();
+  const toHome = path === '/home';
+  const flies = useSharedValue(false);
+  const spot = homeLogoSpot(W, insets.top, t.spacing.screen);
   const exiting = useRef(false);
   const startedAt = useRef(Date.now());
   const [forceExit, setForceExit] = useState(false);
@@ -138,6 +160,9 @@ export function BrandSplash({
     };
   }, [reduced, clock]);
 
+  // However this goes away, Home gets its logo back.
+  useEffect(() => introOver, []);
+
   // Hold the finished splash for HOLD ms; a tap hands over at once (as soon as
   // the app is ready, so nobody is dropped onto a half-loaded screen).
   const [skip, setSkip] = useState(false);
@@ -145,17 +170,37 @@ export function BrandSplash({
     if (!canExit && !forceExit) return;
     const go = () => {
       if (exiting.current) return;
+      if (reduced) {
+        exiting.current = true;
+        introOver();
+        fade.value = withTiming(0, { duration: 260, easing: Easing.out(Easing.quad) }, (ok) => {
+          if (ok) runOnJS(onDone)();
+        });
+        return;
+      }
+      // Tapped early, or a slow phone: let the screen finish filling first.
+      if (clock.value < SETTLED) {
+        timer = setTimeout(go, SETTLED - clock.value + 20);
+        return;
+      }
       exiting.current = true;
-      fade.value = withTiming(0, { duration: 260, easing: Easing.out(Easing.quad) }, (ok) => {
-        if (ok) runOnJS(onDone)();
+      flies.value = toHome;
+      out.value = withTiming(LEAVE, { duration: LEAVE, easing: Easing.linear }, (ok) => {
+        if (ok) runOnJS(arrive)();
       });
     };
+    // Home's own logo first, this one a moment later: the swap cannot blink.
+    const arrive = () => {
+      introOver();
+      setTimeout(onDone, 50);
+    };
     const wait = skip ? 0 : Math.max(0, (reduced ? 1500 : HOLD) - (Date.now() - startedAt.current));
-    const t = setTimeout(go, wait);
-    return () => clearTimeout(t);
-  }, [canExit, forceExit, skip, reduced, fade, onDone]);
+    let timer = setTimeout(go, wait);
+    return () => clearTimeout(timer);
+  }, [canExit, forceExit, skip, reduced, fade, clock, out, flies, toHome, onDone]);
 
-  const root = useAnimatedStyle(() => ({ opacity: fade.value }));
+  // White until it leaves: by then the pink and the white cover everything.
+  const root = useAnimatedStyle(() => ({ opacity: fade.value, backgroundColor: out.value > 0 ? 'transparent' : '#fff' }));
 
   // Ripples + flying nodes (frame 0 is just the mark).
   const ring = (at: number) =>
@@ -175,15 +220,43 @@ export function BrandSplash({
     return { opacity: p === 0 || p === 1 ? 0 : 1 - p * p, transform: [{ translateX: p * W * 0.34 }, { scale: 1 - p * 0.5 }] };
   });
 
-  const panel = useAnimatedStyle(() => ({ height: panelH * seg(clock.value, 600, 800, easeInOut) }));
-  const base = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - seg(clock.value, 620, 800, easeInOut)) * (H - seam + 140) }] }));
+  const panel = useAnimatedStyle(() => ({
+    height: panelH * seg(clock.value, 600, 800, easeInOut),
+    transform: [{ translateY: -(panelH + 20) * seg(out.value, 0, 760, easeInOut) }],
+  }));
+  const base = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - seg(clock.value, 620, 800, easeInOut) + seg(out.value, 0, 760, easeInOut)) * (H - seam + 140) }] }));
+  /** The words stand on the white, so they go down with it. */
+  const below = useAnimatedStyle(() => ({ transform: [{ translateY: seg(out.value, 0, 760, easeInOut) * (H - seam + 140) }] }));
+  /** The logo's way out: up first, then across, so it travels in a curve. */
+  const dx = spot.x - W / 2;
+  const dy = spot.y - seam;
+  const flight = (ms: number) => {
+    'worklet';
+    if (!flies.value) return { x: 0, y: -(panelH + TILE) * seg(ms, 0, 760, easeInOut), shrink: 0 };
+    return { x: dx * seg(ms, 100, 880, land), y: dy * seg(ms, 40, 820, land), shrink: seg(ms, 40, 920, land) };
+  };
   const logo = useAnimatedStyle(() => {
     const p = seg(clock.value, 600, 800, easeInOut);
-    return { transform: [{ translateY: (1 - p) * (H / 2 - seam) }, { scale: 1 + (NATIVE_MARK / MARK - 1) * (1 - p) }] };
+    const at = flight(out.value);
+    return {
+      transform: [
+        { translateX: at.x },
+        { translateY: (1 - p) * (H / 2 - seam) + at.y },
+        { scale: (1 + (NATIVE_MARK / MARK - 1) * (1 - p)) * (1 + (spot.mark / MARK - 1) * at.shrink) },
+      ],
+    };
   });
   const tile = useAnimatedStyle(() => {
     const p = seg(clock.value, 1000, 520, Easing.bezier(0.3, 1.5, 0.5, 1).factory());
-    return { opacity: Math.min(1, p * 1.6), transform: [{ scale: 0.7 + 0.3 * p }] };
+    const at = flight(out.value);
+    return {
+      opacity: Math.min(1, p * 1.6),
+      // A rounded square that ends as Home's round one.
+      borderRadius: 32 * k + (TILE / 2 - 32 * k) * at.shrink,
+      shadowOpacity: 0.35 * (1 - at.shrink),
+      elevation: 8 * (1 - at.shrink),
+      transform: [{ translateX: at.x }, { translateY: at.y }, { scale: (0.7 + 0.3 * p) * (1 + (spot.disc / TILE - 1) * at.shrink) }],
+    };
   });
   const illus = useAnimatedStyle(() => {
     const p = seg(clock.value, 1100, 750, Easing.bezier(0.2, 0.9, 0.25, 1.15).factory());
@@ -209,7 +282,7 @@ export function BrandSplash({
       onResponderRelease={() => setSkip(true)}
       accessibilityRole="button"
       accessibilityLabel="Tap to continue"
-      style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }, root]}
+      style={[StyleSheet.absoluteFill, root]}
     >
       {/* Ripples and nodes sit under the mark, at the native splash's centre. */}
       {[ring1, ring2].map((s, i) => (
@@ -240,46 +313,48 @@ export function BrandSplash({
         </Svg>
       </Animated.View>
 
-      {/* Tile on the seam, then the mark settling into it. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, below]}>
+        {/* Wordmark wipes in left to right. */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: seam + 82 * k, alignItems: 'center' }}>
+          <View style={{ width: wordW, height: 52 * k, alignItems: 'flex-start' }}>
+            <Animated.View style={[{ height: 52 * k, overflow: 'hidden' }, word]}>
+              <View style={{ width: wordW }}>
+                <Wordmark size={wordSize} color={INK} />
+              </View>
+            </Animated.View>
+          </View>
+        </View>
+
+        {fontsReady ? (
+          <>
+            <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: seam + 150 * k, alignItems: 'center' }, tag]}>
+              <Txt style={{ fontSize: 15, fontWeight: '500', color: '#5A5A6E', letterSpacing: -0.1 }}>Where brands and creators work together</Txt>
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, credit]}>
+              <TecstellarCredit />
+            </Animated.View>
+            {late && !canExit ? (
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 16) + 96, alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 120, height: 3, borderRadius: 2, backgroundColor: '#FFE6F3', overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(8, progress * 100)}%`, height: 3, backgroundColor: PINK }} />
+                </View>
+                <Txt style={{ fontSize: 12.5, color: '#8A8A95' }}>{status}</Txt>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+      </Animated.View>
+
+      {/* Tile on the seam, then the mark settling into it. Last, so they fly over everything. */}
       <Animated.View
         style={[
           { position: 'absolute', left: W / 2 - TILE / 2, top: seam - TILE / 2, width: TILE, height: TILE, borderRadius: 32 * k, backgroundColor: '#fff', shadowColor: '#A00050', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 14 }, elevation: 8 },
           tile,
         ]}
       />
-      <Animated.View style={[{ position: 'absolute', left: W / 2 - MARK / 2, top: logoTop, width: MARK, height: MARK }, logo]}>
+      <Animated.View style={[{ position: 'absolute', left: W / 2 - MARK / 2, top: logoTop, width: MARK, height: MARK, elevation: 9 }, logo]}>
         <Image source={LOGO_SOURCE} style={{ width: MARK, height: MARK }} contentFit="contain" cachePolicy="memory-disk" transition={0} accessibilityLabel="influnet" onDisplay={onReady} onError={onReady} />
       </Animated.View>
-
-      {/* Wordmark wipes in left to right. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: seam + 82 * k, alignItems: 'center' }}>
-        <View style={{ width: wordW, height: 52 * k, alignItems: 'flex-start' }}>
-          <Animated.View style={[{ height: 52 * k, overflow: 'hidden' }, word]}>
-            <View style={{ width: wordW }}>
-              <Wordmark size={wordSize} color={INK} />
-            </View>
-          </Animated.View>
-        </View>
-      </View>
-
-      {fontsReady ? (
-        <>
-          <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: seam + 150 * k, alignItems: 'center' }, tag]}>
-            <Txt style={{ fontSize: 15, fontWeight: '500', color: '#5A5A6E', letterSpacing: -0.1 }}>Where brands and creators work together</Txt>
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, credit]}>
-            <TecstellarCredit />
-          </Animated.View>
-          {late && !canExit ? (
-            <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 16) + 96, alignItems: 'center', gap: 8 }}>
-              <View style={{ width: 120, height: 3, borderRadius: 2, backgroundColor: '#FFE6F3', overflow: 'hidden' }}>
-                <View style={{ width: `${Math.max(8, progress * 100)}%`, height: 3, backgroundColor: PINK }} />
-              </View>
-              <Txt style={{ fontSize: 12.5, color: '#8A8A95' }}>{status}</Txt>
-            </View>
-          ) : null}
-        </>
-      ) : null}
     </Animated.View>
   );
 }

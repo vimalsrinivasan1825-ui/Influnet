@@ -19,10 +19,26 @@ export interface OwnershipGuide {
   editUrl: string;
 }
 
+/** The line we suggest for a creator's bio. Every place that shows it reads this. */
+export const BIO_LINE = 'No DMs - Collab via Influnet 👇';
+/** The same line with their link under it: what the copy button puts on the clipboard. */
+export const bioText = (link: string) => `${BIO_LINE}\n${link}`;
+
+/**
+ * Does a bio carry that line? Creators reword, so it is the two ideas that count:
+ * no DMs, and Influnet (the word or the link). The link alone is not enough.
+ */
+export function hasBioLine(bio: string): boolean {
+  // NFKC reads the fancy letters bio-font apps produce; zero-width characters
+  // come along with text pasted from phones.
+  const text = bio.normalize('NFKC').replace(/[\u200B-\u200F\uFEFF]/g, '');
+  return /\bno[\s:-]*d\.?m\.?\W?s?\b/i.test(text) && /influnet/i.test(text);
+}
+
 const GUIDES: Partial<Record<SocialNetwork, OwnershipGuide>> = {
   instagram: {
     place: 'Instagram links',
-    steps: ['Open Instagram and tap Edit profile', 'Tap Links, then Add external link', 'Paste your Influnet link and save'],
+    steps: ['Open Instagram and tap Edit profile', 'Tap Links, then Add external link', 'Paste the link only and save', 'Paste the text and link in your Bio'],
     missing: "It has to be in Links (Edit profile, then Links), not typed into the bio text. Keep the account public.",
     editUrl: 'https://www.instagram.com/accounts/edit/',
   },

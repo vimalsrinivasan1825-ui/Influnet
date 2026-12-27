@@ -337,6 +337,7 @@ jobs:
                 "NOTIFY_EMAILS_ENABLED=${{ vars.NOTIFY_EMAILS_ENABLED }}" \
                 "SUBSCRIPTIONS_ENABLED=${{ vars.SUBSCRIPTIONS_ENABLED }}" \
                 "OWNERSHIP_GATE_ENABLED=${{ vars.OWNERSHIP_GATE_ENABLED }}" \
+                "BIO_LINE_REMINDERS_ENABLED=${{ vars.BIO_LINE_REMINDERS_ENABLED }}" \
                 "MOVED_PROFILE_REDIRECTS=${{ vars.MOVED_PROFILE_REDIRECTS }}"
       # MOVED_PROFILE_REDIRECTS: usernames whose accounts were moved to staging
       # (comma-separated, e.g. "giresh"). dev forwards their public profile

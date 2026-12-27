@@ -50,6 +50,7 @@ function toRow(c: any, pinned: boolean) {
  *                 link that opens it directly. Pinned chats always come.
  *
  * `projects` are the caller's projects, so a chat can be started with a partner.
+ * Their `status`, with `proposals`, is what the app groups the chats by.
  */
 export async function GET(req: Request) {
   try {
@@ -67,13 +68,13 @@ export async function GET(req: Request) {
       .eq('mine.user_id', user.id)
       .order('last_message_at', { ascending: false });
 
-    const [page, pins, projectRows] = await Promise.all([
+    const [page, pins, projectRows, proposalRows] = await Promise.all([
       chats().limit(limit + 1), // one extra row answers "is there more?"
       supabase.from('conversation_pins').select('conversation_id').eq('user_id', user.id),
       supabase
         .from('campaign_projects')
         .select(`
-          id, title, conversation_id, owner_user_id, counterparty_user_id, created_at,
+          id, title, status, conversation_id, owner_user_id, counterparty_user_id, created_at,
           owner:profiles!campaign_projects_owner_user_id_fkey(${PARTNER}),
           counterparty:profiles!campaign_projects_counterparty_user_id_fkey(${PARTNER})
         `)
@@ -82,6 +83,12 @@ export async function GET(req: Request) {
         // never as an active project in the sidebar.
         .neq('status', 'pending_acceptance')
         .order('created_at', { ascending: false })
+        .limit(500),
+      // RLS returns only the caller's own deals.
+      supabase
+        .from('project_proposals')
+        .select('conversation_id, proposed_by, budget')
+        .eq('status', 'pending')
         .limit(500),
     ]);
     if (page.error) return jsonError(500, 'Failed to fetch conversations', page.error);
@@ -109,6 +116,7 @@ export async function GET(req: Request) {
         type: 'project',
         project_id: p.id,
         title: p.title,
+        status: p.status,
         conversation_id: p.conversation_id,
         partner: {
           ...person,
@@ -122,6 +130,10 @@ export async function GET(req: Request) {
     return NextResponse.json({
       conversations: rows.map((c) => toRow(c, pinnedIds.has(c.id))),
       projects,
+      // Terms waiting for an answer. Unreadable means none are marked.
+      proposals: (proposalRows.data ?? [])
+        .filter((p: any) => p.conversation_id)
+        .map((p: any) => ({ conversation_id: p.conversation_id, from_me: p.proposed_by === user.id, budget: p.budget })),
       has_more: (page.data ?? []).length > limit,
     });
   } catch (error: any) {

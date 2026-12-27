@@ -12,6 +12,7 @@
 //    any failure is logged and swallowed so it can never break a verification run.
 //  - SERVER-ONLY: uses the service-role key (bucket + table writes bypass RLS).
 
+import { noteBioLine } from '@/lib/bio-line';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 import type { HikerInstagramUser } from './hikerapi';
@@ -208,6 +209,8 @@ export async function captureInstagramSnapshot(
       logger.warn('social-snapshot: upsert failed (non-fatal)', { userId, error: upsertErr.message });
       return false;
     }
+
+    await noteBioLine(admin, userId, user.biography);
 
     // Keep the creator's profile row in step with reality: refresh the follower
     // count, and fill the avatar from the cached profile pic when none is set.

@@ -25,6 +25,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path, Defs, LinearGradient, Stop, ClipPath, Circle, Rect as SvgRect, G } from 'react-native-svg';
+import { BIO_LINE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { LOGO_SOURCE } from '@/components/brand/logo';
 
@@ -590,7 +591,7 @@ export function VerifyGuideAnimation({
               <Txt c={c.content} size={10.5} style={{ paddingTop: 2, lineHeight: 15 }}>
                 Food &amp; travel creator, Chennai
               </Txt>
-              <Txt c={c.contentSoft} size={9.5}>Collabs → tap the link below</Txt>
+              <Txt c={c.contentSoft} size={9.5}>{BIO_LINE}</Txt>
             </View>
             {/* The link goes HERE — the field Instagram makes tappable, and
                 what verification actually reads. */}

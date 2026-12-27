@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOCIAL_NETWORKS, followerRank, followerRankLabel, ownershipGuide, socialHandleKey } from '@influnet/core';
+import { SOCIAL_NETWORKS, bioText, followerRank, followerRankLabel, ownershipGuide, socialHandleKey } from '@influnet/core';
 import { profileProvesUsername } from '@/lib/verification-ownership';
 import { parseChannelAbout } from '@/lib/youtube';
 import { getSocialHandler } from '@/lib/social';
@@ -69,4 +69,16 @@ describe('rank and handlers', () => {
     expect(followerRankLabel(5)).toBe('Top 5% on Influnet');
   });
   it('knows LinkedIn', () => expect(getSocialHandler('linkedin')?.supported).toBe(true));
+});
+
+describe('the ready-made bio text', () => {
+  const profile = { links: [], biography: bioText('https://staging.influnet.io/priya') };
+  it('proves the account where a bio counts, for that creator only', () => {
+    expect(profileProvesUsername('youtube', profile, 'priya')).toBe(true);
+    expect(profileProvesUsername('youtube', profile, 'priy')).toBe(false);
+  });
+  it('does not replace the Links box on Instagram', () => {
+    expect(profileProvesUsername('instagram', profile, 'priya')).toBe(false);
+  });
+  it('fits an Instagram bio with room to spare', () => expect(profile.biography.length).toBeLessThan(100));
 });

@@ -1,39 +1,46 @@
 /**
- * Home's header: who you are, and the two places you go from here.
+ * Home's logo row: the logo, who you are, today's star, and the two places you go
+ * from here. It sits on the coloured top (home-hero.tsx), so everything is white.
  *
- * Home does not use `AppHeader` because it is the one tab whose content starts
- * with a card rather than a page title. On an account with work in it the
- * next-move card IS the headline, so nothing sits between it and the greeting.
- *
- * Only a brand-new account gets the large two-line headline: it has no next
- * move yet, and naming the destination ("your first collab") beats describing
- * the emptiness. The line break is authored, not measured, so the accent always
- * lands on a whole phrase.
+ * Home does not use `AppHeader` because it is the one tab with no page title.
  */
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { homeLogoSpot } from '@/lib/home-hero';
+import { useIntro } from '@/lib/intro';
 import { Txt } from '@/components/ui';
-import { Appear } from '@/components/ui/motion';
+import { Logo } from '@/components/brand/logo';
+import { StarButton } from '@/components/level-up/star-button';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
 import { ProfileAvatarButton } from '@/components/profile-avatar-button';
+
+/** A round button on the coloured top. */
+export const ON_HERO = 'rgba(0,0,0,0.22)';
+const round: ViewStyle = { width: 42, height: 42, borderRadius: 21, backgroundColor: ON_HERO, alignItems: 'center', justifyContent: 'center' };
 
 export function HomeHeader({
   name,
   greeting,
   isCreator,
+  star,
   unread,
 }: {
   name: string | null;
   greeting: string;
   isCreator: boolean;
+  /** Show the star: a creator, with Level Up on. */
+  star: boolean;
   unread?: number;
 }) {
   const t = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // A small phone keeps every button and gives the name what is left.
+  const small = width < 350;
+  const spot = homeLogoSpot(width, 0, t.spacing.screen);
+  const landing = useIntro((s) => s.playing);
 
   // First name only. A greeting is a greeting, not an address label — and the
   // full string is what used to force AppHeader down a type size and onto two
@@ -41,30 +48,31 @@ export function HomeHeader({
   const firstName = (name ?? '').trim().split(/\s+/)[0] || null;
   return (
     <View
-      style={{
-        paddingTop: insets.top + t.spacing.sm,
-        paddingBottom: t.spacing.lg,
-        paddingHorizontal: t.spacing.screen,
-        gap: t.spacing.md,
-      }}
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: 42, paddingHorizontal: spot.pad }}
     >
       {/* ── Greeting + controls ──────────────────────────────────────
           One row, because these are all "who am I / where do I go" chrome and
-          the headline below is the content. Separating them is what lets the
-          headline start at the left margin at full width instead of being
-          squeezed into whatever the icons leave over — which is the actual
-          reason the old header could not run large type. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1, gap: 1 }}>
-          <Txt variant="footnote" tone="muted" numberOfLines={1}>
+          the slides below are the content. */}
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
+        {/* The mark is pink, so it needs white under it on a coloured ground. The
+            opening animation's logo lands exactly here. */}
+        <View style={{ opacity: landing ? 0 : 1, width: spot.disc, height: spot.disc, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={spot.mark} />
+        </View>
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: t.color.white, fontWeight: '600', lineHeight: 17 }}>
             {greeting}
           </Txt>
-          <Txt variant="title2" numberOfLines={1}>
+          <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: t.color.white, fontSize: 19, lineHeight: 23, fontWeight: '800' }}>
             {firstName ?? 'Welcome'}
           </Txt>
         </View>
 
-        <GuideLauncherButton />
+        {/* A creator's star takes this place; the guides are in Settings and at
+            the top of every other tab. A brand has the search button as well, so
+            below 400 wide the guides give way to its name. */}
+        {star ? <StarButton /> : isCreator || width >= 400 ? <GuideLauncherButton onHero /> : null}
 
         {/* Businesses only: a creator has no roster to look through, so this
             opened a screen that could only tell them so. */}
@@ -74,19 +82,9 @@ export function HomeHeader({
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Find a creator"
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: t.color.surfaceCard,
-              borderWidth: 1,
-              borderColor: t.color.hairline,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.6 : 1,
-            })}
+            style={({ pressed }) => [round, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <Search size={20} color={t.color.content} />
+            <Search size={20} color={t.color.white} />
           </Pressable>
         )}
 
@@ -97,26 +95,16 @@ export function HomeHeader({
           accessibilityLabel={
             unread ? `Notifications, ${unread} unread` : 'Notifications'
           }
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: t.color.surfaceCard,
-            borderWidth: 1,
-            borderColor: t.color.hairline,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.6 : 1,
-          })}
+          style={({ pressed }) => [round, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Bell size={20} color={t.color.content} />
+          <Bell size={20} color={t.color.white} />
           {/* A number, not a dot. "How many" is what decides whether you tap. */}
           {unread && unread > 0 ? (
             <View
               style={{
                 position: 'absolute',
-                top: 4,
-                right: 2,
+                top: -3,
+                right: -3,
                 minWidth: 18,
                 height: 18,
                 paddingHorizontal: 4,
@@ -124,8 +112,8 @@ export function HomeHeader({
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: t.color.brand2,
-                borderWidth: 2,
-                borderColor: t.color.surfaceCard,
+                borderWidth: 1.5,
+                borderColor: t.color.white,
               }}
             >
               <Txt
@@ -138,27 +126,10 @@ export function HomeHeader({
           ) : null}
         </Pressable>
 
-        <ProfileAvatarButton size={44} />
+        <View style={{ borderRadius: 21, borderWidth: 2, borderColor: t.color.white }}>
+          <ProfileAvatarButton size={38} />
+        </View>
       </View>
     </View>
-  );
-}
-
-/** Day one only. It scrolls with the page; the greeting row above stays. */
-export function FirstRunHeadline({ isCreator }: { isCreator: boolean }) {
-  const t = useTheme();
-  const [lead, accent] = isCreator
-    ? ["Let's land your", 'first collab']
-    : ["Let's find your", 'first creator'];
-  return (
-    <Appear distance={10}>
-      <Txt variant="hero" style={{ marginBottom: t.spacing.xs }}>
-        {lead}
-        {'\n'}
-        <Txt variant="hero" style={{ color: t.color.brand }}>
-          {accent}
-        </Txt>
-      </Txt>
-    </Appear>
   );
 }

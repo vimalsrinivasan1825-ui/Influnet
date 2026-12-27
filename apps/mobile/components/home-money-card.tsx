@@ -1,10 +1,6 @@
 /**
- * Home's money: a white card like every other.
- *
- * One figure for the current month, its change against last month, six months
- * of bars, and what is still to come. It absorbed the separate "Pipeline value"
- * card, so Home has one place that talks about money rather than two that
- * disagreed at a glance.
+ * Six months of money as bars, and what is still to come. The figure for this
+ * month stands above it, in the page's hero (app/insights.tsx).
  *
  * Honesty rule carried over: until a payment has actually settled through
  * Influnet the series is agreed deal value, and the card says "agreed" rather
@@ -12,7 +8,6 @@
  */
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { Image } from 'expo-image';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -22,11 +17,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
+import { SUBJECT } from '@/lib/home-art';
 import { formatCompactCurrency, formatCurrency } from '@/lib/format';
-import { Txt, useCountUp, type TrendPoint } from '@/components/ui';
+import { Txt, type TrendPoint } from '@/components/ui';
 
-const COIN = require('../assets/home/coin.png');
-const PLOT = 64;
+const PLOT = 130;
 
 export function HomeMoneyCard({
   months,
@@ -48,17 +43,6 @@ export function HomeMoneyCard({
   const t = useTheme();
   const max = Math.max(...months.map((m) => m.value), 0);
   const hasTrend = max > 0;
-  const current = months[months.length - 1];
-  const previous = months[months.length - 2];
-
-  // With no monthly history yet, the only true figure is what is in progress.
-  const headline = hasTrend ? (current?.value ?? 0) : inProgress;
-  const shown = useCountUp(headline, 900);
-  const delta = hasTrend && current && previous ? current.value - previous.value : 0;
-
-  const verb = settled ? (isCreator ? 'Earned' : 'Spent') : isCreator ? 'Agreed' : 'Committed';
-  const label = hasTrend ? `${verb} in ${monthLong(current?.label)}` : 'In active projects';
-
   const facts = [
     pending > 0
       ? { key: 'pending', value: pending, label: isCreator ? 'Awaiting payment' : 'Due to pay' }
@@ -70,48 +54,8 @@ export function HomeMoneyCard({
 
   return (
     <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 22 }, t.shadows.card]}>
-      <Image
-        source={COIN}
-        contentFit="contain"
-        accessible={false}
-        style={{ position: 'absolute', top: 18, right: 18, width: 66, height: 74 }}
-      />
-
-      <View style={{ paddingRight: 84, gap: 4 }}>
-        <Txt variant="footnote" style={{ color: t.color.contentMuted, fontWeight: '600' }}>
-          {label}
-        </Txt>
-        <Txt
-          accessibilityLabel={formatCurrency(headline)}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          style={{
-            color: t.color.content,
-            fontSize: 38,
-            lineHeight: 44,
-            fontWeight: '800',
-            letterSpacing: -1.3,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {formatCurrency(shown)}
-        </Txt>
-        {hasTrend && previous ? (
-          <Txt
-            variant="footnote"
-            // Green for earning more. Spending more is not good news.
-            style={{ color: isCreator && delta > 0 ? t.color.ok : t.color.contentMuted, fontWeight: '600' }}
-          >
-            {delta === 0
-              ? `Same as ${monthLong(previous.label)}`
-              : `${formatCurrency(Math.abs(delta))} ${delta > 0 ? 'more' : 'less'} than ${monthLong(previous.label)}`}
-          </Txt>
-        ) : null}
-      </View>
-
       {hasTrend ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 22 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
           {months.map((m, i) => {
             const isCurrent = i === months.length - 1;
             return (
@@ -121,10 +65,13 @@ export function HomeMoneyCard({
                 accessibilityLabel={`${m.label}: ${formatCompactCurrency(m.value)}`}
                 style={{ flex: 1, gap: 8 }}
               >
+                <Txt variant="caption" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginBottom: -4, marginHorizontal: -5, color: isCurrent ? t.color.content : t.color.contentMuted }}>
+                  {m.value > 0 ? formatCompactCurrency(m.value) : ''}
+                </Txt>
                 <View style={{ height: PLOT, justifyContent: 'flex-end' }}>
                   <GrowBar
                     height={m.value > 0 ? Math.max((m.value / max) * PLOT, 8) : 4}
-                    color={isCurrent ? t.color.brand : '#dcdce2'}
+                    color={isCurrent ? SUBJECT.money : '#dcdce2'}
                     delay={i * 50}
                   />
                 </View>
@@ -147,18 +94,18 @@ export function HomeMoneyCard({
           style={{
             flexDirection: 'row',
             gap: 20,
-            marginTop: 20,
-            paddingTop: 16,
-            borderTopWidth: 1,
+            marginTop: hasTrend ? 20 : 0,
+            paddingTop: hasTrend ? 16 : 0,
+            borderTopWidth: hasTrend ? 1 : 0,
             borderTopColor: t.color.hairline,
           }}
         >
           {facts.map((f) => (
             <View key={f.key} style={{ flex: 1, gap: 1 }}>
               <Txt
-                variant="bodyStrong"
+                variant="title2"
                 numberOfLines={1}
-                style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                style={{ fontVariant: ['tabular-nums'] }}
               >
                 {formatCurrency(f.value)}
               </Txt>
@@ -189,13 +136,4 @@ function GrowBar({ height, color, delay }: { height: number; color: string; dela
   }, [h, height, delay, reduced]);
   const style = useAnimatedStyle(() => ({ height: h.value }));
   return <Animated.View style={[{ borderRadius: 7, backgroundColor: color }, style]} />;
-}
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** "Sep" (the series' short label) → "September". Falls back to the label itself. */
-function monthLong(short?: string): string {
-  if (!short) return 'this month';
-  const i = MONTHS.findIndex((m) => m.slice(0, 3).toLowerCase() === short.slice(0, 3).toLowerCase());
-  return i === -1 ? short : MONTHS[i];
 }

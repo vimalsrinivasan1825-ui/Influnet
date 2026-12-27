@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SOCIAL_NETWORKS, countsAsUpdate, inboxBucket, inboxTotal, normalizeSocialHandle, parseCount, shortCount, socialNetwork, socialProfileUrl, totalFollowers,
+  SOCIAL_NETWORKS, countsAsUpdate, inboxBucket, inboxTotal, normalizeSocialHandle, parseCount, shortCount, socialNetwork, socialProfileUrl, totalFollowers, linkedAudience,
 } from '@influnet/core';
 import { deviceName, endedBody } from '@/lib/account-sessions';
 
@@ -30,6 +30,9 @@ describe('social accounts', () => {
     expect(parseCount('1,25,000')).toBe(125000);
     expect(parseCount('lots')).toBeNull();
     expect(shortCount(12500)).toBe('12.5K');
+    // Every linked account, once each, with the profile's own number as a fallback.
+    expect(linkedAudience([{ platform: 'instagram', followers: 100 }, { platform: 'youtube', followers: null }, { platform: 'facebook', followers: 5 }], { instagram: 90, youtube: 20 })).toBe(125);
+    expect(linkedAudience([], { instagram: null })).toBeNull();
     expect(totalFollowers([{ followers: 10 }, { followers: null }, { followers: 5 }])).toBe(15);
   });
 });

@@ -5,13 +5,13 @@
  */
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Check, Copy, ExternalLink } from 'lucide-react-native';
+import { ExternalLink } from 'lucide-react-native';
 import { WHY_VERIFY, ownershipGuide, socialNetwork, type SocialNetwork } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { openInstagramProfile } from '@/lib/instagram';
+import { CopyForBio } from '@/components/copy-for-bio';
 import { Button, Txt } from '@/components/ui';
 
 export function VerifyAccountSteps({
@@ -30,7 +30,6 @@ export function VerifyAccountSteps({
   const guide = ownershipGuide(platform)!;
   const [link, setLink] = useState('');
   const [checking, setChecking] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -70,13 +69,6 @@ export function VerifyAccountSteps({
     setError(res.data?.message ?? res.error ?? "We couldn't check just now. Please try again in a minute.");
   }
 
-  async function copy() {
-    await Clipboard.setStringAsync(link);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
   return (
     <View style={{ gap: t.spacing.lg }}>
       <View style={{ gap: 4 }}>
@@ -89,18 +81,8 @@ export function VerifyAccountSteps({
       </View>
 
       <View style={{ gap: t.spacing.sm }}>
-        <Txt variant="bodyStrong">1. Copy your Influnet link</Txt>
-        <Txt variant="callout" tone="soft" numberOfLines={1}>
-          {link ? link.replace(/^https?:\/\//, '') : 'Getting your link…'}
-        </Txt>
-        <Button
-          label={copied ? 'Copied' : 'Copy link'}
-          variant="secondary"
-          size="md"
-          disabled={!link}
-          icon={copied ? <Check size={16} color={t.color.ok} /> : <Copy size={16} color={t.color.content} />}
-          onPress={() => void copy()}
-        />
+        <Txt variant="bodyStrong">1. Copy your bio text and link</Txt>
+        <CopyForBio link={link} place={guide.place} />
       </View>
 
       <View style={{ gap: t.spacing.sm }}>

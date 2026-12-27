@@ -3,17 +3,16 @@
  * teaches wired to the real thing. Reached from the verification screen and
  * from Settings. Presented as a modal (see app/_layout.tsx).
  */
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
-import { Copy, Pause, Play, ShieldCheck } from 'lucide-react-native';
+import { Pause, Play, ShieldCheck } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
 import { GUIDE_STEPS, VerifyGuideAnimation } from '@/components/verification/verify-guide-animation';
+import { CopyForBio } from '@/components/copy-for-bio';
 import { Button, ScreenScroll, Txt } from '@/components/ui';
 
 export default function VerificationGuideScreen() {
@@ -23,20 +22,11 @@ export default function VerificationGuideScreen() {
 
   const [playing, setPlaying] = useState(true);
   const [step, setStep] = useState(0);
-  const [copied, setCopied] = useState(false);
 
   const username = profile?.username ?? '';
   const profileUrl = username ? publicProfileUrl(username) : '';
   const displayUrl = publicProfileUrlDisplay(username || 'yourname');
   const handle = (profile?.instagram_handle ?? 'yourhandle').replace(/^@/, '');
-
-  const copy = useCallback(async () => {
-    if (!profileUrl) return;
-    await Clipboard.setStringAsync(profileUrl);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }, [profileUrl]);
 
   return (
     <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}>
@@ -92,13 +82,7 @@ export default function VerificationGuideScreen() {
       </View>
 
       <View style={{ gap: t.spacing.sm }}>
-        <Button
-          label={copied ? 'Copied' : 'Copy my link'}
-          variant="secondary"
-          icon={<Copy size={16} color={t.color.content} />}
-          onPress={copy}
-          disabled={!profileUrl}
-        />
+        {profileUrl ? <CopyForBio link={profileUrl} /> : null}
         <Button
           label="Open Instagram"
           variant="secondary"

@@ -11,6 +11,7 @@ import { Plus } from 'lucide-react-native';
 import {
   SOCIAL_NETWORKS,
   WHY_VERIFY,
+  linkedAudience,
   normalizeSocialHandle,
   shortCount,
   socialNetwork,
@@ -67,6 +68,7 @@ export function SocialAccountsList({ state }: { state: State }) {
   const { list } = state;
   if (!list) return state.error ? <ErrorState message={state.error} onRetry={state.refresh} /> : <SkeletonCard />;
 
+  const everyone = linkedAudience(list.socials);
   const hidden = list.socials.filter((s) => s.verified === false).length;
   const byKey = new Map(list.socials.map((s) => [s.platform, s]));
   // Linked accounts first, in the server's biggest-first order, then the rest.
@@ -74,9 +76,9 @@ export function SocialAccountsList({ state }: { state: State }) {
 
   return (
     <View style={{ gap: t.spacing.sm }}>
-      {list.total > 0 ? (
+      {everyone ? (
         <Txt variant="footnote" tone="soft" style={{ paddingHorizontal: 4 }}>
-          {shortCount(list.total)} people follow you across your accounts.
+          {shortCount(everyone)} people follow you across your accounts.
         </Txt>
       ) : null}
       {hidden > 0 ? (

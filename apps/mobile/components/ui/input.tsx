@@ -31,12 +31,16 @@ export function Field({
   style,
   multiline,
   autoFocus,
+  onFocus,
+  onBlur,
   ...rest
 }: FieldProps) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const revealFocusedInput = useRevealFocusedInput();
+  // Is the caret at the end of the text? Only then does a new line push it down.
+  const atEnd = useRef(true);
   const inSheet = useInSheet();
   const v3 = useV3Context();
   const dark = t.scheme === 'dark';
@@ -133,12 +137,16 @@ export function Field({
             // the thing it needs to keep visible has changed. The delay lets
             // focus settle and any layout the field does on focus land first.
             revealFocusedInput(120);
-            rest.onFocus?.(e);
+            onFocus?.(e);
           }}
           onBlur={(e) => {
             setFocused(false);
-            rest.onBlur?.(e);
+            onBlur?.(e);
           }}
+          // A long answer grows as it is typed, and its last line would slide
+          // under the keyboard.
+          onSelectionChange={multiline ? (e) => { atEnd.current = e.nativeEvent.selection.end >= (rest.value?.length ?? 0) - 1; } : undefined}
+          onContentSizeChange={multiline ? () => { if (inputRef.current?.isFocused() && atEnd.current) revealFocusedInput(60); } : undefined}
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : 'center'}
           {...rest}

@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { createApiClient, createEndpoints } from '@influnet/api';
 import { API_BASE_URL, supabase } from './supabase';
+import { noteWrite } from './fetch-cache';
 
 type UnauthorizedHandler = (token: string, reason?: { code?: string; error?: string }) => void;
 
@@ -35,6 +36,8 @@ export const api = createApiClient({
   onUnauthorized: (token, reason) => onUnauthorizedHandler?.(token, reason),
   // Analytics label for the admin's platform / app-version split (152).
   clientLabel: `${Platform.OS}/${Constants.expoConfig?.version ?? 'unknown'}`,
+  // Every write marks the saved screens out of date (lib/fetch-cache.ts).
+  onWrite: noteWrite,
 });
 
 export const endpoints = createEndpoints(api);

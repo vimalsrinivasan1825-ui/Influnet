@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { pickBySeed } from '@/lib/seed';
+import { personColor } from '@/lib/seed';
 import { useTheme } from '@/lib/theme';
 import { Txt } from './text';
 
@@ -26,16 +26,8 @@ function initialsOf(name?: string | null) {
  * recolours per signed-in role, and an identity that changes depending on who
  * is looking is not an identity.
  *
- * Each pair is a soft ground with ink dark enough to clear 4.5:1 on it — these
- * carry initials, so they have to be read, not just seen.
+ * Deep grounds with white initials (personColor in lib/seed.ts).
  */
-const AVATAR_COLORS: readonly (readonly [string, string])[] = [
-  ['#ECECF0', '#111114'],
-  ['#111114', '#FFFFFF'],
-  ['#FFE6F3', '#B8086A'],
-  ['#D9D9E0', '#111114'],
-] as const;
-
 export function Avatar({
   uri,
   name,
@@ -54,7 +46,6 @@ export function Avatar({
   seed?: string | null;
 }) {
   const t = useTheme();
-  const [bg, fg] = pickBySeed(AVATAR_COLORS, seed || name || '?');
 
   return (
     <View
@@ -62,7 +53,7 @@ export function Avatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: bg,
+        backgroundColor: personColor(seed || name || '?'),
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
@@ -79,7 +70,7 @@ export function Avatar({
       ) : (
         <Txt
           style={{
-            color: fg,
+            color: t.color.white,
             fontSize: size * 0.36,
             fontWeight: '700',
           }}

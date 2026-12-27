@@ -4788,7 +4788,7 @@
           "conversations"
         ],
         "operationId": "get_conversations",
-        "summary": "The caller's conversations, newest activity first, and their projects. Returns `{conversations, projects, has_more}`. `messages` holds the newest message only.",
+        "summary": "The caller's conversations, newest activity first, their projects (with `status`) and the terms waiting for an answer. Returns `{conversations, projects, proposals, has_more}`. `messages` holds the newest message only.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/conversations/route.ts`",
         "security": [
           {
@@ -4819,7 +4819,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`{ conversations, projects, has_more }`.",
+            "description": "`{ conversations, projects, proposals, has_more }`. A proposal is `{ conversation_id, from_me, budget }`.",
             "content": {
               "application/json": {
                 "schema": {

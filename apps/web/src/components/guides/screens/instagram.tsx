@@ -6,6 +6,7 @@
  */
 
 import Image from "next/image";
+import { BIO_LINE } from "@influnet/core";
 import { Avatar, Fill, SectionKey, StatusBar, Tap, VerifiedTick, type GuideContext } from "./kit";
 
 export function PhoneHome() {
@@ -112,7 +113,7 @@ export function IgEdit({ ctx }: { ctx: GuideContext }) {
         <SectionKey>Bio</SectionKey>
         <div className="break-all pt-0.5 text-[10.5px] leading-relaxed text-content">
           Food &amp; travel creator, Chennai
-          <span className="block text-[9.5px] text-content-soft">Collabs → tap the link below</span>
+          <span className="block text-[9.5px] text-content-soft">{BIO_LINE}</span>
         </div>
       </div>
       <Tap id="ig-links-row" className="border-b border-hairline px-3 py-2">

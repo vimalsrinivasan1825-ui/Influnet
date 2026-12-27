@@ -81,12 +81,14 @@ describe('GET /api/conversations', () => {
       ops.push(op);
       if (op.table === 'conversations') return [chat(1), chat(2, { last_message_sender_id: null, last_message_preview: null })];
       if (op.table === 'campaign_projects') return [{
-        id: 7, title: 'P', conversation_id: null, created_at: 'x', owner_user_id: 'b', counterparty_user_id: 'me',
+        id: 7, title: 'P', status: 'active', conversation_id: null, created_at: 'x', owner_user_id: 'b', counterparty_user_id: 'me',
         owner: { id: 'b', name: 'Bo', role: 'business_owner', business: { company_name: 'Bo Ltd' }, creator: null }, counterparty: { id: 'me' },
       }];
+      if (op.table === 'project_proposals') return [{ conversation_id: id(1), proposed_by: 'b', budget: 500 }, { conversation_id: null, proposed_by: 'me', budget: 1 }];
       return [];
     });
     const body = await (await getConversations(new Request('http://t/api/conversations'))).json();
+    expect(body.proposals).toEqual([{ conversation_id: id(1), from_me: false, budget: 500 }]);
     expect(body.conversations[0]).toEqual({
       id: id(1), created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-27T00:00:00Z', participants: [], pinned: false,
       messages: [{ id: `last:${id(1)}`, body: 'hello 1', created_at: '2026-12-27T00:00:00Z', sender_user_id: 'them' }],
@@ -94,7 +96,7 @@ describe('GET /api/conversations', () => {
     expect(body.conversations[1].messages).toEqual([]);
     expect(body.has_more).toBe(false);
     expect(body.projects).toEqual([{
-      type: 'project', project_id: 7, title: 'P', conversation_id: null, created_at: 'x',
+      type: 'project', project_id: 7, title: 'P', status: 'active', conversation_id: null, created_at: 'x',
       partner: { id: 'b', name: 'Bo', role: 'business_owner', company_name: 'Bo Ltd' },
     }]);
     expect(ops.find((o) => o.table === 'conversations')!.filters).toContainEqual(['mine.user_id', 'me']);

@@ -125,6 +125,18 @@ The database has been fully current since 2026-08-08, so any remaining
 fail-open default is guarding a state that no longer exists. Decide each one
 deliberately.
 
+## The mobile app reuses data without asking the server
+
+`apps/mobile/lib/fetch-cache.ts` holds a freshness time per `cacheKey`. Inside it,
+returning to a screen sends no request. Any write through the API client, and any
+live update, marks everything out of date at once.
+
+- A new `cacheKey` is always refetched until you give it a time there.
+- Never give payments, project stages or verification a time.
+- A change that does not go through `lib/api.ts` (chat goes straight to Stream) must
+  call `markFetchStale(key)` itself, or the screen shows old data.
+- Two screens may share a `cacheKey` only if they ask the same question.
+
 ## The stage machine has three exits, not one
 
 Leaving a stage is not always `advance`:

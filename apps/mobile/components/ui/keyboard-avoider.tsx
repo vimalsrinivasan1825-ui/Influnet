@@ -79,12 +79,14 @@ export function KeyboardAvoider({
 
   const active = enabled && !nested;
 
-  useEffect(() => {
+  // Bumped on every measure, so a slow answer never overwrites a newer one.
+  const asked = useRef(0);
+  const settle = useCallback(() => {
+    const mine = ++asked.current;
     if (!active) return;
-    let cancelled = false;
 
     const applyOverlap = (overlap: number) => {
-      if (cancelled) return;
+      if (mine !== asked.current) return;
       Animated.timing(pad, {
         toValue: Math.max(0, overlap),
         duration: kb.duration,
@@ -101,11 +103,14 @@ export function KeyboardAvoider({
     frameRef.current?.measureInWindow((_x, y, _w, height) => {
       applyOverlap(y + height - kb.top);
     });
-
-    return () => {
-      cancelled = true;
-    };
   }, [active, kb.shown, kb.top, kb.duration, pad]);
+
+  useEffect(() => {
+    settle();
+    return () => {
+      asked.current += 1;
+    };
+  }, [settle]);
 
   if (!active) {
     // Still render the box so `style` and the layout tree are unchanged —
@@ -121,7 +126,18 @@ export function KeyboardAvoider({
     // `collapsable={false}` keeps Android from optimising the outer view out of
     // the native hierarchy, which would leave `measureInWindow` with nothing to
     // measure and silently disable the whole mechanism.
-    <View ref={frameRef} collapsable={false} style={[{ flex: 1 }, style]}>
+    //
+    // Measured again whenever the frame itself changes with the keyboard up: a
+    // sticky footer below drops its safe-area padding, or Android resizes the
+    // window late. One measure at the start left the page short by that much.
+    <View
+      ref={frameRef}
+      collapsable={false}
+      onLayout={() => {
+        if (kb.shown) settle();
+      }}
+      style={[{ flex: 1 }, style]}
+    >
       <Animated.View style={{ flex: 1, paddingBottom: pad }}>
         <NestedContext.Provider value>{children}</NestedContext.Provider>
       </Animated.View>

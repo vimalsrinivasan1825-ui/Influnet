@@ -16,6 +16,23 @@ import type { NotificationSummary } from '@influnet/types';
 import { endpoints } from './api';
 
 const POLL_MS = 60_000;
+/** While live updates are connected they move the badges; this is the backstop. */
+const LIVE_POLL_MS = 5 * 60_000;
+
+/** Set by lib/realtime.ts. Null, or false, means the badges depend on the poll. */
+let liveBadges: (() => boolean) | null = null;
+export function setLiveBadges(check: (() => boolean) | null): void {
+  liveBadges = check;
+}
+
+let lastAskedAt = 0;
+
+/** One minute normally, five while live updates work. Timers drift, hence the slack. */
+export function badgePollDue(now = Date.now()): boolean {
+  if (!liveBadges?.()) return true;
+  const age = now - lastAskedAt;
+  return age < 0 || age >= LIVE_POLL_MS - 5_000;
+}
 
 interface SummaryState {
   summary: NotificationSummary | null;
@@ -47,7 +64,10 @@ export const useNotificationSummary = create<SummaryState>((set) => ({
     if (stopped) return;
     const res = await endpoints.notificationSummary<NotificationSummary>();
     if (stopped) return;
-    if (res.ok && res.data) set({ summary: res.data });
+    if (res.ok && res.data) {
+      lastAskedAt = Date.now();
+      set({ summary: res.data });
+    }
   },
 
   start: () => {
@@ -56,7 +76,9 @@ export const useNotificationSummary = create<SummaryState>((set) => ({
     subscribers += 1;
     void useNotificationSummary.getState().refresh();
     if (!timer) {
-      timer = setInterval(() => void useNotificationSummary.getState().refresh(), POLL_MS);
+      timer = setInterval(() => {
+        if (badgePollDue()) void useNotificationSummary.getState().refresh();
+      }, POLL_MS);
     }
     return () => {
       subscribers -= 1;

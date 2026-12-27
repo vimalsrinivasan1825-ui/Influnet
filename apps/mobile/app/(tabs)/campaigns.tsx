@@ -23,11 +23,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, View, RefreshControl } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, X } from 'lucide-react-native';
 import { liftShadow, useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { fetchShared, hasFetchCache, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
+import { campaignsKey } from '@/lib/home-data';
 import { ART, campaignArt } from '@/lib/topic-art';
 import {
   Button,
@@ -86,19 +88,23 @@ export default function CampaignsScreen() {
   /** Bumped per request so a slow response can't overwrite a newer one. */
   const requestId = useRef(0);
 
-  const fetchCampaigns = useCallback(async (v: 'browse' | 'mine', q: string) => {
+  const fetchCampaigns = useCallback(async (v: 'browse' | 'mine', q: string, force = false) => {
     const id = ++requestId.current;
-    const res = await endpoints.campaigns<{ campaigns: Campaign[] }>({
-      mine: v === 'mine',
-      // A topic such as "Fashion & Beauty" is two tags. The search reads the
-      // words as AND, so a campaign tagged only "beauty" would never match.
-      q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
-    });
+    const ask = () =>
+      endpoints.campaigns<{ campaigns: Campaign[] }>({
+        mine: v === 'mine',
+        // A topic such as "Fashion & Beauty" is two tags. The search reads the
+        // words as AND, so a campaign tagged only "beauty" would never match.
+        q: q.trim().replace(/\s+&\s+/g, ' or ') || undefined,
+      });
+    // Only the plain list is saved; a search is a new question every time.
+    const key = q.trim() ? null : campaignsKey(v === 'mine');
+    const res = key ? await fetchShared(key, ask, { force }) : await ask();
     if (id !== requestId.current) return; // a newer keystroke already won
     if (res.ok && res.data) {
       setCampaigns(res.data.campaigns || []);
       setError(null);
-    } else {
+    } else if (force || !key || !hasFetchCache(key)) {
       setError(res.error || 'Failed to load campaigns');
     }
     setLoading(false);
@@ -108,6 +114,20 @@ export default function CampaignsScreen() {
   // Debounced: a keystroke should not be a request. 300ms is the same beat the
   // creator search uses, so the two feel like one product.
   useEffect(() => {
+    if (!query.trim()) {
+      // The saved list at once; the server only when that copy is out of date.
+      const key = campaignsKey(view === 'mine');
+      const saved = peekFetchCache<{ campaigns: Campaign[] }>(key);
+      if (saved) {
+        requestId.current += 1; // a slower search must not replace this
+        setCampaigns(saved.campaigns || []);
+        setError(null);
+        setLoading(false);
+        setRefreshing(false);
+        if (!isFetchFresh(key)) void fetchCampaigns(view, '');
+        return;
+      }
+    }
     setLoading(true);
     const timer = setTimeout(() => void fetchCampaigns(view, query), query ? 300 : 0);
     return () => clearTimeout(timer);
@@ -117,8 +137,26 @@ export default function CampaignsScreen() {
   const searching = trimmed.length > 0;
   const reload = () => {
     setRefreshing(true);
-    void fetchCampaigns(view, query);
+    void fetchCampaigns(view, query, true);
   };
+
+  // Back on this tab: the list may have moved on, or Home may have a newer one.
+  const latest = useRef({ view, query });
+  latest.current = { view, query };
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      const now = latest.current;
+      if (now.query.trim()) return;
+      const key = campaignsKey(now.view === 'mine');
+      if (!isFetchFresh(key)) void fetchCampaigns(now.view, '');
+      else setCampaigns(peekFetchCache<{ campaigns: Campaign[] }>(key)?.campaigns ?? []);
+    }, [fetchCampaigns]),
+  );
 
   const header = (
     <>

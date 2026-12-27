@@ -22,6 +22,8 @@ import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
+import { TodayHost } from '@/components/today-card';
+import { SCREEN_SLIDE } from '@/lib/screen-motion';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
@@ -191,7 +193,7 @@ export default function RootLayout() {
             <Stack
               screenOptions={{
                 // Sideways between screens everywhere, never a zoom or a rise.
-                animation: 'slide_from_right',
+                ...SCREEN_SLIDE,
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: palette.surface },
                 headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
@@ -253,9 +255,18 @@ export default function RootLayout() {
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
               {/* Owns its header: round buttons over the medal. */}
-              <Stack.Screen name="level/index" options={{ headerShown: false }} />
+              {/* Fades when the medal itself travels from the card: a screen
+                  sliding sideways underneath it would break the hand-over. */}
+              <Stack.Screen
+                name="level/index"
+                options={({ route }) => ({
+                  headerShown: false,
+                  ...((route.params as { from?: string } | undefined)?.from === 'card' ? { animation: 'fade', animationDuration: 500, animationMatchesGesture: false } : SCREEN_SLIDE),
+                })}
+              />
               <Stack.Screen name="level/stars" options={{ headerShown: false }} />
               <Stack.Screen name="profile-viewers" options={{ title: 'Who viewed your profile' }} />
+              <Stack.Screen name="insights" options={{ headerShown: false }} />
             </Stack>
           </ErrorBoundary>
 
@@ -280,6 +291,9 @@ export default function RootLayout() {
           {/* Level, stars and badges: the daily star, "+5 stars" and the
               celebrations (migration 216). Under the notification card. */}
           <LevelUpHost enabled={introDone} />
+
+          {/* What is waiting on them, each time the app is opened. After the star. */}
+          <TodayHost enabled={introDone} />
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from

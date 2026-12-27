@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Check, ChevronDown, Loader2, ShieldCheck, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
+import { CopyForBio } from "@/components/verification/copy-for-bio";
 import { SectionCard } from "@/components/ui/section-card";
 import { VerifiedBadge, type VerificationStatus } from "@/components/ui/verified-badge";
 
@@ -36,7 +37,9 @@ const BLURB: Record<VerificationStatus, string> = {
   rejected: "We couldn't verify your account. Review your details and try again.",
 };
 
-export function VerificationPanel() {
+/** `bioLink` is a creator's public profile link, for the text to put in their bio. */
+export function VerificationPanel({ bioLink }: { bioLink?: string }) {
+  const bioRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<StatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -50,6 +53,16 @@ export function VerificationPanel() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const status = data?.status ?? "unverified";
+
+  const showBio = !!bioLink && status === "verified";
+  useEffect(() => {
+    // The bio-line reminder links here with ?show=bio.
+    if (showBio && new URLSearchParams(window.location.search).get("show") === "bio") {
+      bioRef.current?.scrollIntoView({ block: "center" });
+    }
+  }, [showBio]);
 
   const runVerification = async () => {
     setRunning(true);
@@ -69,7 +82,6 @@ export function VerificationPanel() {
     }
   };
 
-  const status = data?.status ?? "unverified";
   const canRun = !running && ["unverified", "needs_more_info", "rejected", "verified"].includes(status);
   const isBusy = status === "pending" || status === "in_review";
 
@@ -151,6 +163,18 @@ export function VerificationPanel() {
         </div>
 
         {error && <p className="text-xs font-semibold text-danger">{error}</p>}
+
+        {showBio && bioLink && (
+          <div ref={bioRef} className="flex flex-col gap-3 border-t border-hairline pt-4">
+            <div>
+              <p className="text-sm font-bold text-content">Tell brands to reach you here</p>
+              <p className="text-xs text-content-soft">
+                Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it.
+              </p>
+            </div>
+            <CopyForBio link={bioLink} />
+          </div>
+        )}
       </div>
     </SectionCard>
   );

@@ -33,6 +33,8 @@ export interface RawConversationProject {
   type: 'project';
   project_id: number;
   title: string;
+  /** Absent on an older backend; the chat then counts as live work. */
+  status?: string | null;
   conversation_id: string | null;
   partner?: {
     id?: string;
@@ -43,6 +45,16 @@ export interface RawConversationProject {
   } | null;
   created_at: string;
 }
+
+/** Terms on the table in a chat, from the same response. */
+export interface RawConversationProposal {
+  conversation_id: string;
+  from_me: boolean;
+  budget: number | null;
+}
+
+/** What a chat is about right now: live work, a deal being made, or neither any more. */
+export type ChatGroup = 'projects' | 'requests' | 'finished';
 
 export interface ConversationRow {
   id: string;
@@ -57,9 +69,13 @@ export interface ConversationRow {
   lastFromThem: boolean;
   /** Title of the project this conversation belongs to, when there is one. */
   projectTitle: string | null;
+  group: ChatGroup;
+  proposal: { fromMe: boolean; budget: number | null } | null;
   /** The caller has pinned this conversation to the top of the inbox. */
   pinned: boolean;
 }
+
+const isOver = (p: RawConversationProject) => p.status === 'completed' || p.status === 'cancelled';
 
 /**
  * Fold the raw response into rows, newest activity first.
@@ -72,12 +88,18 @@ export interface ConversationRow {
 export function toConversationRows(
   conversations: RawConversation[] | undefined,
   projects: RawConversationProject[] | undefined,
-  myUserId: string | null | undefined
+  myUserId: string | null | undefined,
+  proposals?: RawConversationProposal[]
 ): ConversationRow[] {
+  // Two people can have several projects in one chat. A live one speaks for the
+  // chat; otherwise the newest does (they arrive newest first).
   const byConversationId = new Map<string, RawConversationProject>();
   for (const project of projects ?? []) {
-    if (project.conversation_id) byConversationId.set(project.conversation_id, project);
+    if (!project.conversation_id) continue;
+    const held = byConversationId.get(project.conversation_id);
+    if (!held || (isOver(held) && !isOver(project))) byConversationId.set(project.conversation_id, project);
   }
+  const terms = new Map((proposals ?? []).map((p) => [p.conversation_id, p]));
 
   const rows = (conversations ?? []).map((conversation) => {
     // With only two people in a conversation, "not me" is the other one. When
@@ -89,6 +111,8 @@ export function toConversationRows(
 
     const project = byConversationId.get(conversation.id);
     const latest = conversation.messages?.[0];
+    const offer = terms.get(conversation.id);
+    const live = !!project && !isOver(project);
 
     return {
       id: conversation.id,
@@ -103,6 +127,9 @@ export function toConversationRows(
       lastMessageAt: latest?.created_at ?? null,
       lastFromThem: !!latest && !!myUserId && latest.sender_user_id !== myUserId,
       projectTitle: project?.title ?? null,
+      // New terms after a finished project are a deal being made again.
+      group: (live ? 'projects' : offer || !project ? 'requests' : 'finished') as ChatGroup,
+      proposal: offer ? { fromMe: offer.from_me, budget: offer.budget } : null,
       pinned: !!conversation.pinned,
     };
   });

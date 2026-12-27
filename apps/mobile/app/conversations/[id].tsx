@@ -33,6 +33,7 @@ import {
 import type { Channel, LocalMessage, MessageResponse, ReactionResponse } from 'stream-chat';
 import type { Message } from '@influnet/types';
 import { splitRequest } from '@/lib/request-text';
+import { markFetchStale } from '@/lib/fetch-cache';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -585,6 +586,7 @@ export default function ConversationScreen() {
   // Per-account, so a shared device does not hand the second person the first
   // person's text size. See lib/use-chat-display.ts.
   const { display, update, scale } = useChatDisplay(me);
+  const theirs = display.wallpaper ? t.color.surfaceCard : TILE_BG;
 
   const listRef = useRef<FlatList<ListItem>>(null);
   const dealSheet = useRef<SheetRef>(null);
@@ -747,6 +749,8 @@ export default function ConversationScreen() {
       const subs = [
         channel.on('message.new', (event) => {
           if (!event.message) return;
+          // Messages shows each thread's last line. Yours arrive here too.
+          markFetchStale('conversations');
           const incoming = fromStream(event.message);
           setLive((prev) =>
             prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
@@ -1173,7 +1177,8 @@ export default function ConversationScreen() {
   }
 
   return (
-    <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+    <KeyboardAvoider>
       {/*
         The deal bar — the web's side panel, compressed to something you can
         always see while you are negotiating. Pinned above the message list, so
@@ -1261,9 +1266,9 @@ export default function ConversationScreen() {
           if (item.kind === 'separator') {
             return (
               <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
-                <Txt variant="caption" tone="muted">
-                  {item.label}
-                </Txt>
+                <View style={{ borderRadius: t.radii.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: theirs }}>
+                  <Txt variant="caption" tone="soft">{item.label}</Txt>
+                </View>
               </View>
             );
           }
@@ -1290,10 +1295,11 @@ export default function ConversationScreen() {
             >
               <View
                 style={{
-                  // Your messages are ink, theirs grey — pink is kept for
+                  // Your messages are ink, theirs white on the drawn paper (grey
+                  // on the plain ground, where white would vanish). Pink is kept for
                   // the deal cards that need an action, so a wall of your own
                   // bubbles never out-shouts them.
-                  backgroundColor: mine ? t.color.content : TILE_BG,
+                  backgroundColor: mine ? t.color.content : theirs,
                   borderRadius: t.radii.lg,
                   // Tail corner on the sender's side.
                   borderBottomRightRadius: mine ? 6 : t.radii.lg,
@@ -1389,6 +1395,48 @@ export default function ConversationScreen() {
                     {message.deleted ? 'Message deleted' : message.body}
                   </Txt>
                 ) : null}
+
+                {/* Inside the bubble: small grey type on the drawn paper cannot be read. */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                    alignSelf: 'flex-end',
+                    marginTop: -3,
+                  }}
+                >
+                  <Txt
+                    variant="caption"
+                    style={{
+                      color: mine ? 'rgba(255,255,255,0.7)' : t.color.contentMuted,
+                      fontSize: 11 * scale,
+                      lineHeight: 15 * scale,
+                    }}
+                  >
+                    {formatMessageTime(message.created_at)}
+                  </Txt>
+                  {/* Read receipt — only ever on your own bubbles, since seeing a
+                     tick under the other person's message would claim to know
+                     whether THEY have read something, which we have no way to
+                     tell them. Two states, not three — see the otherRead note
+                     above for why there is no separate "delivered" tick. */}
+                  {mine && !message.deleted ? (
+                    otherRead && new Date(message.created_at) <= otherRead ? (
+                      <CheckCheck
+                        size={13}
+                        color={t.color.brand2}
+                        accessibilityLabel="Seen"
+                      />
+                    ) : (
+                      <Check
+                        size={13}
+                        color="rgba(255,255,255,0.7)"
+                        accessibilityLabel="Sent"
+                      />
+                    )
+                  ) : null}
+                </View>
               </View>
 
               {message.reactions.length > 0 ? (
@@ -1426,46 +1474,6 @@ export default function ConversationScreen() {
                   ))}
                 </View>
               ) : null}
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 3,
-                  alignSelf: mine ? 'flex-end' : 'flex-start',
-                }}
-              >
-                <Txt
-                  variant="caption"
-                  tone="muted"
-                  style={{
-                    fontSize: 11 * scale,
-                    lineHeight: 15 * scale,
-                  }}
-                >
-                  {formatMessageTime(message.created_at)}
-                </Txt>
-                {/* Read receipt — only ever on your own bubbles, since seeing a
-                   tick under the other person's message would claim to know
-                   whether THEY have read something, which we have no way to
-                   tell them. Two states, not three — see the otherRead note
-                   above for why there is no separate "delivered" tick. */}
-                {mine && !message.deleted ? (
-                  otherRead && new Date(message.created_at) <= otherRead ? (
-                    <CheckCheck
-                      size={13}
-                      color={t.color.brand}
-                      accessibilityLabel="Seen"
-                    />
-                  ) : (
-                    <Check
-                      size={13}
-                      color={t.color.contentMuted}
-                      accessibilityLabel="Sent"
-                    />
-                  )
-                ) : null}
-              </View>
             </Pressable>
           );
         }}
@@ -1562,6 +1570,10 @@ export default function ConversationScreen() {
         </Pressable>
       </View>
 
+    </KeyboardAvoider>
+
+      {/* Outside the avoider: a sheet lifts itself, and inside it would be
+          lifted twice. */}
       <Sheet ref={dealSheet} title="Deal terms">
         {/* Ownership trust signal — only meaningful when the other side is a
             creator, i.e. only a business viewer ever sees this. */}
@@ -2083,6 +2095,6 @@ export default function ConversationScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </KeyboardAvoider>
+    </View>
   );
 }

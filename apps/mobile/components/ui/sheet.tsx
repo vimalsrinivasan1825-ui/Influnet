@@ -8,20 +8,23 @@ import {
   useContext,
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { View } from 'react-native';
+import { Keyboard, TextInput, View, type ScrollView } from 'react-native';
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
+  type BottomSheetScrollViewMethods,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 import { useKeyboard } from '@/lib/use-keyboard';
+import { RevealFocusedInputProvider, type RevealFocusedInput } from './keyboard-avoider';
 import { Txt } from './text';
 
 /** True inside a Sheet: fields there must use the sheet-aware TextInput to rise above the keyboard. */
@@ -34,6 +37,66 @@ export const useInSheet = () => useContext(InSheetContext);
  * surface (collapse/snapToIndex/…) would have nothing to act on.
  */
 export type SheetRef = { expand: () => void; close: () => void };
+
+/** Longest wait for the keyboard to leave before a sheet opens anyway. */
+const KEYBOARD_LEAVE = 400;
+
+/** Open once the keyboard is out of the way: a sheet that arrives under one left
+ *  up by the page behind it has no field of its own in focus, so never rises. */
+function afterKeyboard(open: () => void) {
+  if (!Keyboard.isVisible()) return open();
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    sub.remove();
+    clearTimeout(timer);
+    open();
+  };
+  const sub = Keyboard.addListener('keyboardDidHide', go);
+  const timer = setTimeout(go, KEYBOARD_LEAVE);
+  Keyboard.dismiss();
+}
+
+/**
+ * Scrolls a sheet to the field being typed in. The library lifts the sheet above
+ * the keyboard and shortens its scroll area to what is left, but does not move the
+ * content, so in a tall sheet the lower fields stayed out of sight.
+ *
+ * `top` is an empty view at the start of the content: how far it has moved above
+ * the scroll area is how far the sheet is scrolled.
+ */
+function useRevealInSheet() {
+  const scroller = useRef<BottomSheetScrollViewMethods>(null);
+  const top = useRef<View>(null);
+  const kb = useKeyboard();
+  const reveal = useCallback<RevealFocusedInput>((delayMs = 0) => {
+    setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput();
+      // A plain ScrollView underneath, which the library's own type leaves out.
+      const frame = (scroller.current as unknown as ScrollView | null)?.getNativeScrollRef?.();
+      if (!input || !frame || !top.current) return;
+      top.current.measureInWindow((_tx, start) => {
+        frame.measureInWindow((_fx: number, fy: number, _fw: number, fh: number) => {
+          input.measureInWindow((_ix, iy, _iw, ih) => {
+            const margin = 24;
+            const below = iy + ih + margin - (fy + fh);
+            const above = iy - margin - fy;
+            const delta = below > 0 ? below : above < 0 ? above : 0;
+            if (delta) scroller.current?.scrollTo({ y: Math.max(0, fy - start + delta), animated: true });
+          });
+        });
+      });
+    }, delayMs);
+  }, []);
+  useEffect(() => {
+    if (!kb.shown) return;
+    // Once the sheet has risen, and again for a slow phone still moving it.
+    reveal(kb.duration + 120);
+    reveal(kb.duration + 450);
+  }, [kb.shown, kb.top, kb.duration, reveal]);
+  return { scroller, top, reveal };
+}
 
 /** Tap-to-dismiss scrim. */
 function Backdrop(props: BottomSheetBackdropProps) {
@@ -53,6 +116,7 @@ export const Sheet = forwardRef<
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const inner = useRef<BottomSheet>(null);
+  const { scroller, top, reveal } = useRevealInSheet();
 
   /**
    * The sheet is mounted only while it is open, and opens at index 0 rather
@@ -77,7 +141,7 @@ export const Sheet = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      expand: () => setOpen(true),
+      expand: () => afterKeyboard(() => setOpen(true)),
       // Animate out when it is on screen; `handleClose` unmounts it once the
       // animation lands. With nothing mounted there is nothing to animate.
       close: () => (inner.current ? inner.current.close() : setOpen(false)),
@@ -100,7 +164,10 @@ export const Sheet = forwardRef<
       enablePanDownToClose
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
+      // Not "adjustResize": the app draws edge to edge, so Android never resizes
+      // the window. Told that it does, the sheet waits for a resize that does not
+      // come and its fields stay under the keyboard.
+      android_keyboardInputMode="adjustPan"
       enableDynamicSizing={!snapPoints}
       onClose={handleClose}
       backdropComponent={Backdrop}
@@ -112,6 +179,7 @@ export const Sheet = forwardRef<
       }}
     >
       <BottomSheetScrollView
+        ref={scroller}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: t.spacing.xl,
@@ -119,12 +187,15 @@ export const Sheet = forwardRef<
           gap: t.spacing.md,
         }}
       >
+        <View ref={top} collapsable={false} style={{ marginBottom: -t.spacing.md }} />
         {title ? (
           <Txt variant="title2" style={{ marginBottom: t.spacing.xs }}>
             {title}
           </Txt>
         ) : null}
-        <InSheetContext.Provider value>{children}</InSheetContext.Provider>
+        <RevealFocusedInputProvider value={reveal}>
+          <InSheetContext.Provider value>{children}</InSheetContext.Provider>
+        </RevealFocusedInputProvider>
       </BottomSheetScrollView>
     </BottomSheet>
   );

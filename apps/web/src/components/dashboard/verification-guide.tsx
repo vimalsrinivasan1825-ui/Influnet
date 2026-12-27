@@ -12,7 +12,7 @@
  *
  * Mounted on the creator home screen (apps/web/src/app/dashboard/home/page.tsx)
  * just below the profile card, so it's the first thing a new creator sees after
- * signing up — right where the "Copy link" button already lives.
+ * signing up — right where the copy buttons already live.
  *
  * Dismissal is a 7-day snooze (same as VerifyOwnershipNudge) because skipping
  * it permanently would defeat the purpose: verification is what unlocks the
@@ -25,8 +25,8 @@
 import { profileOrigin } from "@influnet/core";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { X, Copy, Check, ArrowRight, Smartphone, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { X, ArrowRight, Smartphone, ShieldCheck } from "lucide-react";
+import { CopyForBio } from "@/components/verification/copy-for-bio";
 import { Card } from "@/components/ui/card";
 
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -39,7 +39,6 @@ export function VerificationGuide({
   publicPath: string | null;
 }) {
   const [visible, setVisible] = useState<boolean | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     // Check if dismissed recently
@@ -59,15 +58,6 @@ export function VerificationGuide({
     try {
       localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch { /* ignore */ }
-  };
-
-  const copyLink = async () => {
-    if (!publicPath) return;
-    try {
-      await navigator.clipboard.writeText(`${profileOrigin(window.location.origin)}${publicPath}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard blocked */ }
   };
 
   if (visible !== true) return null;
@@ -103,30 +93,19 @@ export function VerificationGuide({
       </div>
 
       <div className="flex flex-col gap-0 divide-y divide-hairline">
-        {/* Step 1: Copy your link */}
+        {/* Step 1: Copy the bio text and link */}
         <div className="flex items-start gap-3 px-5 py-3.5">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[0.6875rem] font-semibold text-white">
             1
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-content">Copy your public profile link</p>
+            <p className="text-sm font-bold text-content">Copy your bio text and link</p>
             <p className="text-xs text-content-soft">
               This link shows brands your stats, portfolio, and past work.
             </p>
             {fullUrl && (
-              <div className="mt-2 flex items-center gap-2 overflow-hidden">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-surface-muted px-3 py-1.5 text-xs text-content-muted">
-                  {fullUrl}
-                </code>
-                <Button
-                  variant="surface"
-                  size="sm"
-                  onClick={copyLink}
-                  className="shrink-0"
-                >
-                  {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
+              <div className="mt-2">
+                <CopyForBio link={fullUrl} />
               </div>
             )}
           </div>
@@ -142,8 +121,7 @@ export function VerificationGuide({
             <p className="text-xs text-content-soft">
               Go to your Instagram profile, tap &quot;Edit profile&quot;, then <strong>Links → Add
               external link</strong> and paste it there. Keep your account public so we can find it.
-              In your bio, add something like &quot;Collabs → tap the link below&quot; — a link typed
-              into the bio text isn&apos;t clickable, but the links field is.
+              Then paste the text and link in your bio.
             </p>
             <div className="mt-2 flex items-center gap-2 text-xs text-content-muted">
               <Smartphone className="size-3.5" />

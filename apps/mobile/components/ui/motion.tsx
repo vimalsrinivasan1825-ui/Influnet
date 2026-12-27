@@ -44,12 +44,15 @@ export function Appear({
   children,
   index = 0,
   distance = 14,
+  from = 'below',
   style,
 }: {
   children: ReactNode;
   index?: number;
   /** How far it travels. Small on purpose — a long slide reads as sluggish. */
   distance?: number;
+  /** The side it glides in from. Sideways is for a switch between two lists. */
+  from?: 'below' | 'left' | 'right';
   style?: ViewStyle;
 }) {
   const progress = useSharedValue(0);
@@ -64,7 +67,11 @@ export function Appear({
 
   const animated = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * distance }],
+    transform: [
+      from === 'below'
+        ? { translateY: (1 - progress.value) * distance }
+        : { translateX: (1 - progress.value) * distance * (from === 'left' ? -1 : 1) },
+    ],
   }));
 
   return <Animated.View style={[animated, style]}>{children}</Animated.View>;
