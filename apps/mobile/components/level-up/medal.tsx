@@ -119,6 +119,7 @@ export function Medal({
   size,
   locked,
   alive,
+  paused,
   spins,
   reveals,
   flies,
@@ -132,6 +133,8 @@ export function Medal({
   size: number;
   locked?: boolean;
   alive?: boolean;
+  /** With `alive`: holds still for now, without being drawn again when it starts. */
+  paused?: boolean;
   /** Leave off inside something that is itself a button. */
   spins?: boolean;
   /** Not earned yet, but shown as it will look. Needs `alive`; not with `locked`. */
@@ -170,7 +173,7 @@ export function Medal({
   }, [flies, moving, spin]);
 
   useEffect(() => {
-    if (!moving) return;
+    if (!moving || paused) return;
     sway.value = withRepeat(
       withSequence(
         withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
@@ -180,7 +183,7 @@ export function Medal({
       true,
     );
     return () => cancelAnimation(sway);
-  }, [moving, sway]);
+  }, [moving, paused, sway]);
 
   const turning = useAnimatedStyle(() => ({
     transform: [
@@ -210,7 +213,7 @@ export function Medal({
           </Animated.View>
         </>
       ) : picture}
-      {GLINTS.map((g) => (
+      {paused ? null : GLINTS.map((g) => (
         <Glint key={g.delay} {...g} delay={g.delay + (reveals ? REVEAL_AT : 0)} box={size} />
       ))}
     </Animated.View>

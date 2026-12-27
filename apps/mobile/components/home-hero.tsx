@@ -294,9 +294,9 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
   const still = useReducedMotion();
   const reader = useScreenReader();
   const seen = focused && !scroll.folded;
-  // The side menu covers it: hold still, and leave the phone one thing to draw.
-  const covered = useSideMenu((s) => s.phase !== 'closed');
-  const playing = seen && !still && !covered;
+  const playing = seen && !still;
+  // The side menu covers it: the background holds still, nothing is redrawn.
+  const covered = useSideMenu((s) => s.open);
   const intro = useIntro((s) => s.playing);
   const turning = playing && !intro && !reader && slides.length > 1;
 
@@ -305,9 +305,9 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
     clock.value += Math.min(60, f.timeSincePreviousFrame ?? 0) / 1000;
   }, false);
   useEffect(() => {
-    frame.setActive(playing);
+    frame.setActive(playing && !covered);
     return () => frame.setActive(false);
-  }, [frame, playing]);
+  }, [frame, playing, covered]);
 
   // By key, not by place: a slide that arrives or goes must not swap the one being read.
   const [at, setAt] = useState<{ on: string | null; was: string | null }>({ on: null, was: null });

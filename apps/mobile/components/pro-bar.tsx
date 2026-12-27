@@ -14,11 +14,13 @@ import { PressableScale, Txt } from '@/components/ui';
 
 const INK = '#3A2500';
 
-export function ProBar({ offerOnly = false, onOpen }: {
+export function ProBar({ offerOnly = false, onOpen, paused = false }: {
   /** Only where Pro can be bought and is not yet. */
   offerOnly?: boolean;
   /** Also run when it is tapped. */
   onOpen?: () => void;
+  /** Out of sight for now: no shine. */
+  paused?: boolean;
 }) {
   const router = useRouter();
   const { isPro, enabled, entitlements } = useEntitlements();
@@ -27,7 +29,7 @@ export function ProBar({ offerOnly = false, onOpen }: {
   const at = useSharedValue(-0.5);
 
   useEffect(() => {
-    if (still || size.w === 0) return;
+    if (still || paused || size.w === 0) return;
     at.value = withRepeat(
       withSequence(
         withTiming(-0.5, { duration: 0 }),
@@ -38,7 +40,7 @@ export function ProBar({ offerOnly = false, onOpen }: {
       false,
     );
     return () => cancelAnimation(at);
-  }, [still, size.w, at]);
+  }, [still, paused, size.w, at]);
   const shine = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * size.w }, { skewX: '-16deg' }] }));
 
   if (!enabled || !entitlements || entitlements.billingApplies === false) return null;

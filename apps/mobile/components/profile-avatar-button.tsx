@@ -8,7 +8,7 @@ import { Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
-import { useSideMenu } from '@/lib/use-side-menu';
+import { openSideMenu } from '@/lib/use-side-menu';
 import { Avatar } from '@/components/ui';
 
 export function ProfileAvatarButton({ size = 38 }: { size?: number }) {
@@ -17,7 +17,7 @@ export function ProfileAvatarButton({ size = 38 }: { size?: number }) {
 
   return (
     <Pressable
-      onPress={() => useSideMenu.getState().open()}
+      onPress={openSideMenu}
       onLongPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         useAccountSheet.getState().open();

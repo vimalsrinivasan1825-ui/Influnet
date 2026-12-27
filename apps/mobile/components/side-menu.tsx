@@ -7,7 +7,7 @@
  *
  * It asks the server for nothing: its numbers are the ones Home already holds.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, type Href } from 'expo-router';
@@ -27,7 +27,8 @@ import { peekFetchCache } from '@/lib/fetch-cache';
 import { useLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
-import { sideMenuGone, useSideMenu } from '@/lib/use-side-menu';
+import { closeSideMenu, menuAt, useSideMenu } from '@/lib/use-side-menu';
+import { useIntro } from '@/lib/intro';
 import { useTheme } from '@/lib/theme';
 import { Avatar, Txt } from '@/components/ui';
 import { HeroMotion } from './home-hero-motion';
@@ -65,20 +66,32 @@ function Rule() {
 }
 
 export function SideMenu() {
-  const phase = useSideMenu((s) => s.phase);
+  const open = useSideMenu((s) => s.open);
+  const intro = useIntro((s) => s.playing);
+  // Built a moment after the opening animation, when the phone is free, then kept.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (intro || ready) return;
+    const timer = setTimeout(() => setReady(true), 600);
+    return () => clearTimeout(timer);
+  }, [intro, ready]);
   // Leaving the tabs (sign-out, another account) must not leave it open for the next time.
-  useEffect(() => () => useSideMenu.setState({ phase: 'closed' }), []);
-  return phase === 'closed' ? null : <Panel open={phase === 'open'} />;
+  useEffect(() => () => {
+    menuAt.value = 0;
+    useSideMenu.setState({ open: false, settled: false });
+  }, []);
+  return ready || open ? <Panel /> : null;
 }
 
-function Panel({ open }: { open: boolean }) {
+function Panel() {
+  const open = useSideMenu((s) => s.open);
+  const settled = useSideMenu((s) => s.settled);
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
   const { width: screen, height } = useWindowDimensions();
   const width = Math.min(Math.round(screen * 0.86), 360);
-  const close = useSideMenu((s) => s.close);
 
   const profile = useSession((s) => s.profile);
   const levelUp = useLevelUp((s) => s.levelUp);
@@ -92,50 +105,44 @@ function Panel({ open }: { open: boolean }) {
   const taps = numbers?.home?.reach?.clicks;
 
   // ── In, out, and following a finger ──────────────────────────────
-  const at = useSharedValue(0);
-  useEffect(() => {
-    at.value = withTiming(open ? 1 : 0, { duration: still ? 0 : open ? 340 : 240, easing: GLIDE }, (done) => {
-      if (done && !open) runOnJS(sideMenuGone)();
-    });
-  }, [open, still, at]);
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (at.value - 1) * (width + 40) }] }));
-  const dim = useAnimatedStyle(() => ({ opacity: at.value }));
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (menuAt.value - 1) * (width + 40) }] }));
+  const dim = useAnimatedStyle(() => ({ opacity: menuAt.value }));
   const drag = Gesture.Pan()
     .activeOffsetX(-14)
     .failOffsetY([-14, 14])
     .onUpdate((e) => {
-      at.value = Math.min(1, Math.max(0, 1 + e.translationX / width));
+      menuAt.value = Math.min(1, Math.max(0, 1 + e.translationX / width));
     })
     .onEnd((e) => {
-      if (e.translationX < -width * 0.25 || e.velocityX < -600) runOnJS(close)();
-      else at.value = withTiming(1, { duration: 220, easing: GLIDE });
+      if (e.translationX < -width * 0.25 || e.velocityX < -600) runOnJS(closeSideMenu)();
+      else menuAt.value = withTiming(1, { duration: 220, easing: GLIDE });
     });
 
   useEffect(() => {
     if (!open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      close();
+      closeSideMenu();
       return true;
     });
     return () => sub.remove();
-  }, [open, close]);
+  }, [open]);
 
-  // ── The badge's own background, moving only while the menu is open ─
+  // ── The badge's own background, moving once the menu is in ─
   const clock = useSharedValue(3);
   const frame = useFrameCallback((f) => {
     clock.value += Math.min(60, f.timeSincePreviousFrame ?? 0) / 1000;
   }, false);
   useEffect(() => {
-    frame.setActive(open && !still);
+    frame.setActive(settled && !still);
     return () => frame.setActive(false);
-  }, [frame, open, still]);
+  }, [frame, settled, still]);
 
   const go = (href: Href) => {
     router.push(href);
-    close();
+    closeSideMenu();
   };
   const switchAccount = () => {
-    close();
+    closeSideMenu();
     useAccountSheet.getState().open();
   };
 
@@ -145,10 +152,10 @@ function Panel({ open }: { open: boolean }) {
   const headH = top + (small ? 142 : 162);
 
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 50 }]} accessibilityViewIsModal pointerEvents={open ? 'auto' : 'none'}>
+    <View style={[StyleSheet.absoluteFill, { zIndex: 50 }]} accessibilityViewIsModal={open} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'yes' : 'no-hide-descendants'} pointerEvents={open ? 'auto' : 'none'}>
       {open ? <StatusBar style="light" /> : null}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,12,18,0.5)' }, dim]}>
-        <Pressable style={{ flex: 1 }} onPress={close} accessibilityRole="button" accessibilityLabel="Close menu" />
+        <Pressable style={{ flex: 1 }} onPress={closeSideMenu} accessibilityRole="button" accessibilityLabel="Close menu" />
       </Animated.View>
 
       <GestureDetector gesture={drag}>
@@ -178,13 +185,13 @@ function Panel({ open }: { open: boolean }) {
                   accessibilityLabel={`${level.name}. Level ${level.level} of ${LEVELS.length}`}
                   style={{ width: art + 8, alignItems: 'center' }}
                 >
-                  <Medal level={level.key} size={art} alive={open} />
+                  <Medal level={level.key} size={art} alive paused={!settled} />
                   <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: t.color.white, fontWeight: '800' }}>{level.name}</Txt>
                   <Txt variant="caption" style={{ color: t.color.white, fontWeight: '600' }}>Level {level.level}</Txt>
                 </Pressable>
               ) : verified ? (
                 <View style={{ width: art + 8, alignItems: 'center' }}>
-                  <Medal badge="verified" size={art} alive={open} />
+                  <Medal badge="verified" size={art} alive paused={!settled} />
                   <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '800' }}>Verified</Txt>
                 </View>
               ) : null}
@@ -217,7 +224,7 @@ function Panel({ open }: { open: boolean }) {
               </>
             )}
             <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
-              <ProBar onOpen={close} />
+              <ProBar onOpen={closeSideMenu} paused={!settled} />
             </View>
           </ScrollView>
 
