@@ -1,7 +1,7 @@
 /**
  * Profile.
  *
- * Opened from the avatar at the top right of every tab. It is a screen over the
+ * Opened from the side menu, behind the avatar at the top left of every tab. It is a screen over the
  * tabs, not a tab, so it owns its header and shows a back button.
  *
  * It used to be an account menu: name, avatar, a share button and three

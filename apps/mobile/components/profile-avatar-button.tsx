@@ -1,25 +1,23 @@
 /**
- * The signed-in person's avatar, at the top right of every tab.
+ * The signed-in person's avatar, at the top left of every tab.
  *
- * A tap opens Profile, a long-press opens the account switcher.
- * The switcher sheet itself is mounted once in app/(tabs)/_layout.tsx and
- * summoned through useAccountSheet, so this works from any tab.
+ * A tap opens the side menu, a long-press opens the account switcher. Both are
+ * mounted once in app/(tabs)/_layout.tsx, so this works from any tab.
  */
 import { Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
+import { useSideMenu } from '@/lib/use-side-menu';
 import { Avatar } from '@/components/ui';
 
 export function ProfileAvatarButton({ size = 38 }: { size?: number }) {
-  const router = useRouter();
   const profile = useSession((s) => s.profile);
   const uri = profile?.role === 'influencer' ? profile?.avatar_url : profile?.logo_url;
 
   return (
     <Pressable
-      onPress={() => router.push('/profile')}
+      onPress={() => useSideMenu.getState().open()}
       onLongPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         useAccountSheet.getState().open();
@@ -27,7 +25,7 @@ export function ProfileAvatarButton({ size = 38 }: { size?: number }) {
       delayLongPress={300}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel="Your profile. Long-press to switch account."
+      accessibilityLabel="Your menu. Long-press to switch account."
     >
       <Avatar uri={uri} name={profile?.name ?? null} size={size} />
     </Pressable>

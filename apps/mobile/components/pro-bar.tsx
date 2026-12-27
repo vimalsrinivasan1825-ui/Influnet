@@ -1,6 +1,6 @@
 /**
- * Influnet Pro as a gold bar with a slow shine. Profile, Settings and Home use
- * it. Draws nothing where plans do not exist (paid plans off, or a brand).
+ * Influnet Pro as a gold bar with a slow shine. Profile, Settings, Home and
+ * the side menu use it. Draws nothing where plans do not exist (paid plans off, or a brand).
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -14,7 +14,12 @@ import { PressableScale, Txt } from '@/components/ui';
 
 const INK = '#3A2500';
 
-export function ProBar({ offerOnly = false }: { /** Only where Pro can be bought and is not yet. */ offerOnly?: boolean }) {
+export function ProBar({ offerOnly = false, onOpen }: {
+  /** Only where Pro can be bought and is not yet. */
+  offerOnly?: boolean;
+  /** Also run when it is tapped. */
+  onOpen?: () => void;
+}) {
   const router = useRouter();
   const { isPro, enabled, entitlements } = useEntitlements();
   const still = useReducedMotion();
@@ -41,7 +46,10 @@ export function ProBar({ offerOnly = false }: { /** Only where Pro can be bought
   const line = isPro ? 'Everything is unlocked' : HIDE_PRO_PURCHASE ? 'You’re on the Free plan' : 'See what you get';
 
   return (
-    <PressableScale onPress={() => router.push('/billing')} accessibilityRole="button" accessibilityLabel={`Influnet Pro. ${line}.`}>
+    <PressableScale onPress={() => {
+        router.push('/billing');
+        onOpen?.();
+      }} accessibilityRole="button" accessibilityLabel={`Influnet Pro. ${line}.`}>
       <View style={{ borderRadius: 24, boxShadow: '0px 8px 20px -8px rgba(217,152,28,0.7)' }}>
         <View
           onLayout={(e) => {

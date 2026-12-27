@@ -2,8 +2,8 @@
  * Bottom tabs, resolved by role.
  *
  * Home, Requests, Messages, Projects, Campaigns. Profile is not a tab: it is
- * the avatar at the top right of every one of them (tap to open app/profile.tsx
- * over the tabs, long-press for the account switcher).
+ * reached from the avatar at the top left of every one of them (tap for the side
+ * menu, long-press for the account switcher).
  *
  * The bar itself is components/floating-tab-bar.tsx: a detached glass pill,
  * not a full-width strip. On Android its blur can only see content wrapped in a
@@ -26,6 +26,7 @@ import {
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
 import { AccountSwitcher } from '@/components/account-switcher';
+import { SideMenu } from '@/components/side-menu';
 import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
 import { TabSwipe } from '@/components/tab-swipe';
 import { startRealtime, stopRealtime } from '@/lib/realtime';
@@ -175,9 +176,10 @@ export default function TabsLayout() {
         />
       </Tabs>
 
-      {/* Mounted once, driven by useAccountSheet: opened by a long-press on the
-          avatar (components/profile-avatar-button.tsx) and from the "Switch
-          account" row in Profile. */}
+      {/* Mounted once each, over the tab bar. The avatar opens them
+          (components/profile-avatar-button.tsx): a tap the menu, a long-press the
+          switcher. */}
+      <SideMenu />
       <AccountSwitcher />
     </>
   );

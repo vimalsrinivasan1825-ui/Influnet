@@ -30,6 +30,7 @@ import Animated, {
 import { levelByNumber, LEVELS, levelCountUp, levelProgress, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIntro } from '@/lib/intro';
+import { useSideMenu } from '@/lib/use-side-menu';
 import { FOLD_FOOT, HERO_FOOT, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
 import { LEVEL_ART } from '@/lib/level-up-art';
 import { Txt } from '@/components/ui';
@@ -293,7 +294,9 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
   const still = useReducedMotion();
   const reader = useScreenReader();
   const seen = focused && !scroll.folded;
-  const playing = seen && !still;
+  // The side menu covers it: hold still, and leave the phone one thing to draw.
+  const covered = useSideMenu((s) => s.phase !== 'closed');
+  const playing = seen && !still && !covered;
   const intro = useIntro((s) => s.playing);
   const turning = playing && !intro && !reader && slides.length > 1;
 
