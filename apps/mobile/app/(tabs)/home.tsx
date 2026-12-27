@@ -3,8 +3,9 @@
  *
  * ── SHAPE (client's order, 2026-12-26) ────────────────────────────────
  *
- *   star (header) → level → needs you first → money → four shortcuts → projects
- *   and views, side by side → visitors → anything to verify → projects → campaigns → topics
+ *   coloured top (logo row, then level, what needs you and what is new, in turn) →
+ *   money → four shortcuts → projects and views, side by side → visitors →
+ *   anything to verify → projects → campaigns → topics
  *
  * Everything down to the data cards fits on the first screen of an ordinary
  * phone. That is the point of this layout: a new section goes BELOW the data
@@ -12,7 +13,8 @@
  *
  * Rules worth keeping:
  *
- *  1. ONE accent button, on the thing that needs you first.
+ *  1. The top is a quarter of the screen (lib/home-hero.ts) and says one thing at
+ *     a time. What it says must also be findable below it.
  *  2. The first thing is the one someone else is waiting on longest to hear
  *     about: a proposal, then a project step, a request, a message.
  *  3. A project named in that card is not repeated in the rail.
@@ -25,9 +27,10 @@
 import { useEffect } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
-import { BADGES, flowOf, followerRank, socialNetwork } from '@influnet/core';
+import { BADGES, flowOf, followerRank, levelByNumber, socialNetwork } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -37,20 +40,22 @@ import { HOME_CACHE_KEY, loadHomeData } from '@/lib/home-data';
 import { moneySummary, type HomeData, type Waiting } from '@/lib/home-model';
 import { formatCount, formatCurrency } from '@/lib/format';
 import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
+import { LEVEL_ART_LOCKED } from '@/lib/level-up-art';
 import { publicProfileUrl } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
 import { HOME_ART, SUBJECT } from '@/lib/home-art';
+import { heroLook, useHeroScroll, useHeroSize } from '@/lib/home-hero';
 import { greets, offerToday, useToday } from '@/lib/today';
 import type { Waitlist } from '@/lib/today-seen';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { BioLineCard, useBioLineDue } from '@/components/bio-line-card';
 import { RankCard } from '@/components/rank-card';
-import { LevelCard } from '@/components/level-up/level-card';
+import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
 import { HomeHeader } from '@/components/home-header';
-import { NeedShortcuts, NeedsFirstCard, type Need, type Shortcut } from '@/components/home-needs';
+import { NeedShortcuts, type Need, type Shortcut } from '@/components/home-needs';
 import { HomeTiles, TileBars, TileShares, type Tile } from '@/components/home-tiles';
-import { HomeBrowseCampaigns, HomeSetupCard, buildSetupSteps } from '@/components/home-setup-card';
+import { HomeBrowseCampaigns, buildSetupSteps, setupSlide } from '@/components/home-setup-card';
 import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsRail } from '@/components/home-campaigns-rail';
 import { ApprovalBanner } from '@/components/approval-banner';
@@ -65,7 +70,6 @@ import { AppRatingPrompt } from '@/components/app-rating-prompt';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
 import { Appear, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
 
-const TROPHY = require('../../assets/home/caught-up.png');
 const MEGAPHONE = require('../../assets/home/campaigns.png');
 
 function greeting() {
@@ -87,6 +91,9 @@ function stageProgress(stage: string, flowKey?: string | null): { index: number;
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
+  const focused = useIsFocused();
+  const heroSize = useHeroSize();
+  const heroScroll = useHeroScroll(heroSize);
   const profile = useSession((s) => s.profile);
   // Both "seen it" flags are per account, not per install — a shared device
   // must not swallow the second person's badge moment.
@@ -188,8 +195,8 @@ export default function HomeScreen() {
   const firstProposal = waiting?.proposals[0];
   const firstRequest = waiting?.requests[0];
 
-  /** Everything waiting, in the order it should be done. The first is the card on
-   *  this screen; all of them are the card that greets them (lib/today.ts). */
+  /** Everything waiting, in the order it should be done: slides in the top of this
+   *  screen, and the card that greets them (lib/today.ts). */
   const needs: Need[] = [];
   if (proposals) {
     needs.push({
@@ -231,7 +238,6 @@ export default function HomeScreen() {
       onPress: openMessages,
     });
   }
-  const need: Need | undefined = needs[0];
 
   // The card that greets them reads the same list. Keyed on what it says, not on
   // the array: that is new on every render, and this would never settle.
@@ -334,11 +340,9 @@ export default function HomeScreen() {
     isCreator,
   });
 
-  // Your move first, then the ones with a partner. The project in the first card
-  // is left out: the same project twice on one screen reads as two projects.
-  const leads = !!move && need?.key === `project-${move.id}`;
+  // Your move first, then the ones with a partner.
   const railProjects: RailProject[] = [
-    ...(leads ? yourMove.slice(1) : yourMove),
+    ...yourMove,
     ...ongoing.filter((p) => p.turn === 'them' || p.turn === 'none'),
   ]
     .slice(0, 8)
@@ -453,6 +457,50 @@ export default function HomeScreen() {
         { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
       ];
 
+  // ── The coloured top ────────────────────────────────────────────
+  // Where they stand, then what needs them, then what is new. The level comes from
+  // the phone's own copy, so it is here before the rest has loaded.
+  const level = isCreator ? levelByNumber(levelUp?.level) : null;
+  const slides: HeroSlide[] = [];
+  if (levelUp && level) {
+    slides.push({ key: 'level', title: level.name, body: '', level: levelUp });
+  }
+  if (home) {
+    const setup = showSetup ? setupSlide(setupSteps, isCreator, (href) => router.push(href as never)) : null;
+    if (setup) slides.push(setup);
+    // Not while something else already asks them to verify: it is the same request.
+    else if (isCreator && levelUp && !level && verifyItems.length === 0) {
+      slides.push({ key: 'find-level', art: LEVEL_ART_LOCKED.debut, title: 'Find out your level', body: 'Verify an account to see it', button: 'Verify', onPress: () => router.push('/social-accounts') });
+    }
+    slides.push(...needs);
+    const calm = !setup && needs.length === 0;
+    if (calm) {
+      slides.push({
+        key: 'caught-up',
+        art: ART.trophy,
+        title: "You're all caught up",
+        body: ongoing.length > 0 ? 'Your projects are with your partners' : 'Nothing is waiting on you',
+      });
+      if (m.pending > 0) {
+        slides.push({ key: 'money', art: HOME_ART.money, title: `${formatCurrency(m.pending)} ${isCreator ? 'to come' : 'due to pay'}`, body: 'From your projects', button: 'See money', onPress: insight('money') });
+      }
+      if (isCreator && railCampaigns.length > 0) {
+        slides.push({ key: 'campaigns', art: ART.megaphone, title: 'Campaigns are open', body: 'Brands are looking for creators', button: 'Browse', onPress: () => router.push('/campaigns') });
+      }
+    }
+    if (attention && attention.profile_views > 0) {
+      slides.push({
+        key: 'views',
+        art: HOME_ART.views,
+        title: `${formatCount(attention.profile_views)} profile ${attention.profile_views === 1 ? 'view' : 'views'}`,
+        body: `In the last ${attention.window_days} days${viewDelta != null && viewDelta > 0 ? `, up ${viewDelta}%` : ''}`,
+        button: 'See more',
+        onPress: insight('profile'),
+      });
+    }
+  }
+  const look = heroLook(isCreator, level?.key);
+
   // Entrance ordering. One running counter rather than hard-coded indices, so
   // a section that does not render does not leave a hole in the stagger — the
   // cards that DO appear arrive back-to-back regardless of which ones those are.
@@ -461,17 +509,9 @@ export default function HomeScreen() {
 
   return (
     <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
-      <HomeHeader
-        name={home?.profile.name ?? profile?.name ?? null}
-        greeting={greeting()}
-        isCreator={isCreator}
-        star={isCreator && !!levelUp}
-        unread={unreadNotifications}
-      />
-
-      {/* Unapproved businesses land here first, so this is where web's shell
-          banner belongs. Renders nothing for everyone else. */}
-      <ApprovalBanner />
+      {/* Tabs stay mounted, so a light status bar left on here would follow the
+          user to every white screen. */}
+      {focused ? <StatusBar style="light" /> : null}
 
       {/* The badge is granted by a background pipeline, usually while the app
           is shut. Home is the first place its owner comes back to, so it is
@@ -499,23 +539,20 @@ export default function HomeScreen() {
           void refreshLevelUp();
           return refresh();
         }}
-        // Room for the first card's own edge, which the scroller would cut off.
-        contentContainerStyle={{ paddingTop: 6 }}
+        onScroll={heroScroll.onScroll}
+        spinner={{ color: t.color.white, offset: heroSize.fold }}
+        scrollIndicatorInsets={{ top: heroSize.fold }}
+        header={<HomeHero slides={slides} look={look} size={heroSize} scroll={heroScroll} focused={focused} loading={loading} />}
       >
+        {/* Unapproved businesses land here first, so this is where web's shell
+            banner belongs. Renders nothing for everyone else. */}
+        <ApprovalBanner flush />
         {loading ? (
           <HomeSkeleton />
         ) : error ? (
           <ErrorState message={error} onRetry={refresh} />
         ) : (
           <>
-            {/* Hidden while something else already asks them to verify: with no
-                level yet this card is the same request a second time. */}
-            {levelUp && (levelUp.level || !(showSetup || verifyItems.length > 0)) ? (
-              <Appear index={nextStep()}>
-                <LevelCard compact hideInvite={showSetup || verifyItems.length > 0} />
-              </Appear>
-            ) : null}
-
             {/* News, at most four times in an account's life. */}
             {milestone ? (
               <Appear index={nextStep()}>
@@ -523,28 +560,6 @@ export default function HomeScreen() {
               </Appear>
             ) : null}
 
-            {/* ── What needs you ────────────────────────────────────── */}
-            {showSetup ? (
-              <Appear index={nextStep()}>
-                <HomeSetupCard steps={setupSteps} isCreator={isCreator} />
-              </Appear>
-            ) : need ? (
-              <Appear index={nextStep()}>
-                <NeedsFirstCard key={need.key} need={need} />
-              </Appear>
-            ) : (
-              <Appear index={nextStep()}>
-                <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 16, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
-                  <Image source={TROPHY} contentFit="contain" accessible={false} style={{ width: 48, height: 52 }} />
-                  <View style={{ flex: 1, gap: 1 }}>
-                    <Txt variant="title3">You're all caught up</Txt>
-                    <Txt variant="footnote" tone="muted">
-                      {ongoing.length > 0 ? 'Your projects are with your partners.' : 'Nothing is waiting on you.'}
-                    </Txt>
-                  </View>
-                </View>
-              </Appear>
-            )}
             {/* The money, then how much else is waiting. */}
             {firstRun ? null : (
               <>
@@ -598,7 +613,7 @@ export default function HomeScreen() {
             {railProjects.length > 0 ? (
               <Appear index={nextStep()}>
                 <HomeSection
-                  title={leads ? 'Other projects' : 'Your projects'}
+                  title="Your projects"
                   action="All projects"
                   onAction={() => router.push('/projects')}
                 />
@@ -658,6 +673,17 @@ export default function HomeScreen() {
           </>
         )}
       </ScreenScroll>
+
+      {/* After the page, so it is drawn over it. */}
+      <HomeTopBar look={look} size={heroSize} scroll={heroScroll}>
+        <HomeHeader
+          name={home?.profile.name ?? profile?.name ?? null}
+          greeting={greeting()}
+          isCreator={isCreator}
+          star={isCreator && !!levelUp}
+          unread={unreadNotifications}
+        />
+      </HomeTopBar>
     </Screen>
   );
 }

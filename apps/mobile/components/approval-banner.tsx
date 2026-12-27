@@ -25,7 +25,8 @@ import { Txt } from '@/components/ui';
 
 const STORAGE_PREFIX = 'influnet_verif_banner:';
 
-export function ApprovalBanner() {
+/** `flush`: inside a page that already has side margins, in line with its cards. */
+export function ApprovalBanner({ flush }: { flush?: boolean }) {
   const t = useTheme();
   const role = useSession((s) => s.profile?.role);
   const approvalStatus = useSession((s) => s.profile?.approval_status);
@@ -65,7 +66,7 @@ export function ApprovalBanner() {
   }
 
   return (
-    <View style={{ paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md }}>
+    <View style={flush ? null : { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md }}>
       <View
         style={{
           flexDirection: 'row',

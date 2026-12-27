@@ -1,12 +1,12 @@
 /**
- * The top of Home: the one thing that needs you first, as a card with its own
- * button, then four small cards that say how much else is waiting and jump there.
+ * What is waiting on someone: the list Home's top (home-hero.tsx) and the opening
+ * card (lib/today.ts) both read, and four small cards that say how much of each
+ * there is and jump there.
  */
-import { Pressable, View, type ImageSourcePropType } from 'react-native';
+import { View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
-import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { Button, PressableScale, Txt } from '@/components/ui';
+import { PressableScale, Txt } from '@/components/ui';
 
 export interface Need {
   key: string;
@@ -16,35 +16,6 @@ export interface Need {
   body: string;
   button: string;
   onPress: () => void;
-}
-
-export function NeedsFirstCard({ need }: { need: Need }) {
-  const t = useTheme();
-  return (
-    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 16, gap: 14 }, t.shadows.card]}>
-      <Pressable
-        onPress={need.onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`Needs you first: ${need.title}. ${need.body}`}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>Needs you first</Txt>
-          <Txt variant="title1" numberOfLines={2}>{need.title}</Txt>
-          <Txt variant="callout" tone="soft" numberOfLines={2}>{need.body}</Txt>
-        </View>
-        <Image source={need.art} contentFit="contain" accessible={false} style={{ width: 96, height: 96 }} />
-      </Pressable>
-      <Button
-        variant="brand"
-        size="md"
-        label={need.button}
-        onPress={need.onPress}
-        icon={<ArrowRight size={18} color={t.color.white} />}
-        iconPosition="right"
-      />
-    </View>
-  );
 }
 
 export interface Shortcut {

@@ -16,12 +16,12 @@
  *
  * ── WHAT REPLACES IT, AND THE REASONING ───────────────────────────────
  *
- * One card: how far along the path they are, and the next step on it.
+ * One slide in Home's top: how far along the path they are, and the next step.
  *
  *  1. **It starts already partly done.** "Account created" is ticked before they
  *     do anything; people finish things they have started.
- *  2. **One action.** Only the next step is named. The bar shows how many are
- *     left, so the end is in sight.
+ *  2. **One action.** Only the next step is named, with how many there are, so
+ *     the end is in sight.
  *  3. **Steps are named by their payoff.** "Brands filter for the badge" is a
  *     reason; "verify your Instagram" is a chore.
  *
@@ -31,11 +31,11 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import type { ImageSourcePropType } from 'react-native';
-import { ArrowRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { HOME_SCENE } from '@/lib/home-art';
 import { ART } from '@/lib/topic-art';
-import { Button, Txt } from '@/components/ui';
+import type { HeroSlide } from '@/components/home-hero';
+import { Txt } from '@/components/ui';
 import { PressableScale } from '@/components/ui/motion';
 
 export interface SetupStep {
@@ -147,7 +147,7 @@ export function buildSetupSteps({
   ];
 }
 
-/** The scene on the card, by the step it is asking for. */
+/** The picture on the slide, by the step it is asking for. */
 const SCENE: Record<string, ImageSourcePropType> = {
   profile: HOME_SCENE.profile,
   social: ART.camera,
@@ -161,46 +161,19 @@ const BUSINESS_SCENE: Record<string, ImageSourcePropType> = {
   first: ART.search,
 };
 
-export function HomeSetupCard({ steps, isCreator }: { steps: SetupStep[]; isCreator: boolean }) {
-  const t = useTheme();
-  const router = useRouter();
-
-  const doneCount = steps.filter((s) => s.done).length;
+/** The next step, as a slide in Home's top. Null once every step is done. */
+export function setupSlide(steps: SetupStep[], isCreator: boolean, open: (href: string) => void): HeroSlide | null {
   const next = steps.find((s) => !s.done);
   if (!next) return null;
   const last = next.key === 'first';
-  const scene = (isCreator ? null : BUSINESS_SCENE[next.key]) ?? SCENE[next.key] ?? SCENE.verify;
-
-  return (
-    <View style={[{ backgroundColor: t.color.surfaceCard, borderRadius: t.radii.xl, padding: 16, gap: 12 }, t.shadows.card]}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-        <Txt variant="title3" style={{ flex: 1 }}>{isCreator ? 'Land your first collab' : 'Find your first creator'}</Txt>
-        <Txt variant="caption" tone="muted">{doneCount} of {steps.length}</Txt>
-      </View>
-      <View accessibilityLabel={`${doneCount} of ${steps.length} steps done`} style={{ flexDirection: 'row', gap: 5 }}>
-        {steps.map((s, i) => (
-          <View key={s.key} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < doneCount ? t.color.brand : t.color.hairline }} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1, gap: 3 }}>
-          {/* The last step is the card's own title, so it is not said twice. */}
-          <Txt variant="title2">{last ? (isCreator ? 'Apply to a campaign' : 'Post a campaign') : next.label}</Txt>
-          <Txt variant="footnote" tone="muted">{next.payoff}</Txt>
-        </View>
-        {/* The drawings have black line work, so they always sit on white. */}
-        <Image source={scene} contentFit="contain" accessible={false} style={{ width: 100, height: 96 }} />
-      </View>
-      <Button
-        variant="brand"
-        size="md"
-        label={last ? (isCreator ? 'See open campaigns' : 'Create a campaign') : next.label}
-        onPress={() => router.push(next.href as never)}
-        icon={<ArrowRight size={17} color={t.color.white} />}
-        iconPosition="right"
-      />
-    </View>
-  );
+  return {
+    key: 'setup',
+    art: (isCreator ? null : BUSINESS_SCENE[next.key]) ?? SCENE[next.key] ?? SCENE.verify,
+    title: last ? (isCreator ? 'Apply to a campaign' : 'Post a campaign') : next.label,
+    body: `Step ${steps.indexOf(next) + 1} of ${steps.length} to your first ${isCreator ? 'collab' : 'creator'}`,
+    button: last ? (isCreator ? 'See campaigns' : 'Create one') : next.key === 'approved' ? 'Open profile' : 'Start',
+    onPress: () => open(next.href),
+  };
 }
 
 /** Shown instead of the campaign rail while there is nothing on it. */

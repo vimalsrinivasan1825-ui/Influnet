@@ -1,4 +1,4 @@
-/** The star at the top of Home: every star so far, ticked once today's is in. Opens the week. */
+/** The star at the top of Home, on its coloured ground: every star so far, ticked once today's is in. Opens the week. */
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -37,21 +37,21 @@ export function StarButton() {
       accessibilityRole="button"
       accessibilityLabel={`${l.stars.total} stars. ${streakTitle(starStreak(l.week), l.week.length)}. ${done ? "Today's star is collected." : "Today's star is not in yet."}`}
       style={({ pressed }) => ({
-        height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 9, paddingRight: 13, borderRadius: 22,
-        backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, opacity: pressed ? 0.6 : 1,
+        height: 42, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 8, paddingRight: 12, borderRadius: 21,
+        backgroundColor: 'rgba(0,0,0,0.22)', opacity: pressed ? 0.6 : 1,
       })}
     >
       <View collapsable={false}>
         <Animated.View style={star}>
           <Image source={STAR_ART} contentFit="contain" accessible={false} style={{ width: 26, height: 26, opacity: done ? 1 : 0.45 }} />
           {done ? (
-            <View style={{ position: 'absolute', right: -4, bottom: -3, width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: t.color.surfaceCard, backgroundColor: t.color.brand, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ position: 'absolute', right: -4, bottom: -3, width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: t.color.white, backgroundColor: t.color.brand, alignItems: 'center', justifyContent: 'center' }}>
               <Check size={9} strokeWidth={4} color={t.color.white} />
             </View>
           ) : null}
         </Animated.View>
       </View>
-      <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>{l.stars.total.toLocaleString('en-IN')}</Txt>
+      <Txt variant="bodyStrong" style={{ color: t.color.white, fontVariant: ['tabular-nums'] }}>{l.stars.total.toLocaleString('en-IN')}</Txt>
     </Pressable>
   );
 }

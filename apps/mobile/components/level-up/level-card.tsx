@@ -1,5 +1,5 @@
 /**
- * The creator's level on Home and Profile: medal, name, how far to the next one,
+ * The creator's level on Profile (Home says it in its top, home-hero.tsx): medal, name, how far to the next one,
  * and their stars. The card opens "Your level"; the star count opens the stars.
  *
  * Draws nothing when the game is off. With no proven account there is no level to
@@ -31,8 +31,7 @@ export function StarCount({ total, size = 'md' }: { total: number; size?: 'md' |
   );
 }
 
-/** `compact` is Home's one-row version: the stars are already in the header there. */
-export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compact?: boolean }) {
+export function LevelCard() {
   const t = useTheme();
   const router = useRouter();
   const l = useLevelUp((s) => s.levelUp);
@@ -51,7 +50,6 @@ export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compa
 
   const here = levelByNumber(l.level);
   if (!here) {
-    if (hideInvite) return null;
     return (
       <PressableScale
         onPress={() => router.push('/social-accounts')}
@@ -71,9 +69,9 @@ export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compa
   }
 
   const { next, fraction, toGo } = levelProgress(here.level, l.followers);
-  const bar = <LevelBar fraction={fraction} colors={[here.tint[1], (next ?? here).tint[1]]} track="rgba(17,17,20,0.08)" height={compact ? 8 : 12} />;
+  const bar = <LevelBar fraction={fraction} colors={[here.tint[1], (next ?? here).tint[1]]} track="rgba(17,17,20,0.08)" height={12} />;
   const ahead = (
-    <Txt variant="footnote" tone="soft" numberOfLines={compact ? 1 : undefined} adjustsFontSizeToFit={compact} minimumFontScale={0.8}>
+    <Txt variant="footnote" tone="soft">
       {next ? (
         <>
           <Txt variant="footnote" style={{ fontWeight: '800' }}>{levelCountUp(toGo)} more</Txt> to {next.name}
@@ -89,19 +87,6 @@ export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compa
       accessibilityRole="button"
       accessibilityLabel={`Level ${here.level}, ${here.name}. ${next ? `${levelCountUp(toGo)} more followers to ${next.name}.` : ''} ${l.stars.total} stars. Open your level.`}
     >
-      {compact ? (
-        <View style={[{ borderRadius: t.radii.xl, paddingVertical: 10, paddingLeft: 12, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
-          <View ref={medal} collapsable={false}><Medal level={here.key} size={72} alive /></View>
-          <View style={{ flex: 1, gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>{here.name}</Txt>
-              <Txt variant="caption" tone="muted">Level {here.level}</Txt>
-            </View>
-            {bar}
-            {ahead}
-          </View>
-        </View>
-      ) : (
       <View style={[{ borderRadius: t.radii.xl, padding: t.spacing.lg, gap: t.spacing.md, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           <View ref={medal} collapsable={false} style={{ marginVertical: -4 }}><Medal level={here.key} size={104} alive /></View>
@@ -127,7 +112,6 @@ export function LevelCard({ hideInvite, compact }: { hideInvite?: boolean; compa
           {ahead}
         </View>
       </View>
-      )}
     </PressableScale>
   );
 }

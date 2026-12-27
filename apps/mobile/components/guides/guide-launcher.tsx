@@ -11,7 +11,8 @@ import { useTheme } from '@/lib/theme';
 import { useGuides } from './use-guides';
 import { isGuideVisible } from '@/lib/guide-visibility';
 
-export function GuideLauncherButton({ size = 22 }: { size?: number }) {
+/** `onHero`: on Home's coloured top, so white on a dark tint. */
+export function GuideLauncherButton({ size = 22, onHero }: { size?: number; onHero?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const seen = useGuides((s) => s.seen);
@@ -24,9 +25,9 @@ export function GuideLauncherButton({ size = 22 }: { size?: number }) {
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel="Guides"
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ width: onHero ? 42 : 44, height: onHero ? 42 : 44, borderRadius: 22, backgroundColor: onHero ? 'rgba(0,0,0,0.22)' : t.color.surfaceCard, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
     >
-      <CirclePlay size={size - 2} color={t.color.content} />
+      <CirclePlay size={size - 2} color={onHero ? t.color.white : t.color.content} />
       {hasUnseen ? (
         <View
           style={{

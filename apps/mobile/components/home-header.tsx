@@ -1,12 +1,11 @@
 /**
- * Home's header: the logo, who you are, today's star, and the two places you go from here.
+ * Home's logo row: the logo, who you are, today's star, and the two places you go
+ * from here. It sits on the coloured top (home-hero.tsx), so everything is white.
  *
- * Home does not use `AppHeader` because it is the one tab whose content starts
- * with cards rather than a page title: nothing sits between them and the greeting.
+ * Home does not use `AppHeader` because it is the one tab with no page title.
  */
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
@@ -14,6 +13,10 @@ import { Logo } from '@/components/brand/logo';
 import { StarButton } from '@/components/level-up/star-button';
 import { GuideLauncherButton } from '@/components/guides/guide-launcher';
 import { ProfileAvatarButton } from '@/components/profile-avatar-button';
+
+/** A round button on the coloured top. */
+export const ON_HERO = 'rgba(0,0,0,0.22)';
+const round: ViewStyle = { width: 42, height: 42, borderRadius: 21, backgroundColor: ON_HERO, alignItems: 'center', justifyContent: 'center' };
 
 export function HomeHeader({
   name,
@@ -31,7 +34,6 @@ export function HomeHeader({
 }) {
   const t = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // A small phone keeps every button and gives the name what is left.
   const small = width < 350;
@@ -42,23 +44,22 @@ export function HomeHeader({
   const firstName = (name ?? '').trim().split(/\s+/)[0] || null;
   return (
     <View
-      style={{
-        paddingTop: insets.top + t.spacing.sm,
-        paddingBottom: t.spacing.lg,
-        paddingHorizontal: small ? 14 : t.spacing.screen,
-        gap: t.spacing.md,
-      }}
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: 42, paddingHorizontal: small ? 14 : t.spacing.screen }}
     >
       {/* ── Greeting + controls ──────────────────────────────────────
           One row, because these are all "who am I / where do I go" chrome and
-          the cards below are the content. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
-        <Logo size={small ? 28 : 36} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Txt variant="footnote" tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          the slides below are the content. */}
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
+        {/* The mark is pink, so it needs white under it on a coloured ground. */}
+        <View style={{ width: small ? 34 : 42, height: small ? 34 : 42, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={small ? 22 : 27} />
+        </View>
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: t.color.white, fontWeight: '600', lineHeight: 17 }}>
             {greeting}
           </Txt>
-          <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: t.color.white, fontSize: 19, lineHeight: 23, fontWeight: '800' }}>
             {firstName ?? 'Welcome'}
           </Txt>
         </View>
@@ -66,7 +67,7 @@ export function HomeHeader({
         {/* A creator's star takes this place; the guides are in Settings and at
             the top of every other tab. A brand has the search button as well, so
             below 400 wide the guides give way to its name. */}
-        {star ? <StarButton /> : isCreator || width >= 400 ? <GuideLauncherButton /> : null}
+        {star ? <StarButton /> : isCreator || width >= 400 ? <GuideLauncherButton onHero /> : null}
 
         {/* Businesses only: a creator has no roster to look through, so this
             opened a screen that could only tell them so. */}
@@ -76,19 +77,9 @@ export function HomeHeader({
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Find a creator"
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: t.color.surfaceCard,
-              borderWidth: 1,
-              borderColor: t.color.hairline,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.6 : 1,
-            })}
+            style={({ pressed }) => [round, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <Search size={20} color={t.color.content} />
+            <Search size={20} color={t.color.white} />
           </Pressable>
         )}
 
@@ -99,26 +90,16 @@ export function HomeHeader({
           accessibilityLabel={
             unread ? `Notifications, ${unread} unread` : 'Notifications'
           }
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: t.color.surfaceCard,
-            borderWidth: 1,
-            borderColor: t.color.hairline,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.6 : 1,
-          })}
+          style={({ pressed }) => [round, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Bell size={20} color={t.color.content} />
+          <Bell size={20} color={t.color.white} />
           {/* A number, not a dot. "How many" is what decides whether you tap. */}
           {unread && unread > 0 ? (
             <View
               style={{
                 position: 'absolute',
-                top: 4,
-                right: 2,
+                top: -3,
+                right: -3,
                 minWidth: 18,
                 height: 18,
                 paddingHorizontal: 4,
@@ -126,8 +107,8 @@ export function HomeHeader({
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: t.color.brand2,
-                borderWidth: 2,
-                borderColor: t.color.surfaceCard,
+                borderWidth: 1.5,
+                borderColor: t.color.white,
               }}
             >
               <Txt
@@ -140,7 +121,9 @@ export function HomeHeader({
           ) : null}
         </Pressable>
 
-        <ProfileAvatarButton size={44} />
+        <View style={{ borderRadius: 21, borderWidth: 2, borderColor: t.color.white }}>
+          <ProfileAvatarButton size={38} />
+        </View>
       </View>
     </View>
   );

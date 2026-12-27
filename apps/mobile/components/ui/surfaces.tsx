@@ -92,6 +92,7 @@ export function ScreenScroll({
   centerShort,
   header,
   scroller,
+  spinner,
   contentContainerStyle,
   ...rest
 }: ScrollViewProps & {
@@ -100,6 +101,8 @@ export function ScreenScroll({
   scroller?: RefObject<ScrollView | null>;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** For a page whose top is coloured and runs under the status bar. */
+  spinner?: { color: string; offset: number };
   padded?: boolean;
   /**
    * Screen title rendered inside the scroll flow rather than pinned above it.
@@ -223,7 +226,8 @@ export function ScreenScroll({
           <RefreshControl
             refreshing={!!refreshing}
             onRefresh={onRefresh}
-            tintColor={t.color.contentMuted}
+            tintColor={spinner?.color ?? t.color.contentMuted}
+            progressViewOffset={spinner?.offset}
           />
         ) : undefined
       }
