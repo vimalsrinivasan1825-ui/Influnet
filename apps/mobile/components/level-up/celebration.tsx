@@ -11,7 +11,7 @@ import { BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from '
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { badgeInfo, levelByNumber, levelCount, levelCountUp, levelProgress, type Celebration, type LevelUp } from '@influnet/core';
+import { badgeInfo, earnedDay, levelByNumber, levelCount, levelCountUp, levelDay, levelProgress, type Celebration, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Button, EdgeFade, Txt } from '@/components/ui';
 import { LevelBar } from './level-bar';
@@ -95,6 +95,7 @@ export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
   const eyebrow = item.kind === 'welcome' ? 'Your level' : item.kind === 'level' ? 'Level up!' : more ? 'New badges unlocked!' : 'New badge unlocked!';
   const title = level ? level.you : badge!.name;
   const body = level ? level.line : badge!.earned;
+  const day = level ? levelDay(levelUp, level.level) : earnedDay(levelUp.badges.find((b) => b.key === badge!.key)?.earned_at);
 
   return (
     <Animated.View
@@ -127,6 +128,7 @@ export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
         </Animated.View>
         <Animated.View entering={rise(2)} style={{ marginTop: 8, maxWidth: 300 }}>
           <Txt variant="body" tone="soft" center>{body}</Txt>
+          {day ? <Txt variant="footnote" tone="muted" center style={{ marginTop: 6 }}>{level ? 'Reached' : 'Earned'} {day}</Txt> : null}
         </Animated.View>
 
         {level && progress ? (

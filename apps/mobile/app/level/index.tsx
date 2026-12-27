@@ -8,7 +8,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDown, Check, ChevronLeft, ChevronRight, Plus, Share2 } from 'lucide-react-native';
 import {
-  earnRows, levelByNumber, levelCount, levelCountUp, levelProgress, networkName, STARS_NOTE,
+  earnRows, levelByNumber, levelCount, levelCountUp, levelDay, levelProgress, networkName, STARS_NOTE,
   type EarnRow,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
@@ -115,7 +115,7 @@ export default function LevelScreen() {
               <MedalFlight y={insets.top + 34 + 114} size={228}>
                 <Medal level={here?.key ?? 'debut'} size={228} locked={!here} alive spins flies />
               </MedalFlight>
-              <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>{here ? `Level ${here.level} of 10` : 'No level yet'}</Txt>
+              <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>{here && l ? [`Level ${here.level} of 10`, levelDay(l, here.level) && `since ${levelDay(l, here.level)}`].filter(Boolean).join(' · ') : 'No level yet'}</Txt>
               <Txt variant="display" center accessibilityRole="header">{here?.name ?? 'Find out your level'}</Txt>
               <Txt variant="body" tone="soft" center style={{ marginTop: 4, paddingHorizontal: t.spacing['3xl'] }}>
                 {here?.line ?? 'Verify an account and your followers there decide your level.'}
@@ -196,7 +196,7 @@ export default function LevelScreen() {
 
               <Appear index={4}>
                 <HomeSection title="All levels" />
-                <LevelRail level={l.level} onOpen={(level) => setOpen({ level })} />
+                <LevelRail levelUp={l} onOpen={(level) => setOpen({ level })} />
               </Appear>
             </View>
           </>

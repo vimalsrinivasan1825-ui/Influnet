@@ -2,14 +2,15 @@
 import { useRef } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Check, Lock } from 'lucide-react-native';
-import { LEVELS, levelRange, type Level } from '@influnet/core';
+import { LEVELS, levelDay, levelRange, type Level, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
 import { Medal } from './medal';
 
 const GAP = 12;
 
-export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l: Level) => void }) {
+export function LevelRail({ levelUp, onOpen }: { levelUp: LevelUp; onOpen: (l: Level) => void }) {
+  const { level } = levelUp;
   const t = useTheme();
   const { width } = useWindowDimensions();
   const card = Math.min(260, width * 0.62);
@@ -33,12 +34,13 @@ export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l:
       {LEVELS.map((l) => {
         const reached = level != null && l.level <= level;
         const mine = l.level === level;
+        const day = reached ? levelDay(levelUp, l.level) : null;
         return (
           <Pressable
             key={l.key}
             onPress={() => onOpen(l)}
             accessibilityRole="button"
-            accessibilityLabel={`Level ${l.level}, ${l.name}, ${levelRange(l)} followers. ${mine ? 'You are here.' : reached ? 'Reached.' : 'Not reached yet.'}`}
+            accessibilityLabel={`Level ${l.level}, ${l.name}, ${levelRange(l)} followers. ${mine ? 'You are here.' : reached ? 'Reached.' : 'Not reached yet.'}${day ? ` Since ${day}.` : ''}`}
             style={({ pressed }) => [{ width: card, height: card * 1.18, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard, padding: t.spacing.lg, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] }, t.shadows.card]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -56,7 +58,7 @@ export function LevelRail({ level, onOpen }: { level: number | null; onOpen: (l:
             <Medal level={l.key} size={card * 0.58} locked={!reached} style={{ alignSelf: 'center' }} />
             <View style={{ gap: 1 }}>
               <Txt variant="title2" tone={reached ? 'default' : 'soft'}>{l.name}</Txt>
-              <Txt variant="footnote" tone="muted">{levelRange(l)}</Txt>
+              <Txt variant="footnote" tone="muted" numberOfLines={1}>{day ? `Reached ${day}` : levelRange(l)}</Txt>
             </View>
           </Pressable>
         );
