@@ -443,7 +443,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           {
             error: gate.reason === 'not_seeded'
               ? 'We could not verify this stage’s checklist, so your confirmation was not recorded. Open the project and try again.'
-              : 'Complete the required steps before confirming this stage.',
+              // Names the steps: the project screen has no checklist on it, so
+              // "complete the required steps" alone left people stuck.
+              : `Before you confirm this stage, tick: ${gate.blocking.join(', ')}.`,
             blocking: gate.blocking,
           },
           { status: 409 },
