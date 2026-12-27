@@ -89,6 +89,9 @@ const spec = {
       "name": "feedback"
     },
     {
+      "name": "first-collab"
+    },
+    {
       "name": "health"
     },
     {
@@ -1448,6 +1451,95 @@ const spec = {
         ],
         "x-access": "admin",
         "x-admin-section": "feedback",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/first-collab": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_first_collab",
+        "summary": "First collab and daily reminders (migration 224).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -5073,6 +5165,33 @@ const spec = {
         }
       }
     },
+    "/api/cron/engage": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_engage",
+        "summary": "The 10-minute run: offers of the first collab, then today's reminders (migration 224).",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/engage/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/cron/maintenance": {
       "post": {
         "tags": [
@@ -5342,6 +5461,88 @@ const spec = {
         }
       }
     },
+    "/api/first-collab": {
+      "get": {
+        "tags": [
+          "first-collab"
+        ],
+        "operationId": "get_first_collab",
+        "summary": "The creator's collab with Influnet itself (migration 224).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "first-collab",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "first-collab:reel",
+            "limit": 6,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "first-collab"
+        ],
+        "operationId": "post_first_collab",
+        "summary": "The creator's collab with Influnet itself (migration 224).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "first-collab",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "first-collab:reel",
+            "limit": 6,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -5575,7 +5776,7 @@ const spec = {
           "notifications"
         ],
         "operationId": "post_notifications_opened",
-        "summary": "POST /api/notifications/opened { deliveryId } → { ok } Called when someone taps a broadcast push.",
+        "summary": "POST /api/notifications/opened { deliveryId } | { nudgeId } → { ok } Called when someone taps a push: a broadcast (deliveryId) or a reminder (nudgeId).",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/notifications/opened/route.ts`",
         "security": [
           {

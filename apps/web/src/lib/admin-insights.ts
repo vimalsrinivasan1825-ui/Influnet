@@ -242,6 +242,17 @@ export const MODULES: Record<string, InsightModule> = {
     args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 10), ...page(q) }),
     csv: (d) => d?.rows ?? [],
   },
+  first_collab: {
+    rpc: 'admin_first_collab_report',
+    tier: 'admin',
+    args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 20), ...page(q) }),
+    csv: (d) => d?.rows ?? [],
+  },
+  first_collab_people: {
+    rpc: 'admin_first_collab_people',
+    tier: 'admin',
+    args: (q) => ({ p_search: strParam(q, 'search') }),
+  },
   // ── Comms ────────────────────────────────────────────────────────────────
   push_devices: {
     rpc: 'admin_push_device_stats',
