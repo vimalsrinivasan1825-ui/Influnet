@@ -57,6 +57,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const brand = await campaignBrand(campaign.business_user_id, (campaign.business_user as { name?: string | null } | null)?.name);
     // Only creators can open another account's brand page, so nobody else gets a link to it.
     if (brand && role !== 'influencer' && campaign.business_user_id !== user.id) brand.username = null;
+    // A closed campaign stays readable to a creator it turned down, but the brand's page
+    // may not be. Ask the page's own rule, so the link never leads to "not found".
+    if (brand?.username && !seen) {
+      const { data: page } = await (supabase.rpc as any)('get_business_eligibility', { p_slug: brand.username, p_viewer_user_id: user.id });
+      if (!page) brand.username = null;
+    }
     return NextResponse.json({ campaign: { ...campaign, brand } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);

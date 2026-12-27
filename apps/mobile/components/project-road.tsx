@@ -216,16 +216,16 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
           </LinearGradient>
           {[done, live, later].map((p) => <Sides key={p.name} paint={p} />)}
           {(['done', 'now', 'next'] as const).map((s) => (
-            <LinearGradient key={s} id={`road-beam-${s}`} x1="0" y1="0" x2="0" y2="1">
+            <RadialGradient key={s} id={`road-beam-${s}`} cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor={s === 'next' ? '#c9c9d2' : brand} stopOpacity={s === 'now' ? 0.6 : 0.36} />
               <Stop offset="1" stopColor={s === 'next' ? '#c9c9d2' : brand} stopOpacity={0} />
-            </LinearGradient>
+            </RadialGradient>
           ))}
         </Defs>
         <Rect width={width} height={height} fill="url(#road-wash)" />
         {stops.map((s, i) => {
           const p = at(i);
-          return <Rect key={s.key} x={p.x - half} y={p.y + 12} width={half * 2} height={side * 0.98} fill={`url(#road-beam-${s.state === 'now' ? 'now' : s.state === 'next' ? 'next' : 'done'})`} />;
+          return <Ellipse key={s.key} cx={p.x} cy={p.y + 26} rx={half * 1.35} ry={side * 0.72} fill={`url(#road-beam-${s.state === 'now' ? 'now' : s.state === 'next' ? 'next' : 'done'})`} />;
         })}
         {stops.slice(1).map((s, i) => {
           const a = at(i);

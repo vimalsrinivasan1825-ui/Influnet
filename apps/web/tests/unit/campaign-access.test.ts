@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let own: Record<string, unknown> = {};
 let service: Record<string, unknown> = {};
 let role = 'influencer';
+/** What get_business_eligibility answers: null when the brand's page is closed to this person. */
+let brandPage: unknown = null;
 const updates: unknown[] = [];
 const client = (rows: () => Record<string, unknown>) => ({
+  rpc: async () => ({ data: brandPage, error: null }),
   from: (table: string) => {
     const q: Record<string, unknown> = {};
     const result = () => {
@@ -23,7 +26,7 @@ const client = (rows: () => Record<string, unknown>) => ({
 });
 vi.mock('@/lib/supabase/service', () => ({ serviceRoleClient: () => client(() => service) }));
 vi.mock('@/lib/test-accounts', () => ({ hiddenFromViewer: async () => new Set() }));
-vi.mock('@/lib/business-cards', () => ({ businessCards: async () => new Map(), campaignBrand: async () => null }));
+vi.mock('@/lib/business-cards', () => ({ businessCards: async () => new Map(), campaignBrand: async () => ({ name: 'Kavi', username: 'kavi' }) }));
 vi.mock('@/lib/level-up', () => ({ creatorsLevelUp: async () => new Map() }));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: async () => null }));
 vi.mock('@/lib/entitlements', () => ({ requireWeeklyQuota: async () => null, releaseWeeklyQuota: async () => {}, requireLiveCampaignQuota: async () => null }));
@@ -43,13 +46,21 @@ const ctx = { params: Promise.resolve({ id: 'c1', appId: 'a1' }) };
 const req = (body?: unknown) => new Request('http://t/x', body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
 const app = (status: string, creator = 'maker', brand = 'me') => ({ id: 'a1', status, creator_user_id: creator, campaign: { business_user_id: brand, title: 'Reels' } });
 
-beforeEach(() => { own = {}; service = {}; role = 'influencer'; updates.length = 0; notifyUser.mockClear(); });
+beforeEach(() => { own = {}; service = {}; role = 'influencer'; brandPage = null; updates.length = 0; notifyUser.mockClear(); });
 
 describe('a closed campaign', () => {
   it('stays open to a creator who applied', async () => {
     own = { campaign_applications: [{ id: 'a1' }] };
     service = { campaigns: [closed], user_blocks: [] };
     expect((await getOne(req(), ctx)).status).toBe(200);
+  });
+  it('links to the brand only when its page would open', async () => {
+    own = { campaign_applications: [{ id: 'a1' }] };
+    service = { campaigns: [closed], user_blocks: [] };
+    const link = async () => (await (await getOne(req(), ctx)).json()).campaign.brand;
+    expect(await link()).toEqual({ name: 'Kavi', username: null });
+    brandPage = { userId: 'brand' };
+    expect(await link()).toEqual({ name: 'Kavi', username: 'kavi' });
   });
   it('is not found for anyone else', async () => {
     service = { campaigns: [closed], user_blocks: [] };
