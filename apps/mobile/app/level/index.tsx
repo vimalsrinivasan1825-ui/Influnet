@@ -60,7 +60,7 @@ export default function LevelScreen() {
   const insets = useSafeAreaInsets();
   const l = useLevelUp((s) => s.levelUp);
   const username = useSession((s) => s.profile?.username);
-  /** `stars` when the star count on the Home card was tapped. */
+  /** `stars` opens the star card; `earn` and `badges` land on that section. */
   const { show } = useLocalSearchParams<{ show?: string }>();
   const [refreshing, setRefreshing] = useState(false);
   const [past, setPast] = useState(false);
@@ -70,6 +70,13 @@ export default function LevelScreen() {
   /** Where the badges start: the list's own top, plus theirs inside it. */
   const listY = useRef(0);
   const badgesY = useRef(0);
+  const landed = useRef(false);
+  /** Once, when the section it was opened for has its place. */
+  const land = (y: number) => {
+    if (landed.current) return;
+    landed.current = true;
+    setTimeout(() => scroller.current?.scrollTo({ y: listY.current + y - insets.top - 58, animated: true }), 420);
+  };
   const seeBadges = () => scroller.current?.scrollTo({ y: listY.current + badgesY.current - insets.top - 58, animated: true });
   const followers = useCountUp(l?.followers ?? 0, 900);
 
@@ -173,14 +180,14 @@ export default function LevelScreen() {
 
               <Appear index={1}><StarWeek levelUp={l} onOpen={() => setOpen({ stars: true })} onHistory={() => router.push('/level/stars' as never)} /></Appear>
 
-              <Appear index={2}>
+              <View onLayout={(e) => { if (show === 'earn') land(e.nativeEvent.layout.y); }}><Appear index={2}>
                 <HomeSection title="Earn stars" />
                 {earnRows(l).map((row, i) => <Earn key={row.title} row={row} first={i === 0} onOpen={() => setOpen({ earn: row })} />)}
                 <Txt variant="footnote" tone="muted" style={{ marginTop: 6 }}>{STARS_NOTE}</Txt>
-              </Appear>
+              </Appear></View>
 
               {/* Badges, then levels, last: "See all badges" lands here with both in view. */}
-              <View onLayout={(e) => { badgesY.current = e.nativeEvent.layout.y; }}>
+              <View onLayout={(e) => { badgesY.current = e.nativeEvent.layout.y; if (show === 'badges') land(badgesY.current); }}>
                 <Appear index={3}>
                   <HomeSection title={`Your badges, ${l.badges.length} of 6`} />
                   <BadgeGrid levelUp={l} onOpen={(badge) => setOpen({ badge })} />

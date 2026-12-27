@@ -8,6 +8,8 @@ import { Pressable, useWindowDimensions, View, type ViewStyle } from 'react-nati
 import { useRouter } from 'expo-router';
 import { Bell, Search } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { homeLogoSpot } from '@/lib/home-hero';
+import { useIntro } from '@/lib/intro';
 import { Txt } from '@/components/ui';
 import { Logo } from '@/components/brand/logo';
 import { StarButton } from '@/components/level-up/star-button';
@@ -37,6 +39,8 @@ export function HomeHeader({
   const { width } = useWindowDimensions();
   // A small phone keeps every button and gives the name what is left.
   const small = width < 350;
+  const spot = homeLogoSpot(width, 0, t.spacing.screen);
+  const landing = useIntro((s) => s.playing);
 
   // First name only. A greeting is a greeting, not an address label — and the
   // full string is what used to force AppHeader down a type size and onto two
@@ -45,15 +49,16 @@ export function HomeHeader({
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: 42, paddingHorizontal: small ? 14 : t.spacing.screen }}
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: 42, paddingHorizontal: spot.pad }}
     >
       {/* ── Greeting + controls ──────────────────────────────────────
           One row, because these are all "who am I / where do I go" chrome and
           the slides below are the content. */}
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
-        {/* The mark is pink, so it needs white under it on a coloured ground. */}
-        <View style={{ width: small ? 34 : 42, height: small ? 34 : 42, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
-          <Logo size={small ? 22 : 27} />
+        {/* The mark is pink, so it needs white under it on a coloured ground. The
+            opening animation's logo lands exactly here. */}
+        <View style={{ opacity: landing ? 0 : 1, width: spot.disc, height: spot.disc, borderRadius: 21, backgroundColor: t.color.white, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={spot.mark} />
         </View>
         <View pointerEvents="none" style={{ flex: 1 }}>
           <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: t.color.white, fontWeight: '600', lineHeight: 17 }}>

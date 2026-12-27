@@ -3,7 +3,7 @@
  *
  * ── SHAPE (client's order, 2026-12-26) ────────────────────────────────
  *
- *   coloured top (logo row, then level, what needs you and what is new, in turn) →
+ *   coloured top (logo row, then level, stars, getting verified, all badges) →
  *   money → four shortcuts → projects and views, side by side → visitors →
  *   anything to verify → projects → campaigns → topics
  *
@@ -13,12 +13,11 @@
  *
  * Rules worth keeping:
  *
- *  1. The top is a quarter of the screen (lib/home-hero.ts) and says one thing at
- *     a time. What it says must also be findable below it.
- *  2. The first thing is the one someone else is waiting on longest to hear
- *     about: a proposal, then a project step, a request, a message.
- *  3. A project named in that card is not repeated in the rail.
- *  4. The full charts live one tap away, in app/insights.tsx. Cards here hold a
+ *  1. The top is a third of the screen (lib/home-hero.ts) and is kept for level,
+ *     stars and badges (client, 2026-12-27).
+ *  2. What someone else is waiting on is counted on the shortcuts, and greets them
+ *     when the app opens: a proposal, a project step, a request, a message.
+ *  3. The full charts live one tap away, in app/insights.tsx. Cards here hold a
  *     figure and its shape, nothing more.
  *
  * "Whose move is it" comes from the API (`turn` / `next_action` per project) —
@@ -30,7 +29,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
-import { BADGES, flowOf, followerRank, levelByNumber, socialNetwork } from '@influnet/core';
+import { BADGES, flowOf, followerRank, levelByNumber, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -40,7 +39,7 @@ import { HOME_CACHE_KEY, loadHomeData } from '@/lib/home-data';
 import { moneySummary, type HomeData, type Waiting } from '@/lib/home-model';
 import { formatCount, formatCurrency } from '@/lib/format';
 import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
-import { LEVEL_ART_LOCKED } from '@/lib/level-up-art';
+import { BADGE_ART, LEVEL_ART_LOCKED, STAR_ART } from '@/lib/level-up-art';
 import { publicProfileUrl } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
 import { HOME_ART, SUBJECT } from '@/lib/home-art';
@@ -195,8 +194,8 @@ export default function HomeScreen() {
   const firstProposal = waiting?.proposals[0];
   const firstRequest = waiting?.requests[0];
 
-  /** Everything waiting, in the order it should be done: slides in the top of this
-   *  screen, and the card that greets them (lib/today.ts). */
+  /** Everything waiting, in the order it should be done, for
+   *  the card that greets them (lib/today.ts). */
   const needs: Need[] = [];
   if (proposals) {
     needs.push({
@@ -458,46 +457,49 @@ export default function HomeScreen() {
       ];
 
   // ── The coloured top ────────────────────────────────────────────
-  // Where they stand, then what needs them, then what is new. The level comes from
-  // the phone's own copy, so it is here before the rest has loaded.
+  // Four fixed slides: their level, stars, getting verified, all badges. This list
+  // is the one place to change for a season or a festival. Proposals, requests and
+  // messages are not here on purpose: they are on the shortcuts below.
   const level = isCreator ? levelByNumber(levelUp?.level) : null;
+  const go = (href: string) => () => router.push(href as never);
   const slides: HeroSlide[] = [];
-  if (levelUp && level) {
-    slides.push({ key: 'level', title: level.name, body: '', level: levelUp });
+  if (levelUp) {
+    // From the phone's own copy, so it is here before the rest has loaded.
+    slides.push(
+      level
+        ? { key: 'level', title: level.name, body: '', level: levelUp }
+        : { key: 'find-level', art: LEVEL_ART_LOCKED.debut, title: 'Find out your level', body: 'Your followers decide it', button: 'See how', onPress: go('/level') },
+    );
+    slides.push({ key: 'stars', art: STAR_ART, title: 'Earn more stars', body: nextStarTip(levelUp), button: 'See how', onPress: go('/level?show=earn') });
   }
   if (home) {
     const setup = showSetup ? setupSlide(setupSteps, isCreator, (href) => router.push(href as never)) : null;
-    if (setup) slides.push(setup);
-    // Not while something else already asks them to verify: it is the same request.
-    else if (isCreator && levelUp && !level && verifyItems.length === 0) {
-      slides.push({ key: 'find-level', art: LEVEL_ART_LOCKED.debut, title: 'Find out your level', body: 'Verify an account to see it', button: 'Verify', onPress: () => router.push('/social-accounts') });
+    const verify = isCreator ? verifySlide() : null;
+    if (setup && setup.step !== 'verify' && setup.step !== 'first') slides.push(setup.slide);
+    else if (verify) slides.push(verify);
+    if (!isCreator) {
+      slides.push(
+        { key: 'post', art: ART.megaphone, title: 'Post a campaign', body: 'Creators apply to you', button: 'Post one', onPress: go('/campaigns/new') },
+        { key: 'find', art: ART.search, title: 'Find a creator', body: 'Look them up and send a request', button: 'Search', onPress: go('/search') },
+      );
+    } else if (!levelUp && slides.length === 0) {
+      slides.push({ key: 'campaigns', art: ART.megaphone, title: 'Find paid work', body: 'Brands post campaigns here', button: 'Browse', onPress: go('/campaigns') });
     }
-    slides.push(...needs);
-    const calm = !setup && needs.length === 0;
-    if (calm) {
-      slides.push({
-        key: 'caught-up',
-        art: ART.trophy,
-        title: "You're all caught up",
-        body: ongoing.length > 0 ? 'Your projects are with your partners' : 'Nothing is waiting on you',
-      });
-      if (m.pending > 0) {
-        slides.push({ key: 'money', art: HOME_ART.money, title: `${formatCurrency(m.pending)} ${isCreator ? 'to come' : 'due to pay'}`, body: 'From your projects', button: 'See money', onPress: insight('money') });
-      }
-      if (isCreator && railCampaigns.length > 0) {
-        slides.push({ key: 'campaigns', art: ART.megaphone, title: 'Campaigns are open', body: 'Brands are looking for creators', button: 'Browse', onPress: () => router.push('/campaigns') });
-      }
+  }
+  if (levelUp) {
+    slides.push({ key: 'badges', badges: levelUp.badges.map((b) => b.key), title: 'All badges', body: `You have ${badges} of ${BADGES.length}`, button: 'See all', onPress: go('/level?show=badges') });
+  }
+
+  /** The next account to prove. Null once there is none left. */
+  function verifySlide(): HeroSlide | null {
+    const slide = (title: string, body: string, button: string, href: string): HeroSlide => ({ key: 'verify', art: BADGE_ART.verified, title, body, button, onPress: go(href) });
+    if (nudge === 'progress') return slide('Almost verified', 'We are checking your Instagram', 'See status', '/verification');
+    if (!verification?.badge) return slide('Get verified', levelUp ? 'Prove your Instagram for +10' : 'Prove your Instagram is yours', 'Verify', '/verification');
+    if (hiddenSocials.length > 0) {
+      return slide(`Verify ${hiddenSocials.length === 1 ? (socialNetwork(hiddenSocials[0])?.label ?? 'an account') : `${hiddenSocials.length} accounts`}`, `Brands cannot see ${hiddenSocials.length === 1 ? 'it' : 'them'} until you do`, 'Verify', '/social-accounts');
     }
-    if (attention && attention.profile_views > 0) {
-      slides.push({
-        key: 'views',
-        art: HOME_ART.views,
-        title: `${formatCount(attention.profile_views)} profile ${attention.profile_views === 1 ? 'view' : 'views'}`,
-        body: `In the last ${attention.window_days} days${viewDelta != null && viewDelta > 0 ? `, up ${viewDelta}%` : ''}`,
-        button: 'See more',
-        onPress: insight('profile'),
-      });
-    }
+    const left = levelUp ? VERIFIABLE.filter((n) => !levelUp.stars.verified.includes(n)).length : 0;
+    return left ? slide('Verify one more', '+10 stars for each account', 'Add account', '/social-accounts') : null;
   }
   const look = heroLook(isCreator, level?.key);
 

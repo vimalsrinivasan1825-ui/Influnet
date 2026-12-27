@@ -282,6 +282,13 @@ export function earnRows(l: LevelUp): EarnRow[] {
   ];
 }
 
+/** One line on the easiest stars left. Verifying is left out: Home asks for that by itself. */
+export function nextStarTip(l: LevelUp): string {
+  if (l.stars.works < WORKS_PAID) return 'Add portfolio work for +1 each';
+  if (l.stars.replies_this_month < REPLIES_PAID_A_MONTH) return 'Reply within 1 hour for +5';
+  return 'Get rated by a brand, up to +10';
+}
+
 /** How far a creator is from a badge they do not have. */
 export function badgeProgress(key: BadgeKey, p: LevelUp['progress']): { done: number; of: number; label: string } {
   const step = (done: number, of: number, what: string) => ({ done: Math.min(done, of), of, label: `${Math.min(done, of)} of ${of} ${what}` });

@@ -39,9 +39,11 @@ export function heroLook(isCreator: boolean, level?: string | null): HeroLook {
 }
 
 /** Of the screen, top to bottom. */
-const SHARE = 0.25;
+const SHARE = 0.35;
 /** The logo row, under the status bar. */
 const BAR = 50;
+/** Colour left under the logo row once scrolled, so the cards do not touch it. */
+export const FOLD_FOOT = 16;
 /** A title, a line and a button. */
 const STAGE = 86;
 /** Under the slides: the progress dots. */
@@ -55,7 +57,7 @@ export interface HeroSize {
   stage: number;
 }
 
-/** A quarter of the screen, unless the phone is too short to fit a slide in that. */
+/** Just over a third of the screen, unless the phone is too short to fit a slide in that. */
 export function useHeroSize(): HeroSize {
   const { height, fontScale } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
@@ -64,6 +66,14 @@ export function useHeroSize(): HeroSize {
   const least = STAGE + (Math.min(1.15, Math.max(1, fontScale)) - 1) * 60;
   const total = Math.round(Math.max(height * SHARE, fold + least + HERO_FOOT));
   return { height: total, fold, stage: total - fold - HERO_FOOT };
+}
+
+/** Home's logo, where the opening animation has to put it down (home-header.tsx draws it here). */
+export function homeLogoSpot(width: number, top: number, screenPad: number) {
+  const small = width < 350;
+  const disc = small ? 34 : 42;
+  const pad = small ? 14 : screenPad;
+  return { disc, mark: small ? 22 : 27, pad, x: pad + disc / 2, y: top + BAR - 4 - 42 / 2 };
 }
 
 export interface HeroScroll {
@@ -80,7 +90,7 @@ export function useHeroScroll({ height, fold }: HeroSize): HeroScroll {
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const at = e.nativeEvent.contentOffset.y;
       y.value = at;
-      setFolded(at > height - fold);
+      setFolded(at > height - fold - FOLD_FOOT);
     },
     [y, height, fold],
   );

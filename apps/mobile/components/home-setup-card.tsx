@@ -162,11 +162,11 @@ const BUSINESS_SCENE: Record<string, ImageSourcePropType> = {
 };
 
 /** The next step, as a slide in Home's top. Null once every step is done. */
-export function setupSlide(steps: SetupStep[], isCreator: boolean, open: (href: string) => void): HeroSlide | null {
+export function setupSlide(steps: SetupStep[], isCreator: boolean, open: (href: string) => void): { step: string; slide: HeroSlide } | null {
   const next = steps.find((s) => !s.done);
   if (!next) return null;
   const last = next.key === 'first';
-  return {
+  const slide: HeroSlide = {
     key: 'setup',
     art: (isCreator ? null : BUSINESS_SCENE[next.key]) ?? SCENE[next.key] ?? SCENE.verify,
     title: last ? (isCreator ? 'Apply to a campaign' : 'Post a campaign') : next.label,
@@ -174,6 +174,7 @@ export function setupSlide(steps: SetupStep[], isCreator: boolean, open: (href: 
     button: last ? (isCreator ? 'See campaigns' : 'Create one') : next.key === 'approved' ? 'Open profile' : 'Start',
     onPress: () => open(next.href),
   };
+  return { step: next.key, slide };
 }
 
 /** Shown instead of the campaign rail while there is nothing on it. */
