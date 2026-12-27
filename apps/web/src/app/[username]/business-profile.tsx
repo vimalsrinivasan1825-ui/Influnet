@@ -16,6 +16,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
+import { brandCampaigns } from '@/lib/brand-campaigns';
 import { BusinessContactReveal } from '@/components/public-profile/business-contact-reveal';
 
 // Business profiles are PRIVATE. Unlike creator profiles they are never public:
@@ -88,8 +89,15 @@ export async function BusinessProfile({
 
   const profile = data as Eligibility;
   const isOwner = user.id === profile.userId;
-  // Absent before migration 231, when only people in contact got this far.
-  const inContact = profile.inContact ?? true;
+  // An accepted request or pitch, or a project (migration 233).
+  const inContact = profile.inContact === true;
+  const [campaigns, opened] = isOwner
+    ? [[], null]
+    : await Promise.all([
+        brandCampaigns(rsc, profile.userId, user.id),
+        rsc.from('business_contact_reveals').select('business_id').eq('creator_id', user.id).eq('business_id', profile.userId).maybeSingle(),
+      ]);
+  const toApply = campaigns.find((c) => !c.myStatus);
 
   // Fire-and-forget view recording, mirroring what creator-profile.tsx does for
   // creators (migration 113). Businesses had no view tracking at all, so a brand
@@ -139,8 +147,8 @@ export async function BusinessProfile({
             <Lock size={16} className="mt-0.5 shrink-0 text-brand" />
             <span>
               {inContact
-                ? 'You can see this page because you have a request or project with this brand.'
-                : 'You can see this page because of this brand’s campaign.'}
+                ? 'You and this brand are connected, so you can message each other.'
+                : 'Contact details and messages open once this brand accepts your pitch, or you accept its request.'}
             </span>
           </div>
         )}
@@ -218,7 +226,7 @@ export async function BusinessProfile({
               <p className="text-content-soft leading-relaxed text-[15px] font-medium whitespace-pre-wrap">
                 {profile.brandStory || 'No brand story provided yet.'}
               </p>
-              {profile.website && (
+              {inContact && profile.website && (
                 <a
                   href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
                   target="_blank"
@@ -229,6 +237,24 @@ export async function BusinessProfile({
                 </a>
               )}
             </div>
+
+            {campaigns.length > 0 && (
+              <div className="bg-surface-card rounded-3xl p-6 md:p-8 border border-hairline shadow-[var(--shadow-card)] mb-8">
+                <h2 className="text-xl font-black text-content mb-4">Open campaigns</h2>
+                <ul className="flex flex-col divide-y divide-hairline">
+                  {campaigns.map((c) => (
+                    <li key={c.id}>
+                      <Link href={`/dashboard/campaigns/${c.id}`} className="flex items-center justify-between gap-4 py-3 hover:underline">
+                        <span className="min-w-0 truncate text-[15px] font-semibold text-content">{c.title}</span>
+                        <span className="shrink-0 text-sm font-semibold text-content-muted">
+                          {c.myStatus ? { applied: 'Applied', shortlisted: 'Shortlisted', accepted: 'Accepted', declined: 'Not picked' }[c.myStatus] : 'Open'}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Products / Services */}
             {(profile.products || profile.services) && (
@@ -276,18 +302,26 @@ export async function BusinessProfile({
                   <p className="text-content-soft text-sm font-medium mb-6">
                     {inContact
                       ? 'Message this brand to discuss the collaboration.'
-                      : 'Apply to their campaign. You can message each other once they accept or send you a request.'}
+                      : toApply
+                        ? 'Send them your pitch. You can message each other once they accept it.'
+                        : campaigns.length > 0
+                          ? 'Your pitch is with them. You can message each other once they accept it.'
+                          : 'They have no open campaign right now.'}
                   </p>
                   {inContact ? (
                     <>
                       <ButtonLink href={`/dashboard/messages?new=${profile.userId}`} variant="brand" className="w-full justify-center">
                         Message
                       </ButtonLink>
-                      <BusinessContactReveal username={username} />
+                      <BusinessContactReveal username={username} opened={Boolean(opened?.data)} />
                     </>
                   ) : (
-                    <ButtonLink href="/dashboard/campaigns" variant="brand" className="w-full justify-center">
-                      See campaigns
+                    <ButtonLink
+                      href={toApply ? `/dashboard/campaigns/${toApply.id}?apply=1` : campaigns[0] ? `/dashboard/campaigns/${campaigns[0].id}` : '/dashboard/campaigns'}
+                      variant="brand"
+                      className="w-full justify-center"
+                    >
+                      {toApply ? 'Apply with your pitch' : campaigns[0] ? 'See your application' : 'See other campaigns'}
                     </ButtonLink>
                   )}
                   <div className="mt-5 border-t border-hairline pt-4">

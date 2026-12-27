@@ -13,13 +13,14 @@ interface Contact {
 }
 
 /**
- * "Show contact details" for a creator viewing a brand it has a relationship
- * with. Free reveals 5 businesses lifetime; the server (migration 141) is the
+ * "Show contact details" for a creator connected with this brand (an accepted
+ * request or pitch, or a project). Free reveals 5 businesses lifetime; the server (migration 141) is the
  * authority — this only renders the button and what it gets back.
  */
-export function BusinessContactReveal({ username }: { username: string }) {
+export function BusinessContactReveal({ username, opened }: { username: string; opened: boolean }) {
   const { entitlements, isPro } = useEntitlements();
   const [contact, setContact] = useState<Contact | null>(null);
+  const [usedNow, setUsedNow] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,12 +28,12 @@ export function BusinessContactReveal({ username }: { username: string }) {
     entitlements?.subscriptionsEnabled && typeof entitlements.limits.contactReveals === "number"
       ? entitlements.limits.contactReveals
       : null;
-  const used = entitlements?.usage.contactReveals ?? 0;
+  const used = usedNow ?? entitlements?.usage.contactReveals ?? 0;
 
   async function reveal() {
     setBusy(true);
     setError(null);
-    const res = await apiFetch<{ contact: Contact }>(
+    const res = await apiFetch<{ contact: Contact; used: number | null }>(
       `/api/businesses/${encodeURIComponent(username)}/reveal-contact`,
       { method: "POST" },
     );
@@ -42,6 +43,7 @@ export function BusinessContactReveal({ username }: { username: string }) {
       return;
     }
     setContact(res.data.contact);
+    setUsedNow(res.data.used ?? null);
   }
 
   if (contact) {
@@ -82,6 +84,7 @@ export function BusinessContactReveal({ username }: { username: string }) {
             )}
           </ul>
         )}
+        {cap !== null && !isPro && <p className="mt-3 text-xs text-content-muted">{used} of {cap} free contacts used.</p>}
       </div>
     );
   }
@@ -90,7 +93,9 @@ export function BusinessContactReveal({ username }: { username: string }) {
     <div className="mt-4 border-t border-hairline pt-4">
       <p className="text-sm text-content-soft">
         See this brand&apos;s direct phone and email.
-        {cap !== null && !isPro && ` Free reveals ${used}/${cap} used.`}
+        {opened
+          ? " You already opened this one, so it is free to see again."
+          : cap !== null && !isPro && ` ${used} of ${cap} free contacts used.`}
       </p>
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
       <button
@@ -98,7 +103,7 @@ export function BusinessContactReveal({ username }: { username: string }) {
         disabled={busy}
         className="mt-3 inline-flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-sm font-semibold text-content hover:bg-hairline disabled:opacity-60"
       >
-        {cap !== null && !isPro && used >= cap ? <Sparkles className="size-4" /> : <Lock className="size-4" />}
+        {cap !== null && !isPro && !opened && used >= cap ? <Sparkles className="size-4" /> : <Lock className="size-4" />}
         {busy ? "Loading…" : "Show contact details"}
       </button>
     </div>

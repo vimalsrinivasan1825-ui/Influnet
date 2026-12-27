@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft, BadgeCheck, Calendar, Check, ChevronRight, MapPin,
@@ -66,7 +66,8 @@ export default function CampaignDetailPage() {
   const [applying, setApplying] = useState(false);
   const [pitch, setPitch] = useState("");
   const [proposedRate, setProposedRate] = useState("");
-  const [showApplyForm, setShowApplyForm] = useState(false);
+  // `?apply=1` comes from the brand's page.
+  const [showApplyForm, setShowApplyForm] = useState(useSearchParams().get("apply") === "1");
 
   // Owner-side draft editing + publish/close. The campaign detail page had no
   // way to do either — a draft, once created, had nowhere to go.
