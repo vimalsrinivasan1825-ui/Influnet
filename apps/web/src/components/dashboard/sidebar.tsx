@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
   Send,
@@ -61,6 +61,7 @@ import {
   KeyRound,
   MessageSquareMore,
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 import { canOpenPage, type AdminAccess } from "@/lib/admin-access";
@@ -83,8 +84,6 @@ interface NavItem {
 interface NavGroup {
   label: string;
   items: NavItem[];
-  /** Groups past the first start folded; the open set is remembered per browser. */
-  defaultOpen?: boolean;
 }
 
 const CREATOR_NAV: NavItem[] = [
@@ -114,7 +113,6 @@ const BUSINESS_NAV: NavItem[] = [
 const ADMIN_GROUPS: NavGroup[] = [
   {
     label: "Influnet dashboard",
-    defaultOpen: true,
     items: [
       { label: "Overview", href: "/dashboard/admin", icon: Shield },
       { label: "Call tracking", href: "/dashboard/admin/calls", icon: Phone },
@@ -298,55 +296,150 @@ function NavList({
   );
 }
 
-/** The admin console's grouped navigation, with folding sections. */
+/** Section names this browser has folded. Every section starts open. */
+const FOLDED_KEY = "influnet_admin_nav_folded";
+
+function readFolded(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return []; // first visit, or storage blocked
+  }
+}
+
+/** The admin console's grouped navigation: a search box over folding sections. */
 function GroupedNavList({
-  groups,
+  groups: allGroups,
   collapsed,
   pendingRequests,
   onNavigate,
+  onExpand,
 }: {
   groups: NavGroup[];
   collapsed: boolean;
   pendingRequests: number;
   onNavigate?: () => void;
+  /** Opens a collapsed rail, so its search icon can lead to the search box. */
+  onExpand?: () => void;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    for (const g of groups) initial[g.label] = g.defaultOpen ?? false;
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("influnet_admin_nav") ?? "{}");
-        for (const key of Object.keys(initial)) {
-          if (typeof stored[key] === "boolean") initial[key] = stored[key];
-        }
-      } catch {
-        /* first visit, or storage blocked */
-      }
-    }
-    return initial;
-  });
+  const router = useRouter();
+  const [folded, setFolded] = useState<string[]>(readFolded);
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusOnExpand = useRef(false);
+
+  const q = query.trim().toLowerCase();
+  const searching = !collapsed && q !== "";
+  // A section's own name finds everything in it.
+  const groups = searching
+    ? allGroups
+        .map((g) => ({
+          ...g,
+          items: g.label.toLowerCase().includes(q)
+            ? g.items
+            : g.items.filter((i) => i.label.toLowerCase().includes(q)),
+        }))
+        .filter((g) => g.items.length > 0)
+    : allGroups;
+
+  // "/" jumps to the search box. The phone drawer has its own copy of this
+  // list, so only the one on screen answers (offsetParent is null when hidden).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable)) return;
+      if (!inputRef.current?.offsetParent) return;
+      e.preventDefault();
+      inputRef.current.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (collapsed || !focusOnExpand.current) return;
+    focusOnExpand.current = false;
+    inputRef.current?.focus();
+  }, [collapsed]);
 
   const toggle = (label: string) => {
-    setOpen((prev) => {
-      const next = { ...prev, [label]: !prev[label] };
-      try {
-        localStorage.setItem("influnet_admin_nav", JSON.stringify(next));
-      } catch {
-        /* storage blocked — folding just won't be remembered */
-      }
-      return next;
-    });
+    const next = folded.includes(label) ? folded.filter((l) => l !== label) : [...folded, label];
+    setFolded(next);
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
+    } catch {
+      /* storage blocked — folding just won't be remembered */
+    }
+  };
+
+  const onSearchKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") setQuery("");
+    const first = groups[0]?.items[0];
+    if (e.key === "Enter" && searching && first) {
+      setQuery("");
+      onNavigate?.();
+      router.push(first.href);
+    }
   };
 
   return (
+    <>
+    <div className="px-3 pt-3">
+      {collapsed ? (
+        <button
+          type="button"
+          title="Search the menu"
+          aria-label="Search the menu"
+          onClick={() => {
+            focusOnExpand.current = true;
+            onExpand?.();
+          }}
+          className="flex w-full justify-center rounded-lg py-2 text-content-soft transition-colors hover:bg-surface-muted hover:text-content"
+        >
+          <Search className="size-[1.15rem]" />
+        </button>
+      ) : (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-content-muted" />
+          <Input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKey}
+            placeholder="Search the menu"
+            aria-label="Search the menu"
+            className="h-9 pl-9 pr-8 text-sm"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded text-content-muted hover:text-content"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
     <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
+      {searching && groups.length === 0 && (
+        <p className="px-3 py-6 text-center text-sm text-content-muted">Nothing matches “{query.trim()}”.</p>
+      )}
       {groups.map((group) => {
         // A section containing the current page always shows, however it was left.
         const hasActive = group.items.some(
           (i) => pathname === i.href || (!SECTION_ROOTS.has(i.href) && pathname.startsWith(i.href + "/")),
         );
-        const expanded = collapsed || hasActive || open[group.label];
+        const expanded = collapsed || searching || hasActive || !folded.includes(group.label);
         return (
           <div key={group.label} className="flex flex-col">
             {!collapsed && (
@@ -369,7 +462,10 @@ function GroupedNavList({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={() => {
+                      setQuery("");
+                      onNavigate?.();
+                    }}
                     title={collapsed ? item.label : undefined}
                     className={cn(
                       "group relative flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors",
@@ -396,6 +492,7 @@ function GroupedNavList({
         );
       })}
     </nav>
+    </>
   );
 }
 
@@ -476,9 +573,6 @@ export default function DashboardSidebar({
   const meta = ROLE_META[role] ?? ROLE_META.influencer;
   const navItems = meta.nav;
   const adminGroups = visibleAdminGroups(adminAccess);
-  // The nav reads which sections start open once, on mount. Remount it when the
-  // access arrives, or it reads an empty list and every section starts closed.
-  const navKey = adminAccess ? "ready" : "loading";
 
   return (
     <>
@@ -512,7 +606,7 @@ export default function DashboardSidebar({
 
         <RolePill role={role} adminTier={adminAccess?.tier} collapsed={collapsed} />
         {role === "admin" ? (
-          <GroupedNavList key={navKey} groups={adminGroups} collapsed={collapsed} pendingRequests={pendingRequests} />
+          <GroupedNavList groups={adminGroups} collapsed={collapsed} pendingRequests={pendingRequests} onExpand={onToggleCollapse} />
         ) : (
           <NavList
             items={navItems}
@@ -561,7 +655,6 @@ export default function DashboardSidebar({
           <RolePill role={role} adminTier={adminAccess?.tier} collapsed={false} />
           {role === "admin" ? (
             <GroupedNavList
-              key={navKey}
               groups={adminGroups}
               collapsed={false}
               pendingRequests={pendingRequests}

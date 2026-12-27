@@ -37,10 +37,13 @@ export default function DashboardHeader({
   const [openPanel, setOpenPanel] = useState<"notif" | null>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  // Admins search from the sidebar, which also takes the "/" key there.
+  const hasSearch = role !== "admin";
 
   // The search affordance has always shown a "/" hint — wire it up. Ignored
   // while typing in a field so it never swallows a real slash.
   useEffect(() => {
+    if (!hasSearch) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       const typing =
@@ -52,7 +55,7 @@ export default function DashboardHeader({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [hasSearch]);
 
   useEffect(() => {
     (async () => {
@@ -145,6 +148,7 @@ export default function DashboardHeader({
         <span className="font-bold text-content">{userName}</span>
       </p>
 
+      {hasSearch && (
       <div className="relative ml-auto" ref={searchRef}>
         <button
           onClick={() => setSearchOpen((v) => !v)}
@@ -173,8 +177,9 @@ export default function DashboardHeader({
           role={role}
         />
       </div>
+      )}
 
-      <div className="ml-auto flex items-center gap-1 lg:ml-3">
+      <div className={cn("ml-auto flex items-center gap-1", hasSearch && "lg:ml-3")}>
         <GuideLauncher role={role} />
 
         {/* Notifications */}
