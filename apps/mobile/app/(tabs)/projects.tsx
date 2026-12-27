@@ -21,6 +21,8 @@ import { useLiveRefresh } from '@/lib/realtime';
 import { styleForStatus } from '@/lib/deal-state-style';
 import { formatCurrency } from '@/lib/format';
 import { AppHeader } from '@/components/app-header';
+import { useFirstCollab } from '@/lib/first-collab';
+import { FirstCollabCard } from '@/components/first-collab/card';
 import { ProjectCard } from '@/components/project-card';
 import {
   OVERVIEW_MIN_PROJECTS,
@@ -170,6 +172,7 @@ export default function ProjectsScreen() {
   // move" bucket without waiting for a navigation.
   useLiveRefresh('projects', revalidate);
 
+  const { state: collab } = useFirstCollab();
   const groups = useMemo(() => {
     const all = data?.projects ?? [];
     const yours: ProjectRow[] = [];
@@ -267,6 +270,7 @@ export default function ProjectsScreen() {
             onChange={(next) => setSource({ source: next, side: next === 'other' ? 'right' : 'left' })}
           />
         ) : null}
+        {source === 'other' || collab?.collab?.status === 'offered' ? null : <FirstCollabCard state={collab} finished />}
         {isCreator && source === 'other' ? (
           <Appear key="other" from={side} distance={GLIDE} style={{ gap: t.spacing.md }}>
             <OtherProjects />
@@ -278,7 +282,7 @@ export default function ProjectsScreen() {
           </>
         ) : error ? (
           <ErrorState message={error} onRetry={refresh} />
-        ) : isEmpty ? (
+        ) : isEmpty ? collab?.collab && collab.collab.status !== 'offered' ? null : (
           <EmptyState
             art={ART.briefcase}
             title="No projects yet"

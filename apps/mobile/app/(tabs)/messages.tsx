@@ -59,6 +59,8 @@ import {
   type RawConversationProject,
   type RawConversationProposal,
 } from '@/lib/conversations';
+import { useFirstCollab } from '@/lib/first-collab';
+import { CollabChatRow } from '@/components/first-collab/card';
 import { AppHeader } from '@/components/app-header';
 import {
   Appear,
@@ -95,6 +97,7 @@ export default function MessagesScreen() {
   const myUserId = useSession((s) => s.session?.user.id);
   const isCreator = useSession((s) => s.profile?.role) === 'influencer';
 
+  const { state: collab } = useFirstCollab();
   const [opening, setOpening] = useState<number | null>(null);
   const [query, setQuery] = useState('');
 
@@ -300,8 +303,9 @@ export default function MessagesScreen() {
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={refresh}
-        centerShort={!loading && !error && !hasAnything}
+        centerShort={!loading && !error && !hasAnything && !collab?.collab}
       >
+        {query.trim() ? null : <CollabChatRow state={collab} />}
         {loading ? (
           <>
             <SkeletonCard />
@@ -309,7 +313,7 @@ export default function MessagesScreen() {
           </>
         ) : error ? (
           <ErrorState message={error} onRetry={refresh} />
-        ) : !hasAnything ? (
+        ) : !hasAnything ? collab?.collab ? null : (
           <EmptyState
             art={ART.chat}
             title="No conversations yet"

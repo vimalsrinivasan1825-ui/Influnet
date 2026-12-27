@@ -15,10 +15,12 @@ import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
+import { useFirstCollab } from '@/lib/first-collab';
 import { useLiveRefresh } from '@/lib/realtime';
 import { splitRequest } from '@/lib/request-text';
 import { ART } from '@/lib/topic-art';
 import { AppHeader } from '@/components/app-header';
+import { FirstCollabCard } from '@/components/first-collab/card';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { RequestCard, type RequestCardData } from '@/components/request-card';
 import {
@@ -205,6 +207,7 @@ export default function RequestsScreen() {
     [router],
   );
 
+  const { state: collab } = useFirstCollab();
   const groups: Record<FilterKey, CollabRow[]> = { pending: actionItems, active: activeItems, closed: closedItems };
   const first = (['pending', 'active', 'closed'] as const).find((k) => groups[k].length > 0) ?? 'pending';
   const filter = picked ?? first;
@@ -222,6 +225,8 @@ export default function RequestsScreen() {
         refreshing={refreshing}
         onRefresh={refresh}
       >
+        {/* From Influnet itself, so it is not one of the rows below. */}
+        <FirstCollabCard state={collab} />
         {loading ? (
           <>
             <SkeletonCard />
@@ -231,7 +236,7 @@ export default function RequestsScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : rows.length === 0 ? (
           <>
-            <EmptyState
+            {collab?.collab ? null : <EmptyState
               art={isCreator ? ART.badge : ART.search}
               title={isCreator ? 'No requests yet' : 'No requests sent yet'}
               body={
@@ -241,7 +246,7 @@ export default function RequestsScreen() {
               }
               actionLabel={isCreator ? 'Get verified' : 'Find a creator'}
               onAction={() => router.push(isCreator ? '/verification' : '/search')}
-            />
+            />}
             <CampaignsBanner isCreator={isCreator} />
           </>
         ) : (

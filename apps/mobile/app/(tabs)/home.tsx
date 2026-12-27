@@ -29,7 +29,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
-import { BADGES, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
+import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -48,6 +48,8 @@ import { greets, offerToday, useToday } from '@/lib/today';
 import type { Waitlist } from '@/lib/today-seen';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
+import { collabNewsId, useFirstCollab } from '@/lib/first-collab';
+import { collabArt, FirstCollabCard } from '@/components/first-collab/card';
 import { BioLineCard, useBioLineDue } from '@/components/bio-line-card';
 import { RankCard } from '@/components/rank-card';
 import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
@@ -112,6 +114,7 @@ export default function HomeScreen() {
   });
 
   const home = data?.home;
+  const { state: collab } = useFirstCollab();
 
   /**
    * The rail's rows. A brand's own list is filtered to `live` — a draft or an
@@ -238,12 +241,24 @@ export default function HomeScreen() {
     });
   }
 
+  const collabCard = collab?.collab ? firstCollabCard(collab.collab, collab.terms) : null;
+  if (collab?.collab && collabCard?.yours && needs.length < 4) {
+    needs.push({
+      key: 'first-collab',
+      art: collabArt(collab.collab),
+      title: collabCard.title,
+      body: collabCard.body,
+      button: collabCard.button,
+      onPress: () => router.push('/first-collab'),
+    });
+  }
+
   // The card that greets them reads the same list. Keyed on what it says, not on
   // the array: that is new on every render, and this would never settle.
   const proposalIds = (waiting?.proposals ?? []).map((w) => `proposal:${w.id}:${w.budget ?? ''}`);
   const requestIds = (waiting?.requests ?? []).map((w) => `request:${w.id}`);
   const waitlist: Waitlist = {
-    lead: [...proposalIds.slice(0, 1), ...requestIds.slice(0, 1), ...yourMove.map((p) => `project:${p.id}:${p.current_stage}`)],
+    lead: [...proposalIds.slice(0, 1), ...requestIds.slice(0, 1), ...yourMove.map((p) => `project:${p.id}:${p.current_stage}`), ...(collab?.collab && collabCard?.yours ? [collabNewsId(collab.collab.status)] : [])],
     all: [...proposalIds, ...requestIds],
     messages: unreadLoaded ?? null,
   };
@@ -578,6 +593,12 @@ export default function HomeScreen() {
             <Appear index={nextStep()}>
               <HomeTiles tiles={firstRun ? startTiles : dataTiles} />
             </Appear>
+
+            {collab && (collab.collab || collab.locked) ? (
+              <Appear index={nextStep()}>
+                <FirstCollabCard state={collab} locked />
+              </Appear>
+            ) : null}
 
             {verifyItems.length > 0 && !showSetup ? (
               <Appear index={nextStep()}>
