@@ -4,8 +4,7 @@
  * App Store 1.2 and Google's UGC policy want reporting reachable where the
  * content is, not only inside a project. This sheet is used on creator and
  * business profiles, campaign pages, collaboration requests and the chat ⋮
- * menu; the project screen keeps its own older copy of the same UI (same words,
- * same API). The web twin is apps/web/src/components/safety/report-dialog.tsx.
+ * menu, and projects. The web twin is apps/web/src/components/safety/report-dialog.tsx.
  *
  * The report is ABOUT a person (`reportedId`). `context` says where it was made
  * so a moderator knows what to look at (migration 163); the server checks the
@@ -26,7 +25,8 @@ import { Sheet, type SheetRef } from '@/components/ui/sheet';
 export type ReportContext =
   | { kind: 'profile' }
   | { kind: 'campaign'; campaignId: string }
-  | { kind: 'request'; requestId: string };
+  | { kind: 'request'; requestId: string }
+  | { kind: 'project'; projectId: string };
 
 const REASONS = [
   { value: 'scam', label: 'Scam' },
@@ -99,6 +99,7 @@ export function ReportSheet({
       context: context.kind,
       ...(context.kind === 'campaign' ? { campaign_id: context.campaignId } : {}),
       ...(context.kind === 'request' ? { collab_request_id: context.requestId } : {}),
+      ...(context.kind === 'project' ? { project_id: Number(context.projectId) } : {}),
     });
     if (!res.ok) {
       setBusy(false);

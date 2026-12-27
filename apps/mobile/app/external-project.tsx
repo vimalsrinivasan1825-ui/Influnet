@@ -1,21 +1,24 @@
 /**
- * One external project (migration 213): a creator's job for a customer outside
- * Influnet, run start to finish. Stage, money received against the budget,
- * tasks, deliverables with their post links, and notes. `?id=` is required;
- * creating and editing the details stays on /personal-project.
+ * One external project (migration 213): a creator's notebook for a customer
+ * outside Influnet. The money, what is left to do, and what was paid or noted,
+ * with one Add button for all three. `?id=` is required; the details are edited
+ * on /personal-project.
  */
-import { useCallback, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { AlarmClock, CheckSquare, Pencil, Square, Trash2 } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, ChevronLeft, EllipsisVertical, Plus, X } from 'lucide-react-native';
 import { endpoints } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
 import { invalidateFetchCache } from '@/lib/use-fetch';
 import { useTheme } from '@/lib/theme';
-import { Button, Card, Chip, ChipRail, ErrorState, Field, ScreenScroll, SectionCard, SkeletonCard, Txt } from '@/components/ui';
+import { DateField } from '@/components/date-field';
+import { RoundButton } from '@/components/detail-screen';
+import { LinkRow } from '@/components/project-now';
+import { Button, ErrorState, Field, GradientCard, ScreenScroll, Sheet, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 import type { PersonalProject } from './personal-project';
-
-type DStatus = 'todo' | 'in_progress' | 'submitted' | 'approved' | 'posted';
 
 interface Entry {
   id: string;
@@ -23,7 +26,7 @@ interface Entry {
   title: string | null;
   body: string | null;
   done: boolean;
-  status: DStatus | null;
+  status: 'todo' | 'in_progress' | 'submitted' | 'approved' | 'posted' | null;
   due_date: string | null;
   link: string | null;
   amount: number | null;
@@ -35,269 +38,277 @@ interface Entry {
 interface Detail {
   project: PersonalProject;
   entries: Entry[];
-  totals: { received: number; balance: number | null; tasks: number; tasksDone: number; deliverables: number; deliverablesPosted: number };
+  totals: { received: number; balance: number | null };
 }
 
-export const STAGES: { value: PersonalProject['status']; label: string }[] = [
-  { value: 'planning', label: 'Planning' },
-  { value: 'active', label: 'In progress' },
-  { value: 'on_hold', label: 'On hold' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-
-const DSTATUS: { value: DStatus; label: string }[] = [
-  { value: 'todo', label: 'To do' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'submitted', label: 'Sent for review' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'posted', label: 'Posted' },
-];
-
+type Adding = 'todo' | 'payment' | 'note';
+const ADD: { key: Adding; label: string }[] = [{ key: 'todo', label: 'To-do' }, { key: 'payment', label: 'Payment' }, { key: 'note', label: 'Note' }];
 const METHODS = ['UPI', 'Bank transfer', 'Cash', 'Other'];
 
-const fmtDay = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : null;
+const day = (d: string | null) => {
+  if (!d) return null;
+  const at = new Date(d.length === 10 ? `${d}T00:00:00` : d);
+  return at.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+/** Older projects kept "deliverables" with five states; here they are to-dos that are done or not. */
+const isDone = (e: Entry) => (e.kind === 'deliverable' ? e.status === 'posted' || e.status === 'approved' : e.done);
 
 export default function ExternalProjectScreen() {
   const t = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const menu = useRef<SheetRef>(null);
+  const addSheet = useRef<SheetRef>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
     const res = await endpoints.getPersonalProject<Detail>(id);
-    if (res.ok && res.data) {
-      setData(res.data);
-      setError(null);
-    } else setError(res.error ?? 'Could not load this project.');
+    if (res.ok && res.data) { setData(res.data); setError(null); }
+    else setError(res.error ?? 'Could not load this project.');
   }, [id]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/projects'));
 
-  async function setStage(status: PersonalProject['status']) {
+  async function setStatus(status: PersonalProject['status']) {
     const res = await endpoints.updatePersonalProject(id!, { status });
     if (!res.ok) Alert.alert('Could not save', res.error ?? 'Please try again.');
     invalidateFetchCache('personal-projects');
     void load();
   }
 
-  async function add(body: Partial<Entry>): Promise<boolean> {
-    const res = await endpoints.createProjectEntry(id!, body);
-    if (!res.ok) {
-      Alert.alert('Could not add it', res.error ?? 'Please try again.');
-      return false;
-    }
-    void load();
-    return true;
-  }
-
-  async function update(entryId: string, body: Partial<Entry>) {
-    const res = await endpoints.updateProjectEntry(id!, entryId, body);
+  async function tick(e: Entry) {
+    const done = !isDone(e);
+    const patch = e.kind === 'deliverable' ? { status: done ? 'posted' : 'todo' } as const : { done };
+    // Straight away: a tick that waits for the network feels broken.
+    setData((d) => d && { ...d, entries: d.entries.map((x) => (x.id === e.id ? { ...x, ...patch } : x)) });
+    const res = await endpoints.updateProjectEntry(id!, e.id, patch);
     if (!res.ok) Alert.alert('Could not save', res.error ?? 'Please try again.');
     void load();
   }
 
-  function remove(entry: Entry) {
-    Alert.alert('Delete this?', entry.title ?? entry.body ?? 'This item', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await endpoints.deleteProjectEntry(id!, entry.id);
-          void load();
-        },
+  const remove = (e: Entry) => Alert.alert('Delete this?', e.title ?? e.body ?? (e.amount != null ? formatCurrency(e.amount) : undefined), [
+    { text: 'Keep it', style: 'cancel' },
+    {
+      text: 'Delete', style: 'destructive',
+      onPress: async () => {
+        const res = await endpoints.deleteProjectEntry(id!, e.id);
+        if (!res.ok) Alert.alert('Could not delete it', res.error ?? 'Please try again.');
+        void load();
       },
-    ]);
-  }
+    },
+  ]);
 
-  if (error) return <ScreenScroll><ErrorState message={error} onRetry={load} /></ScreenScroll>;
-  if (!data) return <ScreenScroll><SkeletonCard /><SkeletonCard /></ScreenScroll>;
+  const removeProject = () => Alert.alert('Delete this project?', 'Its to-dos, payments and notes go too. You cannot undo this.', [
+    { text: 'Keep it', style: 'cancel' },
+    {
+      text: 'Delete', style: 'destructive',
+      onPress: async () => {
+        const res = await endpoints.deletePersonalProject(id!);
+        if (!res.ok) return Alert.alert('Could not delete it', res.error ?? 'Please try again.');
+        invalidateFetchCache('personal-projects');
+        back();
+      },
+    },
+  ]);
 
-  const { project: p, entries, totals } = data;
-  const tasks = entries.filter((e) => e.kind === 'task');
-  const deliverables = entries.filter((e) => e.kind === 'deliverable');
-  const payments = entries.filter((e) => e.kind === 'payment');
-  const notes = entries.filter((e) => e.kind === 'note').slice().reverse();
+  const p = data?.project;
+  const entries = data?.entries ?? [];
+  const todos = entries.filter((e) => e.kind === 'task' || e.kind === 'deliverable');
+  const log = entries.filter((e) => e.kind === 'payment' || e.kind === 'note').reverse();
+  const received = data?.totals.received ?? 0;
+  const budget = p?.budget ?? null;
+  const left = budget != null ? Math.max(0, budget - received) : null;
+  const closed = p?.status === 'completed' || p?.status === 'cancelled';
+  const go = (then: () => void) => () => { menu.current?.close(); then(); };
 
   return (
-    <ScreenScroll contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: t.spacing.xl }}>
-      <Card style={{ gap: t.spacing.sm }}>
-        <Txt variant="caption" tone="muted">External project</Txt>
-        <Txt variant="title3">{p.title}</Txt>
-        <Txt tone="soft" variant="footnote">
-          {[p.customer_name, p.due_date ? `Due ${fmtDay(p.due_date)}` : null, (p.platforms ?? []).join(', ') || null].filter(Boolean).join(' · ') || 'No customer named'}
-        </Txt>
-        <ChipRail>
-          {STAGES.map((s) => (
-            <Chip key={s.value} label={s.label} selected={p.status === s.value} onPress={() => setStage(s.value)} />
-          ))}
-        </ChipRail>
-        <View style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: 4 }}>
-          <Money label="Budget" value={p.budget != null ? formatCurrency(p.budget) : '—'} />
-          <Money label="Received" value={formatCurrency(totals.received)} />
-          <Money label="Still due" value={totals.balance == null ? '—' : formatCurrency(totals.balance)} warn={!!totals.balance} />
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <RoundButton label="Back" onPress={back}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '800' }}>{p?.title ?? ''}</Txt>
+          {p ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{[p.customer_name || 'No customer named', p.due_date ? `due ${day(p.due_date)}` : null].filter(Boolean).join(', ')}</Txt> : null}
         </View>
-        <Button
-          label="Edit details"
-          variant="secondary"
-          icon={<Pencil size={16} color={t.color.content} />}
-          onPress={() => router.push({ pathname: '/personal-project', params: { id: p.id } })}
-        />
-      </Card>
+        {p ? <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton> : <View style={{ width: 44 }} />}
+      </View>
 
-      <SectionCard title={`Tasks${tasks.length ? ` · ${totals.tasksDone}/${tasks.length}` : ''}`}>
-        {tasks.map((task) => (
+      <ScreenScroll contentContainerStyle={{ gap: t.spacing.xl, paddingBottom: t.spacing.xl }}>
+        {!p ? (error ? <ErrorState message={error} onRetry={load} /> : <><SkeletonCard /><SkeletonCard /></>) : (
+          <>
+            <GradientCard radius={30} colors={['#0d5c37', '#12915a']}>
+              <Image source={require('@/assets/home3d/money.webp')} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 10, top: 12, width: 96, height: 96 }} />
+              <View style={{ paddingRight: 92, minHeight: 78, gap: 2 }}>
+                <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '600', fontSize: 14 }}>Received</Txt>
+                <Txt numberOfLines={1} adjustsFontSizeToFit style={{ color: t.color.white, fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -1 }}>{formatCurrency(received)}</Txt>
+                <Txt variant="callout" style={{ color: t.color.white, fontWeight: '600' }}>
+                  {left == null ? 'No amount agreed yet' : left === 0 ? 'Fully paid' : `${formatCurrency(left)} still to come`}
+                </Txt>
+              </View>
+              {budget ? (
+                <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' }}>
+                  <View style={{ height: 8, borderRadius: 4, backgroundColor: t.color.white, width: `${Math.min(100, Math.round((received / budget) * 100))}%` }} />
+                </View>
+              ) : null}
+            </GradientCard>
+            {p.description?.trim() ? <Txt variant="callout" tone="soft">{p.description.trim()}</Txt> : null}
+
+            <View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 }}>
+                <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>To do</Txt>
+                {todos.length > 0 ? <Txt variant="callout" tone="soft" style={{ fontWeight: '700' }}>{todos.filter(isDone).length} of {todos.length} done</Txt> : null}
+              </View>
+              {todos.length === 0 ? <Txt variant="callout" tone="muted" style={{ paddingVertical: 8 }}>Nothing yet. Tap Add to write one.</Txt> : null}
+              {todos.map((e) => {
+                const done = isDone(e);
+                return (
+                  <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
+                    <Pressable
+                      onPress={() => void tick(e)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: done }}
+                      accessibilityLabel={e.title ?? 'To-do'}
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8 }}
+                    >
+                      <View style={{ width: 26, height: 26, borderRadius: 9, borderWidth: done ? 0 : 2, borderColor: t.color.contentMuted, backgroundColor: done ? '#0b7a43' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                        {done ? <Check size={17} color={t.color.white} strokeWidth={3} /> : null}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Txt variant="callout" tone={done ? 'muted' : 'default'} style={{ fontWeight: '600', textDecorationLine: done ? 'line-through' : 'none' }}>{e.title}</Txt>
+                        {e.link ? <Txt variant="footnote" tone="brand" numberOfLines={1} onPress={() => void Linking.openURL(e.link!).catch(() => undefined)}>{e.link.replace(/^https?:\/\/(www\.)?/, '')}</Txt> : null}
+                      </View>
+                      {e.due_date ? <Txt variant="footnote" tone="muted">{day(e.due_date)}</Txt> : null}
+                    </Pressable>
+                    <Remove label={e.title ?? 'to-do'} onPress={() => remove(e)} />
+                  </View>
+                );
+              })}
+            </View>
+
+            <View>
+              <Txt variant="callout" tone="soft" style={{ fontWeight: '700', paddingBottom: 4 }}>Payments and notes</Txt>
+              {log.length === 0 ? <Txt variant="callout" tone="muted" style={{ paddingVertical: 8 }}>Nothing yet.</Txt> : null}
+              {log.map((e) => (
+                <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Txt variant="callout" style={{ fontWeight: '600' }}>{e.kind === 'payment' ? `${formatCurrency(e.amount ?? 0)} received` : e.body}</Txt>
+                    <Txt variant="footnote" tone="muted">
+                      {(e.kind === 'payment' ? [day(e.happened_on ?? e.created_at), e.method, e.body] : ['Note', day(e.created_at)]).filter(Boolean).join(', ')}
+                    </Txt>
+                  </View>
+                  <Remove label={e.kind === 'payment' ? 'payment' : 'note'} onPress={() => remove(e)} />
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </ScreenScroll>
+
+      {p ? (
+        <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: 10, paddingBottom: insets.bottom + 10 }}>
+          <Button label="Add" icon={<Plus size={20} color={t.color.surfaceCard} />} onPress={() => addSheet.current?.expand()} />
+        </View>
+      ) : null}
+
+      <Sheet ref={addSheet} title="Add">
+        <AddForm onAdd={async (body) => {
+          const res = await endpoints.createProjectEntry(id!, body);
+          if (!res.ok) return res.error ?? 'Could not add it.';
+          addSheet.current?.close();
+          void load();
+          return null;
+        }} />
+      </Sheet>
+
+      <Sheet ref={menu} title={p?.title}>
+        <View>
+          <LinkRow title="Edit details" onPress={go(() => router.push({ pathname: '/personal-project', params: { id } }))} />
+          <LinkRow title="Set a shooting reminder" onPress={go(() => router.push({ pathname: '/reminder', params: { own: id } }))} />
+          {closed
+            ? <LinkRow title="Open it again" onPress={go(() => void setStatus('active'))} />
+            : <LinkRow title="Mark as finished" onPress={go(() => void setStatus('completed'))} />}
+          <LinkRow title="Delete this project" danger onPress={go(removeProject)} />
+        </View>
+      </Sheet>
+    </View>
+  );
+}
+
+function Remove({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Delete ${label}`} style={{ width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+      <X size={17} color={t.color.contentMuted} />
+    </Pressable>
+  );
+}
+
+function Pick<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
           <Pressable
-            key={task.id}
-            onPress={() => update(task.id, { done: !task.done })}
-            onLongPress={() => remove(task)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+            key={o.key}
+            onPress={() => onChange(o.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 22, backgroundColor: on ? t.color.content : t.color.surface }}
           >
-            {task.done ? <CheckSquare size={20} color={t.color.ok} /> : <Square size={20} color={t.color.contentMuted} />}
-            <Txt style={{ flex: 1, textDecorationLine: task.done ? 'line-through' : 'none' }} tone={task.done ? 'muted' : 'default'}>
-              {task.title}
-            </Txt>
-            {task.due_date ? <Txt variant="caption" tone="muted">{fmtDay(task.due_date)}</Txt> : null}
+            <Txt variant="callout" style={{ fontWeight: '700', color: on ? t.color.white : t.color.content }}>{o.label}</Txt>
           </Pressable>
-        ))}
-        <AddLine placeholder="Add a task" onAdd={(title) => add({ kind: 'task', title })} />
-        {tasks.length > 0 ? <Txt variant="caption" tone="muted">Tap to tick, hold to delete.</Txt> : null}
-      </SectionCard>
-
-      <SectionCard title={`Deliverables${deliverables.length ? ` · ${totals.deliverablesPosted}/${deliverables.length} posted` : ''}`}>
-        {deliverables.map((d) => (
-          <DeliverableRow key={d.id} item={d} onUpdate={update} onRemove={() => remove(d)} />
-        ))}
-        <AddLine placeholder="e.g. 1 Instagram reel" onAdd={(title) => add({ kind: 'deliverable', title })} />
-      </SectionCard>
-
-      <SectionCard title="Payments received">
-        {payments.map((pm) => (
-          <Pressable key={pm.id} onLongPress={() => remove(pm)} style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
-            <Txt style={{ fontWeight: '700' }}>{formatCurrency(pm.amount ?? 0)}</Txt>
-            <Txt tone="soft" style={{ flex: 1 }}>{[fmtDay(pm.happened_on), pm.method, pm.body].filter(Boolean).join(' · ')}</Txt>
-          </Pressable>
-        ))}
-        <PaymentAdder onAdd={(amount, method) => add({ kind: 'payment', amount, method })} />
-      </SectionCard>
-
-      <SectionCard title="Notes">
-        <AddLine placeholder="Call notes, customer feedback…" multiline onAdd={(body) => add({ kind: 'note', body })} />
-        {notes.map((n) => (
-          <Pressable key={n.id} onLongPress={() => remove(n)} style={{ paddingVertical: 6, gap: 2 }}>
-            <Txt>{n.body}</Txt>
-            <Txt variant="caption" tone="muted">
-              {new Date(n.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-            </Txt>
-          </Pressable>
-        ))}
-      </SectionCard>
-
-      <Button
-        label="Add a shooting reminder"
-        variant="secondary"
-        icon={<AlarmClock size={16} color={t.color.content} />}
-        onPress={() => router.push({ pathname: '/reminder', params: { own: p.id } })}
-      />
-    </ScreenScroll>
-  );
-}
-
-function Money({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Txt variant="caption" tone="muted">{label}</Txt>
-      <Txt style={{ fontWeight: '700' }} tone={warn ? 'warn' : 'default'}>{value}</Txt>
+        );
+      })}
     </View>
   );
 }
 
-function AddLine({ placeholder, onAdd, multiline }: { placeholder: string; onAdd: (text: string) => Promise<boolean>; multiline?: boolean }) {
+function AddForm({ onAdd }: { onAdd: (body: Partial<Entry>) => Promise<string | null> }) {
+  const [kind, setKind] = useState<Adding>('todo');
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <View style={{ gap: 8, marginTop: 6 }}>
-      <Field placeholder={placeholder} value={text} onChangeText={setText} multiline={multiline} maxLength={multiline ? 4000 : 200} />
-      <Button
-        label="Add"
-        variant="secondary"
-        loading={busy}
-        onPress={async () => {
-          if (!text.trim()) return;
-          setBusy(true);
-          const ok = await onAdd(text.trim());
-          setBusy(false);
-          if (ok) setText('');
-        }}
-      />
-    </View>
-  );
-}
-
-function PaymentAdder({ onAdd }: { onAdd: (amount: number, method: string) => Promise<boolean> }) {
   const [amount, setAmount] = useState('');
+  const [due, setDue] = useState('');
   const [method, setMethod] = useState('UPI');
   const [busy, setBusy] = useState(false);
-  return (
-    <View style={{ gap: 8, marginTop: 6 }}>
-      <Field placeholder="Amount received (₹)" value={amount} onChangeText={setAmount} keyboardType="numeric" />
-      <ChipRail>
-        {METHODS.map((m) => <Chip key={m} label={m} selected={method === m} onPress={() => setMethod(m)} />)}
-      </ChipRail>
-      <Button
-        label="Add payment"
-        variant="secondary"
-        loading={busy}
-        onPress={async () => {
-          const n = Number(amount.replace(/,/g, ''));
-          if (!(n > 0)) {
-            Alert.alert('Enter the amount received');
-            return;
-          }
-          setBusy(true);
-          const ok = await onAdd(n, method);
-          setBusy(false);
-          if (ok) setAmount('');
-        }}
-      />
-    </View>
-  );
-}
+  const [error, setError] = useState<string | null>(null);
 
-function DeliverableRow({ item, onUpdate, onRemove }: { item: Entry; onUpdate: (id: string, b: Partial<Entry>) => Promise<void>; onRemove: () => void }) {
-  const t = useTheme();
-  const [link, setLink] = useState(item.link ?? '');
+  async function save() {
+    const words = text.trim();
+    const n = Number(amount.replace(/[₹,\s]/g, ''));
+    if (kind === 'payment' ? !(n > 0) : !words) return setError(kind === 'payment' ? 'Enter the amount you received.' : 'Write something first.');
+    setBusy(true);
+    setError(await onAdd(
+      kind === 'todo' ? { kind: 'task', title: words, due_date: due || null }
+        : kind === 'payment' ? { kind: 'payment', amount: n, method, body: words || null }
+          : { kind: 'note', body: words },
+    ));
+    setBusy(false);
+  }
+
   return (
-    <View style={{ gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.color.hairline }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Txt style={{ flex: 1, fontWeight: '600' }}>{item.title}</Txt>
-        <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel={`Delete ${item.title}`}>
-          <Trash2 size={16} color={t.color.contentMuted} />
-        </Pressable>
-      </View>
-      <ChipRail>
-        {DSTATUS.map((s) => (
-          <Chip key={s.value} label={s.label} selected={(item.status ?? 'todo') === s.value} onPress={() => onUpdate(item.id, { status: s.value })} />
-        ))}
-      </ChipRail>
+    <>
+      <Pick options={ADD} value={kind} onChange={(k) => { setKind(k); setError(null); }} />
+      {kind === 'payment' ? (
+        <>
+          <Field label="Amount received (₹)" value={amount} onChangeText={setAmount} keyboardType="number-pad" />
+          <Pick options={METHODS.map((m) => ({ key: m, label: m }))} value={method} onChange={setMethod} />
+        </>
+      ) : null}
       <Field
-        placeholder="Post link (https://…)"
-        value={link}
-        onChangeText={setLink}
-        autoCapitalize="none"
-        keyboardType="url"
-        onEndEditing={() => {
-          if ((item.link ?? '') !== link.trim()) void onUpdate(item.id, { link: link.trim() || null });
-        }}
+        label={kind === 'todo' ? 'What do you need to do?' : kind === 'payment' ? 'Note (optional)' : 'Note'}
+        value={text}
+        onChangeText={setText}
+        multiline={kind === 'note'}
+        maxLength={kind === 'todo' ? 200 : 4000}
       />
-    </View>
+      {kind === 'todo' ? <DateField label="By (optional)" value={due} onChange={setDue} /> : null}
+      {error ? <Txt variant="footnote" tone="danger">{error}</Txt> : null}
+      <Button label="Save" variant="brand" loading={busy} onPress={save} />
+    </>
   );
 }

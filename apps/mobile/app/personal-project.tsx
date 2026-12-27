@@ -1,10 +1,10 @@
 /**
  * A creator's own project — work for a customer who is not on Influnet
- * ("Other customer"). Add or edit; `?id=` edits. It has no partner and no
- * sign-off, so it is a plain tracker: title, customer, budget, dates, status.
+ * (External). A new one needs only a name, and asks for the customer and the
+ * amount; `?id=` edits everything. Deleting is on the project's own screen.
  */
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache } from '@/lib/use-fetch';
@@ -48,15 +48,18 @@ export default function PersonalProjectScreen() {
   const [status, setStatus] = useState<PersonalProject['status']>('active');
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [loaded, setLoaded] = useState(!id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     endpoints.listContacts<{ contacts: Contact[] }>().then((r) => setContacts(r.data?.contacts ?? []));
     if (!id) return;
-    endpoints.listPersonalProjects<{ projects: PersonalProject[] }>().then((res) => {
-      const p = res.data?.projects.find((x) => x.id === id);
-      if (!p) return;
+    endpoints.getPersonalProject<{ project: PersonalProject }>(id).then((res) => {
+      const p = res.data?.project;
+      // Saving over fields that never loaded would wipe them.
+      if (!p) { setError(res.error ?? 'Could not load this project. Go back and try again.'); return; }
+      setLoaded(true);
       setTitle(p.title); setDescription(p.description ?? ''); setCustomer(p.customer_name ?? '');
       setContactId(p.contact_id); setBudget(p.budget != null ? String(p.budget) : '');
       setStart(p.start_date ?? ''); setDue(p.due_date ?? ''); setStatus(p.status);
@@ -65,9 +68,9 @@ export default function PersonalProjectScreen() {
   }, [id]);
 
   async function save() {
-    if (!title.trim()) { setError('Give the project a title.'); return; }
-    const amount = budget.trim() === '' ? null : Number(budget.replace(/,/g, ''));
-    if (amount !== null && !(amount >= 0)) { setError('Budget should be a number.'); return; }
+    if (!title.trim()) { setError('Give the project a name.'); return; }
+    const amount = budget.trim() === '' ? null : Number(budget.replace(/[₹,\s]/g, ''));
+    if (amount !== null && !(amount >= 0)) { setError('The amount should be a number.'); return; }
     setBusy(true); setError(null);
     const body = {
       title, description, customer_name: customer, contact_id: contactId, budget: amount,
@@ -85,26 +88,11 @@ export default function PersonalProjectScreen() {
     else router.back();
   }
 
-  function remove() {
-    Alert.alert('Delete this project?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive',
-        onPress: async () => {
-          const res = await endpoints.deletePersonalProject(id!);
-          if (!res.ok) { setError(res.error ?? 'Could not delete.'); return; }
-          invalidateFetchCache('personal-projects');
-          router.dismissTo('/(tabs)/projects');
-        },
-      },
-    ]);
-  }
-
   return (
     <ScreenScroll>
-      <Txt variant="footnote" tone="muted">External project: a customer outside Influnet</Txt>
-      <Field label="Project title" value={title} onChangeText={setTitle} autoCapitalize="sentences" />
-      <Field label="Customer name" value={customer} onChangeText={setCustomer} autoCapitalize="words" />
+      {id ? null : <Txt variant="callout" tone="soft">Work for a customer who is not on Influnet. Only you see it.</Txt>}
+      <Field label="Project name" value={title} onChangeText={setTitle} autoCapitalize="sentences" />
+      <Field label="Customer (optional)" value={customer} onChangeText={setCustomer} autoCapitalize="words" />
       {contacts.length > 0 ? (
         <View style={{ gap: 8 }}>
           <SectionLabel>Pick from your contacts</SectionLabel>
@@ -124,7 +112,8 @@ export default function PersonalProjectScreen() {
           </ChipRail>
         </View>
       ) : null}
-      <Field label="Budget (₹)" value={budget} onChangeText={setBudget} keyboardType="numeric" />
+      <Field label="Amount (₹, optional)" value={budget} onChangeText={setBudget} keyboardType="numeric" />
+      {id ? <>
       <DateField label="Starts" value={start} onChange={setStart} minToday={false} />
       <DateField label="Due" value={due} onChange={setDue} minToday={false} />
       <Field label="Details" value={description} onChangeText={setDescription} multiline />
@@ -139,15 +128,15 @@ export default function PersonalProjectScreen() {
           />
         ))}
       </ChipRail>
-      <SectionLabel>Stage</SectionLabel>
+      <SectionLabel>How it is going</SectionLabel>
       <ChipRail>
         {STAGE_OPTIONS.map((s) => (
           <Chip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} />
         ))}
       </ChipRail>
+      </> : null}
       {error ? <Txt variant="footnote" tone="danger">{error}</Txt> : null}
-      <Button label={id ? 'Save changes' : 'Create project'} onPress={save} loading={busy} />
-      {id ? <Button label="Delete project" variant="secondary" onPress={remove} /> : null}
+      <Button label={id ? 'Save changes' : 'Add the project'} onPress={save} loading={busy} disabled={!loaded} />
     </ScreenScroll>
   );
 }

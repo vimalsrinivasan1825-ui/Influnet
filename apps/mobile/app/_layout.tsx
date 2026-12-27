@@ -218,8 +218,8 @@ export default function RootLayout() {
               <Stack.Screen name="contact" options={{ title: 'Contact' }} />
               <Stack.Screen name="reminders" options={{ title: 'Shooting reminders' }} />
               <Stack.Screen name="reminder" options={{ title: 'Reminder' }} />
-              <Stack.Screen name="personal-project" options={{ title: 'External project' }} />
-              <Stack.Screen name="external-project" options={{ title: 'External project' }} />
+              <Stack.Screen name="personal-project" options={{ title: 'External project', ...whiteScreen }} />
+              <Stack.Screen name="external-project" options={{ headerShown: false }} />
               <Stack.Screen name="email-preferences" options={{ title: 'Email' }} />
               <Stack.Screen name="verification" options={{ title: 'Verify Instagram' }} />
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
@@ -242,11 +242,12 @@ export default function RootLayout() {
               <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
               <Stack.Screen name="conversations/[id]" options={{ title: '', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
-              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: 'Stage', ...whiteScreen }} />
-              <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change requests' }} />
-              <Stack.Screen name="projects/[id]/activity" options={{ title: 'Activity' }} />
-              <Stack.Screen name="projects/[id]/timeline" options={{ title: 'Timeline', ...whiteScreen }} />
-              <Stack.Screen name="projects/deleted" options={{ title: 'Deleted Projects' }} />
+              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: '', ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change the deal', ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/activity" options={{ title: 'Everything that happened', ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/files" options={{ title: 'Files and receipts', ...whiteScreen }} />
+              <Stack.Screen name="projects/deleted" options={{ title: 'Deleted projects', ...whiteScreen }} />
+              <Stack.Screen name="projects/finished" options={{ title: 'Finished', ...whiteScreen }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="social-analytics" options={{ title: 'Your socials' }} />

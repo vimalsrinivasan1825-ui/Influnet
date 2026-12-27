@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { blockingItems, paymentGateStage, type StageItem } from '@/lib/project-stage-items';
 import { evaluateStageGate } from '@/lib/stage-items-gate';
 import { withProjectNow } from '@/lib/project-now';
+import { businessCards } from '@/lib/business-cards';
 import { notifyUser } from '@/lib/notify';
 import { profileNames, nameOf } from '@/lib/email/context';
 import { logActivity } from '@/lib/activity';
@@ -75,8 +76,18 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       viewerIsOwner ? project.counterparty : project.owner,
     );
 
-    const [withNow] = await withProjectNow(supabase, [project]);
-    return NextResponse.json({ project: withNow, assets: assets || [], other_party });
+    // Their public page, so the project can link to it. The page keeps its own
+    // rule about who may open it; a shared project already satisfies it.
+    const otherIsBrand = !viewerIsOwner;
+    const [[withNow], username] = await Promise.all([
+      withProjectNow(supabase, [project]),
+      other_party.deleted || !other_party.id ? null
+        : otherIsBrand
+          ? businessCards([other_party.id]).then((m) => m.get(other_party.id!)?.username ?? null)
+          : supabase.from('influencer_profiles').select('username').eq('user_id', other_party.id).maybeSingle()
+              .then(({ data }) => (data?.username as string | undefined) ?? null),
+    ]);
+    return NextResponse.json({ project: withNow, assets: assets || [], other_party: { ...other_party, username } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
