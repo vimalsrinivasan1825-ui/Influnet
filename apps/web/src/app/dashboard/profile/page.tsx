@@ -58,8 +58,9 @@ export default async function MyPublicProfilePage() {
             Your brand profile is private
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-content-soft">
-            Unlike a creator page, a brand profile is not public. Only creators you have an active
-            request or project with can open it — everyone else gets a 404.
+            Unlike a creator page, a brand profile is not public. Creators you have a request or
+            project with can open it. While you have a live campaign, any signed-in creator can too,
+            without your phone number or email.
           </p>
           {slug ? (
             <Link
