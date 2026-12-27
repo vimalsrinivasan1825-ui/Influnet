@@ -123,6 +123,9 @@ export default function FirstCollabAdminPage() {
   );
 }
 
+/** The timer runs every 10 minutes, so half an hour of silence means it is stuck. */
+const stopped = (lastRun: string | null) => !lastRun || Date.now() - Date.parse(lastRun) > 30 * 60_000;
+
 type Send = (method: "PATCH" | "POST", body: Record<string, unknown>, done: string) => Promise<boolean>;
 
 function Switches({ data, isSuper, send }: { data: any; isSuper: boolean; send: Send }) {
@@ -130,7 +133,7 @@ function Switches({ data, isSuper, send }: { data: any; isSuper: boolean; send: 
   const [followers, setFollowers] = useState(String(s.min_followers));
   const [delay, setDelay] = useState(String(s.delay_minutes));
   const on = s.mode !== "off" || n.mode !== "off";
-  const late = on && (!n.last_run_at || Date.now() - Date.parse(n.last_run_at) > 30 * 60_000);
+  const late = on && stopped(n.last_run_at);
   const change = (key: "collab_mode" | "nudge_mode", mode: Mode) => {
     if (mode === "everyone" && !window.confirm(key === "collab_mode"
       ? "Offer the collab to every creator who qualifies? They get a notification."
