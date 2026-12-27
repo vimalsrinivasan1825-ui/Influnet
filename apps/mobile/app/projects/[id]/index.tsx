@@ -6,7 +6,7 @@
  * Every Sheet is a SIBLING of the scroller, never a child of it: nested in a
  * ScrollView they flashed open on load with nothing pressed.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View, type ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,8 @@ import { useProjectLive } from '@/lib/realtime';
 import { formatCurrency } from '@/lib/format';
 import { partnerOf, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
 import { RoundButton } from '@/components/detail-screen';
-import { LinkRow, NowCard, PathList, StepRail } from '@/components/project-now';
+import { LinkRow, NowCard, StepRail } from '@/components/project-now';
+import { ProjectRoad } from '@/components/project-road';
 import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-job';
 import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
@@ -36,6 +37,9 @@ export default function ProjectScreen() {
   const scroller = useRef<ScrollView>(null);
   const menu = useRef<SheetRef>(null);
   const reviewsAt = useRef(0);
+  const roadAt = useRef(0);
+  const nowAt = useRef(0);
+  const markNow = useCallback((y: number) => { nowAt.current = y; }, []);
   const [opening, setOpening] = useState(false);
 
   const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
@@ -136,7 +140,15 @@ export default function ProjectScreen() {
       </View>
 
       <ScreenScroll scroller={scroller} refreshing={refreshing} onRefresh={() => { refresh(); reloadFeed(); reloadMoney(); }} contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: t.spacing.xl }}>
-        {path.step >= 0 && project.status !== 'cancelled' ? <StepRail path={path} /> : null}
+        {path.step >= 0 && project.status !== 'cancelled' ? (
+          <Pressable
+            onPress={() => scroller.current?.scrollTo({ y: Math.max(0, roadAt.current + nowAt.current - 260), animated: true })}
+            accessibilityRole="button"
+            accessibilityHint="Shows where you are on the road"
+          >
+            <StepRail path={path} />
+          </Pressable>
+        ) : null}
 
         <NowCard moment={moment} label={label} busy={job.busy} error={job.error} onAct={job.act}>
           {asked ? <PaymentProof claim={asked} tone={t.color.white} /> : null}
@@ -165,12 +177,18 @@ export default function ProjectScreen() {
           </View>
         ) : null}
 
-        <View style={{ gap: 4 }}>
-          <SectionLabel>From start to finish</SectionLabel>
-          <PathList path={path} onOpen={(stages) => router.push({
-            pathname: '/projects/[id]/stage/[stage]',
-            params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
-          })} />
+        <View onLayout={(e) => { roadAt.current = e.nativeEvent.layout.y; }} style={{ gap: 4, marginHorizontal: -t.spacing.screen }}>
+          <View style={{ paddingHorizontal: t.spacing.screen }}><SectionLabel>From start to finish</SectionLabel></View>
+          <ProjectRoad
+            path={path}
+            bubble={closed ? undefined : moment.turn === 'them' && partner.short.length > 14 ? `Waiting for ${brand ? 'the creator' : 'the brand'}` : label}
+            still={project.status === 'cancelled'}
+            onNowAt={markNow}
+            onOpen={(stages) => router.push({
+              pathname: '/projects/[id]/stage/[stage]',
+              params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
+            })}
+          />
         </View>
         <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
       </ScreenScroll>
