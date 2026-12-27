@@ -40,7 +40,7 @@ const PICTURE_OF: Record<string, keyof typeof PICTURES> = {
 };
 
 /** Room kept for the row after the trophy. */
-const FOOT = 76;
+const FOOT = 116;
 
 type State = 'done' | 'now' | 'next' | 'skipped';
 interface Place { key: string; label: string; state: State; note: string; art: keyof typeof PICTURES; chip?: string; stages?: string[] }
@@ -128,11 +128,11 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
   // ── Where everything stands ─────────────────────────────────────────────
   const side = Math.min(92, width * 0.235);
   const row = 158;
-  const top = 112;
+  const top = 152;
   const left = width * 0.245;
   const nowIndex = stops.findIndex((s) => s.state === 'now');
   // The bubble over the glowing block needs room under the words before it.
-  const room = nowIndex > 0 && bubble ? 34 : 0;
+  const room = nowIndex > 0 && bubble ? 46 : 0;
   const at = (i: number) => ({ x: i % 2 ? width - left : left, y: top + i * row + (i >= nowIndex ? room : 0) });
   const half = reach(side, 20);
 
@@ -141,7 +141,7 @@ export function ProjectRoad({ path, bubble, still, onOpen, tall, scrolls, onLeav
 
   // The road opens with the glowing block first: what is finished waits above it,
   // what is next below. Near the end the page is made long enough for that.
-  const rest = nowIndex < 0 || finished ? 0 : Math.max(0, bubbleTop - 18);
+  const rest = nowIndex < 0 || finished ? 0 : Math.max(0, bubbleTop - 40);
   const natural = at(stops.length - 1).y + (finished ? 190 : 118);
   const height = finished || nowIndex < 0 ? natural : Math.max(natural, rest + tall - (children ? FOOT : 0));
   const from = finished ? Math.max(0, natural + (children ? FOOT : 0) - tall) : rest;

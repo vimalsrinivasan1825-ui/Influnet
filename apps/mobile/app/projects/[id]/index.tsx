@@ -26,7 +26,7 @@ import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-
 import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
-import { Button, ErrorState, ScreenScroll, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
+import { Button, EdgeFade, ErrorState, ScreenScroll, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 
 const ROAD_TITLE = 56;
 
@@ -202,6 +202,7 @@ export default function ProjectScreen() {
             {onRoad ? <ChevronUp size={19} color={t.color.contentMuted} /> : <ChevronDown size={19} color={t.color.contentMuted} />}
           </Pressable>
           {view > 0 ? (
+            <View>
             <ProjectRoad
               path={path}
               tall={view - ROAD_TITLE}
@@ -216,9 +217,13 @@ export default function ProjectScreen() {
             >
               <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
             </ProjectRoad>
+            {/* The road melts into its title, wherever it has been scrolled to. */}
+            <EdgeFade edge="top" soft height={56} color={t.color.surfaceCard} />
+            </View>
           ) : null}
         </View>
       </ScreenScroll>
+      <View><EdgeFade soft height={76} color={t.color.surfaceCard} /></View>
 
       {partner.id && !partner.deleted ? (
         <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: 10, paddingBottom: insets.bottom + 10, backgroundColor: t.color.surfaceCard }}>
