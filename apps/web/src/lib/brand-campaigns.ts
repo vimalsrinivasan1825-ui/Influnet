@@ -39,3 +39,56 @@ export async function brandCampaigns(supabase: SupabaseClient, brandId: string, 
     };
   });
 }
+
+/**
+ * Why a creator and a brand can already message each other, in the creator's
+ * words. Only asked once the database has said they are connected
+ * (creator_brand_connected, 233); this explains that answer, it never decides
+ * it. Uses the CALLER's client, so it can only name their own projects.
+ */
+export async function connectionReason(supabase: SupabaseClient, brandId: string, creatorId: string): Promise<string | null> {
+  const between = (a: string, b: string) =>
+    `and(${a}.eq.${brandId},${b}.eq.${creatorId}),and(${a}.eq.${creatorId},${b}.eq.${brandId})`;
+  const [projects, pitches, requests] = await Promise.all([
+    supabase
+      .from('campaign_projects')
+      .select('title, status')
+      .or(between('owner_user_id', 'counterparty_user_id'))
+      .order('created_at', { ascending: false })
+      .limit(20),
+    supabase
+      .from('campaign_applications')
+      .select('campaigns!inner(title, business_user_id)')
+      .eq('creator_user_id', creatorId)
+      .eq('status', 'accepted')
+      .eq('campaigns.business_user_id', brandId)
+      .limit(1),
+    supabase
+      .from('collab_requests')
+      .select('from_user_id')
+      .eq('status', 'accepted')
+      .or(between('from_user_id', 'to_user_id'))
+      .order('created_at', { ascending: false })
+      .limit(1),
+  ]);
+  const active = projects.data?.find((p) => p.status === 'active');
+  if (active) return `You are working together on “${active.title}”.`;
+  const done = projects.data?.find((p) => p.status === 'completed');
+  if (done) return `You worked together on “${done.title}”.`;
+  const pitch = pitches.data?.[0]?.campaigns as unknown as { title: string } | undefined;
+  if (pitch) return `They accepted your pitch for “${pitch.title}”.`;
+  const request = requests.data?.[0];
+  if (request) return request.from_user_id === creatorId ? 'They accepted your request.' : 'You accepted their request.';
+  return null;
+}
+
+/**
+ * The campaign the main button is about. Someone who came from a campaign gets
+ * that one and no other, even if they already applied to it.
+ */
+export function campaignForButton(campaigns: BrandCampaign[], cameFromId: string | undefined, connected: boolean): BrandCampaign | null {
+  const cameFrom = campaigns.find((c) => c.id === cameFromId);
+  // Connected: the chat is the main thing unless this campaign still needs an answer.
+  if (connected) return cameFrom && cameFrom.myStatus !== 'accepted' && cameFrom.myStatus !== 'declined' ? cameFrom : null;
+  return cameFrom ?? campaigns.find((c) => !c.myStatus) ?? campaigns[0] ?? null;
+}

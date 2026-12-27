@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { hiddenFromViewer } from '@/lib/test-accounts';
-import { brandCampaigns } from '@/lib/brand-campaigns';
+import { brandCampaigns, connectionReason } from '@/lib/brand-campaigns';
 
 /**
  * JSON twin of /<username>'s business branch (apps/web's
@@ -80,11 +80,12 @@ export async function GET(
 
   const inContact = isOwner || profile.inContact === true;
   const isCreator = role === 'influencer' && !isOwner;
-  const [campaigns, opened] = await Promise.all([
+  const [campaigns, opened, connectedBecause] = await Promise.all([
     isCreator ? brandCampaigns(supabase, profile.userId, user.id) : [],
     isCreator && inContact
       ? supabase.from('business_contact_reveals').select('business_id').eq('creator_id', user.id).eq('business_id', profile.userId).maybeSingle()
       : null,
+    isCreator && inContact ? connectionReason(supabase, profile.userId, user.id) : null,
   ]);
 
   return NextResponse.json({
@@ -111,6 +112,8 @@ export async function GET(
     },
     isOwner,
     inContact,
+    /** Why they can message each other, as a sentence to show. Null when not connected. */
+    connectedBecause,
     /** The creator already opened these contact details, so seeing them again is free. */
     contactOpened: Boolean(opened?.data),
     campaigns,

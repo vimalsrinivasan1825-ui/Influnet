@@ -234,7 +234,7 @@ export default function CampaignDetailPage() {
 
       <PageHeader title={campaign.title} subtitle={`By ${campaign.brand?.name || campaign.business_user?.name || "Brand"}`} />
 
-      {!isOwner && campaign.brand && <BrandBehind brand={campaign.brand} />}
+      {!isOwner && campaign.brand && <BrandBehind brand={campaign.brand} campaignId={campaign.id} />}
 
       {/* Report or block the brand that posted this campaign (App Store 1.2). Not
           for the brand's own campaign, and only when the owner is still known. */}
@@ -467,7 +467,7 @@ export default function CampaignDetailPage() {
 }
 
 /** Who posted the campaign. Opens the brand's page when it has one. */
-function BrandBehind({ brand }: { brand: CampaignBrand }) {
+function BrandBehind({ brand, campaignId }: { brand: CampaignBrand; campaignId: string }) {
   const body = (
     <Card className="flex items-center gap-4 p-4">
       <Avatar src={brand.logoUrl ?? undefined} name={brand.name} size="lg" />
@@ -485,7 +485,7 @@ function BrandBehind({ brand }: { brand: CampaignBrand }) {
       {brand.username && <ChevronRight size={18} className="shrink-0 text-content-muted" />}
     </Card>
   );
-  return brand.username ? <Link href={`/${brand.username}`}>{body}</Link> : body;
+  return brand.username ? <Link href={`/${brand.username}?campaign=${campaignId}`}>{body}</Link> : body;
 }
 
 /** A brand can write to a creator who pitched without accepting the pitch first. */
