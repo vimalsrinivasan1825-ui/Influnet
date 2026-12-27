@@ -76,7 +76,7 @@ export function RequestCard({
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 5 }}>
-            <Txt style={{ fontSize: 18, lineHeight: 23, fontWeight: '800', letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>
+            <Txt style={{ fontSize: 18, lineHeight: 23, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>
               {data.budget ? formatCurrency(data.budget) : 'Open budget'}
             </Txt>
             {canAnswer && data.state === 'pending' ? null : <Badge label={data.stateLabel} tone={data.stateTone} />}

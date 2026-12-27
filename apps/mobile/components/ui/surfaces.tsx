@@ -404,7 +404,7 @@ export function SectionLabel({ children }: { children: ReactNode }) {
       variant="footnote"
       tone="muted"
       style={{
-        fontWeight: '700',
+        fontWeight: '600',
         marginTop: t.spacing.md,
         marginBottom: t.spacing.xs,
       }}

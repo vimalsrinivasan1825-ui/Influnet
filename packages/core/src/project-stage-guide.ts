@@ -6,6 +6,7 @@
 // creator (counterparty) to confirm before the project advances. A few stages
 // are special and keep their existing dedicated flows instead of a plain
 // two-sided confirm:
+//   - shooting_in_progress, editing_in_progress → the creator alone finishes them
 //   - sent_for_review  → the brand forks (request revisions OR approve draft)
 //   - revisions        → the creator reworks and resubmits (one-sided)
 //   - final_payment    → dual-confirm completion (existing confirm_completion)
@@ -133,7 +134,11 @@ export function isSkippableStage(stageKey: string, flow?: StageFlow): boolean {
 // `revisions` is one-sided on purpose. The brand has already spoken: it asked
 // for changes, which is what put the project here. The stage is the creator
 // doing the rework, and the brand's next say is the re-review it goes back to.
+//
+// Shooting and editing are the creator's own work: one tap from them finishes it.
 const FULL_NON_SIGNOFF: ReadonlySet<string> = new Set([
+  'shooting_in_progress',
+  'editing_in_progress',
   'sent_for_review',
   'revisions',
   'final_payment',
@@ -175,4 +180,9 @@ export function stageSignoffAt(
   const entry = stageProgress?.[stageKey];
   if (!entry) return null;
   return (role === 'business' ? entry.owner_signoff_at : entry.creator_signoff_at) || null;
+}
+
+/** A step the creator finishes alone: shooting and editing (migration 232). */
+export function isCreatorOnlyStage(stageKey: string, flow: StageFlow): boolean {
+  return flow.nonSignoffStages.has(stageKey) && !flow.nonSkippableStages.has(stageKey);
 }

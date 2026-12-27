@@ -5,13 +5,13 @@
  *
  * App Store 1.2 and Google's UGC policy want reporting reachable at the place
  * the content is, not only from a project. This one dialog is used on creator
- * profiles, business profiles, campaign pages and collaboration requests; the
- * project page keeps its own older copy of the same UI (same words, same API).
+ * profiles, business profiles, campaign pages, collaboration requests and
+ * projects.
  *
  * The report is ABOUT a person (`reportedId`). `context` says where it was made
  * so a moderator knows what to look at (migration 163); the server checks the
  * campaign / request id really belongs to that person. "Also block" is offered
- * in the same step, as on the project page. The mobile twin is
+ * in the same step. The mobile twin is
  * apps/mobile/components/report-sheet.tsx.
  */
 
@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
 export type ReportContext =
   | { kind: "profile" }
   | { kind: "campaign"; campaignId: string }
-  | { kind: "request"; requestId: string };
+  | { kind: "request"; requestId: string }
+  | { kind: "project"; projectId: string };
 
 const REASONS = ["scam", "harassment", "spam", "fake", "other"] as const;
 type Reason = (typeof REASONS)[number];
@@ -70,6 +71,7 @@ export function ReportDialog({
           details: details.trim() || undefined,
           context: context.kind,
           ...(context.kind === "campaign" ? { campaign_id: context.campaignId } : {}),
+          ...(context.kind === "project" ? { project_id: Number(context.projectId) } : {}),
           ...(context.kind === "request" ? { collab_request_id: context.requestId } : {}),
         }),
       });

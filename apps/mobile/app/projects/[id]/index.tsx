@@ -1,782 +1,238 @@
-import { useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+/**
+ * One project: the four steps, the one thing to do now, the deal, and the road
+ * from start to finish. Everything rare is behind the three dots. Whose turn it
+ * is and what the button does come from projectMoment() in packages/core.
+ *
+ * Every Sheet is a SIBLING of the scroller, never a child of it: nested in a
+ * ScrollView they flashed open on load with nothing pressed.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, View, type ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import {
-  Ban,
-  Check,
-  CircleCheck,
-  EllipsisVertical,
-  Flag,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react-native';
-import {
-  flowOf,
-  CANCELLATION_REASONS,
-  cancellationReasonLabel,
-  cancellationReasonRequiresText,
-  otherParticipant,
-} from '@influnet/core';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, EllipsisVertical, MessageCircle } from 'lucide-react-native';
+import { isJudging, liveClaim, paidSoFar, projectMoment, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
-import { useFetch, invalidateFetchCache } from '@/lib/use-fetch';
+import { useFetch } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
-import { styleForStatus } from '@/lib/deal-state-style';
-import { lookForProject } from '@/lib/project-icon';
-import { PROJECT_ART } from '@/lib/topic-art';
-import { DetailScreen, RoundButton } from '@/components/detail-screen';
-import { formatCurrency, timeAgo } from '@/lib/format';
-import { StageRail, type StageProgressEntry } from '@/components/stage-timeline';
-import { CurrentStageCard } from '@/components/current-stage-card';
+import { formatCurrency } from '@/lib/format';
+import { partnerOf, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
+import { RoundButton } from '@/components/detail-screen';
+import { LinkRow, NowCard, StepRail } from '@/components/project-now';
+import { ProjectRoad } from '@/components/project-road';
+import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-job';
+import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
-import { ProjectDocuments } from '@/components/project-documents';
-import {
-  Badge,
-  Button,
-  Card,
-  ErrorState,
-  Field,
-  ListGroup,
-  ListRow,
-  Sheet,
-  SkeletonCard,
-  Txt,
-  type SheetRef,
-} from '@/components/ui';
+import { Button, EdgeFade, ErrorState, ScreenScroll, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 
-interface ProjectDetail {
-  id: string;
-  title: string;
-  description: string | null;
-  status: string;
-  current_stage: string;
-  flow_key?: string | null;
-  budget: number | null;
-  advance_amount: number | null;
-  /** Already returned — the route selects `*`. */
-  due_date?: string | null;
-  created_at: string;
-  owner_user_id: string | null;
-  counterparty_user_id: string | null;
-  stage_progress: Record<string, StageProgressEntry> | null;
-  owner?: { name?: string } | null;
-  counterparty?: { name?: string } | null;
-  /** Set by request_project_cancellation (migration 089); null once resolved. */
-  cancel_requested_by: string | null;
-  cancel_reason_category: string | null;
-  cancellation_reason: string | null;
-}
+const ROAD_TITLE = 56;
 
-/** One row from /api/projects/[id]/activity — newest first, actor pre-resolved. */
-interface ProjectActivityEvent {
-  id: string;
-  summary: string;
-  created_at: string;
-  actor: { id: string; name: string | null } | null;
-}
-
-interface ChangeRequestSummary {
-  id: string;
-  status: 'pending' | 'accepted' | 'rejected' | 'withdrawn';
-}
-
-/**
- * "18 Aug", or "18 Aug 2025" once it is not this year.
- *
- * Narrower than `formatDate`, which always carries the year: these sit in a
- * four-column strip about 80pt wide each, and "18 Aug 2026" wraps there.
- */
-function shortDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
-  });
-}
-
-/**
- * The whole record used to live on this one screen: header, progress, the
- * full change-request negotiation UI (with its own form sheet), and the
- * entire activity log, all in one scroll. Two real problems came out of that:
- *
- * 1. Three separate `<Sheet>` (gorhom BottomSheet) instances were mounted as
- *    children of the page's ScrollView. BottomSheet is documented to expect a
- *    sibling of a fixed-size container, not scrollable content with
- *    unbounded height — nested that way, and combined with pull-to-refresh's
- *    own gesture handling on the same ScrollView, the sheets could flash open
- *    on load with nothing pressed. Every Sheet on this screen (and the ones
- *    that used to live inside ProjectChangeRequests) is now a sibling of
- *    ScreenScroll, not a child of it.
- * 2. Cancelling and reporting — rare, and one of them destructive — sat as
- *    two permanently-visible text links in the header card, and the full
- *    change-request history plus the entire audit trail rendered inline
- *    regardless of whether there was anything pending. Change requests and
- *    activity now get their own screens, reached from a one-line summary
- *    row each; the rare actions collapse behind a single "more" button that
- *    matches how the stage sub-screens are already reached.
- */
-export default function ProjectDetailScreen() {
+export default function ProjectScreen() {
   const t = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useSession((s) => s.profile?.id);
+  const scroller = useRef<ScrollView>(null);
+  const menu = useRef<SheetRef>(null);
+  const reviewsAt = useRef(0);
+  const [roadStart, setRoadStart] = useState(0);
+  const [view, setView] = useState(0);
+  /**
+   * "From start to finish" has reached the top and stopped: now the road scrolls,
+   * not the page. A few points early, because a page can end a hair short of it.
+   */
+  const [onRoad, setOnRoad] = useState(false);
+  const [opening, setOpening] = useState(false);
 
-  const { data, error, loading, refreshing, refresh, revalidate } = useFetch(() =>
-    endpoints.getProject<{ project: ProjectDetail }>(id), { cacheKey: `project:${id}` }
+  const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
+    () => endpoints.getProject<{ project: ProjectRow; other_party?: { username?: string | null } }>(id),
+    { cacheKey: `project:${id}` },
   );
+  const { data: feed, revalidate: reloadFeed } = useFetch(
+    () => endpoints.listStageEntries<{ entries: ProjectEntry[] }>(id),
+    { cacheKey: `project-entries:${id}` },
+  );
+  // Reading this also settles a payment Razorpay took whose webhook never came.
+  const { data: money, revalidate: reloadMoney } = useFetch(
+    () => endpoints.listProjectPayments<{ settled?: number; claims?: OutsidePaymentClaim[] }>(id),
+    { cacheKey: `project-payments:${id}` },
+  );
+  const reload = () => { revalidate(); reloadFeed(); reloadMoney(); };
+  useProjectLive(id, reload);
 
-  // Lightweight — just enough for the summary row's count and latest line.
-  // The full negotiation UI (and its propose-change sheet) lives on its own
-  // screen now; this shares that screen's cache key so navigating in doesn't
-  // re-fetch what we already have.
-  const { data: crData } = useFetch(() =>
-    endpoints.listChangeRequests<{ change_requests: ChangeRequestSummary[] }>(id),
-    { cacheKey: `change-requests:${id}` }
-  );
-  const { data: activityData } = useFetch(() =>
-    endpoints.projectActivity<{ activity: ProjectActivityEvent[] }>(id),
-    { cacheKey: `project-activity:${id}` }
-  );
-
-  // Live: a stage advanced, skipped or cancelled on the other side moves the
-  // timeline here without a reload. `revalidate`, not `refresh` — a background
-  // update must not raise the pull-to-refresh spinner.
-  useProjectLive(id, revalidate);
+  const settled = money?.settled ?? 0;
+  useEffect(() => {
+    if (settled > 0) revalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
 
   const project = data?.project;
-  const isOwner = project?.owner_user_id === me;
-  // Null embed after migration 161 means the other party deleted their
-  // account — shared "Deleted account" wording, never a blank.
-  const partner =
-    project
-      ? otherParticipant(
-          isOwner,
-          project.owner_user_id,
-          project.counterparty_user_id,
-          project.owner,
-          project.counterparty,
-        ).name
-      : 'Partner';
-  const s = styleForStatus(project?.status, t.color);
+  const partner = project ? partnerOf(project, me) : null;
+  const username = data?.other_party?.username;
+  const brand = project ? projectSide(project, me) === 'business' : false;
+  const claim = project ? liveClaim(money?.claims, project.current_stage) : null;
 
-  const pendingChangeCount = (crData?.change_requests ?? []).filter((cr) => cr.status === 'pending').length;
-  const latestActivity = activityData?.activity?.[0];
+  const job = useProjectJob({
+    project, me, claim, partner: partner?.short ?? 'them', onChanged: reload,
+    onRate: () => scroller.current?.scrollTo({ y: reviewsAt.current, animated: true }),
+  });
 
-  // ── "More" menu — the entry point for cancel, delete and report/block ──
-  const menuSheet = useRef<SheetRef>(null);
+  const goRoad = (there: boolean) => scroller.current?.scrollTo({ y: there ? roadStart : 0, animated: true });
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/projects'));
 
-  // ── Delete — unilateral, any status, no counterparty confirmation ──────
-  // Not a cancel: nothing here needs agreement. It just moves the project
-  // out of both participants' main list into Deleted Projects (migration
-  // 103) — the row, its payments and its activity all survive untouched.
-  const [deleteBusy, setDeleteBusy] = useState(false);
-
-  function confirmDeleteProject() {
-    menuSheet.current?.close();
-    Alert.alert(
-      'Delete this project?',
-      'It moves to Deleted Projects — nothing is lost, and either of you can restore it later.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleteBusy(true);
-            const res = await endpoints.updateProject(id, { action: 'delete_project' });
-            setDeleteBusy(false);
-            if (!res.ok) {
-              Alert.alert('Could not delete this project', res.error ?? undefined);
-              return;
-            }
-            invalidateFetchCache('projects');
-            invalidateFetchCache(`project:${id}`);
-            router.back();
-          },
-        },
-      ],
+  if (!project || !partner) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.color.surfaceCard, paddingTop: insets.top + 6 }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <RoundButton label="Back" onPress={back}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
+        </View>
+        <ScreenScroll>{loading ? <><SkeletonCard /><SkeletonCard /></> : <ErrorState message={error ?? 'Could not load this project.'} onRetry={refresh} />}</ScreenScroll>
+      </View>
     );
   }
 
-  // ── Cancellation ──────────────────────────────────────────────────────
-  const cancelSheet = useRef<SheetRef>(null);
-  const [reasonCategory, setReasonCategory] = useState<string>(CANCELLATION_REASONS[0].value);
-  const [reasonNote, setReasonNote] = useState('');
-  const [cancelBusy, setCancelBusy] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const textRequired = cancellationReasonRequiresText(reasonCategory);
+  const openProfile = username && !partner.deleted
+    ? () => router.push(brand ? { pathname: '/creator/[username]', params: { username } } : { pathname: '/business/[username]', params: { username } })
+    : undefined;
 
-  async function afterCancelAction() {
-    invalidateFetchCache(`project:${id}`);
-    await refresh();
+  async function message() {
+    if (!partner?.id) return;
+    setOpening(true);
+    const res = await endpoints.createConversation<{ conversation: { id: string } }>({ other_user_id: partner.id });
+    setOpening(false);
+    const chat = res.ok ? res.data?.conversation?.id : null;
+    if (chat) router.push({ pathname: '/conversations/[id]', params: { id: chat, name: partner.name } });
+    else Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
   }
 
-  async function submitCancellationRequest() {
-    if (textRequired && !reasonNote.trim()) {
-      setCancelError('Add a note — "Other" needs a bit of context for the other side.');
-      return;
-    }
-    setCancelBusy(true);
-    setCancelError(null);
+  const moment = projectMoment(project, me, partner.short);
+  const path = projectPath(project);
+  const finished = project.status === 'completed';
+  const closed = project.status !== 'active';
+  const label = moment.turn === 'you' ? 'Your turn' : moment.turn === 'them' ? `Waiting for ${partner.short}` : finished ? 'Finished' : 'Closed';
 
-    const res = await endpoints.updateProject(id, {
-      action: 'request_cancellation',
-      reason_category: reasonCategory,
-      note: reasonNote.trim() || undefined,
-    });
+  // The plan or the draft itself sits on the card that asks about it.
+  const judging = isJudging(moment);
+  const work = judging ? workOnShow(project, feed?.entries ?? []) : undefined;
+  const asked = moment.primary?.act === 'confirm_payment' && claim ? claim : null;
 
-    setCancelBusy(false);
-    if (!res.ok) {
-      setCancelError(res.error ?? 'Could not request cancellation.');
-      return;
-    }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    cancelSheet.current?.close();
-    setReasonNote('');
-    await afterCancelAction();
-  }
-
-  /** Same endpoint declines the other side's request or withdraws your own. */
-  async function declineOrWithdraw() {
-    setCancelBusy(true);
-    const res = await endpoints.updateProject(id, { action: 'decline_cancellation' });
-    setCancelBusy(false);
-    if (res.ok) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await afterCancelAction();
-    }
-  }
-
-  async function acceptCancellation() {
-    setCancelBusy(true);
-    const res = await endpoints.updateProject(id, { action: 'accept_cancellation' });
-    setCancelBusy(false);
-    if (res.ok) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await afterCancelAction();
-    }
-  }
-
-  // Same approximation used on web: the advance/final-payment stage having
-  // been signed off, not a read of the payment ledger itself. Cast: the
-  // shared StageProgressEntry type (stage-timeline.tsx) omits `status` — it
-  // only needed the sign-off timestamps — but the API always writes it
-  // (apps/web/.../route.ts sets entry.status = 'completed'), so reading it
-  // here is correct even though the type doesn't know about it.
-  const stageStatus = (stage: string) =>
-    (project?.stage_progress?.[stage] as { status?: string } | undefined)?.status;
-  const paidAmount = project
-    ? stageStatus('final_payment') === 'completed' || stageStatus('quick_payment') === 'completed'
-      ? Number(project.budget || 0)
-      : stageStatus('advance_payment') === 'completed'
-        ? Number(project.advance_amount || project.budget || 0)
-        : 0
-    : 0;
-
-  const flow = project ? flowOf(project) : null;
-  // Stages behind you. The live one is not finished, so it is not counted.
-  const stepsDone = !project || !flow
-    ? 0
-    : project.status === 'completed'
-      ? flow.stages.length
-      : Math.max(0, flow.stages.indexOf(project.current_stage));
-
-  const iRequestedCancellation = !!project?.cancel_requested_by && project.cancel_requested_by === me;
-
-  // ── Report / block (trust & safety) ────────────────────────────────────
-  const reportSheet = useRef<SheetRef>(null);
-  const REPORT_REASONS = [
-    { value: 'scam', label: 'Scam' },
-    { value: 'harassment', label: 'Harassment' },
-    { value: 'spam', label: 'Spam' },
-    { value: 'fake', label: 'Fake profile' },
-    { value: 'other', label: 'Other' },
-  ] as const;
-  const [reportReason, setReportReason] = useState<(typeof REPORT_REASONS)[number]['value']>('scam');
-  const [reportDetails, setReportDetails] = useState('');
-  const [alsoBlock, setAlsoBlock] = useState(false);
-  const [reportBusy, setReportBusy] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
-  const [reportDone, setReportDone] = useState(false);
-  const otherPartyId = project ? (isOwner ? project.counterparty_user_id : project.owner_user_id) : null;
-
-  async function submitReport() {
-    if (!otherPartyId) return;
-    setReportBusy(true);
-    setReportError(null);
-
-    const res = await endpoints.createReport({
-      reported_id: otherPartyId,
-      reason: reportReason,
-      details: reportDetails.trim() || undefined,
-      project_id: Number(id),
-    });
-    if (!res.ok) {
-      setReportBusy(false);
-      setReportError(res.error ?? 'Could not submit the report.');
-      return;
-    }
-
-    if (alsoBlock) {
-      const blockRes = await endpoints.createBlock({ blocked_id: otherPartyId });
-      if (!blockRes.ok) {
-        // The report already went through — don't lose that over the block
-        // failing separately (e.g. rate limit). Say so and let them retry the
-        // block alone from Settings.
-        setReportBusy(false);
-        setReportDone(true);
-        setReportError('Report sent, but blocking failed — try again from Settings > Blocked accounts.');
-        return;
-      }
-    }
-
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setReportBusy(false);
-    setReportDone(true);
-  }
-
-  function closeReportSheet() {
-    reportSheet.current?.close();
-    setReportDone(false);
-    setReportError(null);
-    setReportDetails('');
-    setAlsoBlock(false);
-  }
+  const facts = [
+    project.is_barter ? null : { label: brand ? 'You pay' : 'You get', value: project.budget ? formatCurrency(Number(project.budget)) : 'Not set' },
+    project.deliverables?.trim() ? { label: brand ? 'You get' : 'You make', value: project.deliverables.trim(), wide: true } : null,
+    project.due_date ? { label: 'Due', value: new Date(`${project.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) } : null,
+  ].filter((f) => f !== null);
 
   return (
-    <View style={{ flex: 1 }}>
-      <DetailScreen
-        art={project ? PROJECT_ART[lookForProject(project.title, project.id).glyph] : undefined}
-        title={project?.title}
-        refreshing={refreshing}
-        onRefresh={refresh}
-        actions={
-          project ? (
-            <RoundButton label="More options" onPress={() => menuSheet.current?.expand()}>
-              <EllipsisVertical size={20} color={t.color.content} />
-            </RoundButton>
-          ) : undefined
-        }
-      >
-        {loading ? (
-          <SkeletonCard />
-        ) : error ? (
-          <ErrorState message={error} onRetry={refresh} />
-        ) : project && flow ? (
-          <>
-            <View style={{ gap: 6 }}>
-              <Txt variant="title1">{project.title}</Txt>
-              <Txt variant="callout" tone="muted">
-                {partner}
-                {isOwner ? ' · Creator' : ' · Brand'}
-                {project.status !== 'active' ? ` · ${s.label}` : ''}
-              </Txt>
-              {project.description ? (
-                <Txt variant="callout" tone="soft" style={{ marginTop: 4 }}>
-                  {project.description}
-                </Txt>
-              ) : null}
-            </View>
-
-            <View style={[{ borderRadius: 26, backgroundColor: t.color.surfaceCard, padding: 18, gap: 14 }, t.shadows.card]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Txt variant="footnote" tone="muted">
-                  {project.status === 'active' && project.due_date ? `Due ${shortDate(project.due_date)}` : `Started ${shortDate(project.created_at)}`}
-                </Txt>
-                <Txt variant="title3">{`${stepsDone} of ${flow.stages.length}`}</Txt>
-              </View>
-              <View style={{ height: 8, borderRadius: 4, backgroundColor: t.color.surface, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round((stepsDone / flow.stages.length) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: t.color.content }} />
-              </View>
-              {project.budget ? (
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <View style={{ gap: 2 }}>
-                    <Txt variant="footnote" tone="muted">Agreed</Txt>
-                    <Txt variant="title3">{formatCurrency(project.budget)}</Txt>
-                  </View>
-                  {project.status === 'active' || paidAmount > 0 ? (
-                    <View style={{ gap: 2, alignItems: 'flex-end' }}>
-                      <Txt variant="footnote" tone="muted">Paid so far</Txt>
-                      <Txt variant="title3">{paidAmount > 0 ? formatCurrency(paidAmount) : 'Nothing yet'}</Txt>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-
-            {/* Pending cancellation — shown to BOTH sides, worded for whichever
-                one they are. This is deliberately the loudest card on the
-                screen while it's open. */}
-            {project.cancel_requested_by ? (
-              <Card raised style={{ gap: t.spacing.sm, borderColor: t.color.warn + '55' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm }}>
-                  <Ban size={17} color={t.color.warn} style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Txt variant="footnote" style={{ fontWeight: '700' }}>
-                      {iRequestedCancellation
-                        ? `You asked to cancel this project — ${cancellationReasonLabel(project.cancel_reason_category)}. Waiting for the other side.`
-                        : `${partner} asked to cancel this project — ${cancellationReasonLabel(project.cancel_reason_category)}.`}
-                    </Txt>
-                    {project.cancellation_reason ? (
-                      <Txt variant="caption" tone="soft">
-                        “{project.cancellation_reason}”
-                      </Txt>
-                    ) : null}
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-                  {iRequestedCancellation ? (
-                    <Button
-                      label="Withdraw request"
-                      variant="secondary"
-                      size="md"
-                      inline
-                      disabled={cancelBusy}
-                      loading={cancelBusy}
-                      onPress={declineOrWithdraw}
-                    />
-                  ) : (
-                    <>
-                      <Button
-                        label="Decline"
-                        variant="secondary"
-                        size="md"
-                        inline
-                        disabled={cancelBusy}
-                        onPress={declineOrWithdraw}
-                      />
-                      <Button
-                        label="Accept & cancel"
-                        variant="danger"
-                        size="md"
-                        inline
-                        disabled={cancelBusy}
-                        loading={cancelBusy}
-                        icon={<Check size={15} color={t.color.white} />}
-                        onPress={acceptCancellation}
-                      />
-                    </>
-                  )}
-                </View>
-              </Card>
-            ) : null}
-
-            {project.status === 'active' ? (
-                <CurrentStageCard
-                  currentStage={project.current_stage}
-                  stageProgress={project.stage_progress}
-                  flow={flow}
-                  side={isOwner ? 'business' : 'creator'}
-                  partner={partner}
-                  projectId={id}
-                  onOpenStage={() => router.push(`/projects/${id}/stage/${project.current_stage}`)}
-                  onSignOff={async () => {
-                    const res = await endpoints.updateProject(id, {
-                      action: 'signoff',
-                      stage: project.current_stage,
-                    });
-                    if (!res.ok) return res.error;
-                    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    revalidate();
-                    return null;
-                  }}
-                />
-            ) : null}
-
-            <View style={{ gap: t.spacing.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Txt variant="title2">Stages</Txt>
-                <Pressable onPress={() => router.push(`/projects/${id}/timeline`)} hitSlop={10} accessibilityRole="button" accessibilityLabel="See dates and sign-offs">
-                  <Txt variant="footnote" style={{ fontWeight: '700' }}>Dates and sign-offs</Txt>
-                </Pressable>
-              </View>
-              <StageRail
-                flow={flow}
-                currentStage={project.current_stage}
-                stageProgress={project.stage_progress}
-                finished={project.status === 'completed'}
-                onOpenStage={(stage) => router.push(`/projects/${id}/stage/${stage}`)}
-              />
-            </View>
-
-            {/* Change requests and activity are detail, not the primary task
-                of this screen — a one-line summary each, full UI one tap
-                away. Only shown for active projects: cancelled/completed
-                are frozen records with nothing left to negotiate. */}
-            {project.status === 'active' ? (
-              <ListGroup>
-                <ListRow
-                  title="Change requests"
-                  subtitle={pendingChangeCount > 0 ? `${pendingChangeCount} pending` : 'Propose or review terms'}
-                  left={<RotateCcw size={18} color={pendingChangeCount > 0 ? t.color.brand : t.color.contentMuted} />}
-                  right={pendingChangeCount > 0 ? <Badge label={String(pendingChangeCount)} tone="brand" /> : null}
-                  onPress={() => router.push(`/projects/${id}/change-requests`)}
-                />
-              </ListGroup>
-            ) : null}
-
-            <ProjectDocuments projectId={id} />
-
-            {project.status === 'completed' && !isOwner ? (
-              <PortfolioPrompt projectId={id} title={project.title} brand={partner} />
-            ) : null}
-
-            {project.status === 'completed' ? (
-              <ProjectReviews projectId={id} partner={partner} />
-            ) : null}
-
-            <ListGroup>
-              <ListRow
-                title="Activity"
-                subtitle={latestActivity ? `${latestActivity.summary} · ${timeAgo(latestActivity.created_at)}` : 'No activity yet'}
-                onPress={() => router.push(`/projects/${id}/activity`)}
-              />
-            </ListGroup>
-
-          </>
-        ) : null}
-      </DetailScreen>
-
-      {/* All sheets below are siblings of the scroller, not children of it —
-          see the note at the top of this file for why that matters. */}
-
-      <Sheet ref={menuSheet} title={project?.title}>
-        {project?.status === 'active' && !project.cancel_requested_by ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              menuSheet.current?.close();
-              cancelSheet.current?.expand();
-            }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.sm }}
-          >
-            <Ban size={17} color={t.color.content} />
-            <Txt variant="callout">Request to cancel this project</Txt>
-          </Pressable>
-        ) : null}
-        {otherPartyId ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              menuSheet.current?.close();
-              reportSheet.current?.expand();
-            }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.sm }}
-          >
-            <Flag size={17} color={t.color.danger} />
-            <Txt variant="callout" tone="danger">Report or block {partner}</Txt>
-          </Pressable>
-        ) : null}
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <RoundButton label="Back" onPress={back}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
         <Pressable
-          accessibilityRole="button"
-          disabled={deleteBusy}
-          onPress={confirmDeleteProject}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.sm }}
+          onPress={openProfile}
+          disabled={!openProfile}
+          accessibilityRole={openProfile ? 'button' : 'header'}
+          accessibilityLabel={openProfile ? `${project.title}. See ${partner.name}'s profile` : project.title}
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
         >
-          <Trash2 size={17} color={t.color.danger} />
-          <Txt variant="callout" tone="danger">Delete this project</Txt>
+          <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '600' }}>{project.title}</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
+            <Txt variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>with {partner.name}</Txt>
+            {openProfile ? <ChevronRight size={14} color={t.color.contentMuted} /> : null}
+          </View>
         </Pressable>
-      </Sheet>
+        <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton>
+      </View>
 
-      <Sheet ref={cancelSheet} title="Request to cancel this project">
-        <Txt variant="footnote" tone="muted">
-          {partner} sees your reason and has to agree before the project actually closes. Nothing
-          is deleted either way — the record and any payments stay available to both of you.
-        </Txt>
-
-        {paidAmount > 0 ? (
-          <Card>
-            <Txt variant="footnote" tone="soft">
-              <Txt variant="footnote" style={{ fontWeight: '700' }}>
-                {formatCurrency(paidAmount)}
-              </Txt>{' '}
-              has already been paid on this project. Cancelling closes the project but doesn’t move
-              any money back — sort out a refund with {partner} directly if one’s needed.
-            </Txt>
-          </Card>
+      <ScreenScroll scroller={scroller} refreshing={refreshing} onRefresh={() => { refresh(); reloadFeed(); reloadMoney(); }} contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: 0 }}
+        onLayout={(e) => setView(e.nativeEvent.layout.height)}
+        onScroll={(e) => { const there = roadStart > 0 && e.nativeEvent.contentOffset.y >= roadStart - 12; if (there !== onRoad) setOnRoad(there); }}
+        snapToOffsets={roadStart > 0 ? [roadStart] : undefined}
+        snapToStart={false}
+        showsVerticalScrollIndicator={false}
+      >
+        {path.step >= 0 && project.status !== 'cancelled' ? (
+          <Pressable
+            onPress={() => goRoad(true)}
+            accessibilityRole="button"
+            accessibilityHint="Shows where you are on the road"
+          >
+            <StepRail path={path} />
+          </Pressable>
         ) : null}
 
-        <View style={{ gap: t.spacing.xs }}>
-          <Txt variant="footnote" tone="soft">
-            Reason
-          </Txt>
-          {CANCELLATION_REASONS.map((r) => {
-            const selected = reasonCategory === r.value;
-            return (
-              <Pressable
-                key={r.value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setReasonCategory(r.value);
-                  if (cancelError) setCancelError(null);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingVertical: t.spacing.sm,
-                  paddingHorizontal: t.spacing.md,
-                  borderRadius: t.radii.md,
-                  borderWidth: 1,
-                  borderColor: selected ? t.color.brand : t.color.hairline,
-                  backgroundColor: selected ? t.color.brandSoft : t.color.surfaceCard,
-                }}
-              >
-                <Txt variant="footnote" style={{ fontWeight: selected ? '700' : '400' }}>
-                  {r.label}
-                </Txt>
-                {selected ? <CircleCheck size={16} color={t.color.brand} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+        <NowCard moment={moment} label={label} busy={job.busy} error={job.error} onAct={job.act}>
+          {asked ? <PaymentProof claim={asked} tone={t.color.white} /> : null}
+          {work ? <EntryContent entry={work} onCard /> : null}
+          {judging && !work && moment.primary?.act !== 'approve_final' ? (
+            <Txt variant="footnote" style={{ color: t.color.white }}>Nothing was added here. It may be in your chat with {partner.short}.</Txt>
+          ) : null}
+        </NowCard>
 
-        <Field
-          label={textRequired ? 'What happened?' : 'Add more detail (optional)'}
-          placeholder="Give the other side enough context to understand why…"
-          value={reasonNote}
-          onChangeText={setReasonNote}
-          multiline
-          error={cancelError}
-        />
-
-        <Button
-          label="Request cancellation"
-          variant="danger"
-          disabled={cancelBusy}
-          loading={cancelBusy}
-          icon={<Ban size={16} color={t.color.white} />}
-          onPress={submitCancellationRequest}
-        />
-      </Sheet>
-
-      <Sheet ref={reportSheet} title={`Report ${partner}`} onClose={closeReportSheet}>
-        {reportDone ? (
-          <View style={{ alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.md }}>
-            <CircleCheck size={32} color={t.color.ok} />
-            <Txt variant="footnote" style={{ fontWeight: '700', textAlign: 'center' }}>
-              Thanks — our team will review this report.
-            </Txt>
-            {reportError ? (
-              <Txt variant="caption" tone="warn" style={{ textAlign: 'center' }}>
-                {reportError}
-              </Txt>
-            ) : null}
-            <Button label="Close" variant="secondary" size="md" onPress={closeReportSheet} />
+        {facts.length > 0 ? (
+          <View style={{ flexDirection: 'row', borderRadius: 24, backgroundColor: t.color.surface, paddingVertical: 14, paddingHorizontal: 6 }}>
+            {facts.map((f, i) => (
+              <View key={f.label} style={{ flex: 'wide' in f ? 1 : undefined, flexShrink: 1, paddingHorizontal: 10, gap: 1, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.color.hairlineStrong }}>
+                <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>{f.label}</Txt>
+                <Txt variant="bodyStrong" numberOfLines={3} style={{ fontWeight: '600' }}>{f.value}</Txt>
+              </View>
+            ))}
           </View>
-        ) : (
-          <>
-            <Txt variant="footnote" tone="muted">
-              Reports are private and sent to the Influnet team for review.
-            </Txt>
+        ) : null}
+        {project.description?.trim() ? <Txt variant="callout" tone="soft">{project.description.trim()}</Txt> : null}
 
-            <View style={{ gap: t.spacing.xs }}>
-              <Txt variant="footnote" tone="soft">
-                Reason
-              </Txt>
-              {REPORT_REASONS.map((r) => {
-                const selected = reportReason === r.value;
-                return (
-                  <Pressable
-                    key={r.value}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    onPress={() => setReportReason(r.value)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingVertical: t.spacing.sm,
-                      paddingHorizontal: t.spacing.md,
-                      borderRadius: t.radii.md,
-                      borderWidth: 1,
-                      borderColor: selected ? t.color.brand : t.color.hairline,
-                      backgroundColor: selected ? t.color.brandSoft : t.color.surfaceCard,
-                    }}
-                  >
-                    <Txt variant="footnote" style={{ fontWeight: selected ? '700' : '400' }}>
-                      {r.label}
-                    </Txt>
-                    {selected ? <CircleCheck size={16} color={t.color.brand} /> : null}
-                  </Pressable>
-                );
+        {finished && !brand ? <PortfolioPrompt projectId={id} title={project.title} brand={partner.name} /> : null}
+        {finished ? (
+          <View onLayout={(e) => { reviewsAt.current = e.nativeEvent.layout.y; }} style={{ gap: t.spacing.md }}>
+            <ProjectReviews projectId={id} partner={partner.short} />
+          </View>
+        ) : null}
+
+        {/* As tall as the screen, so its title stops at the top and only the road moves under it. */}
+        <View onLayout={(e) => setRoadStart(e.nativeEvent.layout.y)} style={{ height: view || undefined, marginHorizontal: -t.spacing.screen }}>
+          <Pressable
+            onPress={() => goRoad(!onRoad)}
+            accessibilityRole="button"
+            accessibilityLabel={onRoad ? 'From start to finish. Back to the top of the project' : 'From start to finish. Open'}
+            style={({ pressed }) => ({ height: ROAD_TITLE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Txt variant="title3">From start to finish</Txt>
+            {onRoad ? <ChevronUp size={19} color={t.color.contentMuted} /> : <ChevronDown size={19} color={t.color.contentMuted} />}
+          </Pressable>
+          {view > 0 ? (
+            <View>
+            <ProjectRoad
+              path={path}
+              tall={view - ROAD_TITLE}
+              scrolls={onRoad}
+              onLeave={() => goRoad(false)}
+              bubble={closed ? undefined : moment.turn === 'them' && partner.short.length > 14 ? `Waiting for ${brand ? 'the creator' : 'the brand'}` : label}
+              still={project.status === 'cancelled'}
+              onOpen={(stages) => router.push({
+                pathname: '/projects/[id]/stage/[stage]',
+                params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
               })}
-            </View>
-
-            <Field
-              label="Details (optional)"
-              placeholder="What happened?"
-              value={reportDetails}
-              onChangeText={setReportDetails}
-              multiline
-            />
-
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: alsoBlock }}
-              onPress={() => setAlsoBlock((v) => !v)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: t.spacing.sm,
-                padding: t.spacing.md,
-                borderRadius: t.radii.md,
-                borderWidth: 1,
-                borderColor: t.color.hairline,
-                backgroundColor: t.color.surfaceMuted,
-              }}
             >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 5,
-                  borderWidth: 1.5,
-                  borderColor: alsoBlock ? t.color.danger : t.color.hairlineStrong,
-                  backgroundColor: alsoBlock ? t.color.danger : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: 1,
-                }}
-              >
-                {alsoBlock ? <Check size={13} color={t.color.white} /> : null}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt variant="footnote" style={{ fontWeight: '700' }}>
-                  Also block {partner}
-                </Txt>
-                <Txt variant="caption" tone="muted">
-                  They won&rsquo;t be able to message you or send new requests. Manage this later in
-                  Settings.
-                </Txt>
-              </View>
-            </Pressable>
+              <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
+            </ProjectRoad>
+            {/* The road melts into its title, wherever it has been scrolled to. */}
+            <EdgeFade edge="top" soft height={56} color={t.color.surfaceCard} />
+            </View>
+          ) : null}
+        </View>
+      </ScreenScroll>
+      <View><EdgeFade soft height={76} color={t.color.surfaceCard} /></View>
 
-            {reportError ? (
-              <Txt variant="footnote" tone="danger">
-                {reportError}
-              </Txt>
-            ) : null}
+      {partner.id && !partner.deleted ? (
+        <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: 10, paddingBottom: insets.bottom + 10, backgroundColor: t.color.surfaceCard }}>
+          <Button label={`Message ${partner.short.length > 22 ? 'the brand' : partner.short}`} icon={<MessageCircle size={19} color={t.color.surfaceCard} />} loading={opening} onPress={message} />
+        </View>
+      ) : null}
 
-            <Button
-              label="Submit report"
-              variant="danger"
-              disabled={reportBusy}
-              loading={reportBusy}
-              icon={<Flag size={16} color={t.color.white} />}
-              onPress={submitReport}
-            />
-          </>
-        )}
-      </Sheet>
+      {job.sheets}
+      <ProjectMore menu={menu} project={project} me={me} partner={partner} paid={paidSoFar(project)} onProfile={openProfile} onChanged={reload} />
     </View>
   );
 }

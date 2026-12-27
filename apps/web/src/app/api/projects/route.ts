@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { withProjectNow } from '@/lib/project-now';
 
 // GET all campaign projects for the authenticated user.
 //
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
       return new Date(p.deleted_at) > now;
     });
 
-    return NextResponse.json({ projects });
+    return NextResponse.json({ projects: await withProjectNow(supabase, projects) });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }

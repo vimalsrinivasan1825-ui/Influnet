@@ -71,6 +71,8 @@ export async function GET(
   let ctaLabel = 'View full profile';
   let ctaAction: 'edit' | 'work_with_me' | 'request_sent' | 'view_project' | 'view_only' = 'view_only';
   let ctaProjectId: string | null = null;
+  /** They already said yes, so the app offers the chat. Its own field: an old app would draw an unknown ctaAction as a dead button. */
+  let canMessage = false;
   if (isOwner) {
     ctaHref = '/dashboard/settings';
     ctaLabel = 'Edit profile';
@@ -83,6 +85,9 @@ export async function GET(
         .eq('from_user_id', user.id)
         .eq('to_user_id', profile.userId)
         .in('status', ['pending', 'on_hold', 'accepted'])
+        // Newest first: two rows would make maybeSingle() answer with none.
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle(),
       supabase
         .from('campaign_projects')
@@ -90,12 +95,15 @@ export async function GET(
         .or(
           `and(owner_user_id.eq.${user.id},counterparty_user_id.eq.${profile.userId}),and(owner_user_id.eq.${profile.userId},counterparty_user_id.eq.${user.id})`,
         )
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle(),
     ]);
 
     const existingProject = projectRes.data as { id: string } | null;
     const existingCollab = collabRes.data as { id: string; status: string } | null;
 
+    canMessage = !!existingProject || existingCollab?.status === 'accepted';
     if (existingProject) {
       ctaHref = `/dashboard/projects/${existingProject.id}`;
       ctaLabel = 'View project';
@@ -200,6 +208,7 @@ export async function GET(
     ctaLabel,
     ctaAction,
     ctaProjectId,
+    canMessage,
     userId: profile.userId,
     isPro: Boolean(ownerIsPro),
     /** Migration 216: level, badges, rating, usual reply time. Null while Level Up is off. */

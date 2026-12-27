@@ -2,8 +2,9 @@
 import { toast } from "sonner";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, History, Inbox, MessageSquare, PauseCircle, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronRight, History, Inbox, MessageSquare, PauseCircle, RotateCcw, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
@@ -30,6 +31,8 @@ interface CollabRequest {
   budget?: number | string | null;
   from_user_id: string;
   to_user_id: string;
+  /** Opens the other side's page. */
+  other_username?: string | null;
   sender?: { name?: string | null; avatar_url?: string | null } | null;
   receiver?: { name?: string | null; avatar_url?: string | null } | null;
   /** Only set when the sender is a business; null once Influnet approves them. */
@@ -470,9 +473,13 @@ function RequestCard({
           <Avatar name={otherParty?.name} src={otherParty?.avatar_url} size="md" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-content">
-                {otherParty?.name || "Unknown"}
-              </span>
+              {r.other_username ? (
+                <Link href={`/${r.other_username}`} className="flex min-h-8 items-center gap-0.5 text-sm font-bold text-content hover:underline">
+                  {otherParty?.name || "Unknown"}<ChevronRight className="size-4 text-content-muted" aria-label="See profile" />
+                </Link>
+              ) : (
+                <span className="text-sm font-bold text-content">{otherParty?.name || "Unknown"}</span>
+              )}
               <Badge variant={deal.variant} size="sm" dot>
                 {deal.label}
               </Badge>

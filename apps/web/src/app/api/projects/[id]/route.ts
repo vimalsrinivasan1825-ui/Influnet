@@ -4,12 +4,14 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { z } from 'zod';
 import { blockingItems, paymentGateStage, type StageItem } from '@/lib/project-stage-items';
 import { evaluateStageGate } from '@/lib/stage-items-gate';
+import { withProjectNow } from '@/lib/project-now';
+import { businessCards } from '@/lib/business-cards';
 import { notifyUser } from '@/lib/notify';
 import { profileNames, nameOf } from '@/lib/email/context';
 import { logActivity } from '@/lib/activity';
 import { logger, requestId } from '@/lib/logger';
 import { captureServer } from '@/lib/analytics-server';
-import { CANCELLATION_REASONS, cancellationReasonLabel, flowOf, participantView, type StageFlow } from '@influnet/core';
+import { CANCELLATION_REASONS, cancellationReasonLabel, flowOf, isCreatorOnlyStage, participantView, type StageFlow } from '@influnet/core';
 
 const CANCELLATION_REASON_VALUES = CANCELLATION_REASONS.map((r) => r.value) as [string, ...string[]];
 
@@ -74,7 +76,18 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       viewerIsOwner ? project.counterparty : project.owner,
     );
 
-    return NextResponse.json({ project, assets: assets || [], other_party });
+    // Their public page, so the project can link to it. The page keeps its own
+    // rule about who may open it; a shared project already satisfies it.
+    const otherIsBrand = !viewerIsOwner;
+    const [[withNow], username] = await Promise.all([
+      withProjectNow(supabase, [project]),
+      other_party.deleted || !other_party.id ? null
+        : otherIsBrand
+          ? businessCards([other_party.id]).then((m) => m.get(other_party.id!)?.username ?? null)
+          : supabase.from('influencer_profiles').select('username').eq('user_id', other_party.id).maybeSingle()
+              .then(({ data }: { data: { username?: string | null } | null }) => data?.username ?? null),
+    ]);
+    return NextResponse.json({ project: withNow, assets: assets || [], other_party: { ...other_party, username } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
@@ -139,7 +152,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return jsonError(403, 'Forbidden');
     }
 
-    const { action } = result.data;
+    let { action, stage_key: askedStage } = result.data;
     const { STAGES, ALLOWED_TRANSITIONS, STAGE_ACTOR, STAGE_LABELS, Stage } = require('@/lib/project-lifecycle');
     // Flow-aware: get the stage list and transitions for this project.
     const flow: StageFlow = flowOf(project);
@@ -201,6 +214,25 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     const recipientName = nameOf(names, counterpartyId);
     const projectName = project.title || 'your project';
 
+    // The screen says which step it is confirming. If the project moved on
+    // meanwhile (a double tap, the other side, a slow phone), confirming the step
+    // it is on NOW would sign something this person never looked at.
+    if (action === 'signoff' && askedStage && askedStage !== project.current_stage) {
+      const { data: fresh } = await supabase
+        .from('campaign_projects').select('*').eq('id', id).single();
+      return NextResponse.json({ project: fresh, alreadyMoved: true });
+    }
+
+    // Shooting and editing are finished by the creator alone (migration 232).
+    // Apps that still send a sign-off there mean the same thing by it.
+    if (action === 'signoff' && isCreatorOnlyStage(project.current_stage, flow)) {
+      if (userRole !== 'creator') {
+        return jsonError(409, 'The creator finishes this step on their own. There is nothing for you to confirm yet.');
+      }
+      action = 'advance';
+      askedStage = undefined;
+    }
+
     // 1) Advance to next stage
     if (action === 'advance') {
       const currentIdx = flow.stages.indexOf(project.current_stage);
@@ -221,7 +253,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       // describes the wrong problem entirely, and would send someone off to tick
       // boxes that were never going to help. Answer the question they actually
       // got wrong. Both checks still run; only the order changed.
-      const { stage_key } = result.data;
+      const stage_key = askedStage;
       let nextStage: string;
 
       if (stage_key) {
@@ -429,9 +461,18 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
       // Gate: required checklist items must be done before this side can sign
       // off. Same materialise-then-evaluate as the advance path — sign-off is
-      // how 8 of the 12 stages are left, so leaving it on the old read-only
+      // how half of the stages are left, so leaving it on the old read-only
       // check would have kept the bypass alive for most of the pipeline.
-      const gate = await evaluateStageGate(supabase, id, currentStage, flow);
+      //
+      // One exception, for quick_delivery: the creator hands the work over, then
+      // the brand ticks "delivery confirmed" and signs. The creator's signature
+      // needs only the creator's own items, or they would have to come back and
+      // confirm again after the brand did. The brand's signature, and any
+      // signature that would move the project, still needs every item.
+      const otherSigned = Boolean((project.stage_progress as Record<string, any> | null)
+        ?.[currentStage]?.[userRole === 'business' ? 'creator_signoff_at' : 'owner_signoff_at']);
+      const handingOver = currentStage === 'quick_delivery' && userRole === 'creator' && !otherSigned;
+      const gate = await evaluateStageGate(supabase, id, currentStage, flow, handingOver ? 'creator' : undefined);
       if (gate.reason === 'unavailable') {
         log.warn('stage checklist unavailable, skipping gate', { stage: currentStage });
       }

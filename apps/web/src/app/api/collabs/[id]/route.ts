@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
+import { businessCards } from '@/lib/business-cards';
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -48,7 +49,15 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       sender_business_approval_status = biz?.approval_status ?? 'unknown';
     }
 
-    return NextResponse.json({ collab: { ...collab, sender_business_approval_status } });
+    // So the reader can open the other side's page, which has its own gate.
+    const incoming = collab.to_user_id === user.id;
+    const otherId: string = incoming ? collab.from_user_id : collab.to_user_id;
+    const otherRole = (incoming ? collab.sender : collab.receiver)?.role;
+    const other_username = otherRole === 'business_owner'
+      ? (await businessCards([otherId])).get(otherId)?.username ?? null
+      : (await supabase.from('influencer_profiles').select('username').eq('user_id', otherId).maybeSingle()).data?.username ?? null;
+
+    return NextResponse.json({ collab: { ...collab, sender_business_approval_status, other_username } });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }

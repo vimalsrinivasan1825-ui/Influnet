@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { hiddenFromViewer } from '@/lib/test-accounts';
 import { creatorsLevelUp } from '@/lib/level-up';
 import { applicantCards } from '@/lib/campaign-applicants';
+import { notifyUser } from '@/lib/notify';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -17,10 +18,6 @@ import { requireWeeklyQuota, releaseWeeklyQuota } from '@/lib/entitlements';
 const ApplySchema = z.object({
   pitch: z.string().trim().min(10).max(2000),
   proposed_rate: z.number().nonnegative().optional(),
-});
-
-const PatchSchema = z.object({
-  action: z.enum(['shortlist', 'decline', 'withdraw']),
 });
 
 export async function GET(
@@ -40,9 +37,9 @@ export async function GET(
       .eq('id', campaignId)
       .maybeSingle();
 
-    if (!campaign) return jsonError(404, 'Campaign not found');
-
-    const isOwner = campaign.business_user_id === user.id;
+    // Hidden from everyone but its owner once it closes. An applicant can still
+    // read their own row, so that is not a 404 here.
+    const isOwner = campaign?.business_user_id === user.id;
 
     let query = supabase
       .from('campaign_applications')
@@ -108,7 +105,7 @@ export async function POST(
     // Campaign must be live and not expired
     const { data: campaign } = await supabase
       .from('campaigns')
-      .select('id, status, expires_at, business_user_id')
+      .select('id, title, status, expires_at, business_user_id')
       .eq('id', campaignId)
       .maybeSingle();
 
@@ -182,6 +179,16 @@ export async function POST(
       }
       return jsonError(500, 'Failed to submit application', error);
     }
+
+    // The brand had no other way to know: nothing was sent when somebody applied.
+    const { data: me } = await supabase.from('profiles').select('name').eq('id', user.id).maybeSingle();
+    await notifyUser({
+      userId: campaign.business_user_id,
+      type: 'collab_request',
+      title: `${me?.name?.trim() || 'A creator'} applied`,
+      body: `Read their pitch for “${campaign.title}”.`,
+      link: `/dashboard/campaigns/${campaignId}`,
+    });
 
     return NextResponse.json({ application }, { status: 201 });
   } catch (error: any) {

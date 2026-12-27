@@ -167,6 +167,10 @@ export async function POST(req: Request) {
       user2_id: other_user_id
     });
 
+    // A creator cannot open a chat with a brand that has not said yes (migration 233).
+    if (rpcError?.message?.includes('not_connected')) {
+      return jsonError(403, 'You can message this brand once it accepts your pitch or you accept its request.');
+    }
     if (rpcError || !convId) {
       return jsonError(500, 'Failed to create conversation', rpcError);
     }

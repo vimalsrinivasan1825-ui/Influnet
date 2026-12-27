@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import type { Channel as StreamChannel, StreamChat } from "stream-chat";
@@ -113,6 +113,7 @@ const PAGE = 30;
 // ── Main Messages Content ───────────────────────────────────────────
 function MessagesContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [projects, setProjects] = useState<ProjectConversation[]>([]);
   // What the next fetch asks for: how many, and the chat the link names, which
@@ -256,6 +257,17 @@ function MessagesContent() {
   // other participant from `conversations`, so firing it on mount — while the
   // list was still empty — selected nothing and left the pane stuck on
   // "Loading conversation…" with no clue which chat was meant.
+  // ?new=<user id>, from a profile: open the chat with them, starting one if
+  // there is none. The server decides whether these two may talk.
+  const newWith = searchParams.get("new");
+  useEffect(() => {
+    if (!newWith) return;
+    void apiFetch<{ conversation: { id: string } }>("/api/conversations", { method: "POST", body: JSON.stringify({ other_user_id: newWith }) }).then((res) => {
+      if (res.ok && res.data) router.replace(`/dashboard/messages?conv=${res.data.conversation.id}`);
+      else toast.error(res.error || "Could not open the chat.");
+    });
+  }, [newWith, router]);
+
   const deepLinked = useRef<string | null>(null);
   useEffect(() => {
     const convFromUrl = searchParams.get("conv");

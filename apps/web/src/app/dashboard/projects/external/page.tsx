@@ -1,243 +1,83 @@
-"use client";
+'use client';
 
-/**
- * External projects (migrations 208 + 213): a creator's own work for customers
- * who are not on Influnet. Each one is a small workspace with tasks,
- * deliverables, payments received and notes. No partner, no sign-off.
- */
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { ArrowLeft, Briefcase, Loader2, Plus } from "lucide-react";
-import { apiFetch } from "@/lib/api-client";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Label, Textarea } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
-import { SegmentedTabs } from "@/components/ui/tabs";
-import {
-  PLATFORMS,
-  STATUS_BADGE,
-  STATUS_LABEL,
-  fmtDay,
-  inr,
-  type ExternalProject,
-  type ExternalStatus,
-} from "@/lib/external-projects";
-
-type Filter = "open" | "completed" | "cancelled" | "all";
+/** External projects (migration 213): a creator's notebook for customers who are not on Influnet. */
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Plus } from 'lucide-react';
+import { apiFetch } from '@/lib/api-client';
+import { STATUS_LABEL, fmtDay, inr, type ExternalProject } from '@/lib/external-projects';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ProjectIcon } from '@/components/dashboard/project-icon';
+import { ExternalForm } from '@/components/dashboard/project/external-form';
+import { MomentArtImage } from '@/components/dashboard/project/project-now';
+import { WideButton } from '@/components/dashboard/project/project-job';
+import { ProjectsHeader } from '@/components/dashboard/project/projects-header';
 
 export default function ExternalProjectsPage() {
   const router = useRouter();
   const [projects, setProjects] = useState<ExternalProject[] | null>(null);
-  const [filter, setFilter] = useState<Filter>("open");
-  const [creating, setCreating] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    customer_name: "",
-    budget: "",
-    start_date: "",
-    due_date: "",
-    description: "",
-    platforms: [] as string[],
-    status: "active" as ExternalStatus,
-  });
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
-  async function load() {
-    const r = await apiFetch<{ projects: ExternalProject[] }>("/api/personal-projects");
-    if (r.ok && r.data) setProjects(r.data.projects);
-    else {
-      setProjects([]);
-      toast.error(r.error || "Could not load your projects.");
-    }
-  }
-  useEffect(() => {
-    void load();
+  const load = useCallback(async () => {
+    const res = await apiFetch<{ projects: ExternalProject[] }>('/api/personal-projects');
+    if (res.ok && res.data) { setProjects(res.data.projects); setError(null); }
+    else setError(res.error || 'Could not load your projects.');
   }, []);
+   
+  useEffect(() => { void load(); }, [load]);
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.title.trim()) {
-      toast.error("Give the project a title.");
-      return;
-    }
-    const budget = form.budget.trim() === "" ? null : Number(form.budget.replace(/,/g, ""));
-    if (budget !== null && !(budget >= 0)) {
-      toast.error("Budget should be a number.");
-      return;
-    }
-    setBusy(true);
-    const r = await apiFetch<{ project: ExternalProject }>("/api/personal-projects", {
-      method: "POST",
-      body: JSON.stringify({
-        title: form.title,
-        customer_name: form.customer_name,
-        description: form.description,
-        budget,
-        start_date: form.start_date || null,
-        due_date: form.due_date || null,
-        platforms: form.platforms,
-        status: form.status,
-      }),
-    });
-    setBusy(false);
-    if (!r.ok || !r.data) {
-      toast.error(r.error || "Could not create the project.");
-      return;
-    }
-    router.push(`/dashboard/projects/external/${r.data.project.id}`);
-  }
-
-  const rows = (projects ?? []).filter((p) =>
-    filter === "all" ? true : filter === "open" ? ["planning", "active", "on_hold"].includes(p.status) : p.status === filter,
-  );
+  const closed = (p: ExternalProject) => p.status === 'completed' || p.status === 'cancelled';
+  const live = (projects ?? []).filter((p) => !closed(p));
+  const done = (projects ?? []).filter(closed);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4 sm:p-6">
-      <Link href="/dashboard/projects" className="flex w-fit items-center gap-1.5 text-sm font-semibold text-content-soft hover:text-content">
-        <ArrowLeft className="size-4" /> Campaign projects
-      </Link>
-      <PageHeader
-        title="External projects"
-        subtitle="Work for customers outside Influnet: tasks, deliverables, payments and notes in one place."
-        icon={<Briefcase />}
-        actions={
-          !creating && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" /> New project
-            </Button>
-          )
-        }
-      />
-
-      {creating && (
-        <Card className="p-5">
-          <form onSubmit={create} className="flex flex-col gap-4">
-            <h2 className="text-base font-semibold text-content">New external project</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label htmlFor="xp-title">Project title</Label>
-                <Input id="xp-title" value={form.title} maxLength={160} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Diwali reels for Ananya Jewellers" />
+    <div className="min-h-full bg-surface-card">
+      <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 pb-16 sm:p-6">
+        <ProjectsHeader tab="external" />
+        {error && !projects ? (
+          <div role="alert" className="flex flex-col items-start gap-3 py-8"><p className="text-lg font-bold">{error}</p><Button variant="surface" size="xl" onClick={() => void load()}>Try again</Button></div>
+        ) : !projects ? <Skeleton className="h-28 rounded-3xl" /> : (
+          <>
+            {projects.length === 0 && (
+              <div className="flex flex-col items-center gap-3 rounded-[30px] bg-surface-subtle px-6 py-12 text-center">
+                <MomentArtImage art="camera" className="size-28" />
+                <h2 className="text-2xl font-extrabold">Your own notebook</h2>
+                <p className="max-w-sm text-content-soft">Money, to-dos and notes for customers who are not on Influnet. Only you see it.</p>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="xp-customer">Customer</Label>
-                <Input id="xp-customer" value={form.customer_name} maxLength={160} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} placeholder="Brand or person" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="xp-budget">Budget (₹)</Label>
-                <Input id="xp-budget" inputMode="numeric" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} placeholder="25000" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="xp-start">Starts</Label>
-                <Input id="xp-start" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="xp-due">Due</Label>
-                <Input id="xp-due" type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Platforms</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {PLATFORMS.map((p) => {
-                  const on = form.platforms.includes(p);
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setForm({ ...form, platforms: on ? form.platforms.filter((x) => x !== p) : [...form.platforms, p] })}
-                      className={`rounded-full border px-3 py-1 text-sm font-semibold transition-colors ${on ? "border-brand bg-brand/10 text-content" : "border-hairline text-content-soft hover:text-content"}`}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Stage</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {(["planning", "active"] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setForm({ ...form, status: s })}
-                    className={`rounded-full border px-3 py-1 text-sm font-semibold transition-colors ${form.status === s ? "border-brand bg-brand/10 text-content" : "border-hairline text-content-soft hover:text-content"}`}
-                  >
-                    {STATUS_LABEL[s]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="xp-desc">Brief</Label>
-              <Textarea id="xp-desc" rows={3} maxLength={4000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What was agreed, references, anything to remember" />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit" disabled={busy}>
-                {busy && <Loader2 className="size-4 animate-spin" />} Create project
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      <SegmentedTabs
-        value={filter}
-        onValueChange={setFilter}
-        tabs={[
-          { value: "open", label: "Ongoing" },
-          { value: "completed", label: "Completed" },
-          { value: "cancelled", label: "Cancelled" },
-          { value: "all", label: "All" },
-        ]}
-      />
-
-      {projects === null ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
-        </div>
-      ) : rows.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<Briefcase />}
-            title={projects.length === 0 ? "No external projects yet" : "Nothing here"}
-            description={
-              projects.length === 0
-                ? "Add work you do for customers outside Influnet and manage it here, start to finish."
-                : "No projects match this filter."
-            }
-          />
-        </Card>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {rows.map((p) => (
-            <Link key={p.id} href={`/dashboard/projects/external/${p.id}`}>
-              <Card className="flex h-full flex-col gap-2 p-4 transition-colors hover:border-brand/40">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-content">{p.title}</span>
-                  <Badge variant={STATUS_BADGE[p.status]} size="sm">{STATUS_LABEL[p.status]}</Badge>
-                </div>
-                <div className="text-sm text-content-soft">
-                  {[p.customer_name, p.budget != null ? inr(p.budget) : null].filter(Boolean).join(" · ") || "External customer"}
-                </div>
-                <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted">
-                  {p.due_date && <span>Due {fmtDay(p.due_date)}</span>}
-                  {(p.platforms ?? []).length > 0 && <span>{(p.platforms ?? []).join(", ")}</span>}
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
+            )}
+            {live.map((p) => <Row key={p.id} project={p} />)}
+            <WideButton variant="surface" onClick={() => setAdding(true)}><Plus /> Add a project</WideButton>
+            {projects.length > 0 && <p className="text-center text-sm text-content-muted">Work for customers who are not on Influnet. Only you see it.</p>}
+            {done.length > 0 && <h2 className="font-bold text-content-soft">Finished</h2>}
+            {done.map((p) => <Row key={p.id} project={p} />)}
+          </>
+        )}
+      </div>
+      {adding && (
+        <ExternalForm onClose={() => setAdding(false)} onSave={async (body) => {
+          const res = await apiFetch<{ project: ExternalProject }>('/api/personal-projects', { method: 'POST', body: JSON.stringify(body) });
+          if (!res.ok || !res.data) return res.error || 'Could not add it.';
+          router.push(`/dashboard/projects/external/${res.data.project.id}`);
+          return null;
+        }} />
       )}
     </div>
+  );
+}
+
+function Row({ project: p }: { project: ExternalProject }) {
+  const status = p.status !== 'active' ? STATUS_LABEL[p.status] : p.due_date ? `Due ${fmtDay(p.due_date)}` : 'Going on';
+  return (
+    <Link href={`/dashboard/projects/external/${p.id}`} className="flex items-center gap-4 rounded-[26px] border border-hairline p-3.5 transition-colors hover:border-hairline-strong hover:bg-surface-muted">
+      <ProjectIcon title={p.title} seed={p.id} size={64} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="line-clamp-2 text-lg font-extrabold leading-snug">{p.title}</span>
+        <span className="truncate text-sm text-content-muted">{[p.customer_name, p.budget != null ? inr(p.budget) : null].filter(Boolean).join(' · ') || 'No customer named'}</span>
+        <span className="text-sm font-bold text-content-soft">{status}</span>
+      </span>
+    </Link>
   );
 }

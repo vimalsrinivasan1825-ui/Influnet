@@ -35,7 +35,11 @@ import {
  * apps/mobile/app/projects/[id]/stage/[stage].tsx and the action zone in
  * apps/web/src/app/dashboard/projects/[id]/page.tsx.
  */
-const DEDICATED_CONTROL_STAGES: Stage[] = ['sent_for_review', 'revisions', 'final_payment'];
+const DEDICATED_CONTROL_STAGES: Stage[] = [
+  'sent_for_review', 'revisions', 'final_payment',
+  // The creator finishes these alone (migration 232).
+  'shooting_in_progress', 'editing_in_progress',
+];
 const TERMINAL_STAGES: Stage[] = ['project_completed'];
 
 describe('stage action coverage', () => {

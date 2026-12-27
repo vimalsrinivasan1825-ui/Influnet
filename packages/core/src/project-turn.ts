@@ -58,11 +58,11 @@ const TURN_ACTION: Record<Stage, Record<Side, string>> = {
     creator: 'Answer questions on the concept',
   },
   shooting_in_progress: {
-    business: 'Confirm the shoot is on track',
+    business: 'Wait for the shoot to finish',
     creator: 'Shoot the content',
   },
   editing_in_progress: {
-    business: 'Confirm the draft once it arrives',
+    business: 'Wait for the draft',
     creator: 'Finish the edit and submit the draft',
   },
   sent_for_review: {

@@ -59,8 +59,8 @@ export default async function MyPublicProfilePage() {
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-content-soft">
             Unlike a creator page, a brand profile is not public. Creators you have a request or
-            project with can open it. While you have a live campaign, any signed-in creator can too,
-            without your phone number or email.
+            project with can open it. While you have a live campaign, any signed-in creator can too.
+            Your phone, email and website stay hidden until one of you accepts the other.
           </p>
           {slug ? (
             <Link

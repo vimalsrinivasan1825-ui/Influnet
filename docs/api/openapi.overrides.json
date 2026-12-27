@@ -836,13 +836,13 @@
     "summary": "Change a member's tier, permissions or hidden fields, or disable them."
   },
   "GET /api/campaigns": {
-    "summary": "List campaigns. Returns `{campaigns}`."
+    "summary": "List campaigns. Returns `{campaigns, total}`, each with `brand_name`. `mine=true`: the brand's own, any status, with `waiting` (pitches without an answer). `applied=true`: what the creator applied to, closed ones included, with `my_application`. `saved=true`: what they saved."
   },
   "POST /api/campaigns": {
     "summary": "Create a campaign. The business must be approved (enforced by trigger, migration 164)."
   },
   "GET /api/campaigns/{id}": {
-    "summary": "One campaign. Returns `{campaign}`, with `campaign.brand` (name, username, logoUrl, industry, city, about, verified)."
+    "summary": "One campaign, live or the caller's own; a creator who applied keeps it after it closes. Returns `{campaign}`, with `campaign.brand` (name, username, logoUrl, industry, city, about, verified)."
   },
   "PATCH /api/campaigns/{id}": {
     "summary": "Edit, publish or close a campaign the caller owns."
@@ -851,10 +851,10 @@
     "summary": "Applications to a campaign (owner) or the caller's own (creator). For the owner each row has `applicant` (username, avatarUrl, niche, city, requestStatus)."
   },
   "POST /api/campaigns/{id}/applications": {
-    "summary": "Apply to a campaign as a creator."
+    "summary": "Apply to a campaign as a creator. The brand is notified."
   },
   "PATCH /api/campaigns/{id}/applications/{appId}": {
-    "summary": "Shortlist, accept or reject an application."
+    "summary": "Shortlist, accept or decline an application (owner), or withdraw it (creator). The creator is notified."
   },
   "GET /api/saved-items": {
     "summary": "The caller's saved creators/campaigns. Returns `{items}`."

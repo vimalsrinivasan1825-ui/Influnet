@@ -174,7 +174,7 @@ export function FactList({ rows }: { rows: { label: string; value: string }[] })
           <Txt variant="footnote" tone="muted">
             {r.label}
           </Txt>
-          <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '700', textAlign: 'right' }}>
+          <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '600', textAlign: 'right' }}>
             {r.value}
           </Txt>
         </View>
@@ -184,16 +184,16 @@ export function FactList({ rows }: { rows: { label: string; value: string }[] })
 }
 
 /** Two or three headline facts side by side. */
-export function FactTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+export function FactTiles({ tiles }: { tiles: { label: string; value: string; wide?: boolean }[] }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       {tiles.map((f) => (
-        <View key={f.label} style={[{ flex: 1, borderRadius: 20, backgroundColor: t.color.surfaceCard, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }, tileShadow()]}>
+        <View key={f.label} style={[{ flex: f.wide ? 1.35 : 1, borderRadius: 20, backgroundColor: t.color.surfaceCard, paddingHorizontal: 14, paddingVertical: 13, gap: 3 }, tileShadow()]}>
           <Txt variant="caption" tone="muted">
             {f.label}
           </Txt>
-          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 15, lineHeight: 20, fontWeight: '800', letterSpacing: -0.2 }}>
+          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 }}>
             {f.value}
           </Txt>
         </View>

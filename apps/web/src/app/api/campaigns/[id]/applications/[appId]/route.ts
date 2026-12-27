@@ -53,7 +53,7 @@ export async function PATCH(
     // Fetch the application and campaign
     const { data: application } = await supabase
       .from('campaign_applications')
-      .select('*, campaign:campaigns!campaign_applications_campaign_id_fkey(business_user_id)')
+      .select('*, campaign:campaigns!campaign_applications_campaign_id_fkey(business_user_id, title)')
       .eq('id', appId)
       .eq('campaign_id', campaignId)
       .maybeSingle();
@@ -65,11 +65,15 @@ export async function PATCH(
 
     if (action === 'withdraw') {
       if (!isApplicant) return jsonError(403, 'Only the applicant can withdraw');
-      if (application.status !== 'applied') {
-        return jsonError(400, 'Can only withdraw while application is pending');
+      if (!['applied', 'shortlisted'].includes(application.status)) {
+        return jsonError(400, 'This application already has an answer.');
       }
     } else {
       if (!isOwner) return jsonError(403, 'Only the campaign owner can manage applications');
+      // A creator who took it back, or who already has a chat, cannot be moved around.
+      if (action !== 'accept' && !['applied', 'shortlisted', 'declined'].includes(application.status)) {
+        return jsonError(409, application.status === 'withdrawn' ? 'They took this application back.' : 'You already accepted this creator.');
+      }
     }
 
     if (action === 'accept') {
@@ -130,6 +134,22 @@ export async function PATCH(
       .single();
 
     if (error) return jsonError(500, 'Failed to update application', error);
+
+    // The creator is told either way. Waiting on an answer nobody sends is the
+    // most common dead end on a campaign.
+    if (action !== 'withdraw' && application.status !== statusMap[action]) {
+      const { data: me } = await supabase.from('profiles').select('name').eq('id', user.id).maybeSingle();
+      const brand = me?.name?.trim() || 'The brand';
+      const title = (application.campaign as unknown as { title?: string } | null)?.title;
+      const which = title ? ` for “${title}”` : '';
+      await notifyUser({
+        userId: application.creator_user_id,
+        type: action === 'shortlist' ? 'collab_request' : 'collab_declined',
+        title: action === 'shortlist' ? 'You are on the shortlist' : 'Not this time',
+        body: action === 'shortlist' ? `${brand} likes your pitch${which} and is choosing.` : `${brand} chose someone else${which}.`,
+        link: `/dashboard/campaigns/${campaignId}`,
+      });
+    }
 
     return NextResponse.json({ application: updated });
   } catch (error: any) {

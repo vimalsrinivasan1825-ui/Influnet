@@ -123,6 +123,8 @@ export async function evaluateStageGate(
   projectId: number | string,
   stageKey: string,
   flow?: StageFlow,
+  /** Count only the items this side is responsible for. Never pass it for a signature that can move the project. */
+  only?: 'business' | 'creator',
 ): Promise<GateResult> {
   const items = await ensureStageItems(supabase, projectId, flow);
 
@@ -146,6 +148,7 @@ export async function evaluateStageGate(
     };
   }
 
-  const pending = blockingItems(stageKey, items);
+  const pending = blockingItems(stageKey, items)
+    .filter((it) => !only || it.owner_role === only || it.owner_role === 'both');
   return { open: pending.length === 0, blocking: pending.map((it) => it.label) };
 }

@@ -96,7 +96,7 @@ export function SegmentedControl<T extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={{ flexShrink: 1, color: active ? t.color.content : t.color.contentSoft, fontWeight: active ? '700' : '600' }}
+              style={{ flexShrink: 1, color: active ? t.color.content : t.color.contentSoft, fontWeight: active ? '600' : '500' }}
             >
               {s.label}
             </Txt>

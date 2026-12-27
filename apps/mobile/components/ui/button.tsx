@@ -27,6 +27,8 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
    * arrow before the label points back at the screen you are already on.
    */
   iconPosition?: 'left' | 'right';
+  /** For a button on a coloured card, where the variant's own ink does not fit. */
+  labelColor?: string;
   style?: ViewStyle;
   /** Fires a light tap on press. On for primary actions, off for list rows. */
   haptic?: boolean;
@@ -40,6 +42,7 @@ export function Button({
   inline,
   icon,
   iconPosition = 'left',
+  labelColor,
   style,
   haptic = true,
   disabled,
@@ -103,11 +106,11 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={fg[variant]} size="small" />
+        <ActivityIndicator color={labelColor ?? fg[variant]} size="small" />
       ) : (
         <>
           {icon && iconPosition === 'left' ? <View>{icon}</View> : null}
-          <Txt variant="bodyStrong" center numberOfLines={2} style={{ color: fg[variant], flexShrink: 1 }}>
+          <Txt variant="bodyStrong" center numberOfLines={2} style={{ color: labelColor ?? fg[variant], flexShrink: 1 }}>
             {label}
           </Txt>
           {icon && iconPosition === 'right' ? <View>{icon}</View> : null}

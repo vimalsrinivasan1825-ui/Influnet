@@ -2,6 +2,7 @@ import { checkContent, contentProblemBody } from '@/lib/content-filter';
 import { crossesTestBoundary, TEST_BOUNDARY_MESSAGE } from '@/lib/test-accounts';
 import { privileged } from '@/lib/service-client';
 import { NextResponse } from 'next/server';
+import { businessCards } from '@/lib/business-cards';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { listLimit } from '@/lib/paginate';
@@ -98,7 +99,16 @@ export async function GET(req: Request) {
       byPair.get(key)!.push(p);
     }
 
+    // The other side's page, so a request can be answered after a look at who sent it.
+    const others = [...new Set<string>(collabs.map((c: any) => (c.from_user_id === user.id ? c.to_user_id : c.from_user_id)))];
+    const [brandPages, creatorPages] = await Promise.all([
+      businessCards(others),
+      others.length ? supabase.from('influencer_profiles').select('user_id, username').in('user_id', others) : null,
+    ]);
+    const creatorPage = new Map<string, string | null>((creatorPages?.data ?? []).map((p: any) => [p.user_id, p.username]));
+
     const annotated = collabs.map((c: any) => {
+      const otherId = c.from_user_id === user.id ? c.to_user_id : c.from_user_id;
       const { business, ...sender } = c.sender ?? {};
       const mine = byPair.get(pairKey(c.from_user_id, c.to_user_id)) || [];
       // Prefer the project this exact request produced; fall back to the pair's
@@ -110,6 +120,7 @@ export async function GET(req: Request) {
       const open = mine.find((p) => p.status !== 'completed' && p.status !== 'cancelled');
       return {
         ...c,
+        other_username: creatorPage.get(otherId) ?? brandPages.get(otherId)?.username ?? null,
         sender: c.sender ? sender : c.sender,
         /**
          * `current_stage` and `flow_key` ride along so the request list can

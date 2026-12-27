@@ -1,144 +1,69 @@
 /**
- * "Your turn to sign off" — the design's pink card inside a conversation.
- *
- * Most stage sign-offs are agreed in chat ("looks good, signing now"), and the
- * person then had to leave the thread, open the project, find the stage and
- * slide there. When the conversation's live project is sitting on a mutual
- * sign-off stage that is waiting on YOU, this card offers the slider right
- * above the composer.
- *
- * It only appears when that is really the case — the same verdict Home and
- * the project screen reach (projectTurn in @influnet/core), never on a
- * payment stage (those open only from the signed Razorpay webhook), and never
- * once you have signed. The server still owns every gate: an open checklist
- * item comes back as its 409 and is shown here, with a link into the project.
+ * "Your turn", inside a conversation: when the chat's project waits on you, the
+ * same job the project page shows, just above the composer. A plain yes is given
+ * here; anything that needs a look first (a plan, a draft, money) opens the project.
  */
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
-import { flowOf, isMutualSignoffStage, otherParticipant, projectTurn, stageSignoffAt } from '@influnet/core';
+import { projectMoment, type ProjectAct } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useLiveRefresh } from '@/lib/realtime';
-import { humanizeStage, timeAgo } from '@/lib/format';
-import { SlideToConfirm, Txt } from '@/components/ui';
+import { partnerOf, type ProjectRow } from '@/lib/project-view';
+import { useProjectJob } from '@/components/project-job';
+import { Button, Txt } from '@/components/ui';
 
-const PAYMENT_STAGES = new Set(['advance_payment', 'final_payment', 'quick_payment']);
+const HERE = new Set<ProjectAct>(['agree', 'continue', 'shoot_done']);
 
-interface ChatProject {
-  id: string;
-  status: string;
-  current_stage: string;
-  flow_key?: string | null;
-  owner_user_id: string | null;
-  counterparty_user_id: string | null;
-  stage_progress: Record<string, unknown> | null;
-  owner?: { name?: string } | null;
-  counterparty?: { name?: string } | null;
-}
-
-export function ChatSignoffCard({
-  projectId,
-  me,
-  onSigned,
-}: {
+export function ChatSignoffCard({ projectId, me, onSigned }: {
   projectId: string;
   me: string | null | undefined;
-  /** Called after a successful sign-off, so the deal bar can re-read. */
+  /** Called after a yes given here, so the deal bar can re-read. */
   onSigned?: () => void;
 }) {
   const t = useTheme();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Shares the project screen's cache key, so opening the project from here
-  // paints from what this card already fetched.
+  // Shares the project page's cache key, so opening it paints straight away.
   const { data, revalidate } = useFetch(
-    () => endpoints.getProject<{ project: ChatProject }>(projectId),
-    { cacheKey: `project:${projectId}` },
+    () => endpoints.getProject<{ project: ProjectRow }>(projectId), { cacheKey: `project:${projectId}` },
   );
-  // The other side signing (or the stage moving on) repaints the card live.
   useLiveRefresh('projects', revalidate);
-
   const project = data?.project;
+  const partner = project ? partnerOf(project, me).short : 'them';
+  const job = useProjectJob({ project, me, partner, claim: null, onRate: () => undefined, onChanged: () => { revalidate(); onSigned?.(); } });
+
   if (!project || !me || project.status !== 'active') return null;
-
-  const flow = flowOf(project);
-  const stage = project.current_stage;
-  const isOwner = project.owner_user_id === me;
-  const side = isOwner ? 'business' : 'creator';
-  if (!isMutualSignoffStage(stage, flow) || PAYMENT_STAGES.has(stage)) return null;
-  if (stageSignoffAt(project.stage_progress, stage, side)) return null;
-  const { turn } = projectTurn({ stage, side, stageProgress: project.stage_progress, flow });
-  if (turn !== 'you') return null;
-
-  const theirsAt = stageSignoffAt(project.stage_progress, stage, isOwner ? 'creator' : 'business');
-  const partner = otherParticipant(
-    isOwner,
-    project.owner_user_id,
-    project.counterparty_user_id,
-    project.owner,
-    project.counterparty,
-  ).name;
-  const first = partner.split(/\s+/)[0] || partner;
-  const stageName = humanizeStage(stage);
+  const moment = projectMoment(project, me, partner);
+  if (moment.turn !== 'you') return null;
+  const act = moment.primary;
+  const here = act && HERE.has(act.act) ? act : null;
 
   return (
     <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: t.spacing.sm }}>
-      <View
-        style={{
-          backgroundColor: t.color.brand,
-          borderRadius: 26,
-          padding: 16,
-          gap: 10,
-          shadowColor: t.color.brand,
-          shadowOpacity: 0.22,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 6,
-        }}
-      >
+      <View style={{ backgroundColor: t.color.brand, borderRadius: 26, padding: 16, gap: 12 }}>
         <View style={{ gap: 2 }}>
-          <Txt style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '700' }}>
-            {theirsAt ? `${first} signed off ${stageName} ${timeAgo(theirsAt)}` : stageName}
-          </Txt>
-          <Txt style={{ color: '#fff', fontSize: 19, fontWeight: '800', letterSpacing: -0.5 }}>Your turn to sign off</Txt>
+          <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '600' }}>Your turn</Txt>
+          <Txt variant="title3" style={{ color: t.color.white, fontWeight: '600' }}>{moment.title}</Txt>
         </View>
-        <SlideToConfirm
-          tone="onBrand"
-          label="Slide to sign off"
-          busy={busy}
-          onConfirm={async () => {
-            setBusy(true);
-            setError(null);
-            const res = await endpoints.updateProject(projectId, { action: 'signoff', stage });
-            setBusy(false);
-            if (!res.ok) {
-              setError(res.error ?? 'Could not sign off.');
-              return;
-            }
-            revalidate();
-            onSigned?.();
-          }}
-        />
-        {error ? (
-          <View style={{ backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 14, padding: 10 }}>
-            <Txt style={{ color: '#fff', fontSize: 13, lineHeight: 18 }}>{error}</Txt>
+        {job.error ? <Txt variant="footnote" accessibilityLiveRegion="polite" style={{ color: t.color.white }}>{job.error}</Txt> : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {here ? (
+            <View style={{ flex: 1 }}>
+              <Button label={here.label} size="md" variant="brand" labelColor={t.color.content} style={{ backgroundColor: t.color.white }} loading={!!job.busy} onPress={() => job.act(here.act)} />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Open project"
+              size="md"
+              variant="brand"
+              labelColor={here ? undefined : t.color.content}
+              style={{ backgroundColor: here ? 'rgba(255,255,255,0.18)' : t.color.white }}
+              onPress={() => router.push({ pathname: '/projects/[id]', params: { id: projectId } })}
+            />
           </View>
-        ) : null}
-        <Pressable
-          onPress={() => router.push(`/projects/${projectId}/stage/${stage}` as never)}
-          hitSlop={8}
-          accessibilityRole="link"
-          accessibilityLabel={`Open ${stageName}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
-        >
-          <Txt style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '700' }}>See the stage checklist</Txt>
-          <ArrowRight size={14} color="rgba(255,255,255,0.9)" />
-        </Pressable>
+        </View>
       </View>
     </View>
   );
