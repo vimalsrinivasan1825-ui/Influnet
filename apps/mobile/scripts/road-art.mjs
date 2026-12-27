@@ -1,6 +1,7 @@
 /**
  * Draws the pictures that stand on the project road (components/project-road.tsx)
- * and writes assets/road/<name>.webp plus a pale <name>-later.webp.
+ * and writes assets/road/<name>.webp plus a pale <name>-later.webp, and the same
+ * object filling its square, <name>-card.webp, for the job card and the lists.
  *
  *   node apps/mobile/scripts/road-art.mjs
  *
@@ -219,18 +220,47 @@ const ART = {
     const [sx, sy] = px(12.5, 12.5, 56);
     out.push(`<path d="${P(star(0, 0, 9.6, 4.5).map(([u, v]) => [sx + u, sy - v]))}" fill="${paint(INK.pink[1])}" stroke="${paint(INK.pink[1])}" stroke-width="2.4" stroke-linejoin="round"/>`);
   },
+  // Only on cards: the work being looked at, and a talk between the two sides.
+  eyes() {
+    shade(46);
+    solid(rr(-30, 4, 46, 60, 7), 'y', -14, -7, INK.night);
+    mark(rr(-26.5, 7.5, 39, 53, 4), 'y', -7, INK.violet[1]);
+    mark([...arc(-14, 7.5, 12, 0, Math.PI, 30)], 'y', -7, INK.violet[2]);
+    mark([...arc(3, 7.5, 9, 0, Math.PI, 30)], 'y', -7, INK.pink[1]);
+    solid(circle(-7, 42, 9), 'y', -7, -5, INK.white, '#ffffff');
+    mark([[-10, 37.4], [-2, 42], [-10, 46.6]], 'y', -5, INK.pink[1]);
+    solid([[21, 14], [26, 19], [40, 5], [35, 0]], 'y', 7, 13, INK.gold);
+    solid(circle(11, 29, 18), 'y', 6, 13, INK.pink);
+    mark(circle(11, 29, 13), 'y', 13.1, INK.glass[1]);
+    mark(circle(10.4, 29.8, 11.4), 'y', 13.1, INK.glass[0]);
+    lines(13.2, 'M3 31a8.500 8.500 0 0 0 7 8', '#ffffff', 2.6);
+  },
+  chat() {
+    shade(46);
+    solid(rr(-8, 30, 42, 32, 10), 'y', -20, -10, INK.violet);
+    solid([[-18, 14], [-24, 0], [-4, 12]], 'y', -2, 10, INK.pink);
+    solid(rr(-30, 9, 50, 36, 11), 'y', -2, 10, INK.pink);
+    for (const u of [-17, -5, 7]) solid(circle(u, 27, 3.8), 'y', 10, 11.5, INK.white, '#ffffff');
+  },
 };
+const CARD_ONLY = ['eyes', 'chat'];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const page = await browser.newPage({ viewport: { width: 200, height: 200 }, deviceScaleFactor: 4 });
 for (const [name, draw] of Object.entries(ART)) {
   for (pale of [false, true]) {
+    if (pale && CARD_ONLY.includes(name)) continue;
     out = [];
     draw();
     await page.setContent(`<style>*{margin:0;background:transparent}svg{display:block}</style><svg width="200" height="200" viewBox="0 0 200 200"><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>${out.join('')}</svg>`);
     const shot = await page.screenshot({ omitBackground: true });
-    writeFileSync(`${OUT}${name}${pale ? '-later' : ''}.webp`, await sharp(shot).resize(480).webp({ quality: 86, alphaQuality: 90 }).toBuffer());
+    if (!pale) {
+      const tight = await sharp(shot).trim().toBuffer();
+      const square = sharp(tight).resize(360, 360, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } });
+      writeFileSync(`${OUT}${name}-card.webp`, await square.webp({ quality: 86, alphaQuality: 90 }).toBuffer());
+    }
+    if (!CARD_ONLY.includes(name)) writeFileSync(`${OUT}${name}${pale ? '-later' : ''}.webp`, await sharp(shot).resize(480).webp({ quality: 86, alphaQuality: 90 }).toBuffer());
   }
 }
 await browser.close();

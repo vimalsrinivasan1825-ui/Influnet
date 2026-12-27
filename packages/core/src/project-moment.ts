@@ -67,7 +67,7 @@ export type ProjectAct =
   | 'rate' | 'support';
 
 /** The 3D picture on the card. Each client owns its own files. */
-export type MomentArt = 'deal' | 'money' | 'coin' | 'plan' | 'camera' | 'rocket' | 'eyes' | 'trophy' | 'chat';
+export type MomentArt = 'deal' | 'money' | 'coin' | 'plan' | 'camera' | 'laptop' | 'gift' | 'rocket' | 'eyes' | 'trophy' | 'chat';
 
 export interface ProjectMoment<A extends string = ProjectAct> {
   /** 'you' is your turn, 'them' is theirs, 'none' is finished or closed. */
@@ -216,6 +216,8 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     const what = stage === 'advance_payment' ? 'advance' : stage === 'final_payment' ? 'final payment' : 'payment';
     const last = flow.transitions[stage]?.includes('project_completed');
     const byHand = now.pay_by_hand;
+    /** The picture this payment has on the road from start to finish. */
+    const payArt: MomentArt = stage === 'advance_payment' ? 'coin' : 'money';
 
     if (now.paid) {
       const done = stage === 'final_payment' ? (brand ? p.owner_confirmed_complete : p.counterparty_confirmed_complete) : mine;
@@ -261,13 +263,13 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     }
     if (brand) {
       return you({
-        title: stage === 'quick_payment' ? `Pay ${sum}` : `Pay the ${sum} ${stage === 'advance_payment' ? 'advance' : 'balance'}`, art: 'money',
+        title: stage === 'quick_payment' ? `Pay ${sum}` : `Pay the ${sum} ${stage === 'advance_payment' ? 'advance' : 'balance'}`, art: payArt,
         line: last ? 'This is the last step.' : `${o} starts after this.`,
         note: now.claim?.status === 'rejected' ? { by: `${o} has not received it`, body: now.claim.reason || 'Check the payment, then send it again.' } : null,
         primary: { label: `Pay ${sum}`, act: 'pay' }, secondary: { label: 'I paid another way', act: 'paid_other' },
       });
     }
-    return them(`${o} is paying`, `${sum}, the ${what}. You will hear when it arrives.`, 'coin');
+    return them(`${o} is paying`, `${sum}, the ${what}. You will hear when it arrives.`, payArt);
   }
 
   const fix = now.fix;
@@ -327,13 +329,13 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     // ── Review ────────────────────────────────────────────────────────────
     case 'editing_in_progress':
       return brand
-        ? them(`${o} is editing`, 'You get the draft here to check.', 'rocket')
-        : you({ title: 'Send the draft', line: 'Add the video, photos or a link.', art: 'rocket', primary: { label: 'Add the draft', act: 'send_draft' } });
+        ? them(`${o} is editing`, 'You get the draft here to check.', 'laptop')
+        : you({ title: 'Send the draft', line: 'Add the video, photos or a link.', art: 'laptop', primary: { label: 'Add the draft', act: 'send_draft' } });
     case 'sent_for_review':
       if (!now.draft_sent) {
         return brand
-          ? them(`${o} is adding the draft`, 'You get it here to check.', 'rocket')
-          : you({ title: 'Send the draft', line: 'Add the video, photos or a link.', art: 'rocket', primary: { label: 'Add the draft', act: 'send_draft' } });
+          ? them(`${o} is adding the draft`, 'You get it here to check.', 'laptop')
+          : you({ title: 'Send the draft', line: 'Add the video, photos or a link.', art: 'laptop', primary: { label: 'Add the draft', act: 'send_draft' } });
       }
       return brand
         ? you({
@@ -343,8 +345,8 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
         : them(`${o} is checking your draft`, 'They approve it or ask for a change.', 'eyes');
     case 'revisions':
       return brand
-        ? them(`${o} is making the changes`, 'The new draft comes back to you.', 'rocket', { note: fixNote })
-        : you({ title: 'Make the changes', line: `Send ${o} the new draft when it is ready.`, art: 'rocket', note: fixNote, primary: { label: 'Add the new draft', act: 'send_draft' } });
+        ? them(`${o} is making the changes`, 'The new draft comes back to you.', 'laptop', { note: fixNote })
+        : you({ title: 'Make the changes', line: `Send ${o} the new draft when it is ready.`, art: 'laptop', note: fixNote, primary: { label: 'Add the new draft', act: 'send_draft' } });
     case 'final_approval':
       if (!stageSignoffAt(p.stage_progress, stage, 'business')) {
         return brand
@@ -352,7 +354,7 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
           : them('Draft approved', `${o} gives the final OK next.`, 'eyes');
       }
       return brand
-        ? them(`${o} is sending the final files`, 'The final payment comes next.', 'rocket')
+        ? them(`${o} is sending the final files`, 'The final payment comes next.', 'laptop')
         : you({ title: 'It is approved', line: `Make sure ${o} has the final files. The payment comes next.`, art: 'trophy', primary: { label: 'Final files are sent', act: 'continue' } });
 
     // ── Quick projects: deliver ───────────────────────────────────────────
@@ -372,7 +374,7 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
       return brand
         ? them(fix ? `${o} is making the changes` : `${o} is making it`, due ? `Due ${due}. You check it here.` : 'You check it here.', 'camera', { note: fixNote })
         : you({
-            title: fix ? 'Make the changes' : 'Send your work', art: 'rocket', note: fixNote,
+            title: fix ? 'Make the changes' : 'Send your work', art: 'gift', note: fixNote,
             line: fix ? 'Send it again when it is ready.' : due ? `Add the video, photos or a link by ${due}.` : 'Add the video, photos or a link.',
             primary: { label: 'Add your work', act: 'send_work' },
           });
