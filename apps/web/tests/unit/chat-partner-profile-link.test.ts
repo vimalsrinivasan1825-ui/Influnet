@@ -32,3 +32,22 @@ describe('opening the other person from a chat', () => {
     expect(toConnectionRows([chat('influencer', 'asha')], [], 'me')[0].username).toBe('asha');
   });
 });
+
+describe('a chat whose other person deleted their account', () => {
+  const alone = { ...chat('influencer', 'asha'), participants: [{ user_id: 'me', profile: { name: 'Me', role: 'influencer', username: 'me' } }] };
+
+  it('is never shown under your own name', () => {
+    const [row] = toConversationRows([alone], [], 'me');
+    expect(row).toMatchObject({ name: 'Deleted account', gone: true, otherUserId: null, role: null, username: null });
+    expect(toConnectionRows([alone], [], 'me')).toEqual([]);
+  });
+
+  it('leaves an ordinary chat alone', () => {
+    expect(toConversationRows([chat('influencer', 'asha')], [], 'me')[0]).toMatchObject({ name: 'Them', gone: false });
+  });
+
+  it('marks your own account with (You)', () => {
+    const project = { type: 'project' as const, project_id: 1, title: 'Reel', conversation_id: 'c1', partner: { id: 'me', name: 'Me' }, created_at: '2026-12-28T00:00:00Z' };
+    expect(toConversationRows([alone], [project], 'me')[0].name).toBe('Me (You)');
+  });
+});

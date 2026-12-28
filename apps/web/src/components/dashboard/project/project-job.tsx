@@ -10,7 +10,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import {
-  OUTSIDE_PAYMENT_METHODS, outsidePaymentWay, postStage, projectSide, runProjectAct,
+  OUTSIDE_PAYMENT_METHODS, approvalCheck, outsidePaymentWay, postStage, projectSide, runProjectAct,
   type ActItem, type OutsidePaymentClaim, type ProjectAct,
 } from '@influnet/core';
 import { apiFetch } from '@/lib/api-client';
@@ -32,6 +32,7 @@ const COMPOSE: Partial<Record<ProjectAct, (who: string) => Compose>> = {
   send_work: (who) => ({ title: 'Your work', body: `${who} checks it and approves it, or asks for a change.`, send: 'Send the work', placeholder: 'Anything they should know (optional)', media: true, kind: 'submission' }),
   ask_change: (who) => ({ title: 'What should change?', body: `${who} gets this and sends a new version.`, send: 'Send', placeholder: 'Be specific, so one round is enough', media: false, kind: 'change' }),
   ask_draft_change: (who) => ({ title: 'What should change?', body: `${who} gets this and sends a new draft.`, send: 'Send', placeholder: 'Be specific, so one round is enough', media: false, kind: 'change' }),
+  reopen_work: (who) => ({ title: 'Send the work back?', body: `This takes back your approval. ${who} reads your note and sends a new version. You have not paid for this step yet.`, send: 'Send it back', placeholder: 'What is wrong? For example: this is an old reel, please make a new one', media: false, kind: 'change' }),
 };
 
 const HAS_WINDOW: ProjectAct[] = ['paid_other', 'refuse_payment', 'confirm_payment', 'agree_cancel'];
@@ -120,7 +121,7 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate, 
   function act(a: ProjectAct) {
     if (!project || busy) return;
     setError(null);
-    if (COMPOSE[a] || HAS_WINDOW.includes(a)) return show(a);
+    if (COMPOSE[a] || HAS_WINDOW.includes(a) || approvalCheck(project, a, partner)) return show(a);
     switch (a) {
       case 'change_deal': return onDeal(true);
       case 'answer_change': return onDeal(false);
@@ -133,10 +134,16 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate, 
   }
 
   const compose = open ? COMPOSE[open]?.(partner) : undefined;
+  const sure = open && project ? approvalCheck(project, open, partner) : null;
 
   const sendPost = () => run(open!, async () => {
     const body = text.trim();
     const link_url = link.trim() && !/^https?:\/\//i.test(link.trim()) ? `https://${link.trim()}` : link.trim();
+    if (open === 'reopen_work') {
+      if (!body) return 'Say what should change.';
+      // The note and the move go together, so neither can land without the other.
+      return send('', 'PATCH', { action: 'reopen_work', stage_key: project!.current_stage, note: body }, 'Could not send it back.');
+    }
     if (!body && !link_url && !file) return compose!.media ? 'Write something, or add a file or a link.' : 'Say what should change.';
     const key = [open, body, link_url, file?.name, file?.size, file?.lastModified].join('\n');
     if (posted.current !== key) {
@@ -179,7 +186,7 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate, 
   const dialogs = !open ? null : compose ? (
     <Dialog key={open} title={compose.title} onClose={close}>
       <p className="text-content-soft">{compose.body}</p>
-      <Textarea autoFocus aria-label={compose.title} placeholder={compose.placeholder} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} rows={5} className="text-base" />
+      <Textarea autoFocus aria-label={compose.title} placeholder={compose.placeholder} value={text} onChange={(e) => setText(e.target.value)} maxLength={open === 'reopen_work' ? 2000 : 4000} rows={5} className="text-base" />
       {compose.media && (
         <>
           <FilePick file={file} label="Add a photo or video" note="Up to 100 MB" accept="image/*,video/*" onPick={(f) => pick(f, false)} onClear={() => setFile(null)} />
@@ -188,6 +195,13 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate, 
       )}
       {problem}
       <WideButton variant="brand" busy={busy === open} onClick={sendPost}>{compose.send}</WideButton>
+    </Dialog>
+  ) : sure ? (
+    <Dialog key={open} title={sure.title} onClose={close}>
+      <p className="text-content-soft">{sure.body}</p>
+      {problem}
+      <WideButton variant="brand" busy={busy === open} onClick={() => run(open, () => move(open))}>{sure.yes}</WideButton>
+      <WideButton variant="surface" disabled={!!busy} onClick={close}>{sure.no}</WideButton>
     </Dialog>
   ) : open === 'paid_other' ? (
     <Dialog key={open} title="How did you pay?" onClose={close}>

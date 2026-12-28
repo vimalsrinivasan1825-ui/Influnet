@@ -29,7 +29,7 @@
  * "Whose move is it" comes from the API (`turn` / `next_action` per project) —
  * see projectTurn() in @influnet/core.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
@@ -132,9 +132,10 @@ export default function HomeScreen() {
    * are visible to nobody else, so surfacing them in a discovery rail teaches
    * the wrong thing about what the section is.
    */
-  const railCampaigns = (data?.campaigns ?? [])
-    .filter((c) => !c.status || c.status === 'live')
-    .slice(0, 8);
+  const railCampaigns = useMemo(
+    () => (data?.campaigns ?? []).filter((c) => !c.status || c.status === 'live').slice(0, 8),
+    [data?.campaigns],
+  );
   const counts = home?.counts;
   const isCreator = (home?.role ?? profile?.role) === 'influencer';
 
@@ -419,7 +420,8 @@ export default function HomeScreen() {
     key: 'profile',
     art: HOME_ART.views,
     label: isCreator ? 'Link views' : 'Your page',
-    figure: attention ? `${formatCount(views)} ${views === 1 ? 'view' : 'views'}` : 'Views',
+    figure: attention ? formatCount(views) : 'Views',
+    unit: attention ? (views === 1 ? 'view' : 'views') : undefined,
     note: !views ? 'Share your link' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention?.window_days ?? 30} days`,
     onPress: insight('profile'),
   };
@@ -429,9 +431,10 @@ export default function HomeScreen() {
     ?? [pub?.instagram_handle ? 'instagram' : null, pub?.youtube_handle ? 'youtube' : null].filter((k) => k !== null);
   const socialsTile: Tile = {
     key: 'socials',
-    art: <SocialStack networks={socials} size={small ? 62 : 84} />,
+    art: <SocialStack networks={socials} size={small ? 58 : 84} />,
     label: 'Socials',
-    figure: socials.length ? `${socials.length} of ${SOCIAL_NETWORKS.length}` : 'Connect',
+    figure: socials.length ? String(socials.length) : 'Connect',
+    unit: socials.length ? `of ${SOCIAL_NETWORKS.length}` : undefined,
     note: socials.length ? 'Connected' : 'Add accounts',
     onPress: () => router.push(socials.length ? '/social-analytics' : '/social-accounts'),
   };
@@ -440,7 +443,8 @@ export default function HomeScreen() {
       key: 'projects',
       art: HOME_ART.projects,
       label: 'Projects',
-      figure: `${active} active`,
+      figure: String(active),
+      unit: 'active',
       note: yourMove.length > 0 ? `${yourMove.length} ${yourMove.length === 1 ? 'is' : 'are'} your move` : active > 0 ? 'In progress' : `${counts?.completed ?? 0} finished`,
       onPress: () => router.push('/projects'),
     },
@@ -459,7 +463,8 @@ export default function HomeScreen() {
           art: HOME_ART.proposal,
           wide: true,
           label: 'Awaiting reply',
-          figure: `${counts?.awaiting_them ?? 0} sent`,
+          figure: String(counts?.awaiting_them ?? 0),
+          unit: 'sent',
           note: 'Proposals with creators',
           onPress: () => router.push(dealsHref),
         },
@@ -551,7 +556,7 @@ export default function HomeScreen() {
       <VerifiedCelebration
         visible={nudge === 'celebrate'}
         name={(home?.profile.name ?? profile?.name ?? '').trim().split(/\s+/)[0] || null}
-        onDismiss={() => {
+        onDashboard={() => {
           markCelebrated();
           // Said here once already; the Verified badge must not say it again.
           markLevelUpSeen({ badges: ['verified'] });

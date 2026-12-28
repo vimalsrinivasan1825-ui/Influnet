@@ -103,7 +103,7 @@ export function ProjectMore({ menu, project, me, partner, paid, onProfile, onCha
         </View>
       </Sheet>
 
-      <Sheet ref={cancel} title="Ask to cancel">
+      <Sheet ref={cancel} title="Ask to cancel" maxHeight={0.9} footer={<Button label={`Send to ${partner.short}`} variant="danger" loading={busy} onPress={requestCancel} />}>
         <Txt variant="callout" tone="soft">{partner.short} sees your reason and has to agree. Nothing is deleted.</Txt>
         {paid > 0 ? (
           <View style={{ borderRadius: 18, padding: 14, backgroundColor: t.color.surface }}>
@@ -128,7 +128,6 @@ export function ProjectMore({ menu, project, me, partner, paid, onProfile, onCha
           })}
         </View>
         <Field label={needsNote ? 'What happened?' : 'Anything to add (optional)'} value={note} onChangeText={setNote} multiline error={error} />
-        <Button label={`Send to ${partner.short}`} variant="danger" loading={busy} onPress={requestCancel} />
       </Sheet>
 
       {partner.id ? <ReportSheet sheetRef={report} reportedId={partner.id} reportedName={partner.name} context={{ kind: 'project', projectId: id }} /> : null}

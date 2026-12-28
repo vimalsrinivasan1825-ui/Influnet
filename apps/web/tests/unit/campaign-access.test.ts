@@ -37,6 +37,7 @@ vi.mock('@/lib/api', async (orig) => ({
   withAuth: async () => ({ ok: true, supabase: client(() => own), user: { id: 'me' }, role }),
 }));
 
+const { GET: list } = await import('@/app/api/campaigns/route');
 const { GET: getOne } = await import('@/app/api/campaigns/[id]/route');
 const { POST: apply } = await import('@/app/api/campaigns/[id]/applications/route');
 const { PATCH: answer } = await import('@/app/api/campaigns/[id]/applications/[appId]/route');
@@ -72,6 +73,23 @@ describe('a closed campaign', () => {
     expect((await getOne(req(), ctx)).status).toBe(404);
     service = { campaigns: [closed], user_blocks: new Error('down') };
     expect((await getOne(req(), ctx)).status).toBe(404);
+  });
+});
+
+describe('the applied list', () => {
+  const ask = () => list(new Request('http://t/api/campaigns?applied=true'));
+  const mine = { id: 'a1', campaign_id: 'c1', status: 'accepted', proposed_rate: null, created_at: '2026-12-01' };
+  it('keeps a closed campaign', async () => {
+    own = { campaign_applications: [mine] };
+    service = { campaigns: [closed], user_blocks: [] };
+    expect((await (await ask()).json()).campaigns).toMatchObject([{ id: 'c1', my_application: { status: 'accepted' } }]);
+  });
+  it('says so when it could not be read, instead of showing nothing', async () => {
+    own = { campaign_applications: [mine] };
+    for (const broken of [{ campaigns: new Error('down'), user_blocks: [] }, { campaigns: [closed], user_blocks: new Error('down') }]) {
+      service = broken;
+      expect((await ask()).status).toBe(500);
+    }
   });
 });
 

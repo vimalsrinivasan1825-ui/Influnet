@@ -42,3 +42,8 @@ export interface ProjectEntry {
 }
 
 export const isImageUrl = (url: string) => /\.(jpe?g|png|webp|gif|heic)(\?|$)/i.test(url);
+/** Anything Cloudinary keeps as a video, or a file that says so. */
+export const isVideoUrl = (url: string) => /\/video\/upload\//i.test(url) || /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url);
+/** A still from a Cloudinary video. */
+export const videoStill = (url: string) =>
+  /res\.cloudinary\.com\/.+\/video\/upload\//i.test(url) ? url.replace('/video/upload/', '/video/upload/so_1,w_800,q_auto/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg') : null;

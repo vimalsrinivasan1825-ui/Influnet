@@ -39,7 +39,7 @@ export default function ConnectionsScreen() {
   // Only rows that resolved to a real person; a conversation whose participant
   // embed came back empty isn't a connection worth listing.
   const people = toConversationRows(data?.conversations, data?.projects, myUserId).filter(
-    (row) => row.name
+    (row) => row.name && !row.gone
   );
 
   return (

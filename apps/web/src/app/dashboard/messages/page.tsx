@@ -602,7 +602,7 @@ function MessagesContent() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1 truncate text-[0.8125rem] font-bold text-content">
                           {c.pinned && <Pin className="size-3 shrink-0 text-content-muted" />}
-                          <span className="min-w-0 flex-1 truncate">{other?.name || "Unknown"}</span>
+                          <span className="min-w-0 flex-1 truncate">{other?.name || (otherId ? "Unknown" : "Deleted account")}</span>
                           <span className={cn("shrink-0 text-[0.625rem] font-semibold", unread ? "text-brand" : "text-content-muted")}>
                             {shortWhen(live?.at ?? c.updated_at)}
                           </span>

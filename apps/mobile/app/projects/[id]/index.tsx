@@ -11,18 +11,20 @@ import { Alert, Pressable, View, type ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, EllipsisVertical, MessageCircle } from 'lucide-react-native';
-import { isJudging, liveClaim, paidSoFar, projectMoment, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
+import { liveClaim, paidSoFar, projectMoment, projectPath, projectSide, type OutsidePaymentClaim } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
-import { formatCurrency } from '@/lib/format';
 import { partnerOf, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
 import { RoundButton } from '@/components/detail-screen';
-import { LinkRow, NowCard, StepRail } from '@/components/project-now';
+import { lookAt } from '@/lib/look-at';
+import { Bounce } from '@/components/bounce';
+import { WorkPeek } from '@/components/work-media';
+import { DealFacts, FilesButton, NowCard, StepRail, nextOf } from '@/components/project-now';
 import { ProjectRoad } from '@/components/project-road';
-import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-job';
+import { PaymentProof, useProjectJob } from '@/components/project-job';
 import { ProjectMore } from '@/components/project-more';
 import { ProjectReviews } from '@/components/project-reviews';
 import { PortfolioPrompt } from '@/components/portfolio-prompt';
@@ -46,6 +48,10 @@ export default function ProjectScreen() {
    * not the page. A few points early, because a page can end a hair short of it.
    */
   const [onRoad, setOnRoad] = useState(false);
+  /** Where the page's first part starts, and whether the road's title is still under the fold. */
+  const [topAt, setTopAt] = useState(0);
+  const [under, setUnder] = useState(false);
+  const offset = useRef(0);
   const [opening, setOpening] = useState(false);
 
   const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
@@ -70,16 +76,19 @@ export default function ProjectScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled]);
 
-  const project = data?.project;
-  const partner = project ? partnerOf(project, me) : null;
+  const saved = data?.project;
+  const partner = saved ? partnerOf(saved, me) : null;
   const username = data?.other_party?.username;
-  const brand = project ? projectSide(project, me) === 'business' : false;
-  const claim = project ? liveClaim(money?.claims, project.current_stage) : null;
+  const brand = saved ? projectSide(saved, me) === 'business' : false;
+  const claim = saved ? liveClaim(money?.claims, saved.current_stage) : null;
 
   const job = useProjectJob({
-    project, me, claim, partner: partner?.short ?? 'them', onChanged: reload,
+    project: saved, me, claim, partner: partner?.short ?? 'them', onChanged: reload,
     onRate: () => scroller.current?.scrollTo({ y: reviewsAt.current, animated: true }),
   });
+  const project = job.shown;
+
+  useEffect(() => { setUnder(roadStart > 0 && view > 0 && offset.current + view < roadStart + ROAD_TITLE - 6); }, [roadStart, view]);
 
   const goRoad = (there: boolean) => scroller.current?.scrollTo({ y: there ? roadStart : 0, animated: true });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/projects'));
@@ -115,16 +124,10 @@ export default function ProjectScreen() {
   const closed = project.status !== 'active';
   const label = moment.turn === 'you' ? 'Your turn' : moment.turn === 'them' ? `Waiting for ${partner.short}` : finished ? 'Finished' : 'Closed';
 
-  // The plan or the draft itself sits on the card that asks about it.
-  const judging = isJudging(moment);
-  const work = judging ? workOnShow(project, feed?.entries ?? []) : undefined;
+  // To approve something you first see it: the card shows it small and opens it.
+  const look = lookAt(project, moment, feed?.entries ?? []);
+  const openStep = () => router.push({ pathname: '/projects/[id]/stage/[stage]', params: { id, stage: project.current_stage } });
   const asked = moment.primary?.act === 'confirm_payment' && claim ? claim : null;
-
-  const facts = [
-    project.is_barter ? null : { label: brand ? 'You pay' : 'You get', value: project.budget ? formatCurrency(Number(project.budget)) : 'Not set' },
-    project.deliverables?.trim() ? { label: brand ? 'You get' : 'You make', value: project.deliverables.trim(), wide: true } : null,
-    project.due_date ? { label: 'Due', value: new Date(`${project.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) } : null,
-  ].filter((f) => f !== null);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
@@ -140,7 +143,7 @@ export default function ProjectScreen() {
           <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '600' }}>{project.title}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
             <Txt variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>with {partner.name}</Txt>
-            {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}> · View profile</Txt> : null}
+            {openProfile ? <Txt variant="footnote" numberOfLines={1} style={{ flexShrink: 0, fontWeight: '600', color: t.color.brand }}> · View profile</Txt> : null}
           </View>
         </Pressable>
         <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton>
@@ -148,11 +151,23 @@ export default function ProjectScreen() {
 
       <ScreenScroll scroller={scroller} refreshing={refreshing} onRefresh={() => { refresh(); reloadFeed(); reloadMoney(); }} contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: 0 }}
         onLayout={(e) => setView(e.nativeEvent.layout.height)}
-        onScroll={(e) => { const there = roadStart > 0 && e.nativeEvent.contentOffset.y >= roadStart - 12; if (there !== onRoad) setOnRoad(there); }}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          offset.current = y;
+          const there = roadStart > 0 && y >= roadStart - 12;
+          if (there !== onRoad) setOnRoad(there);
+          const hidden = roadStart > 0 && y + view < roadStart + ROAD_TITLE - 6;
+          if (hidden !== under) setUnder(hidden);
+        }}
         snapToOffsets={roadStart > 0 ? [roadStart] : undefined}
         snapToStart={false}
         showsVerticalScrollIndicator={false}
       >
+        {/* At least a screen tall, less the road's title, so that title is what shows at the very bottom. */}
+        <View
+          onLayout={(e) => setTopAt(e.nativeEvent.layout.y)}
+          style={{ gap: t.spacing.lg, minHeight: view > 0 ? Math.max(0, view - ROAD_TITLE - t.spacing.lg - topAt) : undefined }}
+        >
         {path.step >= 0 && project.status !== 'cancelled' ? (
           <Pressable
             onPress={() => goRoad(true)}
@@ -163,32 +178,24 @@ export default function ProjectScreen() {
           </Pressable>
         ) : null}
 
-        <NowCard moment={moment} label={label} busy={job.busy} error={job.error} onAct={job.act}>
+        <NowCard moment={moment} label={label} next={job.waiting ? null : nextOf(project, moment, partner.short)} busy={job.busy} error={job.error} onAct={job.waiting ? undefined : job.act}
+          look={look ? { label: look.label, main: look.main, onPress: openStep } : undefined}
+        >
           {asked ? <PaymentProof claim={asked} tone={t.color.white} /> : null}
-          {work ? <EntryContent entry={work} onCard /> : null}
-          {judging && !work && moment.primary?.act !== 'approve_final' ? (
-            <Txt variant="footnote" style={{ color: t.color.white }}>Nothing was added here. It may be in your chat with {partner.short}.</Txt>
-          ) : null}
+          {look?.main && look.work ? <WorkPeek entry={look.work} label={look.label} onPress={openStep} /> : null}
         </NowCard>
 
-        {facts.length > 0 ? (
-          <View style={{ flexDirection: 'row', borderRadius: 24, backgroundColor: t.color.surface, paddingVertical: 14, paddingHorizontal: 6 }}>
-            {facts.map((f, i) => (
-              <View key={f.label} style={{ flex: 'wide' in f ? 1 : undefined, flexShrink: 1, paddingHorizontal: 10, gap: 1, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.color.hairlineStrong }}>
-                <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>{f.label}</Txt>
-                <Txt variant="bodyStrong" numberOfLines={3} style={{ fontWeight: '600' }}>{f.value}</Txt>
-              </View>
-            ))}
-          </View>
-        ) : null}
+        <DealFacts project={project} brand={brand} />
+        <FilesButton onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
         {project.description?.trim() ? <Txt variant="callout" tone="soft">{project.description.trim()}</Txt> : null}
 
         {finished && !brand ? <PortfolioPrompt projectId={id} title={project.title} brand={partner.name} /> : null}
         {finished ? (
-          <View onLayout={(e) => { reviewsAt.current = e.nativeEvent.layout.y; }} style={{ gap: t.spacing.md }}>
+          <View onLayout={(e) => { reviewsAt.current = topAt + e.nativeEvent.layout.y; }} style={{ gap: t.spacing.md }}>
             <ProjectReviews projectId={id} partner={partner.short} />
           </View>
         ) : null}
+        </View>
 
         {/* As tall as the screen, so its title stops at the top and only the road moves under it. */}
         <View onLayout={(e) => setRoadStart(e.nativeEvent.layout.y)} style={{ height: view || undefined, marginHorizontal: -t.spacing.screen }}>
@@ -199,7 +206,7 @@ export default function ProjectScreen() {
             style={({ pressed }) => ({ height: ROAD_TITLE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
           >
             <Txt variant="title3">From start to finish</Txt>
-            {onRoad ? <ChevronUp size={19} color={t.color.contentMuted} /> : <ChevronDown size={19} color={t.color.contentMuted} />}
+            {onRoad ? <ChevronUp size={19} color={t.color.contentMuted} /> : <Bounce><ChevronDown size={22} strokeWidth={2.6} color={t.color.brand} /></Bounce>}
           </Pressable>
           {view > 0 ? (
             <View>
@@ -214,20 +221,43 @@ export default function ProjectScreen() {
                 pathname: '/projects/[id]/stage/[stage]',
                 params: { id, stage: stages.includes(project.current_stage) ? project.current_stage : stages[0] },
               })}
-            >
-              <LinkRow title="Files and receipts" onPress={() => router.push({ pathname: '/projects/[id]/files', params: { id } })} />
-            </ProjectRoad>
+            />
             {/* The road melts into its title, wherever it has been scrolled to. */}
             <EdgeFade edge="top" soft height={56} color={t.color.surfaceCard} />
             </View>
           ) : null}
         </View>
       </ScreenScroll>
-      <View><EdgeFade soft height={76} color={t.color.surfaceCard} /></View>
+      {onRoad ? <View><EdgeFade soft height={76} color={t.color.surfaceCard} /></View> : null}
+      {/* The same title, held at the bottom while the real one is still further down. */}
+      {under ? (
+        <View>
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <View style={{ height: 0 }}><EdgeFade soft height={36} color={t.color.surfaceCard} /></View>
+            <Pressable
+              onPress={() => goRoad(true)}
+              accessibilityRole="button"
+              accessibilityLabel="From start to finish. Open"
+              style={{ height: ROAD_TITLE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: t.color.surfaceCard }}
+            >
+              <Txt variant="title3">From start to finish</Txt>
+              <Bounce><ChevronDown size={22} strokeWidth={2.6} color={t.color.brand} /></Bounce>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       {partner.id && !partner.deleted ? (
         <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: 10, paddingBottom: insets.bottom + 10, backgroundColor: t.color.surfaceCard }}>
-          <Button label={`Message ${partner.short.length > 22 ? 'the brand' : partner.short}`} icon={<MessageCircle size={19} color={t.color.surfaceCard} />} loading={opening} onPress={message} />
+          {/* On your turn the job is the one strong button; the chat steps back. */}
+          <Button
+            label={`Message ${partner.short.length > 22 ? (brand ? 'the creator' : 'the brand') : partner.short}`}
+            variant={moment.turn === 'you' ? 'secondary' : 'primary'}
+            size={moment.turn === 'you' ? 'md' : 'lg'}
+            icon={<MessageCircle size={19} color={moment.turn === 'you' ? t.color.content : t.color.surfaceCard} />}
+            loading={opening}
+            onPress={message}
+          />
         </View>
       ) : null}
 

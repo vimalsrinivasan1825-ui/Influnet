@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Influnet projects</title>
+<meta name="claude:search" content="Influnet project section mockup: creator and brand views, one job at a time, approve check, send work back before paying">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--page:#f1f1f4;--ink:#111114;--soft:#55555f;--mute:#6d6d78;--card:#fff;--app:#fff;--sunk:#f0f0f3;--line:#e5e5ea;--acc:#d90b7b;--acctx:#c4086d;--hi:#ec0b85;--ok:#0b7a43;--glass:rgba(255,255,255,.9);--sh:0 1px 2px rgba(17,17,20,.07),0 10px 24px -10px rgba(17,17,20,.16);--dim:rgba(12,12,16,.5);--red:#c2182b}
+:root[data-mode=dark]{color-scheme:dark;--page:#0b0b0d;--ink:#f4f4f6;--soft:#c0c0ca;--mute:#a0a0ac;--card:#1c1c21;--app:#121215;--sunk:#2a2a31;--line:#2f2f37;--acctx:#ff7dbd;--ok:#4fd18c;--glass:rgba(34,34,40,.92);--sh:0 0 0 1px #2a2a31;--dim:rgba(0,0,0,.66);--red:#ff7a86}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:500 16px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3,p{margin:0}svg{display:block;flex:none}
+.wrap{max-width:940px;margin:auto;padding:24px 20px 48px;display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px 64px;align-items:start}
+.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--sunk);border-radius:24px;padding:4px;gap:2px}
+.top .seg,.side .seg{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.seg button{min-height:44px;padding:0 17px;border-radius:22px;font-weight:700;font-size:14px;color:var(--soft)}
+.seg [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.side{display:grid;gap:26px;padding-top:12px}.side h2{font-size:15px;font-weight:700;margin-bottom:10px}
+.side p,.side li{font-size:14px;color:var(--soft);max-width:52ch}.side ul{margin:0;padding-left:18px;display:grid;gap:7px}.side b{color:var(--ink)}
+.jump{display:flex;flex-wrap:wrap;gap:6px}.jump button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--card);box-shadow:var(--sh);font-size:14px;font-weight:600}
+.jump [aria-pressed=true]{background:var(--ink);color:var(--page)}
+.phone{position:relative;width:100%;height:844px;border-radius:48px;overflow:hidden;background:var(--app);box-shadow:0 0 0 9px #17171a,0 30px 70px -20px rgba(0,0,0,.45);isolation:isolate}
+.stat{height:44px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font-size:15px;font-weight:700;flex:none}
+.pg{position:absolute;inset:0;background:var(--app);display:flex;flex-direction:column}
+.in{animation:in .3s cubic-bezier(.2,.8,.2,1)}@keyframes in{from{transform:translateX(60px);opacity:0}}
+.scr{flex:1;overflow-y:auto;scrollbar-width:none;padding:8px 20px 120px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:14px;align-content:start}.scr::-webkit-scrollbar{display:none}
+.hd{display:flex;align-items:center;gap:10px;padding:4px 20px 10px;flex:none}.hd h2{flex:1;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.av{border-radius:50%;object-fit:cover;background:#eee;flex:none}.ib{width:44px;height:44px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;flex:none}
+/* next job */
+.now{position:relative;border-radius:30px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--hi));overflow:hidden;display:block;width:100%}
+.now .art{position:absolute;right:8px;top:12px;width:112px;height:112px;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.3))}
+.now small{display:block;font-size:14px;font-weight:600;padding-right:112px}
+.now h3{font-size:27px;line-height:1.12;font-weight:800;letter-spacing:-.03em;margin:5px 0 6px;padding-right:108px;min-height:76px}
+.now p{font-size:15px;font-weight:500;line-height:1.4;padding-top:6px}
+.now.wait{background:var(--sunk);color:var(--ink)}.now.wait p,.now.wait small{color:var(--soft)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:26px;padding:0 18px;font-weight:800;font-size:16px;margin-top:14px;text-align:center;background:var(--acc);color:#fff}
+.now .btn{background:#fff;color:#111114}.now .btn.two{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6);color:#fff;margin-top:8px}
+.now .next{display:flex;gap:8px;align-items:center;font-size:14px;padding-top:14px}.now .next b{font-weight:800}
+.now .undo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:6px;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.now.wait .btn{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.btn.quiet{background:var(--sunk);color:var(--ink)}.btn:active{transform:scale(.985)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* project cards */
+.sec{font-size:15px;font-weight:700;color:var(--soft);display:flex;justify-content:space-between;padding:6px 2px 0}
+.pj{display:grid;grid-template-columns:64px 1fr;gap:4px 14px;width:100%;background:var(--card);border-radius:26px;box-shadow:var(--sh);padding:14px}
+.pj .t{width:64px;height:64px;border-radius:18px;background:var(--sunk);display:grid;place-items:center}.pj .t img{width:48px;height:48px;object-fit:contain}
+.pj b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.25}.pj span{font-size:14px;color:var(--mute)}
+.pj .st{display:block;font-weight:700;color:var(--soft);margin-top:2px}.pj .st.me{color:var(--acctx)}
+.bars{grid-column:1/-1;display:flex;gap:4px;margin-top:9px}.bars i{flex:1;height:6px;border-radius:3px;background:var(--sunk)}.bars i.d{background:var(--ink)}.bars i.n{background:linear-gradient(90deg,var(--acc) 50%,var(--sunk) 50%)}
+.link{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;font-weight:700;border-top:1px solid var(--line);padding:8px 2px}.link span{flex:1}.link small{display:block;font-weight:500;font-size:14px;color:var(--mute)}
+.tabs{position:absolute;left:20px;right:20px;bottom:24px;height:66px;border-radius:33px;padding:9px;display:flex;justify-content:space-between;gap:4px;background:var(--glass);backdrop-filter:blur(20px);box-shadow:0 0 0 1px var(--line),0 14px 30px -12px rgba(0,0,0,.3)}
+.tabs span{height:48px;flex:0 1 48px;border-radius:24px;background:var(--sunk);display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700}.tabs span:last-child{flex:0 0 118px;background:var(--acc);color:#fff}
+/* project page */
+.bar{display:flex;align-items:center;gap:8px;padding:4px 14px 8px;flex:none}.bar div{flex:1;text-align:center;line-height:1.25}.bar b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar small{font-size:13px;color:var(--mute)}
+.rail{display:flex;gap:6px}.rail div{flex:1;font-size:13px;font-weight:700;color:var(--mute)}.rail i{display:block;height:7px;border-radius:4px;background:var(--sunk);margin-bottom:6px}.rail .d i{background:var(--ink)}.rail .d{color:var(--ink)}.rail .n i{background:var(--acc)}.rail .n{color:var(--acctx)}
+.shot{position:relative;display:block;width:100%;border-radius:22px;overflow:hidden;margin-top:14px}.shot img{width:100%;height:190px;object-fit:cover;display:block}.shot span{position:absolute;inset:0;display:grid;place-items:center}.shot i{width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff}
+.quote{border-radius:18px;background:rgba(0,0,0,.14);padding:12px 14px;margin-top:12px;font-size:15px}.now.wait .quote{background:var(--card)}
+.quote b{display:block;font-size:13px}
+.deal{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deal div{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:13px}.deal .wide{grid-column:1/-1}.deal i{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex:none;color:var(--acctx);background:color-mix(in srgb,var(--acc) 13%,var(--card))}.deal small,.deal em{display:block;font-style:normal;font-size:13px;color:var(--mute);font-weight:600}.deal em{font-weight:500}.deal b{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.ask{position:absolute;z-index:9;left:34px;right:34px;top:50%;transform:translateY(-50%);background:var(--card);border-radius:26px;padding:22px 20px 18px;text-align:center}.ask h3{font-size:19px;font-weight:800}.ask p{font-size:15px;color:var(--soft);padding:6px 0 4px}.ask .btn{margin-top:10px}
+.path{display:grid}.path li{list-style:none;display:grid;grid-template-columns:28px 1fr auto;gap:12px;padding:9px 0;align-items:center;font-weight:600;color:var(--mute);position:relative}.path{margin:0;padding:0}
+.path li:not(:last-child)::after{content:"";position:absolute;left:13px;top:37px;bottom:-9px;border-left:2px solid var(--line)}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;background:var(--app);position:relative;z-index:1}
+.path .d{color:var(--ink)}.path .d .dot{background:var(--ink);border-color:var(--ink);color:var(--app)}.path .n{color:var(--ink);font-weight:800}.path .n .dot{border:8px solid var(--acc)}.path small{font-size:13px;color:var(--mute);font-weight:500}
+.dock{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:10px 20px 26px;background:linear-gradient(transparent,var(--app) 26%)}.dock .btn{background:var(--ink);color:var(--app)}.dock .btn.calm{background:var(--app);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
+/* external */
+.money{border-radius:30px;background:linear-gradient(120deg,#0d5c37,#12915a);color:#fff;padding:20px;position:relative;overflow:hidden}.money img{position:absolute;right:10px;top:12px;width:104px}.money small{font-size:14px;font-weight:600}.money b{display:block;font-size:34px;line-height:1.15;font-weight:800;letter-spacing:-.03em}.money p{font-size:15px;font-weight:600}.money i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:16px}.money i::after{content:"";display:block;height:100%;width:var(--w);border-radius:4px;background:#fff;transition:width .4s}
+.todo{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border-bottom:1px solid var(--line);font-weight:600}.todo span{flex:1}.todo small{font-size:13px;color:var(--mute);font-weight:500}.todo .box{width:26px;height:26px;border-radius:9px;border:2px solid var(--mute);display:grid;place-items:center;color:transparent;flex:none}.todo[aria-checked=true] .box{background:var(--ok);border-color:var(--ok);color:var(--app)}.todo[aria-checked=true] span{text-decoration:line-through;color:var(--mute)}
+.plain{padding:10px 0;border-bottom:1px solid var(--line);font-weight:600}.plain small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+/* sheet */
+.dim{position:absolute;inset:0;z-index:8;width:100%;background:var(--dim);animation:fd .25s}@keyframes fd{from{opacity:0}}
+.sheet{position:absolute;z-index:9;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--app);border-radius:30px 30px 0 0;padding:10px 22px 32px;animation:up .34s cubic-bezier(.2,.85,.2,1)}@keyframes up{from{transform:translateY(100%)}}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h3{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}.sheet>p{color:var(--soft);font-size:15px;margin-bottom:6px}
+.sheet label{display:block;font-size:14px;font-weight:700;margin-top:14px}.sheet input,.sheet textarea{display:block;width:100%;font:inherit;color:inherit;background:var(--sunk);border:0;border-radius:16px;padding:14px;margin-top:6px;min-height:50px;resize:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips button{min-height:44px;border-radius:22px;padding:0 17px;background:var(--sunk);font-weight:700;font-size:15px}.chips [aria-pressed=true]{background:var(--ink);color:var(--app)}
+.up{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;border:2px dashed var(--mute);border-radius:20px;padding:10px 14px;margin-top:14px;font-weight:700}.up small{display:block;color:var(--mute);font-weight:500;font-size:13px}.up.on{border-style:solid;border-color:var(--ok)}
+.slip{width:100%;border-radius:20px;background:#f4f7f5;color:#12261b;padding:18px;margin-top:14px;text-align:center;font-weight:600;font-size:14px}.slip b{display:block;font-size:28px;font-weight:800}
+.red{color:var(--red)}
+.toast{position:absolute;z-index:12;left:20px;right:20px;top:52px;background:var(--ink);color:var(--app);border-radius:20px;padding:14px 18px;font-weight:700;font-size:15px;animation:tin 2.6s both;pointer-events:none}@keyframes tin{0%{transform:translateY(-30px);opacity:0}8%,86%{transform:none;opacity:1}100%{opacity:0}}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);padding:18px 14px 40px}.phone{max-width:390px;margin:9px auto;width:calc(100% - 18px)}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}.toast{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><h1>Projects, one job at a time</h1><div class="seg" id="theme" aria-label="Theme"><button data-mode="light">Light</button><button data-mode="dark">Dark</button></div></header>
+<main class="phone" id="phone" aria-label="App preview"></main>
+<aside class="side">
+<div><h2>See it as</h2><div class="seg" id="role"><button data-role="c">Creator</button><button data-role="b">Brand</button></div></div>
+<div><h2>Jump to a moment in the serum project</h2><div class="jump" id="jump"></div></div>
+<div><h2>What changed on 28 December</h2><ul>
+<li><b>Pink like the logo.</b> The dark maroon is gone. Only a light gradient stays.</li>
+<li><b>Approving asks first.</b> The brand sees "Is the work complete?" and what they pay next.</li>
+<li><b>A way back.</b> Until the brand pays, "Not right? Send it back" returns the work with a note.</li>
+<li><b>One clear button.</b> On your turn, Message is quiet. A "Next" line says what happens after.</li>
+<li><b>Money, date and work have icons.</b> They sit in equal boxes instead of a squeezed strip.</li></ul></div>
+<div><h2>Try the fix</h2><ul><li>Choose Brand, then Review. Tap Approve, then Yes.</li><li>On the payment card, tap "Not right? Send it back".</li><li>Switch to Creator to see the note.</li></ul></div>
+</aside>
+</div>
+<script>
+const $=s=>document.querySelector(s),R=n=>'₹'+n.toLocaleString('en-IN'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const IC={rupee:'<path d="M6 4h12M6 9h12M6 14l8.500 7M6 14h3a5 5 0 0 0 0-10"/>',cal:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.500h.01M12 17.500h.01"/>',clap:'<path d="M4 11h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM4 11 3.300 7.500 18.500 4l.8 3.400zM8 6.400l2.500 3.200M13 5.300l2.500 3.100"/>',pen:'<path d="M12 20h8M16 4l4 4L9 19l-5 1 1-5z"/>',send:'<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',right:'<path d="M5 12h14M13 6l6 6-6 6"/>',back:'<path d="m15 5-7 7 7 7"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>',go:'<path d="m9 5 7 7-7 7"/>',chat:'<path d="M20 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.300A8 8 0 1 1 20 11.500z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',ok:'<path d="m5 12.500 4.500 4.500L19 7.500" stroke-width="2.8"/>',plus:'<path d="M12 5v14M5 12h14"/>',img:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m5 17 5-5 4 4 2-2 4 4M15.500 9h.01"/>',play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',home:'<path d="m4 11 8-7 8 7v9H4z"/>',mega:'<path d="M4 10v4h3l10 5V5L7 10z"/>',inbox:'<path d="M4 13 6 5h12l2 8v6H4zM4 13h5l1 2h4l1-2h5"/>',folder:'<path d="M3 6h7l2 2h9v11H3z"/>'};
+const I=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+// The two flows. Each moment belongs to one line of the path; each line to one step.
+const FULL={steps:['Agree','Create','Review','Pay'],lines:[['deal','Deal agreed',0],['adv','Advance paid',0],['plan','Plan approved',1],['shoot','Shoot done',1],['draft','Draft approved',2],['final','Final payment',3]],order:['deal','adv','plan','shoot','draft','final','done']};
+const QUICK={steps:['Agree','Deliver','Pay'],lines:[['deal','Deal agreed',0],['draft','Work approved',1],['final','Payment',2]],order:['deal','draft','final','done']};
+const LINE={advc:'adv',planok:'plan',review:'draft',finalc:'final'},TURN={deal:'c',adv:'b',advc:'c',plan:'c',planok:'b',shoot:'c',draft:'c',review:'b',final:'b',finalc:'c',done:'x'};
+const fresh=()=>[
+ {id:0,t:'Rose serum launch reel',art:'makeup',flow:FULL,m:'plan',adv:7200,fin:16800,due:'10 Jan',what:'1 reel, 2 stories',c:['Ananya','img/av1.jpg'],b:['Aura Glow','img/cv1.jpg'],shot:'img/rl5.jpg'},
+ {id:1,t:'Burger night stories',art:'food',flow:QUICK,m:'review',adv:0,fin:6000,due:'30 Dec',what:'3 stories',c:['Ananya','img/av1.jpg'],b:['Patty Lane','img/cv5.jpg'],shot:'img/rl2.jpg'},
+ {id:2,t:'Jaipur travel vlog',art:'travel',flow:FULL,m:'adv',adv:12000,fin:28000,due:'24 Jan',what:'1 video, 1 reel',c:['Ananya','img/av1.jpg'],b:['Trailhead','img/cv3.jpg'],shot:'img/rl4.jpg'}];
+let P=fresh(),E={t:'Kavya bridal shoot',who:'Kavya Jewels',total:30000,got:10000,todo:[['Pick outfits','28 Dec',1],['Shoot at the studio','2 Jan',0],['Post 1 Instagram reel','8 Jan',0]],log:[['₹10,000 by UPI','Received 20 Dec'],['Wants gold tones, no filters','Note, 18 Dec']]};
+const S={role:'c',view:'list',tab:'in',pid:0,sheet:null,note:{},way:'UPI',proof:false,add:'To-do',toast:null,rated:{}};
+const me=()=>S.role,them=p=>p[S.role==='c'?'b':'c'],mine=p=>TURN[p.m]===S.role;
+// What each side reads at each moment: [title, line, main button, action, second button, action]
+function say(p,m=p.m,r=S.role){const o=p[r==='c'?'b':'c'][0],a=R(p.adv),f=R(p.fin);const T={
+ deal:{c:['Check the deal',`${p.what} for ${R(p.adv+p.fin)}, due ${p.due}.`,'Agree and start','next','Ask for a change','change'],b:[`${o} is checking the deal`,'You will hear as soon as they agree.']},
+ adv:{b:[`Pay the ${a} advance`,`${o} starts after this.`,`Pay ${a}`,'pay','I paid another way','other'],c:[`${o} is paying the advance`,`${a}. You will hear when it arrives.`]},
+ advc:{c:[`Did ${a} arrive?`,`${o} says they paid by ${p.way||'UPI'}. Check your account first.`,'Yes, I got it','next','Not yet','no'],b:[`${o} is checking your payment`,`You sent proof of ${a} by ${p.way||'UPI'}.`]},
+ plan:{c:['Send your plan',`Tell ${o} what you will shoot. A few lines are enough.`,'Write the plan','plan'],b:[`${o} is writing the plan`,'You approve it before any shooting starts.']},
+ planok:{b:['Read the plan',`${o} starts shooting once you approve.`,'Approve the plan','next','Ask for a change','fix'],c:[`${o} is reading your plan`,'You can start shooting once they approve.']},
+ shoot:{c:['Time to shoot',`Plan approved. The draft is due before ${p.due}.`,'Shoot is done','next','Set a reminder','remind'],b:[`${o} is shooting`,'Next you will get a draft to check.']},
+ draft:{c:[p.flow===QUICK?'Send your work':'Send the draft','Add the video, photos or a link.','Add the draft','draft'],b:[`${o} is editing`,'You will get the draft to check here.']},
+ review:{b:['Check the draft','Approve it, or say what to change.','Approve','next','Ask for a change','fix'],c:[`${o} is checking your draft`,'They approve it or ask for a change.']},
+ final:{b:[`Pay the final ${f}`,'You approved the work. This closes the project.',`Pay ${f}`,'pay','I paid another way','other'],c:[`Approved. ${o} is paying`,`${f} is on the way.`]},
+ finalc:{c:[`Did ${f} arrive?`,`${o} says they paid by ${p.way||'UPI'}. Check your account first.`,'Yes, I got it','next','Not yet','no'],b:[`${o} is checking your payment`,`You sent proof of ${f} by ${p.way||'UPI'}.`]},
+ done:{c:['All done',`${R(p.adv+p.fin)} received.`],b:['All done',`${R(p.adv+p.fin)} paid.`]}};return T[m][r]}
+const NEXT={plan:(p,o)=>`${o} approves it, or asks for a change.`,planok:(p,o)=>`${o} starts shooting.`,shoot:(p,o)=>`You edit, then send ${o} the draft.`,draft:(p,o)=>`${o} approves it, or asks for a change.`,review:()=>'You pay, and the project is done.',adv:(p,o)=>`${o} makes a plan for you to read.`};
+const BI={pay:'rupee',plan:'pen',draft:'send'};
+const inDays=d=>{const n=Math.round((new Date(d+(/Jan/.test(d)?' 2027':' 2026'))-new Date(2026,11,28))/864e5);return n===0?'today':n===1?'tomorrow':`in ${n} days`};
+const ART={deal:'job/deal',adv:'job/money',advc:'job/coin',plan:'job/plan',planok:'job/plan',shoot:'job/camera',draft:'job/rocket',review:'job/eyes',final:'job/money',finalc:'job/coin',done:'job/trophy'};
+const line=p=>p.flow.order.indexOf(LINE[p.m]||p.m),step=p=>p.m==='done'?p.flow.steps.length:p.flow.lines[line(p)][2];
+const SB=`<div class="stat"><span>6:20</span><svg width="66" height="14" viewBox="0 0 66 14" fill="currentColor" aria-hidden="true"><path d="M0 9h3v4H0zM5 6h3v7H5zM10 3h3v10h-3zM15 0h3v13h-3zM25 4a11 11 0 0 1 14 0l-7 9zM44 1h18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H44a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/></svg></div>`;
+const art=m=>`<img class="art" src="img/${ART[m]}.webp" alt="">`;
+const card=p=>{const s=say(p),n=step(p);return `<button class="pj" data-a="open" data-v="${p.id}"><div class="t"><img src="img/art/${p.art}.webp" alt=""></div><div><b>${p.t}</b><span>${them(p)[0]} · ${R(p.adv+p.fin)}</span><span class="st ${mine(p)?'me':''}">${mine(p)?'Your turn: '+s[0].toLowerCase():s[0]}</span></div><div class="bars">${p.flow.steps.map((x,i)=>`<i class="${i<n?'d':i===n?'n':''}"></i>`).join('')}</div></button>`};
+function list(){const c=S.role==='c',live=P.filter(p=>p.m!=='done'),done=P.filter(p=>p.m==='done'),turn=live.filter(mine),top=turn[0],rest=live.filter(p=>p!==top),sum=live.reduce((a,p)=>a+p.adv+p.fin,0);
+ const head=`${SB}<div class="hd"><img class="av" width="44" height="44" src="${P[0][S.role][1]}" alt=""><h2>Projects</h2><span class="ib">${I('bell')}</span><span class="ib"><img src="img/logo-mark.png" width="26" alt="Influnet"></span></div>`;
+ const seg=c?`<div class="seg" style="display:flex"><button style="flex:1;text-align:center" data-a="tab" data-v="in" aria-pressed="${S.tab==='in'}">On Influnet</button><button style="flex:1;text-align:center" data-a="tab" data-v="ex" aria-pressed="${S.tab==='ex'}">External</button></div>`:'';
+ let b;if(c&&S.tab==='ex')b=`${seg}<button class="pj" data-a="ext"><div class="t"><img src="img/job/camera.webp" alt=""></div><div><b>${esc(E.t)}</b><span>${esc(E.who)}</span><span class="st">${E.got>=E.total?'Fully paid':R(E.total-E.got)+' still to come'}</span></div><div class="bars"><i style="background:linear-gradient(90deg,var(--ok) ${E.got/E.total*100}%,var(--sunk) 0)"></i></div></button><button class="btn quiet" data-a="sheet" data-v="newx">${I('plus',20)}Add a project</button><p style="font-size:14px;color:var(--mute);text-align:center">Work for customers who are not on Influnet. Only you see it.</p>`;
+ else b=`${seg}${top?`<button class="now" data-a="open" data-v="${top.id}">${art(top.m)}<small>Your turn</small><h3>${say(top)[0]}</h3><p>${top.t}, ${them(top)[0]}</p><span class="btn">Open</span></button>`:`<div class="now wait"><img class="art" src="img/job/chat.webp" alt=""><small>Your turn</small><h3>Nothing right now</h3><p>We will tell you when a project needs you.</p></div>`}
+ ${rest.length?`<p class="sec"><span>${top?'Also going on':'Going on'}</span><span>${R(sum)} in all</span></p>${rest.map(card).join('')}`:''}
+ <button class="link" data-a="sheet" data-v="old"><span>Finished<small>${4+done.length} projects</small></span>${I('go',20)}</button>`;
+ return `<section class="pg">${head}<div class="scr">${b}</div><div class="tabs" aria-hidden="true"><span>${I('home',20)}</span><span>${I('mega',20)}</span><span>${I('inbox',20)}</span><span>${I('chat',20)}</span><span>${I('folder',20)}Projects</span></div></section>`}
+function proj(){const p=P[S.pid],m=p.m,s=say(p),my=mine(p),o=them(p),n=step(p),li=line(p),note=S.note[p.id];
+ let extra='';
+ if(m==='advc'||m==='finalc')extra=`<button class="shot" data-a="sheet" data-v="proof" aria-label="Open the payment screenshot"><div class="slip" style="margin:0">Paid by ${esc(p.way||'UPI')}<b>${R(m==='advc'?p.adv:p.fin)}</b>27 Dec, 6:12 pm. Tap to open.</div></button>`;
+ if(m==='planok')extra=`<div class="quote"><b>The plan</b>${esc(p.plan||'Morning skincare routine by the window. Serum close-up at 3 seconds, honest first reaction, link in the story.')}</div>`;
+ if(m==='review')extra=`<button class="shot" data-a="toast" data-v="The draft plays here, full screen."><img src="${p.shot}" alt="Draft video"><span><i>${I('play',26)}</i></span></button>`;
+ if(note&&['plan','draft','adv','final'].includes(m))extra+=`<div class="quote"><b>${esc(note[0])}</b>${esc(note[1])}</div>`;
+ const rate=m==='done'?(S.rated[S.role]?`<p>Thanks. Your rating shows on their profile.</p>`:`<button class="btn" data-a="rate">Rate ${o[0]}</button>`):'';
+ const box=`<div class="now ${my||m==='done'?'':'wait'}">${art(m)}<small>${m==='done'?'Finished':my?'Your turn':'Waiting for '+o[0]}</small><h3>${s[0]}</h3><p>${s[1]}</p>${extra}${my?`<button class="btn" data-a="${m==='review'?'approve':s[3]}">${I(BI[s[3]]||'ok',19)}${s[2]}</button>${s[4]?`<button class="btn two" data-a="${s[5]}">${s[4]}</button>`:''}${m==='final'?`<button class="undo" data-a="sheet" data-v="reopen">${I('undo',17)}Not right? Send it back</button>`:''}${NEXT[m]?`<div class="next">${I('right',17)}<span><b>Next:</b> ${NEXT[m](p,o[0])}</span></div>`:''}`:''}${rate}</div>`;
+ const when=['20 Dec','21 Dec','24 Dec','26 Dec','27 Dec','27 Dec'];
+ return `<section class="pg">${SB}<div class="bar"><button class="ib" data-a="back" aria-label="Back">${I('back')}</button><div><b>${p.t}</b><small>with ${o[0]}</small></div><button class="ib" data-a="sheet" data-v="more" aria-label="More options">${I('more')}</button></div><div class="scr"><div class="rail">${p.flow.steps.map((x,i)=>`<div class="${i<n?'d':i===n?'n':''}"><i></i>${x}</div>`).join('')}</div>${box}<div class="deal"><div><i>${I('rupee',20)}</i><span><small>${S.role==='c'?'You get':'You pay'}</small><b>${R(p.adv+p.fin)}</b><em>in total</em></span></div><div><i>${I('cal',20)}</i><span><small>Due</small><b>${p.due}</b><em>${inDays(p.due)}</em></span></div><div class="wide"><i>${I('clap',20)}</i><span><small>${S.role==='c'?'You make':'You get'}</small><b>${p.what}</b></span></div></div><p class="sec">From start to finish</p><ol class="path">${p.flow.lines.map((x,i)=>`<li class="${i<li?'d':i===li?'n':''}"><span class="dot">${i<li?I('ok',16):''}</span><span>${x[1]}</span><small>${i<li?when[i]:i===li?'Now':''}</small></li>`).join('')}</ol><button class="link" data-a="toast" data-v="Agreement, receipts and drafts open here."><span>Files and receipts</span>${I('go',20)}</button></div><div class="dock"><button class="btn ${my?'calm':''}" data-a="toast" data-v="Opens your chat with ${o[0]}.">${I('chat',20)}Message ${o[0]}</button></div></section>`}
+function ext(){return `<section class="pg">${SB}<div class="bar"><button class="ib" data-a="back" aria-label="Back">${I('back')}</button><div><b>${esc(E.t)}</b><small>${esc(E.who)}</small></div><button class="ib" data-a="sheet" data-v="morex" aria-label="More options">${I('more')}</button></div><div class="scr"><div class="money" style="--w:${Math.min(100,E.total?E.got/E.total*100:0)}%"><img src="img/job/money.webp" alt=""><small>Received</small><b>${R(E.got)}</b><p>${E.got>=E.total?'Fully paid':R(E.total-E.got)+' still to come'}</p><i></i></div><p class="sec"><span>To do</span><span>${E.todo.filter(x=>x[2]).length} of ${E.todo.length} done</span></p><div>${E.todo.map((x,i)=>`<button class="todo" role="checkbox" aria-checked="${!!x[2]}" data-a="tick" data-v="${i}"><i class="box">${I('ok',17)}</i><span>${esc(x[0])}</span><small>${esc(x[1])}</small></button>`).join('')}</div><p class="sec">Payments and notes</p><div>${E.log.map(x=>`<div class="plain">${esc(x[0])}<small>${esc(x[1])}</small></div>`).join('')}</div></div><div class="dock"><button class="btn" data-a="sheet" data-v="add">${I('plus',20)}Add</button></div></section>`}
+function sheet(){const p=P[S.pid],k=S.sheet;if(!k)return '';const opts=a=>a.map(x=>`<button class="link ${x[2]||''}" data-a="toast" data-v="${x[1]}"><span>${x[0]}</span>${I('go',20)}</button>`).join('');
+ const chips=(a,key)=>`<div class="chips">${a.map(x=>`<button data-a="pick" data-k="${key}" data-v="${x}" aria-pressed="${S[key]===x}">${x}</button>`).join('')}</div>`;
+ const amt=R(p.m[0]==='a'?p.adv:p.fin);
+ const H={other:()=>`<h3>How did you pay ${amt}?</h3><p>${them(p)[0]} checks it arrived, then the project moves on.</p>${chips(['UPI','Bank transfer','Card','Cash'],'way')}<button class="up ${S.proof?'on':''}" data-a="proof">${S.proof?I('ok',26):I('img',26)}<span>${S.proof?'Screenshot added':'Add a screenshot'}<small>${S.proof?'Tap to remove':'Shows only to the two of you'}</small></span></button><label>Payment ID, if you have it<input id="f1" autocomplete="off"></label><button class="btn" data-a="claim">Send to ${them(p)[0]}</button>`,
+ proof:()=>`<h3>Payment screenshot</h3><p>Sent by ${them(p)[0]}. A screenshot is not proof on its own, so check your account.</p><div class="slip">Paid by ${esc(p.way||'UPI')}<b>${amt}</b>27 Dec 2026, 6:12 pm</div><button class="btn quiet" data-a="shut">Close</button>`,
+ no:()=>`<h3>Tell ${them(p)[0]} it has not arrived</h3><p>They can check and send it again. Nothing moves on until you confirm.</p><label>Message<textarea id="f1" rows="3">I do not see it in my account yet.</textarea></label><button class="btn" data-a="refuse">Send</button>`,
+ plan:()=>`<h3>Your plan</h3><p>What will you shoot, and what is the main line?</p><label>Plan<textarea id="f1" rows="5">Morning skincare routine by the window. Serum close-up at 3 seconds, honest first reaction, link in the story.</textarea></label><button class="btn" data-a="sendplan">Send to ${them(p)[0]}</button>`,
+ draft:()=>`<h3>Add the draft</h3><p>${them(p)[0]} approves it or asks for a change.</p><button class="up ${S.proof?'on':''}" data-a="proof">${S.proof?I('ok',26):I('img',26)}<span>${S.proof?'reel-draft.mp4 added':'Video or photos'}<small>${S.proof?'Tap to remove':'From your phone'}</small></span></button><label>Or paste a link<input id="f1" placeholder="https://"></label><button class="btn" data-a="senddraft">Send to ${them(p)[0]}</button>`,
+ fix:()=>`<h3>What should change?</h3><p>Be specific, so ${them(p)[0]} can fix it in one go.</p><label>Change<textarea id="f1" rows="4">Please show the product name in the first 3 seconds.</textarea></label><button class="btn" data-a="sendfix">Send to ${them(p)[0]}</button>`,
+ pay:()=>`<h3>Razorpay opens here</h3><p>UPI, cards and net banking. The project moves on by itself once ${amt} is paid.</p><button class="btn" data-a="next">Pretend I paid ${amt}</button><button class="btn quiet" data-a="shut">Close</button>`,
+ reopen:()=>`<h3>Send the work back?</h3><p>This takes back your approval. ${them(p)[0]} reads your note and sends a new version. You have not paid for this step yet.</p><label>What is wrong?<textarea id="f1" rows="3" placeholder="For example: this is an old reel, please make a new one"></textarea></label><button class="btn" data-a="sendback">Send it back</button>`,
+ more:()=>`<h3>${p.t}</h3>${opts([['Change the deal','Both sides agree before money, dates or work change.'],['Full activity','Every tap and message with its date.'],['Ask to cancel',them(p)[0]+' has to agree before it closes.'],['Report or block '+them(p)[0],'Goes privately to the Influnet team.','red'],['Delete this project','Asks you to confirm first. You can find it under Finished.','red']])}`,
+ morex:()=>`<h3>${esc(E.t)}</h3>${opts([['Edit details','Name, customer, amount and date.'],['Set a shooting reminder','Your phone rings at the shoot time.'],['Mark as finished','Moves it to Finished.'],['Delete this project','Asks you to confirm first.','red']])}`,
+ old:()=>`<h3>Finished</h3>${[...P.filter(x=>x.m==='done').map(x=>[x.t,them(x)[0]+' · '+R(x.adv+x.fin)]),['Diwali gift guide','₹18,000'],['Gym wear try-on','₹9,500'],['Laptop first look','₹22,000'],['Street food tour','Cancelled']].map(x=>`<div class="plain">${x[0]}<small>${x[1]}</small></div>`).join('')}<button class="link" data-a="toast" data-v="Deleted projects open here."><span>Deleted projects</span>${I('go',20)}</button>`,
+ add:()=>`<h3>Add to this project</h3>${chips(['To-do','Payment','Note'],'add')}<label>${S.add==='Payment'?'Amount received (₹)':S.add==='Note'?'Note':'What needs doing?'}<input id="f1" ${S.add==='Payment'?'inputmode="numeric"':''} autocomplete="off"></label><button class="btn" data-a="addx">Add</button>`,
+ newx:()=>`<h3>New project</h3><p>Only the name is needed. Add the rest whenever you like.</p><label>Project name<input id="f1" autocomplete="off"></label><label>Customer<input id="f2" autocomplete="off"></label><label>Amount (₹)<input id="f3" inputmode="numeric" autocomplete="off"></label><button class="btn" data-a="makex">Create</button>`};
+ if(k==='ask')return `<button class="dim" data-a="shut" aria-label="Close" tabindex="-1"></button><div class="ask" role="alertdialog" aria-modal="true" tabindex="-1"><h3>Is the work complete?</h3><p>Next, you pay ${them(p)[0]} ${R(p.fin)}. You can still send it back until you pay.</p><button class="btn" data-a="next">Yes, approve</button><button class="btn quiet" data-a="shut">No, go back</button></div>`;
+ return `<button class="dim" data-a="shut" aria-label="Close" tabindex="-1"></button><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${H[k]()}</div>`}
+let last='';
+function draw(){const h=$('#phone'),key=S.view+S.pid+S.tab,old=h.querySelector('.scr')?.scrollTop||0;
+ document.documentElement.dataset.role=S.role;h.innerHTML=(S.view==='list'?list():S.view==='ext'?ext():proj())+sheet()+(S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');S.toast=null;
+ if(key!==last){h.querySelector('.pg').classList.add('in')}else h.querySelector('.scr').scrollTop=old;last=key;
+ document.querySelectorAll('#role button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===S.role));
+ $('#jump').innerHTML=[['deal','Deal'],['adv','Advance'],['advc','Paid another way'],['plan','Plan'],['planok','Plan check'],['shoot','Shoot'],['draft','Draft'],['review','Review'],['final','Final payment'],['done','Finished']].map(x=>`<button data-m="${x[0]}" aria-pressed="${S.view==='proj'&&S.pid===0&&P[0].m===x[0]}">${x[1]}</button>`).join('')}
+function move(p,to){p.m=to;S.sheet=null;S.proof=false;const o=them(p)[0];S.toast=to==='done'?'Project finished':TURN[to]===S.role?'Done. Next one is yours too.':`Sent. ${o} has been told.`;$('#phone .scr').scrollTop=0}
+const next=p=>{delete S.note[p.id];if(p.m==='plan')return'planok';if(p.m==='draft')return'review';return p.flow.order[line(p)+1]};
+const val=i=>($('#f'+i)?.value||'').trim(),num=s=>+s.replace(/[^\d.]/g,'')||0;
+const A={approve:()=>S.sheet='ask',sendback:()=>{const p=P[S.pid];if(!val(1)){S.toast='Say what is wrong first.';return}S.note[p.id]=[p.b[0]+' asked for a change',val(1)];move(p,'draft')},open:v=>{S.pid=+v;S.view='proj'},ext:()=>S.view='ext',back:()=>S.view='list',tab:v=>S.tab=v,sheet:v=>{S.sheet=v;S.proof=false},shut:()=>S.sheet=null,toast:v=>{S.sheet=null;S.toast=v},
+ next:()=>{const p=P[S.pid];move(p,next(p))},pay:()=>S.sheet='pay',other:()=>{S.sheet='other';S.proof=false},plan:()=>S.sheet='plan',draft:()=>{S.sheet='draft';S.proof=false},fix:()=>S.sheet='fix',no:()=>S.sheet='no',
+ change:()=>S.toast='Suggest a new amount, date or work.',remind:()=>S.toast='Your phone rings at the shoot time.',rate:()=>{S.rated[S.role]=1;S.toast='Rated 5 stars'},proof:()=>S.proof=!S.proof,
+ claim:()=>{const p=P[S.pid];if(!S.proof&&!val(1)&&S.way!=='Cash'){S.toast='Add a screenshot or the payment ID.';return}p.way=S.way;delete S.note[p.id];move(p,p.m==='adv'?'advc':'finalc')},
+ refuse:()=>{const p=P[S.pid];S.note[p.id]=[p.c[0]+' has not received it',val(1)||'Not in my account yet.'];move(p,p.m==='advc'?'adv':'final')},
+ sendplan:()=>{const p=P[S.pid];if(!val(1)){S.toast='Write a few lines first.';return}p.plan=val(1);move(p,next(p))},
+ senddraft:()=>{const p=P[S.pid];if(!S.proof&&!val(1)){S.toast='Add a file or a link first.';return}move(p,next(p))},
+ sendfix:()=>{const p=P[S.pid];if(!val(1)){S.toast='Say what should change.';return}S.note[p.id]=[p.b[0]+' asked for a change',val(1)];move(p,p.m==='planok'?'plan':'draft')},
+ tick:v=>E.todo[v][2]=E.todo[v][2]?0:1,
+ addx:()=>{const t=val(1);if(!t||(S.add==='Payment'&&!num(t))){S.toast=S.add==='Payment'?'Enter the amount.':'Write something first.';return}if(S.add==='To-do')E.todo.push([t,'',0]);else if(S.add==='Payment'){E.got+=num(t);E.log.unshift([R(num(t))+' received','Today'])}else E.log.unshift([t,'Note, today']);S.sheet=null},
+ makex:()=>{if(!val(1)){S.toast='Give the project a name.';return}E={t:val(1),who:val(2)||'No customer yet',total:num(val(3)),got:0,todo:[],log:[]};S.sheet=null;S.view='ext'}};
+$('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,was=S.sheet;
+ if(a==='pick')S[b.dataset.k]=v;else A[a](v);
+ // keep what was typed when only a chip or the picture changed
+ const keep=was&&was===S.sheet?[1,2,3].map(val):null;draw();if(keep&&!(a==='pick'&&b.dataset.k==='add'))keep.forEach((t,i)=>{const f=$('#f'+(i+1));if(f)f.value=t});
+ if(was===S.sheet&&was)($('.sheet')||$('.ask')).style.animation=$('.dim').style.animation='none';else if(S.sheet)($('.sheet')||$('.ask')).focus({preventScroll:true})});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;draw()}});
+$('#role').onclick=e=>{const r=e.target.dataset.role;if(!r)return;S.role=r;S.sheet=null;if(r==='b'){S.tab='in';if(S.view==='ext')S.view='list'}draw()};
+$('#jump').onclick=e=>{const m=e.target.dataset.m;if(!m)return;Object.assign(S,{view:'proj',pid:0,sheet:null});S.note={};S.rated={};P[0].m=m;draw()};
+const theme=m=>{document.documentElement.dataset.mode=m;store.set('influnet-mock-theme',m);document.querySelectorAll('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m))};
+$('#theme').onclick=e=>e.target.dataset.mode&&theme(e.target.dataset.mode);theme(store.get('influnet-mock-theme')==='dark'?'dark':'light');draw();
+</script>
+</body>
+</html>

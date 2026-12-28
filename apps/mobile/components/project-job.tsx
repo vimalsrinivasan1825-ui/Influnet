@@ -4,8 +4,8 @@
  * "not received". The order of calls behind each button is runProjectAct() in
  * packages/core; every one of them is checked again by the server.
  */
-import { useRef, useState, type ReactNode } from 'react';
-import { Alert, Linking, Modal, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Modal, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -14,14 +14,17 @@ import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExternalLink, FileText, ImagePlus, X } from 'lucide-react-native';
 import {
-  OUTSIDE_PAYMENT_METHODS, outsidePaymentWay, postStage, projectSide, runProjectAct,
+  OUTSIDE_PAYMENT_METHODS, doneWords, moveCheck, outsidePaymentWay, postStage, previewAct, projectMoment, projectSide, runProjectAct,
   type ActItem, type OutsidePaymentClaim, type ProjectAct,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/supabase';
 import { uploadImage, uploadPaymentProof, type PickedImage } from '@/lib/upload';
-import { isImageUrl, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
+import { askFirst, settlePending, startPending, usePendingAct } from '@/lib/pending-act';
+import { isImageUrl, isVideoUrl, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
+import { MethodMarks } from '@/components/payment-marks';
+import { VideoBox, openLink } from '@/components/work-media';
 import { Button, Field, PressableScale, Sheet, Txt, type SheetRef } from '@/components/ui';
 
 /** Cloudinary refuses anything larger. */
@@ -36,6 +39,7 @@ const COMPOSE: Partial<Record<ProjectAct, (who: string) => Compose>> = {
   send_work: (who) => ({ title: 'Your work', body: `${who} checks it and approves it, or asks for a change.`, send: 'Send the work', placeholder: 'Anything they should know (optional)', media: true, kind: 'submission' }),
   ask_change: (who) => ({ title: 'What should change?', body: `${who} gets this and sends a new version.`, send: 'Send', placeholder: 'Be specific, so one round is enough', media: false, kind: 'change' }),
   ask_draft_change: (who) => ({ title: 'What should change?', body: `${who} gets this and sends a new draft.`, send: 'Send', placeholder: 'Be specific, so one round is enough', media: false, kind: 'change' }),
+  reopen_work: (who) => ({ title: 'Send the work back?', body: `This takes back your approval. ${who} reads your note and sends a new version. You have not paid for this step yet.`, send: 'Send it back', placeholder: 'What is wrong? For example: this is an old reel, please make a new one', media: false, kind: 'change' }),
 };
 
 export function useProjectJob({ project, me, partner, claim, onChanged, onRate }: {
@@ -45,7 +49,16 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
   claim: OutsidePaymentClaim | null;
   onChanged: () => void;
   onRate: () => void;
-}): { act: (a: ProjectAct) => void; busy: ProjectAct | null; error: string | null; sheets: ReactNode } {
+}): {
+  act: (a: ProjectAct) => void;
+  busy: ProjectAct | null;
+  error: string | null;
+  sheets: ReactNode;
+  /** The project to draw: as it will look, while a decision is on its way. */
+  shown: ProjectRow | undefined;
+  /** A decision is on its way, so the card offers no button yet. */
+  waiting: boolean;
+} {
   const t = useTheme();
   const router = useRouter();
   const [busy, setBusy] = useState<ProjectAct | null>(null);
@@ -68,6 +81,37 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
   const id = project?.id ?? '';
   const inSheet = sheetAct !== null;
 
+  const pending = usePendingAct((s) => (s.now && String(s.now.projectId) === String(id) ? s.now : null));
+  const phase = pending?.phase;
+  // It went through: read the project again, and let its own data take over when it lands.
+  const before = useRef<ProjectRow | undefined>(undefined);
+  useEffect(() => {
+    if (phase !== 'sent') return;
+    before.current = project;
+    onChanged();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+  useEffect(() => {
+    if (phase === 'sent' && project && project !== before.current) settlePending(String(id));
+  }, [phase, project, id]);
+
+  function clearWords() {
+    setText(''); setLink(''); setFile(null); setProof(null); setReference(''); setReason('');
+    posted.current = '';
+  }
+
+  /** Shown as done now, sent in five seconds unless it is taken back. */
+  function later(a: ProjectAct, commit: () => Promise<string | null>, more: { note?: string; onUndo?: () => void } = {}) {
+    if (!project) return;
+    startPending({
+      projectId: String(id), words: doneWords(a, partner), commit,
+      view: previewAct(project, a, projectSide(project, me), { note: more.note, method }),
+      onUndo: more.onUndo,
+      // Part of it may have gone through, or the other side moved first.
+      onFailed: (message) => { setError(message); onChanged(); },
+    });
+  }
+
   async function run(a: ProjectAct, work: () => Promise<string | null>) {
     if (busy) return;
     setBusy(a);
@@ -84,9 +128,6 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
     composeSheet.current?.close();
     paySheet.current?.close();
     refuseSheet.current?.close();
-    setText(''); setLink(''); setFile(null); setProof(null); setReference(''); setReason('');
-    posted.current = '';
-    onChanged();
   }
 
   /** Read fresh each time: the first read also creates the checklist. */
@@ -117,10 +158,19 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
   }
 
   function act(a: ProjectAct) {
-    if (!project || busy) return;
+    if (!project || busy || pending) return;
     setSheetAct(null);
     setError(null);
     if (COMPOSE[a]) return open(composeSheet, a);
+    const sure = moveCheck(project, a, partner);
+    if (sure) {
+      const commit = a === 'confirm_payment'
+        // The money is confirmed by the first call. If the step after it fails,
+        // the card simply offers it again.
+        ? async () => (await answer('confirm')) ?? (await move(a), null)
+        : () => move(a);
+      return askFirst({ ...sure, art: projectMoment(project, me, partner).art, onYes: () => later(a, commit) });
+    }
     switch (a) {
       case 'change_deal': return router.push({ pathname: '/projects/[id]/change-requests', params: { id, propose: '1' } });
       case 'answer_change': return router.push({ pathname: '/projects/[id]/change-requests', params: { id } });
@@ -130,23 +180,10 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
       case 'pay': return void WebBrowser.openBrowserAsync(`${API_BASE_URL}/dashboard/projects/${id}`).then(onChanged);
       case 'paid_other': return open(paySheet, a);
       case 'refuse_payment': return open(refuseSheet, a);
-      case 'withdraw_payment': return void run(a, () => answer('withdraw'));
-      case 'confirm_payment':
-        return Alert.alert(
-          `Confirm ₹${(claim?.amount ?? 0).toLocaleString('en-IN')}?`,
-          'Only confirm if the money is in your account. You cannot undo this.',
-          [{ text: 'Not yet', style: 'cancel' }, {
-            text: 'Yes, I got it',
-            // The money is confirmed by the first call. If the step after it fails,
-            // the card simply offers it again.
-            onPress: () => void run(a, async () => (await answer('confirm')) ?? (await move(a), null)),
-          }],
-        );
+      case 'withdraw_payment': return later(a, () => answer('withdraw'));
       case 'agree_cancel':
-        return Alert.alert('Cancel this project?', `It closes for you and ${partner}. No money moves back by itself.`, [
-          { text: 'Keep it', style: 'cancel' }, { text: 'Cancel project', style: 'destructive', onPress: () => void run(a, () => move(a)) },
-        ]);
-      default: return void run(a, () => move(a));
+        return askFirst({ title: 'Cancel this project?', body: `It closes for you and ${partner}. No money moves back by itself.`, yes: 'Cancel project', no: 'Keep it', onYes: () => later(a, () => move(a)) });
+      default: return later(a, () => move(a));
     }
   }
 
@@ -167,15 +204,28 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
 
   const compose = sheetAct ? COMPOSE[sheetAct]?.(partner) : undefined;
 
+  // The file goes up first, while the sheet shows it. Nobody can see it until the post is made.
   const sendPost = () => run(sheetAct!, async () => {
     const a = sheetAct!;
+    const again = () => open(composeSheet, a);
     const body = text.trim();
     // Accept "drive.google.com/…": the server wants a whole address.
     const url = link.trim() && !/^https?:\/\//i.test(link.trim()) ? `https://${link.trim()}` : link.trim();
+    if (a === 'reopen_work') {
+      if (!body) return 'Say what should change.';
+      // The note and the move go together, so neither can land without the other.
+      later(a, async () => {
+        const res = await endpoints.updateProject(id, { action: 'reopen_work', stage_key: project!.current_stage, note: body });
+        if (res.ok) clearWords();
+        return res.ok ? null : res.error ?? 'Could not send it back.';
+      }, { note: body, onUndo: again });
+      return null;
+    }
     if (!body && !url && !file) return compose!.media ? 'Write something, or add a file or a link.' : 'Say what should change.';
     const key = JSON.stringify([a, body, url, file?.uri]);
-    if (posted.current !== key) {
-      const up = file ? await uploadImage(file, 'stage') : null;
+    const up = file && posted.current !== key ? await uploadImage(file, 'stage') : null;
+    later(a, async () => {
+      if (posted.current === key) return move(a);
       const res = await endpoints.createStageEntry(id, {
         stage_key: postStage(a, project!.current_stage), kind: compose!.kind,
         body: body || undefined, link_url: url || undefined,
@@ -183,40 +233,46 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
       });
       if (!res.ok) return res.error ?? 'Could not send this.';
       posted.current = key;
-    }
-    return move(a);
+      const problem = await move(a);
+      if (!problem) clearWords();
+      return problem;
+    }, { note: body || url, onUndo: again });
+    return null;
   });
 
   const sendClaim = () => run('paid_other', async () => {
     const proof_path = proof ? await uploadPaymentProof(id, proof) : undefined;
-    const res = await endpoints.claimOutsidePayment(id, { stage_key: project!.current_stage, method, reference: reference.trim() || undefined, proof_path });
-    return res.ok ? null : res.error ?? 'Could not send this.';
+    later('paid_other', async () => {
+      const res = await endpoints.claimOutsidePayment(id, { stage_key: project!.current_stage, method, reference: reference.trim() || undefined, proof_path });
+      if (res.ok) clearWords();
+      return res.ok ? null : res.error ?? 'Could not send this.';
+    }, { onUndo: () => open(paySheet, 'paid_other') });
+    return null;
   });
 
   const problem = error ? <Txt variant="footnote" tone="danger" accessibilityLiveRegion="polite">{error}</Txt> : null;
 
+  // The buttons are footers: they stay above the keyboard while the words are typed.
   const sheets = (
     <>
-      <Sheet ref={composeSheet} title={compose?.title}>
+      <Sheet ref={composeSheet} title={compose?.title} maxHeight={0.9} footer={compose ? <>{problem}<Button label={compose.send} variant="brand" loading={busy === sheetAct} onPress={sendPost} /></> : undefined}>
         {compose ? (
           <>
             <Txt variant="callout" tone="soft">{compose.body}</Txt>
-            <Field placeholder={compose.placeholder} accessibilityLabel={compose.title} value={text} onChangeText={setText} multiline maxLength={4000} />
+            <Field placeholder={compose.placeholder} accessibilityLabel={compose.title} value={text} onChangeText={setText} multiline maxLength={sheetAct === 'reopen_work' ? 2000 : 4000} />
             {compose.media ? (
               <>
                 <FilePick file={file} label="Add a photo or video" note="From your phone, up to 100 MB" onPick={() => void pick('file')} onClear={() => setFile(null)} />
                 <Field label="Or a link" placeholder="Drive, YouTube or Instagram link" value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
               </>
             ) : null}
-            {problem}
-            <Button label={compose.send} variant="brand" loading={busy === sheetAct} onPress={sendPost} />
           </>
         ) : null}
       </Sheet>
 
-      <Sheet ref={paySheet} title="How did you pay?">
+      <Sheet ref={paySheet} title="How did you pay?" maxHeight={0.9} footer={<>{problem}<Button label={`Send to ${partner}`} variant="brand" loading={busy === 'paid_other'} onPress={sendClaim} /></>}>
         <Txt variant="callout" tone="soft">{partner} checks this and confirms it. Then the project moves on.</Txt>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
           {OUTSIDE_PAYMENT_METHODS.map((m) => {
             const on = method === m.key;
             return (
@@ -226,29 +282,27 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={m.label}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 22, backgroundColor: on ? t.color.content : t.color.surface }}
+                style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: on ? t.color.brand : t.color.hairlineStrong, backgroundColor: on ? t.color.brandSoft : t.color.surfaceCard }}
               >
-                <Txt variant="callout" style={{ fontWeight: '600', color: on ? t.color.white : t.color.content }}>{m.label}</Txt>
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? t.color.brand : t.color.hairlineStrong, backgroundColor: t.color.white }} />
+                <Txt variant="callout" style={{ flex: 1, fontWeight: '600' }}>{m.label}</Txt>
+                <MethodMarks method={m.key} />
               </Pressable>
             );
           })}
         </View>
         <FilePick file={proof} label="Add a payment screenshot" note={`Only you and ${partner} can see it`} onPick={() => void pick('proof')} onClear={() => setProof(null)} />
         <Field label="Payment ID (optional)" placeholder="UPI or bank reference" value={reference} onChangeText={setReference} maxLength={100} autoCapitalize="characters" autoCorrect={false} />
-        {problem}
-        <Button label={`Send to ${partner}`} variant="brand" loading={busy === 'paid_other'} onPress={sendClaim} />
       </Sheet>
 
-      <Sheet ref={refuseSheet} title="Not received yet?">
+      <Sheet ref={refuseSheet} title="Not received yet?" maxHeight={0.9} footer={<>{problem}<Button label={`Tell ${partner}`} variant="brand" loading={busy === 'refuse_payment'} onPress={() => run('refuse_payment', async () => { later('refuse_payment', () => answer('reject'), { onUndo: () => open(refuseSheet, 'refuse_payment') }); return null; })} /></>}>
         <Txt variant="callout" tone="soft">{partner} is told, and can check it and send it again.</Txt>
         <Field label="What is wrong (optional)" placeholder="I don't see it in my account yet" value={reason} onChangeText={setReason} maxLength={300} multiline />
-        {problem}
-        <Button label={`Tell ${partner}`} variant="brand" loading={busy === 'refuse_payment'} onPress={() => run('refuse_payment', () => answer('reject'))} />
       </Sheet>
     </>
   );
 
-  return { act, busy, error: inSheet ? null : error, sheets };
+  return { act, busy, error: inSheet ? null : error, sheets, shown: pending?.view ?? project, waiting: !!pending };
 }
 
 function FilePick({ file, label, note, onPick, onClear }: { file: (PickedImage & { video?: boolean }) | null; label: string; note: string; onPick: () => void; onClear: () => void }) {
@@ -310,32 +364,31 @@ export function PaymentProof({ claim, tone }: { claim: OutsidePaymentClaim; tone
   );
 }
 
-/** A plan, a draft or an update: the words, the picture, the file or link. */
-export function EntryContent({ entry, onCard }: { entry: ProjectEntry; onCard?: boolean }) {
+/** A plan, a draft or an update: the picture or video, the words, the file or link. */
+export function EntryContent({ entry, big }: { entry: ProjectEntry; big?: boolean }) {
   const t = useTheme();
-  const ink = onCard ? t.color.white : t.color.content;
+  const file = entry.file_url;
+  const video = !!file && isVideoUrl(file);
+  const picture = !!file && !video && isImageUrl(file);
   const links = [
-    entry.file_url && !isImageUrl(entry.file_url) ? { url: entry.file_url, label: entry.file_name || 'Open the file', Icon: FileText } : null,
+    file && !picture ? { url: file, label: video ? 'Open the video in your browser' : entry.file_name || 'Open the file', Icon: video ? ExternalLink : FileText } : null,
     entry.link_url ? { url: entry.link_url, label: entry.link_url.replace(/^https?:\/\/(www\.)?/, ''), Icon: ExternalLink } : null,
   ].filter((x) => x !== null);
   return (
     <View style={{ gap: 10 }}>
-      {entry.file_url && isImageUrl(entry.file_url) ? <Shot uri={entry.file_url} label="Open the picture" /> : null}
-      {entry.body ? (
-        <View style={onCard ? { borderRadius: 18, padding: 14, backgroundColor: 'rgba(0,0,0,0.24)' } : undefined}>
-          <Txt variant="callout" selectable style={{ color: ink }}>{entry.body}</Txt>
-        </View>
-      ) : null}
+      {video ? <VideoBox uri={file} height={big ? 440 : 260} /> : null}
+      {picture ? <Shot uri={file} label="Open the picture" height={big ? 400 : 190} /> : null}
+      {entry.body ? <Txt variant={big ? 'body' : 'callout'} selectable>{entry.body}</Txt> : null}
       {links.map(({ url, label, Icon }) => (
         <Pressable
           key={url}
-          onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Could not open it', url))}
+          onPress={() => openLink(url)}
           accessibilityRole="link"
           accessibilityLabel={`Open ${label}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 18, opacity: pressed ? 0.7 : 1, backgroundColor: onCard ? 'rgba(255,255,255,0.18)' : t.color.surface })}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 18, opacity: pressed ? 0.7 : 1, backgroundColor: t.color.surface })}
         >
-          <Icon size={18} color={ink} />
-          <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '600', color: ink }}>{label}</Txt>
+          <Icon size={18} color={t.color.brand} />
+          <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>{label}</Txt>
         </Pressable>
       ))}
     </View>

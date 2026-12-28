@@ -55,9 +55,7 @@ export function HomeHeader({
           One row, because these are all "who am I / where do I go" chrome and
           the slides below are the content. */}
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 8 }}>
-        <View style={{ borderRadius: 21, borderWidth: 2, borderColor: t.color.white }}>
-          <ProfileAvatarButton size={38} />
-        </View>
+        <ProfileAvatarButton size={42} idle={t.color.white} />
         <View pointerEvents="none" style={{ flex: 1 }}>
           <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: t.color.white, fontWeight: '600', lineHeight: 17 }}>
             {greeting}

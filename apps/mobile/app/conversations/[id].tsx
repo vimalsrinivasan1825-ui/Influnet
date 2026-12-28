@@ -35,7 +35,7 @@ import {
 } from 'lucide-react-native';
 import { splitRequest } from '@/lib/request-text';
 import type { ChatMessage, OutgoingFile } from '@/lib/chat-messages';
-import { profileRoute } from '@/lib/conversations';
+import { GONE_NAME, nameFor, profileRoute } from '@/lib/conversations';
 import { firstLink } from '@/lib/message-links';
 import { useChat } from '@/lib/use-chat';
 import { useTheme } from '@/lib/theme';
@@ -458,7 +458,13 @@ function ConversationScreen() {
   const partner = chat.deal?.partner ?? null;
   // The screen that opened this chat may not know the name (a notification
   // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
-  const title = partner?.name || name || 'Chat';
+  // The other person's account was deleted, which takes them out of the chat.
+  const gone = !!chat.deal && !chat.deal.other_user_id;
+  // Nobody can open a chat with themselves (the database refuses it), but if one
+  // ever turns up it says so and takes no messages.
+  const isMe = !!me && partner?.id === me;
+  const closed = gone || isMe;
+  const title = gone ? GONE_NAME : (isMe && nameFor(partner?.name ?? null, true)) || partner?.name || name || 'Chat';
   // The server's answer first, then what the screen that opened this chat knew.
   const role = partner?.role ?? from.role;
   const slug = partner?.slug ?? from.username;
@@ -491,7 +497,7 @@ function ConversationScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
-  const page = profileRoute(role, slug, partner?.name || name);
+  const page = closed ? null : profileRoute(role, slug, partner?.name || name);
   const openProfile = page ? () => router.push(page) : undefined;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
@@ -661,7 +667,7 @@ function ConversationScreen() {
     addFiles([{ uri: a.uri, name: a.name, mime, size: a.size ?? undefined, image: mime.startsWith('image/') }]);
   }
 
-  const partnerName = partner?.name || 'Them';
+  const partnerName = gone ? GONE_NAME : partner?.name || 'Them';
   const { otherRead } = chat;
   const renderItem = useCallback(({ item }: { item: ListItem }) => {
     if (item.kind === 'separator') {
@@ -675,7 +681,7 @@ function ConversationScreen() {
     }
     if (item.kind === 'request') {
       return (
-        <SwipeToReply onReply={() => startReply(asMessage(item.request))}>
+        <SwipeToReply disabled={closed} onReply={() => startReply(asMessage(item.request))}>
           <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} onActions={openActions} />
         </SwipeToReply>
       );
@@ -683,7 +689,7 @@ function ConversationScreen() {
     const message = item.message;
     const mine = message.sender_user_id === me;
     return (
-      <SwipeToReply disabled={message.deleted || !!message.status} onReply={() => startReply(message)}>
+      <SwipeToReply disabled={closed || message.deleted || !!message.status} onReply={() => startReply(message)}>
       <MessageBubble
         message={message}
         mine={mine}
@@ -698,7 +704,7 @@ function ConversationScreen() {
       />
       </SwipeToReply>
     );
-  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend, startReply]);
+  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend, startReply, closed]);
 
   // Nothing agreed yet, so the strip opens the terms themselves, already filled in.
   const fresh = !!deal?.canPropose && !deal.terms;
@@ -817,7 +823,7 @@ function ConversationScreen() {
         "Terms proposed to you", "Talking — no terms yet" — which is the whole
         truth at that point.
       */}
-      {deal ? (
+      {deal && !closed ? (
         <Pressable
           onPress={() => (fresh ? openTerms() : dealSheet.current?.expand())}
           accessibilityRole="button"
@@ -964,6 +970,13 @@ function ConversationScreen() {
         </View>
       ) : null}
 
+      {closed ? (
+        <View style={{ paddingHorizontal: t.spacing.screen, paddingTop: t.spacing.md, paddingBottom: insets.bottom + t.spacing.md, borderTopWidth: 1, borderTopColor: t.color.hairline }}>
+          <Txt variant="footnote" tone="muted" center>
+            {isMe ? 'This is your own account, so you can’t send messages here.' : 'This account was deleted. You can read the chat, but not send messages.'}
+          </Txt>
+        </View>
+      ) : (
       <Composer
         draft={chat.savedDraft}
         replyingTo={replyTo?.id}
@@ -974,6 +987,7 @@ function ConversationScreen() {
         onAttach={openAttach}
         onSend={send}
       />
+      )}
 
     </KeyboardAvoider>
 
@@ -1221,7 +1235,7 @@ function ConversationScreen() {
             <Txt variant="callout" tone="soft" numberOfLines={2}>
               {actionTarget.body.replace(/\s+/g, ' ').trim() || (actionTarget.attachments[0]?.type === 'image' ? 'Photo' : 'File')}
             </Txt>
-            {isLive(actionTarget) ? (
+            {closed ? null : isLive(actionTarget) ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderRadius: 30, padding: 6, backgroundColor: TILE_BG }}>
                 {REACTIONS.map((r) => {
                   const on = actionTarget.reactions.some((x) => x.type === r.type && x.mine);
@@ -1261,8 +1275,8 @@ function ConversationScreen() {
               </Txt>
             )}
             <View>
-              <ActionRow icon={CornerUpLeft} label="Reply" onPress={() => startReply(actionTarget)} first />
-              {actionTarget.body ? <ActionRow icon={Copy} label="Copy text" onPress={() => void copy(actionTarget.body)} /> : null}
+              {closed ? null : <ActionRow icon={CornerUpLeft} label="Reply" onPress={() => startReply(actionTarget)} first />}
+              {actionTarget.body ? <ActionRow first={closed} icon={Copy} label="Copy text" onPress={() => void copy(actionTarget.body)} /> : null}
               {firstLink(actionTarget.body) ? <ActionRow icon={LinkIcon} label="Copy link" onPress={() => void copy(firstLink(actionTarget.body)!)} /> : null}
               {actionTarget.sender_user_id === me && isLive(actionTarget) ? (
                 <ActionRow icon={Trash2} label="Delete for everyone" danger onPress={() => confirmDelete(actionTarget)} />

@@ -41,7 +41,7 @@ export function campaignPay(min?: number | null, max?: number | null): string | 
   return hi ? `Up to ${money(hi)}` : null;
 }
 
-export type CampaignAct = 'publish' | 'edit' | 'reopen' | 'chat' | 'browse' | 'applicants';
+export type CampaignAct = 'publish' | 'edit' | 'reopen' | 'chat' | 'browse' | 'applicants' | 'project';
 
 export type CampaignMoment = ProjectMoment<CampaignAct>;
 
@@ -90,8 +90,16 @@ export function brandCampaignMoment(c: MomentCampaign, waiting: number, now = Da
   }
 }
 
-/** For a creator who applied. */
-export function applicationMoment(status: string, brand: string): CampaignMoment {
+/** For a creator who applied. `started`: the project it became, which is then the only thing left to open. */
+export function applicationMoment(status: string, brand: string, started?: { status: string } | null): CampaignMoment {
+  if (started) {
+    const done = started.status === 'completed';
+    return {
+      turn: 'none', title: done ? 'You finished this one' : 'Your project has started', art: done ? 'trophy' : 'rocket',
+      line: done ? `You and ${brand} are done.` : `You are working with ${brand} on this.`,
+      primary: { label: 'Go to project', act: 'project' },
+    };
+  }
   switch (status) {
     case 'accepted': return {
       turn: 'none', title: 'You got it', line: `${brand} said yes. Agree the details in the chat.`, art: 'trophy',

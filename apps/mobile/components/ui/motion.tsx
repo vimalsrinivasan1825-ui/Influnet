@@ -31,6 +31,8 @@ import Animated, {
 
 /** Shared easing: quick out of the gate, gentle into place. */
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const ENTER_MS = 320;
+const ARRIVED: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }] };
 
 /**
  * Fade-and-rise entrance.
@@ -56,13 +58,23 @@ export function Appear({
   style?: ViewStyle;
 }) {
   const progress = useSharedValue(0);
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     // Capped at 8 slots: past ~360ms of stagger the later cards arrive after
     // the user has already started scrolling, and a card fading in under a
     // moving finger reads as a glitch rather than as polish.
     const delay = Math.min(index, 8) * 45;
-    progress.value = withDelay(delay, withTiming(1, { duration: 320, easing: EASE }));
+    progress.value = withDelay(delay, withTiming(1, { duration: ENTER_MS, easing: EASE }));
+    // Reanimated keeps "opacity 0" as this view's own style and lays the animation over
+    // it. It forgets the result after two seconds unless JS reads it in time, which a slow
+    // or interrupted launch does not, and the section then stays blank (Home, 2026-12-28).
+    // So once it is in, being seen is the view's own style and depends on no animation.
+    const timer = setTimeout(() => {
+      progress.value = 1;
+      setArrived(true);
+    }, delay + ENTER_MS + 80);
+    return () => clearTimeout(timer);
   }, [progress, index]);
 
   const animated = useAnimatedStyle(() => ({
@@ -74,7 +86,7 @@ export function Appear({
     ],
   }));
 
-  return <Animated.View style={[animated, style]}>{children}</Animated.View>;
+  return <Animated.View style={[animated, arrived ? ARRIVED : null, style]}>{children}</Animated.View>;
 }
 
 /**

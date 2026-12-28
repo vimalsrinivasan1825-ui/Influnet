@@ -29,6 +29,7 @@ const FRESH_MS: Record<string, number> = {
   home: 2 * MINUTE,
   'campaigns:browse': 2 * MINUTE,
   'campaigns:mine': 2 * MINUTE,
+  'campaigns:applied': 30 * SECOND,
   'profile-viewers': 2 * MINUTE,
   'profile-public': 5 * MINUTE,
   'profile-full': 5 * MINUTE,

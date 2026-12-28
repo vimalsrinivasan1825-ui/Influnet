@@ -76,13 +76,13 @@ export function MedalFlight({ y, size, children }: { y: number; size: number; ch
 }
 
 /** Where the glints sit, as shares of the picture, and when each one comes. */
-const GLINTS = [
+export const GLINTS = [
   { x: 0.2, y: 0.24, size: 0.15, delay: 300 },
   { x: 0.78, y: 0.16, size: 0.11, delay: 1500 },
   { x: 0.72, y: 0.7, size: 0.13, delay: 2600 },
 ];
 
-function Glint({ x, y, size, delay, box }: (typeof GLINTS)[number] & { box: number }) {
+export function Glint({ x, y, size, delay, box }: (typeof GLINTS)[number] & { box: number }) {
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = withDelay(

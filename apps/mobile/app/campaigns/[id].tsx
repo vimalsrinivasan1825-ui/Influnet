@@ -10,14 +10,16 @@ import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, BadgeCheck, ChevronRight, EllipsisVertical, Heart } from 'lucide-react-native';
 import {
-  CAMPAIGN_PLATFORM_NAME, applicationMoment, brandCampaignMoment, campaignDaysLeft, campaignGaps, campaignState, endOfDay,
-  type CampaignAct, type CampaignRow,
+  CAMPAIGN_PLATFORM_NAME, applicationMoment, brandCampaignMoment, campaignDaysLeft, campaignGaps, campaignProject, campaignState, endOfDay,
+  type CampaignAct, type CampaignAnswer, type CampaignRow, type WorkProject,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
+import { hasFetchCache, peekFetchCache } from '@/lib/fetch-cache';
+import { APPLIED_KEY } from '@/lib/use-campaign-work';
 import { formatCurrency } from '@/lib/format';
 import { ART, campaignArt } from '@/lib/topic-art';
 import { budgetLabel } from '@/components/campaign-tile';
@@ -92,6 +94,7 @@ export default function CampaignDetailScreen() {
     };
   }, [id]);
   const { data, error: loadError, loading, refreshing, refresh, revalidate } = useFetch(load);
+  const { data: work } = useFetch(() => endpoints.listProjects<{ projects: WorkProject[] }>(), { cacheKey: 'projects' });
 
   const campaign = data?.campaign;
   const applications = data?.applications ?? [];
@@ -138,8 +141,14 @@ export default function CampaignDetailScreen() {
   const brandName = campaign.brand?.name || campaign.business_user?.name || 'Brand';
   const brandPage = campaign.brand?.username ?? null;
   const waiting = applications.filter((a) => a.status === 'applied').length;
-  const canApply = role === 'influencer' && !isOwner && !myApplication && state === 'live' && !data?.appsError;
-  const moment = isOwner ? brandCampaignMoment(campaign, waiting) : myApplication ? applicationMoment(myApplication.status, brandName) : null;
+  // The project this campaign became, for the creator or for one of the brand's applicants.
+  const projectOf = (creatorId: string | null | undefined, answer?: CampaignAnswer | null, only = false) =>
+    campaignProject({ title: campaign.title, brandId: campaign.business_user?.id }, creatorId, answer, work?.projects ?? [], only);
+  const others = (peekFetchCache<{ campaigns: CampaignRow[] }>(APPLIED_KEY)?.campaigns ?? [])
+    .filter((c) => c.id !== campaign.id && c.business_user?.id === campaign.business_user?.id && c.my_application?.status === 'accepted');
+  const project = isOwner || role !== 'influencer' ? null : projectOf(me, myApplication, hasFetchCache(APPLIED_KEY) && others.length === 0);
+  const canApply = role === 'influencer' && !isOwner && !myApplication && !project && state === 'live' && !data?.appsError;
+  const moment = isOwner ? brandCampaignMoment(campaign, waiting) : myApplication || project ? applicationMoment(myApplication?.status ?? 'accepted', brandName, project) : null;
   // Who applied is right below, so the card needs no button to it.
   const card = moment?.primary?.act === 'applicants' ? { ...moment, primary: undefined } : moment;
 
@@ -166,6 +175,7 @@ export default function CampaignDetailScreen() {
     switch (a) {
       case 'edit': return edit();
       case 'reopen': return reopen();
+      case 'project': return project ? router.push(`/projects/${project.id}` as never) : undefined;
       case 'browse': return router.navigate('/campaigns');
       case 'publish':
         // Not ready, or its last day has passed: go where that is fixed.
@@ -254,7 +264,7 @@ export default function CampaignDetailScreen() {
   const current = sorted.filter((a) => a.status in ORDER);
   const old = sorted.filter((a) => !(a.status in ORDER));
   const applicant = (a: Application) => (
-    <ApplicantCard key={a.id} app={a} campaignTitle={campaign.title} open={campaign.status === 'live'} busy={answering?.id === a.id ? answering.act : null} onAct={onApplicant(a)} />
+    <ApplicantCard key={a.id} app={a} campaignTitle={campaign.title} open={campaign.status === 'live'} busy={answering?.id === a.id ? answering.act : null} onAct={onApplicant(a)} project={projectOf(a.creator?.id, a)} />
   );
 
   return (
@@ -286,7 +296,7 @@ export default function CampaignDetailScreen() {
           {card ? (
             <NowCard<CampaignAct>
               moment={card}
-              label={card.turn === 'you' ? 'Your turn' : isOwner ? 'Your campaign' : 'Your application'}
+              label={card.turn === 'you' ? 'Your turn' : isOwner ? 'Your campaign' : project ? 'Your project' : 'Your application'}
               busy={busy} error={error} onAct={act}
             />
           ) : state === 'live' ? null : (
@@ -415,7 +425,16 @@ export default function CampaignDetailScreen() {
       </>
     ) : null}
 
-    <Sheet ref={applySheet} title={`Apply to ${brandName}`}>
+    <Sheet ref={applySheet} title={`Apply to ${brandName}`} maxHeight={0.9} footer={(
+      <>
+        {applyError ? (
+          <Txt variant="footnote" tone="danger">
+            {applyError}
+          </Txt>
+        ) : null}
+        <Button label="Send" variant="brand" onPress={submitApplication} loading={applying} disabled={pitch.trim().length < 10} />
+      </>
+    )}>
       <Field
         label="Why you?"
         value={pitch}
@@ -436,12 +455,6 @@ export default function CampaignDetailScreen() {
         maxLength={9}
         keyboardType="number-pad"
       />
-      {applyError ? (
-        <Txt variant="footnote" tone="danger">
-          {applyError}
-        </Txt>
-      ) : null}
-      <Button label="Send" variant="brand" onPress={submitApplication} loading={applying} disabled={pitch.trim().length < 10} />
     </Sheet>
 
     {!isOwner && campaign.business_user?.id ? (

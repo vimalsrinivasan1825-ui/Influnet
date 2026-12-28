@@ -344,4 +344,27 @@ describe('resolveEntitlements', () => {
     invalidateEntitlements('u6');
     expect((await resolveEntitlements(supabase, 'u6')).tier).toBe('pro');
   });
+
+  it('remembers Free for seconds only, and a fresh read not at all', async () => {
+    // Another copy of the server cannot be told that Pro was switched on, so
+    // whatever it remembers as Free has to run out quickly.
+    process.env.SUBSCRIPTIONS_ENABLED = 'true';
+    const { resolveEntitlements } = await load();
+    let tier = 'free';
+    const supabase = { rpc: vi.fn(async () => ({ data: { tier, status: 'x', limits: {}, usage: {}, price: {} }, error: null })) } as any;
+    vi.useFakeTimers();
+    try {
+      expect((await resolveEntitlements(supabase, 'u7')).tier).toBe('free');
+      tier = 'pro';
+      expect((await resolveEntitlements(supabase, 'u7')).tier).toBe('free');
+      expect((await resolveEntitlements(supabase, 'u7', { fresh: true })).tier).toBe('pro');
+      tier = 'free';
+      expect((await resolveEntitlements(supabase, 'u8')).tier).toBe('free');
+      tier = 'pro';
+      vi.advanceTimersByTime(5_001);
+      expect((await resolveEntitlements(supabase, 'u8')).tier).toBe('pro');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -189,7 +189,12 @@ function freeFallback(): Entitlements {
 // directions: an upgrade is invalidated explicitly by the webhook (see
 // `invalidateEntitlements`), and a downgrade arriving up to a minute late is
 // not a security boundary anyone can steer.
+//
+// "Free" is remembered for only a few seconds. invalidateEntitlements() clears
+// this copy of the server alone, and the others kept refusing (and showing Free
+// to) someone who had just been given Pro for the rest of the minute.
 const CACHE_TTL_MS = 60_000;
+const FREE_CACHE_TTL_MS = 5_000;
 const cache = new Map<string, { value: Entitlements; expiresAt: number }>();
 
 /** Drops a user's cached entitlement. Called by the billing webhook on any change. */
@@ -207,10 +212,12 @@ export function invalidateEntitlements(userId: string): void {
 export async function resolveEntitlements(
   supabase: SupabaseClient,
   userId: string,
+  /** Skip the remembered answer, for the screen that shows a person their plan. */
+  opts?: { fresh?: boolean },
 ): Promise<Entitlements> {
   if (!subscriptionsEnabled()) return unlimitedEntitlements();
 
-  const hit = cache.get(userId);
+  const hit = opts?.fresh ? undefined : cache.get(userId);
   if (hit && hit.expiresAt > Date.now()) return hit.value;
 
   try {
@@ -263,7 +270,7 @@ export async function resolveEntitlements(
       playProductId: raw.billingApplies !== false && googlePlayConfigured() ? playProProductId() : null,
       subscriptionsEnabled: raw.billingApplies !== false,
     };
-    cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+    cache.set(userId, { value, expiresAt: Date.now() + (value.tier === 'pro' ? CACHE_TTL_MS : FREE_CACHE_TTL_MS) });
 
     // Opportunistic prune; the map is otherwise unbounded on a long-lived instance.
     if (cache.size > 1000) {

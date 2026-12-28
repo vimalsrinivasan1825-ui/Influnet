@@ -186,7 +186,7 @@ export default function ProfileScreen() {
     connectionsData?.conversations,
     connectionsData?.projects,
     myUserId,
-  ).filter((row) => row.name).length;
+  ).filter((row) => row.name && !row.gone).length;
 
   const { items: portfolioItems, remove: removePortfolioItem, setVisible: togglePortfolioItemVisible } = usePortfolio();
 

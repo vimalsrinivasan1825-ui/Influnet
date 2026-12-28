@@ -1,126 +1,104 @@
 /**
- * B3 — documents on a project, mobile side.
+ * The bills of a project, in plain words, each made the first time it is opened.
  *
- * The PDF route needs an Authorization header, which the system browser
- * `Linking.openURL()` opens can't attach and a bare `Linking.openURL()` would
- * otherwise require putting the real session token in a URL — a bearer
- * credential leaking into browser history. Instead this asks the server for a
- * short-lived, single-document signed link (download-token.ts) and opens
- * THAT — good for one document, for ten minutes, and useless afterwards.
+ * The PDF route needs an Authorization header, which the system browser can't
+ * attach, and putting the real session token in a URL would leak it into browser
+ * history. So the server is asked for a short-lived signed link to one document
+ * (download-token.ts) and THAT is opened: good for ten minutes, useless afterwards.
  */
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { FileText } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { ChevronRight, FileClock, FileText, ReceiptIndianRupee, type LucideIcon } from 'lucide-react-native';
+import { tileShadow, useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
-import { Button, Card, ListRow, SectionLabel, Txt } from '@/components/ui';
 import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
+import { Txt } from '@/components/ui';
 
-interface ProjectDocument {
-  id: string;
-  kind: 'receipt' | 'proforma' | 'tax_invoice';
-  number: string;
-  issued_at: string;
-  cancelled_at?: string | null;
-}
+type Kind = 'receipt' | 'proforma' | 'tax_invoice';
+interface ProjectDocument { id: string; kind: Kind; number: string; issued_at: string; total_paise?: number | null }
 
-export function ProjectDocuments({ projectId }: { projectId: string }) {
+const BILLS: { kind: Kind; name: string; about: string; Icon: LucideIcon; afterPayment: boolean }[] = [
+  { kind: 'receipt', name: 'Payment receipt', about: 'Shows what has been paid', Icon: ReceiptIndianRupee, afterPayment: true },
+  { kind: 'tax_invoice', name: 'Tax invoice', about: 'The final bill, for your accounts and GST', Icon: FileText, afterPayment: true },
+  { kind: 'proforma', name: 'Bill before payment', about: 'Also called a proforma invoice. It shows the price, not that it was paid', Icon: FileClock, afterPayment: false },
+];
+
+export function ProjectDocuments({ projectId, paid, barter }: { projectId: string; paid: number; barter: boolean }) {
   const t = useTheme();
   const { data, refresh } = useFetch(
-    () => endpoints.listProjectDocuments<{ documents: ProjectDocument[] }>(projectId),
-    { cacheKey: `documents:${projectId}` },
+    () => endpoints.listProjectDocuments<{ documents: ProjectDocument[] }>(projectId), { cacheKey: `documents:${projectId}` },
   );
-  const [issuingKind, setIssuingKind] = useState<'proforma' | 'tax_invoice' | null>(null);
-  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Kind | null>(null);
   const { entitlements, refresh: refreshEnt } = useEntitlements();
+  if (barter) return null;
 
-  const documents = data?.documents ?? [];
+  const limit = entitlements?.subscriptionsEnabled && typeof entitlements.limits.invoicesPerMonth === 'number' ? entitlements.limits.invoicesPerMonth : null;
+  const used = entitlements?.usage.invoicesThisMonth ?? 0;
+  const newest = (kind: Kind) => (data?.documents ?? []).find((d) => d.kind === kind);
 
-  const invoiceLimit =
-    entitlements?.subscriptionsEnabled && typeof entitlements.limits.invoicesPerMonth === 'number'
-      ? entitlements.limits.invoicesPerMonth
-      : null;
-  const invoicesUsed = entitlements?.usage.invoicesThisMonth ?? 0;
-  const atCap = invoiceLimit !== null && invoicesUsed >= invoiceLimit;
-
-  async function issue(kind: 'proforma' | 'tax_invoice') {
-    setIssuingKind(kind);
-    const res = await endpoints.issueProjectDocument(projectId, kind);
-    setIssuingKind(null);
-    if (!res.ok) {
-      Alert.alert(
-        res.status === 402 ? 'Invoice limit reached' : 'Could not issue document',
-        res.error ?? 'Please try again.',
-      );
-      return;
-    }
-    refresh();
-    refreshEnt();
-  }
-
-  async function view(doc: ProjectDocument) {
-    setOpeningId(doc.id);
-    const res = await endpoints.getDocumentDownloadLink<{ url: string }>(projectId, doc.id);
-    setOpeningId(null);
-    if (res.ok && res.data?.url) {
-      await WebBrowser.openBrowserAsync(res.data.url);
+  async function open(kind: Kind) {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      const had = newest(kind);
+      let id = had?.id;
+      // A receipt from the advance does not know about the final payment: ask for a newer one.
+      if (!id || (kind === 'receipt' && had?.total_paise != null && had.total_paise < Math.round(paid * 100))) {
+        const made = await endpoints.issueProjectDocument<{ document: { id: string } }>(projectId, kind);
+        if (!made.ok || !made.data?.document) {
+          Alert.alert(made.status === 402 ? 'Invoice limit reached' : 'Could not make this', made.error ?? 'Please try again.');
+          return;
+        }
+        id = made.data.document.id;
+        refresh();
+        refreshEnt();
+      }
+      const link = await endpoints.getDocumentDownloadLink<{ url: string }>(projectId, id);
+      if (link.ok && link.data?.url) await WebBrowser.openBrowserAsync(link.data.url);
+      else Alert.alert('Could not open this', link.error ?? 'Please try again.');
+    } finally {
+      setBusy(null);
     }
   }
 
   return (
-    <View style={{ gap: t.spacing.sm }}>
-      <View style={{ gap: t.spacing.sm }}>
-        <SectionLabel>Documents</SectionLabel>
-        {/* Two equal halves: beside the label they ran off a narrow phone. */}
-        <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-          <Button
-            variant="secondary"
-            size="md"
-            label="Proforma"
-            icon={<FileText size={14} color={t.color.content} />}
-            loading={issuingKind === 'proforma'}
-            onPress={() => issue('proforma')}
-            disabled={atCap}
-            style={{ flex: 1, paddingHorizontal: 12 }}
-          />
-          <Button
-            variant="secondary"
-            size="md"
-            label="Tax invoice"
-            icon={<FileText size={14} color={t.color.content} />}
-            loading={issuingKind === 'tax_invoice'}
-            onPress={() => issue('tax_invoice')}
-            disabled={atCap}
-            style={{ flex: 1, paddingHorizontal: 12 }}
-          />
-        </View>
+    <View style={{ gap: 10 }}>
+      <Txt variant="title3" style={{ fontWeight: '600' }}>Bills and receipts</Txt>
+      <View style={[{ borderRadius: 26, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: t.color.surfaceCard }, tileShadow()]}>
+        {BILLS.map(({ kind, name, about, Icon, afterPayment }, i) => {
+          const doc = newest(kind);
+          const locked = afterPayment && paid <= 0 && !doc;
+          const note = locked ? 'Ready after the first payment' : doc ? `${doc.number}, ${new Date(doc.issued_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : about;
+          return (
+            <Pressable
+              key={kind}
+              onPress={() => void open(kind)}
+              disabled={locked || !!busy}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: locked, busy: busy === kind }}
+              accessibilityLabel={`${name}. ${note}`}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
+            >
+              <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: locked ? t.color.surface : t.color.brandSoft }}>
+                <Icon size={21} strokeWidth={2.1} color={locked ? t.color.contentMuted : t.color.brand} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="bodyStrong" style={{ fontWeight: '600', color: locked ? t.color.contentMuted : t.color.content }}>{name}</Txt>
+                <Txt variant="footnote" tone="muted">{note}</Txt>
+              </View>
+              {busy === kind ? <ActivityIndicator color={t.color.brand} /> : locked ? null : <ChevronRight size={18} color={t.color.contentMuted} />}
+            </Pressable>
+          );
+        })}
       </View>
-
-      {invoiceLimit !== null && (
-        <Txt variant="caption" tone={atCap ? 'warn' : 'muted'}>
-          {invoicesUsed} of {invoiceLimit} invoices this month
-          {atCap && !HIDE_PRO_PURCHASE ? ' · upgrade to Pro for unlimited' : ''}
+      {limit !== null ? (
+        <Txt variant="footnote" tone={used >= limit ? 'warn' : 'muted'}>
+          {used} of {limit} invoices made this month{used >= limit && !HIDE_PRO_PURCHASE ? '. Pro has no limit' : ''}
         </Txt>
-      )}
-
-      {documents.length === 0 ? (
-        <Card>
-          <Txt variant="footnote" tone="muted">No documents issued yet.</Txt>
-        </Card>
-      ) : (
-        documents.map((doc) => (
-          <ListRow
-            key={doc.id}
-            title={doc.number}
-            subtitle={`${doc.kind}${doc.cancelled_at ? ' · cancelled' : ''} · ${new Date(doc.issued_at).toLocaleDateString('en-IN')}`}
-            onPress={() => view(doc)}
-            right={openingId === doc.id ? undefined : <FileText size={16} color={t.color.contentMuted} />}
-          />
-        ))
-      )}
+      ) : null}
     </View>
   );
 }

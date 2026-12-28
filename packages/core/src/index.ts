@@ -35,5 +35,7 @@ export * from './first-collab';
 export * from './nudges';
 export * from './outside-payment';
 export * from './project-moment';
+export * from './project-agreement';
 export * from './deal-change';
 export * from './campaign-moment';
+export * from './campaign-project';

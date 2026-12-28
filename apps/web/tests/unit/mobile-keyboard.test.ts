@@ -44,6 +44,16 @@ describe('mobile keyboard', () => {
     expect(inside.map((f) => f.path)).toEqual([]);
   });
 
+  it('a page with a field and a bottom bar lifts both together', () => {
+    // ScreenScroll lifts only itself. A StickyFooter beside it stays under the keyboard,
+    // with its button or its own field, unless one avoider holds them both (2026-12-28).
+    const split = files.filter((f) => {
+      const page = f.src.replace(/<Sheet\b[\s\S]*?<\/Sheet>/g, '');
+      return /<ScreenScroll\b/.test(page) && /<StickyFooter\b/.test(page) && /<Field\b/.test(page) && !/<KeyboardAvoider\b/.test(page);
+    });
+    expect(split.map((f) => f.path)).toEqual([]);
+  });
+
   it('nothing goes back to a guessed keyboard offset', () => {
     const guessed = files.filter((f) => /<KeyboardAvoidingView\b|keyboardVerticalOffset=/.test(f.src));
     expect(guessed.map((f) => f.path)).toEqual([]);

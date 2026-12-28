@@ -14,7 +14,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, X } from 'lucide-react-native';
 import {
-  APPLICATION_WORD, brandCampaignMoment, campaignBrandName, campaignDaysLabel, campaignPay, campaignState,
+  APPLICATION_WORD, brandCampaignMoment, campaignBrandName, campaignDaysLabel, campaignPay, campaignState, campaignWorkWord,
   type CampaignRow,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
@@ -23,6 +23,7 @@ import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { fetchShared, hasFetchCache, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
 import { campaignsKey } from '@/lib/home-data';
+import { useCampaignWork } from '@/lib/use-campaign-work';
 import { ART, campaignArt } from '@/lib/topic-art';
 import {
   Appear, Button, EmptyState, ErrorState, Field, PressableScale, Screen, ScreenScroll, SegmentedControl, SkeletonCard, Txt,
@@ -61,6 +62,7 @@ export default function CampaignsScreen() {
   useEffect(() => { if (linked) setTab({ tab: 'browse', side: 'below' }); }, [linked, at]);
 
   const reload = () => { setRefreshing(true); setPull((n) => n + 1); };
+  const browse = () => setTab({ tab: 'browse', side: 'left' });
   const order = (v: Tab) => segments.findIndex((s) => s.value === v);
 
   return (
@@ -74,9 +76,10 @@ export default function CampaignsScreen() {
       >
         <SegmentedControl segments={segments} value={now} onChange={(v) => setTab({ tab: v, side: order(v) > order(now) ? 'right' : 'left' })} />
         <Appear key={now} from={side} distance={32} style={{ gap: t.spacing.lg }}>
-          {now === 'browse' ? <Browse pull={pull} onDone={onDone} linked={linked} at={at} />
+          {now === 'browse' ? <Browse creator={!isBrand} pull={pull} onDone={onDone} linked={linked} at={at} />
             : now === 'mine' ? <Mine pull={pull} onDone={onDone} />
-              : <Own key={now} kind={now} pull={pull} onDone={onDone} onBrowse={() => setTab({ tab: 'browse', side: 'left' })} />}
+              : now === 'applied' ? <Applied pull={pull} onDone={onDone} onBrowse={browse} />
+                : <Saved pull={pull} onDone={onDone} onBrowse={browse} />}
         </Appear>
       </ScreenScroll>
     </Screen>
@@ -96,36 +99,59 @@ function usePull({ pull, onDone }: TabProps, refresh: () => void, busy: boolean)
   useEffect(() => { if (!busy) onDone(); }, [busy, onDone]);
 }
 
-/** A creator's applied or saved campaigns. */
-function Own({ kind, onBrowse, ...pull }: { kind: 'applied' | 'saved'; onBrowse: () => void } & TabProps) {
+const rowMeta = (c: CampaignRow) => {
+  const asked = c.my_application?.proposed_rate;
+  return [campaignBrandName(c), asked ? `₹${asked.toLocaleString('en-IN')}` : campaignPay(c.budget_min, c.budget_max)].filter(Boolean).join(' · ');
+};
+
+/** Everything they applied to or started on, with the project it became. */
+function Applied({ onBrowse, ...pull }: { onBrowse: () => void } & TabProps) {
   const router = useRouter();
-  const { data, error, loading, refreshing, refresh } = useFetch(
-    () => endpoints.campaigns<Page>({ [kind]: true }), { cacheKey: `campaigns:${kind}` },
-  );
+  // The board, for work that began without an application.
+  const board = useFetch(() => endpoints.campaigns<Page>({}), { cacheKey: campaignsKey(false) });
+  const { applied, projects, list } = useCampaignWork(board.data?.campaigns ?? NONE);
+  usePull(pull, () => { applied.refresh(); projects.refresh(); board.refresh(); }, applied.refreshing || projects.refreshing || board.refreshing);
+  if (applied.loading || projects.loading) return <><SkeletonCard /><SkeletonCard /></>;
+  if (applied.error && !applied.data && list.length === 0) return <ErrorState message={applied.error} onRetry={applied.refresh} />;
+  if (list.length === 0) {
+    return <EmptyState art={ART.plane} title="Nothing sent yet" body="Campaigns you apply to show up here, with the answer." actionLabel="Find work" onAction={onBrowse} />;
+  }
+  return list.map(({ campaign: c, project }) => {
+    const mine = c.my_application?.status;
+    return (
+      <CampaignRowCard
+        key={c.id} id={c.id} title={c.title} categories={c.categories} meta={rowMeta(c)}
+        status={project ? campaignWorkWord({ campaign: c, project })! : APPLICATION_WORD[mine ?? ''] ?? 'Sent'}
+        loud={!!project || mine === 'accepted' || mine === 'shortlisted'}
+        action={project ? { label: 'Go to project', onPress: () => router.push(`/projects/${project.id}` as never) } : undefined}
+        onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } })}
+      />
+    );
+  });
+}
+const NONE: CampaignRow[] = [];
+
+/** Campaigns kept with the heart. */
+function Saved({ onBrowse, ...pull }: { onBrowse: () => void } & TabProps) {
+  const router = useRouter();
+  const { data, error, loading, refreshing, refresh } = useFetch(() => endpoints.campaigns<Page>({ saved: true }), { cacheKey: 'campaigns:saved' });
+  const { byId } = useCampaignWork(data?.campaigns ?? NONE);
   usePull(pull, refresh, refreshing);
   if (loading) return <><SkeletonCard /><SkeletonCard /></>;
   if (error && !data) return <ErrorState message={error} onRetry={refresh} />;
   const list = data?.campaigns ?? [];
   if (list.length === 0) {
-    return (
-      <EmptyState
-        art={kind === 'applied' ? ART.plane : ART.gift}
-        title={kind === 'applied' ? 'Nothing sent yet' : 'Nothing saved yet'}
-        body={kind === 'applied' ? 'Campaigns you apply to show up here, with the answer.' : 'Tap the heart on a campaign to keep it here.'}
-        actionLabel="Find work"
-        onAction={onBrowse}
-      />
-    );
+    return <EmptyState art={ART.gift} title="Nothing saved yet" body="Tap the heart on a campaign to keep it here." actionLabel="Find work" onAction={onBrowse} />;
   }
   return list.map((c) => {
-    const mine = c.my_application?.status;
     const days = daysLeft(c.expires_at);
+    const word = campaignWorkWord(byId.get(c.id));
+    const project = byId.get(c.id)?.project;
     return (
       <CampaignRowCard
-        key={c.id} id={c.id} title={c.title} categories={c.categories}
-        meta={[campaignBrandName(c), mine && c.my_application?.proposed_rate ? `₹${c.my_application.proposed_rate.toLocaleString('en-IN')}` : campaignPay(c.budget_min, c.budget_max)].filter(Boolean).join(' · ')}
-        status={mine ? APPLICATION_WORD[mine] ?? 'Sent' : days ? campaignDaysLabel(days) : 'Open'}
-        loud={mine === 'accepted' || mine === 'shortlisted'}
+        key={c.id} id={c.id} title={c.title} categories={c.categories} meta={rowMeta(c)}
+        status={word ?? (days ? campaignDaysLabel(days) : 'Open')} loud={!!word}
+        action={project ? { label: 'Go to project', onPress: () => router.push(`/projects/${project.id}` as never) } : undefined}
         onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } })}
       />
     );
@@ -191,7 +217,7 @@ function Mine(pull: TabProps) {
 }
 
 /** Everything open right now: search, topics, one big card, then the board. */
-function Browse({ linked, at, ...pull }: { linked?: string; at?: string } & TabProps) {
+function Browse({ linked, at, creator, ...pull }: { linked?: string; at?: string; creator: boolean } & TabProps) {
   const t = useTheme();
   const router = useRouter();
   const [query, setQuery] = useState(linked ?? '');
@@ -263,7 +289,11 @@ function Browse({ linked, at, ...pull }: { linked?: string; at?: string } & TabP
   }
 
   const word = query.trim();
-  const list = page?.campaigns ?? [];
+  const all = page?.campaigns ?? NONE;
+  const { byId } = useCampaignWork(all, creator);
+  const standing = (c: CampaignRow) => campaignWorkWord(byId.get(c.id));
+  // New work first: the big card is no place for one they already sent.
+  const list = [...all.filter((c) => !standing(c)), ...all.filter((c) => standing(c))];
   const open = (c: CampaignRow) => router.push({ pathname: '/campaigns/[id]', params: { id: c.id } });
 
   return (
@@ -300,11 +330,11 @@ function Browse({ linked, at, ...pull }: { linked?: string; at?: string } & TabP
             <>
               {word ? <Txt variant="footnote" tone="muted">{`${page?.total ?? list.length} for “${word}”`}</Txt> : null}
               {/* One big card first: one thing to look at before a board to scan. */}
-              <FeaturedCampaign c={list[0]} onPress={() => open(list[0])} />
+              <FeaturedCampaign c={list[0]} work={standing(list[0])} onPress={() => open(list[0])} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 }}>
                 {list.slice(1).map((c) => (
                   <View key={c.id} style={{ width: '48%' }}>
-                    <CampaignTile c={{ ...c, business_user: { id: c.business_user?.id ?? '', name: campaignBrandName(c) } }} onPress={() => open(c)} />
+                    <CampaignTile c={{ ...c, business_user: { id: c.business_user?.id ?? '', name: campaignBrandName(c) } }} work={standing(c)} onPress={() => open(c)} />
                   </View>
                 ))}
               </View>
@@ -317,7 +347,7 @@ function Browse({ linked, at, ...pull }: { linked?: string; at?: string } & TabP
 }
 
 /** The lead campaign: its object large on a white card, title above, pay and action below. */
-function FeaturedCampaign({ c, onPress }: { c: CampaignRow; onPress: () => void }) {
+function FeaturedCampaign({ c, work, onPress }: { c: CampaignRow; work: string | null; onPress: () => void }) {
   const t = useTheme();
   const art = campaignArt(c.categories, c.id);
   const days = daysLeft(c.expires_at);
@@ -350,9 +380,8 @@ function FeaturedCampaign({ c, onPress }: { c: CampaignRow; onPress: () => void 
             {budget ? (
               <Txt variant="title2" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>{budget}</Txt>
             ) : null}
-            {days != null ? (
-              <Txt variant="footnote" tone="muted">{campaignDaysLabel(days)}</Txt>
-            ) : null}
+            {work ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}>{work}</Txt>
+              : days != null ? <Txt variant="footnote" tone="muted">{campaignDaysLabel(days)}</Txt> : null}
           </View>
           <View style={{ height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: t.color.brand, justifyContent: 'center' }}>
             <Txt variant="callout" style={{ fontWeight: '600', color: t.color.white }}>See it</Txt>

@@ -184,25 +184,41 @@ export interface Entitlements {
  * feature. Every line is a limit the server enforces: before adding one, check
  * a Free account is really refused. Numbers come from `freeLimits`, never here.
  */
-export function planFeatures(free: Entitlements['freeLimits']): { free: string[]; pro: string[] } {
-  const lines: [limit: number | null, free: (n: number) => string, pro: string][] = [
-    [free.applicationsPerWeek, (n) => `Apply to ${n} campaigns a week`, 'Apply to as many campaigns as you like'],
-    [free.profileViewers, (n) => `See your ${n} latest profile viewers`, 'See everyone who viewed your profile'],
-    [free.contactReveals, (n) => `Contact details of ${n} brands`, 'Contact details of every brand'],
-    [free.portfolioItems, (n) => `${n} portfolio pieces`, 'A bigger portfolio'],
-    [free.peerRequestsPerMonth, (n) => `${n} requests to other creators a month`, 'Unlimited requests to other creators'],
-    [free.invoicesPerMonth, (n) => `${n} invoices a month`, 'Unlimited invoices'],
-    [free.pinnedChats, (n) => `Pin ${n} chats`, 'Pin as many chats as you like'],
+export type PlanPerkKey = 'applications' | 'viewers' | 'contacts' | 'portfolio' | 'peers' | 'invoices' | 'pins';
+export interface PlanPerk {
+  key: PlanPerkKey;
+  /** What the limit is about, for a table: "Campaign applications". */
+  name: string;
+  /** The Free ceiling in a table cell: "5 a week". */
+  limit: string;
+  free: string;
+  pro: string;
+}
+
+/** Each thing Pro lifts, Free beside Pro. A limit that is switched off is left out. */
+export function planPerks(free: Entitlements['freeLimits']): PlanPerk[] {
+  const lines: [PlanPerkKey, number | null, string, (n: number) => string, (n: number) => string, string][] = [
+    ['applications', free.applicationsPerWeek, 'Campaign applications', (n) => `${n} a week`, (n) => `Apply to ${n} campaigns a week`, 'Apply to as many campaigns as you like'],
+    ['viewers', free.profileViewers, 'Profile viewers', (n) => `${n} latest`, (n) => `See your ${n} latest profile viewers`, 'See everyone who viewed your profile'],
+    ['contacts', free.contactReveals, 'Brand contact details', (n) => `${n} brands`, (n) => `Contact details of ${n} brands`, 'Contact details of every brand'],
+    ['portfolio', free.portfolioItems, 'Portfolio pieces', (n) => `${n}`, (n) => `${n} portfolio pieces`, 'A bigger portfolio'],
+    ['peers', free.peerRequestsPerMonth, 'Requests to creators', (n) => `${n} a month`, (n) => `${n} requests to other creators a month`, 'Unlimited requests to other creators'],
+    ['invoices', free.invoicesPerMonth, 'Invoices', (n) => `${n} a month`, (n) => `${n} invoices a month`, 'Unlimited invoices'],
+    ['pins', free.pinnedChats, 'Pinned chats', (n) => `${n}`, (n) => `Pin ${n} chats`, 'Pin as many chats as you like'],
   ];
-  const capped = lines.filter(([limit]) => limit !== null);
+  return lines.flatMap(([key, n, name, limit, freeText, pro]) => (n === null ? [] : [{ key, name, limit: limit(n), free: freeText(n), pro }]));
+}
+
+export function planFeatures(free: Entitlements['freeLimits']): { free: string[]; pro: string[] } {
+  const perks = planPerks(free);
   return {
     free: [
       'Public profile and media kit',
       'Unlimited requests from brands',
       'Chat, projects and payments',
-      ...capped.map(([limit, text]) => text(limit as number)),
+      ...perks.map((p) => p.free),
     ],
-    pro: [...capped.map(([, , text]) => text), 'Gold verified badge, once you are verified'],
+    pro: [...perks.map((p) => p.pro), 'Gold verified badge, once you are verified'],
   };
 }
 

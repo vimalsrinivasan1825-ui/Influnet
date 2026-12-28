@@ -38,6 +38,7 @@ import { endpoints } from '@/lib/api';
 import { getPushOsStatus } from '@/lib/push';
 import { rateApp } from '@/lib/app-rating';
 import { ProBar } from '@/components/pro-bar';
+import { ProRing } from '@/components/pro/pro-ring';
 import {
   Avatar,
   Button,
@@ -180,7 +181,9 @@ export default function SettingsScreen() {
             backgroundColor: pressed ? t.color.surfaceMuted : t.color.surfaceCard,
           })}
         >
-          <Avatar uri={isBusiness ? profile?.logo_url : profile?.avatar_url} name={name} size={62} />
+          <ProRing size={62}>
+            {(inner) => <Avatar uri={isBusiness ? profile?.logo_url : profile?.avatar_url} name={name} size={inner} />}
+          </ProRing>
           <View style={{ flex: 1, gap: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Txt variant="title2" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</Txt>

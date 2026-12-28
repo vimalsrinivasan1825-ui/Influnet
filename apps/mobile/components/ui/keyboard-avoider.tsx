@@ -146,6 +146,14 @@ export function KeyboardAvoider({
 }
 
 /**
+ * Space to leave under the field being typed in: enough to show the button or the
+ * next field below it, less where the keyboard leaves little room.
+ */
+export function roomUnder(viewport: number, field: number) {
+  return Math.max(24, Math.min(96, (viewport - field) / 3));
+}
+
+/**
  * Scrolls the focused input into view inside a scroller whose viewport has
  * already been shrunk by `KeyboardAvoider`.
  *
@@ -166,15 +174,15 @@ export function useScrollFocusedInputIntoView(
 
         viewportRef.current.measureInWindow((_vx, vy, _vw, vh) => {
           input.measureInWindow?.((_ix: number, iy: number, _iw: number, ih: number) => {
-            // Breathing room so the field isn't flush against the keyboard, and
-            // the next field down is hinted at.
             const margin = 24;
             const viewportTop = vy;
             const viewportBottom = vy + vh;
 
+            const under = roomUnder(vh, ih);
+
             let delta = 0;
-            if (iy + ih + margin > viewportBottom) {
-              delta = iy + ih + margin - viewportBottom;
+            if (iy + ih + under > viewportBottom) {
+              delta = iy + ih + under - viewportBottom;
             } else if (iy - margin < viewportTop) {
               // Field is above the fold — usually because focus jumped
               // backwards up the form.

@@ -173,6 +173,7 @@ export async function POST(req: Request) {
     }
 
     const { other_user_id } = result.data;
+    if (other_user_id === user.id) return jsonError(400, 'You can’t message yourself.');
 
     // Call the RPC function to atomically get or create the conversation
     const { data: convId, error: rpcError } = await supabase.rpc('get_or_create_conversation', {

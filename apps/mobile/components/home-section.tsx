@@ -40,7 +40,7 @@ export function HomeSection({
           accessibilityLabel={`${action}, ${title}`}
           style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
         >
-          <Txt variant="footnote" tone="soft" style={{ fontWeight: '700' }}>
+          <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>
             {action}
           </Txt>
         </Pressable>

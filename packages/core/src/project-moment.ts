@@ -10,7 +10,7 @@
  * It decides words and buttons only. The API and the database still decide what
  * is allowed (AGENTS.md, "The stage machine").
  */
-import { flowOf, type StageFlow } from './project-lifecycle';
+import { flowOf, reworkStage, type StageFlow } from './project-lifecycle';
 import { isMutualSignoffStage, stageSignoffAt, stageSkipProposal } from './project-stage-guide';
 import { isPaymentStageKey, outsidePaymentWay, paymentDue } from './outside-payment';
 import { cancellationReasonLabel } from './project-cancellation';
@@ -62,7 +62,7 @@ export type ProjectAct =
   | 'continue' | 'finish'
   | 'write_plan' | 'approve_plan' | 'ask_change'
   | 'shoot_done' | 'remind'
-  | 'send_draft' | 'approve_draft' | 'ask_draft_change' | 'approve_final' | 'send_work' | 'approve_work'
+  | 'send_draft' | 'approve_draft' | 'ask_draft_change' | 'approve_final' | 'send_work' | 'approve_work' | 'reopen_work'
   | 'agree_cancel' | 'decline_cancel' | 'agree_skip' | 'keep_step'
   | 'rate' | 'support';
 
@@ -79,6 +79,8 @@ export interface ProjectMoment<A extends string = ProjectAct> {
   note?: { by: string; body: string } | null;
   primary?: { label: string; act: A };
   secondary?: { label: string; act: A };
+  /** The way back from a mistake, drawn as a quiet line under the buttons. */
+  undo?: { label: string; act: A };
 }
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
@@ -140,6 +142,8 @@ export function projectPath(p: MomentProject): ProjectPath {
     }),
   };
 }
+
+const SEND_BACK = { label: 'Not right? Send it back', act: 'reopen_work' as const };
 
 const NO_NOW: ProjectNow = { paid: false, pay_by_hand: false, claim: null, draft_sent: true, fix: null, terms_change: null };
 
@@ -218,6 +222,8 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     const byHand = now.pay_by_hand;
     /** The brand sees the money it sends, the creator the coin on its way. */
     const payArt: MomentArt = brand ? 'money' : 'coin';
+    /** Approved too soon? Until the money moves, the work can still go back. */
+    const undo = brand && reworkStage(stage, flow) ? SEND_BACK : undefined;
 
     if (now.paid) {
       const done = stage === 'final_payment' ? (brand ? p.owner_confirmed_complete : p.counterparty_confirmed_complete) : mine;
@@ -241,7 +247,7 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
       return you({
         title: p.is_barter ? 'Send what you agreed' : `Pay ${sum ?? 'the agreed amount'}`, art: 'money',
         line: p.is_barter ? `${o} confirms when it arrives.` : `Pay ${o} directly, then tap below.`,
-        primary: { label: p.is_barter ? 'I have sent it' : 'I have paid', act: 'sent_by_hand' },
+        primary: { label: p.is_barter ? 'I have sent it' : 'I have paid', act: 'sent_by_hand' }, undo,
       });
     }
 
@@ -266,7 +272,7 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
         title: stage === 'quick_payment' ? `Pay ${sum}` : `Pay the ${sum} ${stage === 'advance_payment' ? 'advance' : 'balance'}`, art: payArt,
         line: last ? 'This is the last step.' : `${o} starts after this.`,
         note: now.claim?.status === 'rejected' ? { by: `${o} has not received it`, body: now.claim.reason || 'Check the payment, then send it again.' } : null,
-        primary: { label: `Pay ${sum}`, act: 'pay' }, secondary: { label: 'I paid another way', act: 'paid_other' },
+        primary: { label: `Pay ${sum}`, act: 'pay' }, secondary: { label: 'I paid another way', act: 'paid_other' }, undo,
       });
     }
     return them(`${o} is paying`, `${sum}, the ${what}. You will hear when it arrives.`, payArt);
@@ -350,11 +356,11 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     case 'final_approval':
       if (!stageSignoffAt(p.stage_progress, stage, 'business')) {
         return brand
-          ? you({ title: 'Give the final OK', line: 'You approved the draft. This opens the final payment.', art: 'eyes', primary: { label: 'Approve the final version', act: 'approve_final' } })
+          ? you({ title: 'Give the final OK', line: 'You approved the draft. This opens the final payment.', art: 'eyes', primary: { label: 'Approve the final version', act: 'approve_final' }, secondary: { label: 'Ask for a change', act: 'reopen_work' } })
           : them('Draft approved', `${o} gives the final OK next.`, 'eyes');
       }
       return brand
-        ? them(`${o} is sending the final files`, 'The final payment comes next.', 'laptop')
+        ? them(`${o} is sending the final files`, 'The final payment comes next.', 'laptop', { undo: SEND_BACK })
         : you({ title: 'It is approved', line: `Make sure ${o} has the final files. The payment comes next.`, art: 'trophy', primary: { label: 'Final files are sent', act: 'continue' } });
 
     // ── Quick projects: deliver ───────────────────────────────────────────
@@ -381,6 +387,148 @@ export function projectMoment(p: MomentProject, me: string | null | undefined, p
     }
     default:
       return you({ title: 'Open this project', line: 'This step needs a newer version of Influnet. Please update.', art: 'chat' });
+  }
+}
+
+/**
+ * What follows the button on the card, so nobody taps without knowing where it
+ * leads. Null where the card's own line already says it.
+ */
+export function afterAct(p: MomentProject, act: ProjectAct | undefined, partner: string): string | null {
+  const flow = flowOf(p);
+  const checks = `${partner} approves it, or asks for a change.`;
+  switch (act) {
+    case 'write_plan': case 'send_draft': case 'send_work': return checks;
+    case 'shoot_done': return 'You edit it and send the draft.';
+    case 'approve_draft': return 'Your final OK, then the payment.';
+    case 'approve_work': return flow.transitions.quick_delivery?.includes('quick_payment') ? 'You pay, and the project is done.' : 'The project is finished.';
+    case 'agree': return p.current_stage === 'collaboration_started' ? 'One last check together, then the advance.'
+      : p.current_stage !== 'quick_agreement' ? null
+        : flow.transitions.quick_agreement?.includes('quick_payment') ? 'The payment, then the work.' : 'The work starts.';
+    default: return null;
+  }
+}
+
+/** "in 6 days", "today", "2 days late". `today` is the reader's own date. */
+export function dueIn(due: string | null | undefined, today = new Date()): string | null {
+  const [y, m, d] = (due ?? '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  return days > 0 ? `in ${days} days` : `${-days} day${days === -1 ? '' : 's'} late`;
+}
+
+/**
+ * "Are you sure?", asked before an approval that leads to paying or closes the
+ * project. Null for every other button.
+ */
+export function approvalCheck(p: MomentProject, act: ProjectAct, partner: string): { title: string; body: string; yes: string; no: string } | null {
+  const ask = (title: string, body: string) => ({ title, body, yes: 'Yes, approve', no: 'No, go back' });
+  const flow = flowOf(p);
+  const after = act === 'approve_work' ? flow.transitions.quick_delivery?.[0] : 'final_payment';
+  const due = after && isPaymentStageKey(after) ? paymentDue(after, p) : null;
+  const pay = p.is_barter ? `Next, you send ${partner} what you agreed.` : due ? `Next, you pay ${partner} ${rupees(due)}.` : 'The payment comes next.';
+  switch (act) {
+    case 'approve_draft': return ask('Approve this draft?', `Approve only if the work is right. Next is your final OK, then the payment${due && !p.is_barter ? ` of ${rupees(due)}` : ''}.`);
+    case 'approve_final': return ask('Is the work complete?', `${pay} You can still send it back until you pay.`);
+    case 'approve_work': return after === 'project_completed'
+      ? ask('Is the work complete?', 'This finishes the project. You cannot send the work back after this.')
+      : ask('Is the work complete?', `${pay} You can still send it back until you pay.`);
+    default: return null;
+  }
+}
+
+/** The buttons that move the project, drawn as "slide to…" in the app: a tap is too easy a yes. */
+const SLIDE: Partial<Record<ProjectAct, string>> = {
+  agree: 'Slide to agree', continue: 'Slide to continue', finish: 'Slide to finish',
+  approve_plan: 'Slide to approve', approve_draft: 'Slide to approve', approve_final: 'Slide to approve', approve_work: 'Slide to approve',
+  shoot_done: 'Slide when the shoot is done', confirm_payment: 'Slide to confirm the money', sent_by_hand: 'Slide to confirm',
+};
+export const slideLabel = (act: ProjectAct | undefined): string | null => (act && SLIDE[act]) || null;
+
+/** The card after the slide: what the yes means. Null for a button that needs no second look. */
+export function moveCheck(p: MomentProject, act: ProjectAct, partner: string): { title: string; body: string; yes: string; no: string } | null {
+  const approve = approvalCheck(p, act, partner);
+  if (approve) return approve;
+  const ask = (title: string, body: string, yes: string, no = 'No, go back') => ({ title, body, yes, no });
+  const flow = flowOf(p);
+  const last = flow.transitions[p.current_stage]?.includes('project_completed') ?? false;
+  switch (act) {
+    case 'agree': return ask('Agree to this deal?', `${[Number(p.budget) > 0 && !p.is_barter ? rupees(Number(p.budget)) : null, p.deliverables?.trim() || null, day(p.due_date) ? `due ${day(p.due_date)}` : null].filter(Boolean).join(', ') || 'The work, the date and the amount stay as they are now'}.`, 'Yes, I agree');
+    case 'approve_plan': return ask('Approve this plan?', `${partner} starts shooting after this.`, 'Yes, approve');
+    case 'shoot_done': return ask('Is the shoot done?', 'Next, you edit it and send the draft.', 'Yes, it is done', 'Not yet');
+    case 'sent_by_hand': return ask(p.is_barter ? 'Have you sent it?' : 'Have you paid?', `${partner} is asked to confirm that it arrived.`, p.is_barter ? 'Yes, I sent it' : 'Yes, I paid', 'Not yet');
+    case 'confirm_payment': return ask(`Did ${p.now?.claim ? rupees(p.now.claim.amount) : 'the money'} arrive?`, 'Say yes only if the money is in your account.', 'Yes, I got it', 'Not yet');
+    case 'finish': return ask('Finish this project?', 'It closes when you have both confirmed.', 'Yes, finish');
+    case 'continue': return last ? ask('Finish this project?', 'This is the last step.', 'Yes, finish') : ask('Move to the next step?', `${partner} is told that you are ready.`, 'Yes, continue');
+    default: return null;
+  }
+}
+
+/** "Draft approved": what the undo bar says while the yes can still be taken back. */
+export function doneWords(act: ProjectAct, partner: string): string {
+  const words: Partial<Record<ProjectAct, string>> = {
+    agree: 'Deal agreed', approve_plan: 'Plan approved', approve_draft: 'Draft approved', approve_final: 'Final version approved', approve_work: 'Work approved',
+    shoot_done: 'Shoot done', continue: 'Moving on', finish: 'Project finished', confirm_payment: 'Payment confirmed', sent_by_hand: 'Payment marked as sent',
+    write_plan: `Plan sent to ${partner}`, send_draft: `Draft sent to ${partner}`, send_work: `Work sent to ${partner}`,
+    ask_change: 'Change asked for', ask_draft_change: 'Change asked for', reopen_work: 'Work sent back',
+    paid_other: `Payment sent to ${partner} to check`, refuse_payment: `${partner} is told`, withdraw_payment: 'Payment taken back',
+    agree_cancel: 'Project cancelled', decline_cancel: 'Project kept', agree_skip: 'Step skipped', keep_step: 'Step kept',
+  };
+  return words[act] ?? 'Done';
+}
+
+/**
+ * The project as it will look once `act` has gone through, so the screen can move
+ * at once instead of after the server. A picture only: the server decides, and its
+ * answer replaces this one. An act it cannot foresee gives the project back unchanged.
+ */
+export function previewAct<P extends MomentProject>(p: P, act: ProjectAct, side: Side, extra: { note?: string; method?: string } = {}): P {
+  const at = new Date().toISOString();
+  const flow = flowOf(p);
+  const brand = side === 'business';
+  const clear: ProjectNow = { ...NO_NOW, pay_by_hand: p.now?.pay_by_hand ?? false };
+  const go = (q: P, to: string | undefined): P => !to ? q : ({
+    ...q, current_stage: to, now: clear,
+    status: to === 'project_completed' ? 'completed' : q.status,
+    stage_progress: { ...q.stage_progress, [q.current_stage]: { ...q.stage_progress?.[q.current_stage], status: 'completed', completed_at: at }, [to]: { ...q.stage_progress?.[to], status: 'current', started_at: at } },
+  });
+  const sign = (q: P): P => {
+    const s = q.current_stage;
+    const signed = { ...q, stage_progress: { ...q.stage_progress, [s]: { ...q.stage_progress?.[s], [brand ? 'owner_signoff_at' : 'creator_signoff_at']: at } } };
+    return stageSignoffAt(signed.stage_progress, s, brand ? 'creator' : 'business') ? go(signed, flow.transitions[s]?.[0]) : signed;
+  };
+  const now = (patch: Partial<ProjectNow>): P => ({ ...p, now: { ...(p.now ?? NO_NOW), ...patch } });
+  const fix = { body: extra.note ?? null, at };
+  const close = (q: P): P => {
+    const done = { ...q, [brand ? 'owner_confirmed_complete' : 'counterparty_confirmed_complete']: true };
+    return (brand ? q.counterparty_confirmed_complete : q.owner_confirmed_complete) ? go(done, 'project_completed') : done;
+  };
+  switch (act) {
+    case 'agree': case 'continue': case 'approve_final': case 'approve_work': return sign(p);
+    case 'send_work': return sign(now({ fix: null }));
+    case 'approve_plan': return p.current_stage === 'content_planning' ? sign(sign(p)) : sign(p);
+    case 'write_plan': return p.current_stage === 'content_planning' ? sign(now({ fix: null })) : now({ fix: null });
+    case 'shoot_done': return go(p, 'editing_in_progress');
+    case 'send_draft': return p.current_stage === 'sent_for_review' ? now({ draft_sent: true }) : go(p, 'sent_for_review');
+    case 'approve_draft': return go(p, 'final_approval');
+    case 'ask_draft_change': return { ...go(p, 'revisions'), now: { ...clear, fix } };
+    case 'ask_change': return now({ fix });
+    case 'reopen_work': {
+      const to = reworkStage(p.current_stage, flow);
+      return to ? { ...go(p, to), now: { ...clear, fix } } : p;
+    }
+    case 'finish': return close(p);
+    case 'confirm_payment': case 'sent_by_hand': {
+      const paid = now({ paid: true, claim: null });
+      return p.current_stage === 'final_payment' ? close(paid) : sign(paid);
+    }
+    case 'paid_other': return now({ claim: { id: '', status: 'pending', method: extra.method ?? 'other', amount: isPaymentStageKey(p.current_stage) ? paymentDue(p.current_stage, p) ?? 0 : 0, reason: null } });
+    case 'withdraw_payment': return now({ claim: null });
+    case 'decline_cancel': return { ...p, cancel_requested_by: null };
+    case 'agree_cancel': return { ...p, status: 'cancelled' };
+    default: return p;
   }
 }
 
@@ -490,8 +638,14 @@ const HANDED_IN: Record<string, string[]> = {
   content_planning: ['content_planning', 'content_confirmation'],
   content_confirmation: ['content_planning', 'content_confirmation'],
   sent_for_review: ['sent_for_review', 'editing_in_progress'],
+  revisions: ['sent_for_review', 'editing_in_progress'],
   final_approval: ['sent_for_review', 'editing_in_progress'],
   quick_delivery: ['quick_delivery'],
+  // Still there to look at while the plan is being shot, and before paying for the work.
+  shooting_in_progress: ['content_planning', 'content_confirmation'],
+  editing_in_progress: ['content_planning', 'content_confirmation'],
+  final_payment: ['sent_for_review', 'editing_in_progress'],
+  quick_payment: ['quick_delivery'],
 };
 
 /** The newest plan or draft for the step on screen. `entries` come oldest first. */

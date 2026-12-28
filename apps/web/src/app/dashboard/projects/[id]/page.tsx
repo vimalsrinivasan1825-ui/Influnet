@@ -9,8 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronRight, Loader2, MessageCircle } from 'lucide-react';
-import { isJudging, liveClaim, projectMoment, projectPartner, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
+import { ArrowLeft, CalendarDays, ChevronRight, Clapperboard, IndianRupee, Loader2, MessageCircle } from 'lucide-react';
+import { afterAct, dueIn, isJudging, liveClaim, projectMoment, projectPartner, projectPath, projectSide, workOnShow, type OutsidePaymentClaim } from '@influnet/core';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api-client';
 import { useRealtimeRefresh } from '@/hooks/use-realtime-refresh';
@@ -117,10 +117,11 @@ export default function ProjectPage() {
   // Reminders live in the app only.
   const shown = moment.secondary?.act === 'remind' ? { ...moment, secondary: undefined } : moment;
 
+  const left = project.status === 'active' ? dueIn(project.due_date) : null;
   const facts = [
-    project.is_barter ? null : { label: brand ? 'You pay' : 'You get', value: project.budget ? rupees(project.budget) : 'Not set' },
-    project.deliverables?.trim() ? { label: brand ? 'You get' : 'You make', value: project.deliverables.trim(), wide: true } : null,
-    project.due_date ? { label: 'Due', value: shortDay(project.due_date.slice(0, 10)) } : null,
+    project.is_barter ? null : { Icon: IndianRupee, label: brand ? 'You pay' : 'You get', value: project.budget ? rupees(project.budget) : 'Not set', note: project.budget ? 'in total' : null },
+    project.due_date ? { Icon: CalendarDays, label: 'Due', value: shortDay(project.due_date.slice(0, 10)), note: left } : null,
+    project.deliverables?.trim() ? { Icon: Clapperboard, label: brand ? 'You get' : 'You make', value: project.deliverables.trim(), note: null, wide: true } : null,
   ].filter((f) => f !== null);
 
   async function message() {
@@ -153,18 +154,22 @@ export default function ProjectPage() {
 
         {path.step >= 0 && project.status !== 'cancelled' && <StepRail path={path} />}
 
-        <NowCard moment={shown} label={label} busy={job.busy} error={job.error} onAct={job.act}>
+        <NowCard moment={shown} label={label} next={moment.turn === 'you' ? afterAct(project, moment.primary?.act, partner.short) : null} busy={job.busy} error={job.error} onAct={job.act}>
           {asked && <PaymentProof claim={asked} />}
           {work && <EntryContent entry={work} onCard />}
           {judging && !work && moment.primary?.act !== 'approve_final' && <p className="text-sm">Nothing was added here. It may be in your chat with {partner.short}.</p>}
         </NowCard>
 
         {facts.length > 0 && (
-          <dl className="flex rounded-3xl bg-surface-subtle px-2 py-4">
-            {facts.map((f, i) => (
-              <div key={f.label} className={`min-w-0 px-3 sm:px-4 ${'wide' in f ? 'flex-1' : 'shrink-0'} ${i ? 'border-l border-hairline-strong' : ''}`}>
-                <dt className="text-sm font-semibold text-content-soft">{f.label}</dt>
-                <dd className="line-clamp-3 break-words text-base font-extrabold text-content">{f.value}</dd>
+          <dl className="grid grid-cols-2 gap-2.5">
+            {facts.map((f) => (
+              <div key={f.label + f.value} className={`flex min-w-0 items-center gap-3 rounded-3xl bg-surface-subtle p-3.5 ${'wide' in f || facts.filter((x) => !('wide' in x)).length === 1 ? 'col-span-2' : ''}`}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface-card text-brand"><f.Icon className="size-5" aria-hidden /></span>
+                <div className="min-w-0">
+                  <dt className="text-sm font-semibold text-content-soft">{f.label}</dt>
+                  <dd className="line-clamp-3 break-words text-base font-extrabold text-content">{f.value}</dd>
+                  {f.note && <dd className="text-sm text-content-soft">{f.note}</dd>}
+                </div>
               </div>
             ))}
           </dl>

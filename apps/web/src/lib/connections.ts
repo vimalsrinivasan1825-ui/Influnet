@@ -65,10 +65,10 @@ export function toConnectionRows(
   const seenOtherIds = new Set<string>();
 
   for (const conversation of conversations ?? []) {
-    const other =
-      conversation.participants?.find((p) => p.user_id !== myUserId) ??
-      conversation.participants?.[0];
+    const other = conversation.participants?.find((p) => p.user_id !== myUserId);
     const project = byConversationId.get(conversation.id);
+    // Their account was deleted. Never list the chat under your own name.
+    if (!other && !project?.partner?.id) continue;
     const latest = conversation.messages?.[0];
     const otherId = other?.user_id ?? project?.partner?.id ?? null;
     if (otherId) seenOtherIds.add(otherId);

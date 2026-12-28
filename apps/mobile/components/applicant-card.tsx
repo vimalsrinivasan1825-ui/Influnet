@@ -23,12 +23,14 @@ export type ApplicantAct = 'accept' | 'shortlist' | 'decline' | 'message';
 
 const TAG: Record<string, string> = { shortlisted: 'On your shortlist', accepted: 'You said yes', declined: 'You said no', withdrawn: 'They took it back' };
 
-export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
+export function ApplicantCard({ app, campaignTitle, open, busy, project, onAct }: {
   app: Application;
   campaignTitle: string;
   /** False once the campaign is closed: the server takes no new yes then. */
   open: boolean;
   busy: ApplicantAct | null;
+  /** The project their yes became. */
+  project?: { id: string | number } | null;
   onAct: (act: ApplicantAct) => void;
 }) {
   const t = useTheme();
@@ -76,7 +78,8 @@ export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
       <Txt variant="body" tone="soft">{app.pitch}</Txt>
       <CreatorProof levelUp={app.level_up} />
 
-      {app.status === 'accepted' && app.creator?.id ? button(`Message ${short}`, 'message', 'brand') : null}
+      {project ? <Button label="Go to project" variant="brand" onPress={() => router.push(`/projects/${project.id}` as never)} /> : null}
+      {app.status === 'accepted' && app.creator?.id ? button(`Message ${short}`, 'message', project ? 'secondary' : 'brand') : null}
       {undecided ? (
         <View style={{ gap: 8 }}>
           {open ? button('Say yes and open a chat', 'accept', 'brand') : null}

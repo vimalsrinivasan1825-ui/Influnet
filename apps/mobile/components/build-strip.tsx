@@ -22,11 +22,15 @@ import { Txt } from '@/components/ui';
  * a single reopen after a publish still runs the old code. `Updates.updateId`
  * is the only reliable way to tell which one is actually running.
  *
+ * Hidden in the production app (owner, 2026-12-28).
+ *
  * Nothing here is a secret: the API host is in every request the app makes and
  * the Supabase ref is the first half of the publicly-shipped anon key.
  */
 export function BuildStrip() {
   const t = useTheme();
+  // For the team's preview and local builds only. Real users never see it.
+  if (Updates.channel === 'production') return null;
   const apiHost = API_BASE_URL.replace(/^https?:\/\//, '');
   const sbRef = (() => {
     try {

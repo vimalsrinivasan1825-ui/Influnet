@@ -24,6 +24,7 @@ import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
 import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
+import { VerifiedCelebration } from '@/components/verified-celebration';
 import { CopyForBio } from '@/components/copy-for-bio';
 import {
   Badge,
@@ -115,6 +116,7 @@ export default function VerificationScreen() {
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
 
   // The claim is keyed on the handle, so every ownership call needs it. Cleaned
   // the same way the web panel does (strip a leading @) — the server lowercases
@@ -359,6 +361,7 @@ export default function VerificationScreen() {
               ? 'Your account is confirmed as yours and the badge shows on your public profile — everywhere brands see you.'
               : `@${igHandle} is confirmed as yours. That part is done. The Verified badge is decided separately, from the checks above — leave the link where it is, it's the page you want brands to land on anyway.`}
           </Txt>
+          {badged ? <Button label="Play the celebration again" variant="secondary" size="md" onPress={() => setAgain(true)} /> : null}
           <Button
             label={busy ? "Refreshing..." : "Re-verify & Refresh Data"}
             size="md"
@@ -478,6 +481,18 @@ export default function VerificationScreen() {
           ) : null}
         </>
       )}
+      <VerifiedCelebration
+        visible={again}
+        name={profile?.name?.trim().split(/\s+/)[0] || null}
+        onDashboard={() => {
+          setAgain(false);
+          router.dismissTo('/home');
+        }}
+        onSeeProfile={() => {
+          setAgain(false);
+          router.dismissTo('/profile');
+        }}
+      />
     </ScreenScroll>
   );
 }

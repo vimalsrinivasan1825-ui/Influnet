@@ -4,21 +4,38 @@
  * Renders from a frozen snapshot — never re-reads live data. The snapshot
  * is captured at issue time and stored in project_documents.snapshot.
  */
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { Document, Font, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { REGULAR, SEMIBOLD } from './fonts';
+
+// Helvetica, the built-in font, has no rupee sign.
+Font.register({ family: 'Jakarta', fonts: [{ src: REGULAR, fontWeight: 400 }, { src: SEMIBOLD, fontWeight: 600 }] });
+Font.registerHyphenationCallback((word) => [word]);
+
+const INK = '#111114';
+const SOFT = '#5c5c66';
+const PINK = '#d90b7c';
+const LINE = '#e6e6ea';
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica' },
-  header: { marginBottom: 20, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', paddingBottom: 10 },
-  title: { fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
-  subtitle: { fontSize: 10, color: '#64748b' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  label: { color: '#64748b', width: '40%' },
-  value: { fontWeight: 'bold', width: '60%', textAlign: 'right' },
-  section: { marginTop: 16 },
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, textTransform: 'uppercase', color: '#64748b' },
-  total: { marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0', fontSize: 14, fontWeight: 'bold' },
-  watermark: { position: 'absolute', top: '40%', left: '20%', fontSize: 40, color: '#fca5a5', transform: 'rotate(-45deg)', opacity: 0.3 },
-  footer: { position: 'absolute', bottom: 30, left: 40, right: 40, fontSize: 8, color: '#94a3b8', textAlign: 'center' },
+  page: { backgroundColor: '#ffffff', paddingHorizontal: 44, paddingTop: 40, paddingBottom: 72, fontSize: 10, lineHeight: 1.45, fontFamily: 'Jakarta', color: INK },
+  strong: { fontWeight: 600 },
+  soft: { color: SOFT },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brand: { fontSize: 15, fontWeight: 600, color: PINK, letterSpacing: -0.4 },
+  pill: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, fontSize: 9, fontWeight: 600 },
+  title: { fontSize: 30, fontWeight: 600, letterSpacing: -1, lineHeight: 1.15, marginTop: 34 },
+  facts: { flexDirection: 'row', marginTop: 14 },
+  fact: { marginRight: 34 },
+  parties: { flexDirection: 'row', marginTop: 26 },
+  party: { flex: 1, borderRadius: 12, backgroundColor: '#f6f6f8', padding: 14 },
+  name: { fontSize: 12, fontWeight: 600, marginTop: 2, marginBottom: 2 },
+  work: { marginTop: 26 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: INK, paddingBottom: 6, marginTop: 22, color: SOFT, fontSize: 9 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 10 },
+  amount: { fontWeight: 600, textAlign: 'right' },
+  total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, borderRadius: 14, backgroundColor: PINK, color: '#ffffff', paddingHorizontal: 18, paddingVertical: 13 },
+  note: { marginTop: 16, fontSize: 8.5, color: SOFT },
+  footer: { position: 'absolute', bottom: 32, left: 44, right: 44, borderTopWidth: 1, borderTopColor: LINE, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8, color: SOFT },
 });
 
 /**
@@ -71,117 +88,101 @@ export interface ReceiptSnapshot {
   };
 }
 
-export function ReceiptDocument({ snapshot }: { snapshot: ReceiptSnapshot }) {
-  const totalRupees = (snapshot.amountPaise / 100).toLocaleString('en-IN');
-  const isProforma = snapshot.kind === 'proforma';
-  const isTax = snapshot.kind === 'tax_invoice';
-  const hasPaid = snapshot.payments.some((p) => p.status === 'paid');
-  const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+const STAGE: Record<string, string> = { advance_payment: 'Advance payment', final_payment: 'Final payment', quick_payment: 'Payment' };
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
-  const docTitle = isTax
-    ? snapshot.tax?.isBillOfSupply ? 'Bill of Supply' : 'Tax Invoice'
-    : isProforma ? 'Proforma Invoice' : 'Receipt';
+function Party({ label, party, gap }: { label: string; party: GstParty; gap?: boolean }) {
+  return (
+    <View style={[styles.party, gap ? { marginRight: 12 } : {}]}>
+      <Text style={styles.soft}>{label}</Text>
+      <Text style={styles.name}>{party.name}</Text>
+      {party.address ? <Text style={styles.soft}>{party.address}</Text> : null}
+      {party.state ? <Text style={styles.soft}>{party.state}</Text> : null}
+      {party.gstin ? <Text style={styles.soft}>GSTIN {party.gstin}</Text> : null}
+    </View>
+  );
+}
+
+function Line({ title, note, amount }: { title: string; note?: string | null; amount: string }) {
+  return (
+    <View style={styles.row} wrap={false}>
+      <View style={{ flex: 1, paddingRight: 20 }}>
+        <Text style={styles.strong}>{title}</Text>
+        {note ? <Text style={styles.soft}>{note}</Text> : null}
+      </View>
+      <Text style={styles.amount}>{amount}</Text>
+    </View>
+  );
+}
+
+export function ReceiptDocument({ snapshot }: { snapshot: ReceiptSnapshot }) {
+  const { kind, tax, payments } = snapshot;
+  const proforma = kind === 'proforma';
+  const taxed = kind === 'tax_invoice' && !!tax && !tax.isBillOfSupply;
+  const title = kind === 'tax_invoice' ? (tax?.isBillOfSupply ? 'Bill of Supply' : 'Tax Invoice') : proforma ? 'Proforma Invoice' : 'Payment Receipt';
+  // The snapshot calls the brand `issuer` and the creator `recipient`: the brand pays.
+  const brand: GstParty = tax?.recipient ?? { name: snapshot.parties.issuer };
+  const creator: GstParty = tax?.supplier ?? { name: snapshot.parties.recipient };
+  const paid = payments.filter((p) => p.status === 'paid');
 
   return (
-    <Document>
+    <Document title={`${title} ${snapshot.number}`} author="Influnet">
       <Page size="A4" style={styles.page}>
-        {isProforma && !hasPaid && <Text style={styles.watermark}>NOT A RECEIPT</Text>}
-
-        <View style={styles.header}>
-          <Text style={styles.title}>{docTitle}</Text>
-          <Text style={styles.subtitle}>#{snapshot.number}</Text>
+        <View style={styles.top}>
+          <Text style={styles.brand}>Influnet</Text>
+          <Text style={[styles.pill, proforma ? { backgroundColor: '#ededf0', color: INK } : { backgroundColor: '#fde7f3', color: PINK }]}>
+            {proforma ? 'Not a receipt' : 'Paid'}
+          </Text>
         </View>
 
-        {isTax && snapshot.tax ? (
+        <Text style={styles.title}>{title}</Text>
+        <View style={styles.facts}>
+          <View style={styles.fact}><Text style={styles.soft}>Number</Text><Text style={styles.strong}>{snapshot.number}</Text></View>
+          <View style={styles.fact}><Text style={styles.soft}>Date</Text><Text style={styles.strong}>{day(snapshot.issuedAt)}</Text></View>
+        </View>
+
+        <View style={styles.parties}>
+          <Party label={kind === 'receipt' ? 'Paid by' : 'From'} party={kind === 'receipt' ? brand : creator} gap />
+          <Party label={kind === 'receipt' ? 'Paid to' : 'Bill to'} party={kind === 'receipt' ? creator : brand} />
+        </View>
+
+        <View style={styles.work}>
+          <Text style={styles.soft}>Project</Text>
+          <Text style={styles.name}>{snapshot.project.title}</Text>
+          {snapshot.deliverables ? <Text style={styles.soft}>{snapshot.deliverables}</Text> : null}
+        </View>
+
+        <View style={styles.head}><Text>{proforma ? 'What this is for' : 'Payment'}</Text><Text>Amount</Text></View>
+        {proforma || paid.length === 0
+          ? <Line title={snapshot.project.title} note="The full agreed amount" amount={rupees(snapshot.amountPaise)} />
+          : paid.map((p, i) => <Line key={i} title={STAGE[p.stage] ?? p.stage.replace(/_/g, ' ')} note={p.paidAt ? `Paid on ${day(p.paidAt)}` : null} amount={rupees(p.amountPaise)} />)}
+        {taxed ? (
           <>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Supplier</Text>
-              <Text>{snapshot.tax.supplier.name}</Text>
-              {snapshot.tax.supplier.gstin ? <Text>GSTIN: {snapshot.tax.supplier.gstin}</Text> : null}
-              {snapshot.tax.supplier.address ? <Text>{snapshot.tax.supplier.address}</Text> : null}
-            </View>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Recipient</Text>
-              <Text>{snapshot.tax.recipient.name}</Text>
-              {snapshot.tax.recipient.gstin ? <Text>GSTIN: {snapshot.tax.recipient.gstin}</Text> : null}
-              {snapshot.tax.recipient.address ? <Text>{snapshot.tax.recipient.address}</Text> : null}
-            </View>
+            <Line title="Taxable value" amount={rupees(tax.taxableAmountPaise)} />
+            <Line title={`GST at ${tax.ratePercent}%`} amount={rupees(tax.taxAmountPaise)} />
           </>
-        ) : (
-          <>
-            <View style={styles.row}>
-              <Text style={styles.label}>From</Text>
-              <Text style={styles.value}>{snapshot.parties.issuer}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.label}>To</Text>
-              <Text style={styles.value}>{snapshot.parties.recipient}</Text>
-            </View>
-          </>
-        )}
-
-        <View style={styles.row}>
-          <Text style={styles.label}>Project</Text>
-          <Text style={styles.value}>{snapshot.project.title}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>Date</Text>
-          <Text style={styles.value}>{new Date(snapshot.issuedAt).toLocaleDateString('en-IN')}</Text>
-        </View>
-
-        {snapshot.deliverables && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Deliverables</Text>
-            <Text>{snapshot.deliverables}</Text>
-          </View>
-        )}
-
-        {snapshot.payments.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Payments</Text>
-            {snapshot.payments.map((p, i) => (
-              <View key={i} style={styles.row}>
-                <Text style={styles.label}>{p.stage.replace(/_/g, ' ')}</Text>
-                <Text style={styles.value}>
-                  ₹{(p.amountPaise / 100).toLocaleString('en-IN')} — {p.status}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {isTax && snapshot.tax && !snapshot.tax.isBillOfSupply ? (
-          <View style={styles.section}>
-            <View style={styles.row}>
-              <Text style={styles.label}>Taxable value</Text>
-              <Text style={styles.value}>{rupees(snapshot.tax.taxableAmountPaise)}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.label}>GST @ {snapshot.tax.ratePercent}%</Text>
-              <Text style={styles.value}>{rupees(snapshot.tax.taxAmountPaise)}</Text>
-            </View>
-            <Text style={{ fontSize: 8, color: '#94a3b8', marginTop: 4 }}>
-              Shown as a single GST line. CGST/SGST vs IGST depends on whether both parties are in the
-              same state — confirm the split with your accountant before filing.
-            </Text>
-          </View>
         ) : null}
 
-        {isTax && snapshot.tax?.isBillOfSupply ? (
-          <Text style={{ fontSize: 8, color: '#94a3b8', marginTop: 8 }}>
-            Bill of Supply — no GST charged. The supplier has not registered a GST number, and an
-            unregistered supplier may not collect GST under Indian law.
+        <View style={styles.total} wrap={false}>
+          <Text style={styles.strong}>{proforma ? 'Amount agreed' : 'Amount paid'}</Text>
+          <Text style={{ fontSize: 20, lineHeight: 1.1, fontWeight: 600, letterSpacing: -0.5 }}>{rupees(snapshot.amountPaise)}</Text>
+        </View>
+
+        {proforma ? <Text style={styles.note}>This shows the price that was agreed. It is not a tax invoice and does not prove a payment.</Text> : null}
+        {taxed ? (
+          <Text style={styles.note}>
+            GST is shown as one line. Whether it is CGST and SGST or IGST depends on whether both sides are in the same state. Confirm the split with your accountant before filing.
           </Text>
         ) : null}
+        {kind === 'tax_invoice' && tax?.isBillOfSupply ? (
+          <Text style={styles.note}>No GST is charged. The supplier has not registered a GST number, and an unregistered supplier may not collect GST under Indian law.</Text>
+        ) : null}
 
-        <View style={styles.row}>
-          <Text style={[styles.label, { fontSize: 12 }]}>Total</Text>
-          <Text style={styles.total}>₹{totalRupees}</Text>
+        <View style={styles.footer} fixed>
+          <Text>Made with Influnet</Text>
+          <Text>{snapshot.number}</Text>
         </View>
-
-        <Text style={styles.footer}>
-          Generated by Influnet · {snapshot.number} · {new Date(snapshot.issuedAt).toISOString()}
-        </Text>
       </Page>
     </Document>
   );

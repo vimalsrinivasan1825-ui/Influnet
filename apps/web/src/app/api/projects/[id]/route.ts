@@ -11,12 +11,14 @@ import { profileNames, nameOf } from '@/lib/email/context';
 import { logActivity } from '@/lib/activity';
 import { logger, requestId } from '@/lib/logger';
 import { captureServer } from '@/lib/analytics-server';
+import { reconcileProjectPayments } from '@/lib/payments/project-payment';
+import { serviceRoleClient } from '@/lib/supabase/service';
 import { CANCELLATION_REASONS, cancellationReasonLabel, flowOf, isCreatorOnlyStage, participantView, type StageFlow } from '@influnet/core';
 
 const CANCELLATION_REASON_VALUES = CANCELLATION_REASONS.map((r) => r.value) as [string, ...string[]];
 
 const PatchProjectActionSchema = z.object({
-  action: z.enum(['advance', 'signoff', 'revoke_signoff', 'propose_skip', 'confirm_skip', 'cancel_skip', 'confirm_completion', 'update_stage', 'update_project', 'request_cancellation', 'decline_cancellation', 'accept_cancellation', 'delete_project', 'restore_project']),
+  action: z.enum(['advance', 'signoff', 'revoke_signoff', 'propose_skip', 'confirm_skip', 'cancel_skip', 'confirm_completion', 'reopen_work', 'update_stage', 'update_project', 'request_cancellation', 'decline_cancellation', 'accept_cancellation', 'delete_project', 'restore_project']),
   stage_key: z.string().optional(),
   updates: z.any().optional(),
   title: z.string().optional(),
@@ -28,6 +30,15 @@ const PatchProjectActionSchema = z.object({
   reason_category: z.enum(CANCELLATION_REASON_VALUES).optional(),
 });
 
+
+/** What reopen_for_rework() (migration 235) refuses, in words. */
+const REOPEN_REFUSED: Record<string, string> = {
+  already_paid: 'This is already paid, so the approval cannot be taken back. Message the creator about the change.',
+  payment_waiting: 'You said you paid this another way. Take that back first, then send the work back.',
+  nothing_to_reopen: 'There is no approval to take back at this step. Refresh to see where it stands.',
+  project_not_active: 'This project is closed or waiting on a cancellation, so the work cannot be sent back.',
+  only_the_brand: 'Only the brand can send the work back.',
+};
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -745,6 +756,56 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           },
         });
       }
+      return NextResponse.json({ project: updated });
+    }
+
+    // 1a-back) The brand approved too soon and sends the work back. The rules
+    // (brand only, nothing paid, a note) live in the function, under a row lock.
+    if (action === 'reopen_work') {
+      if (userRole !== 'business') return jsonError(403, 'Only the brand can send the work back.');
+      const note = result.data.note?.trim();
+      if (!note) return jsonError(400, 'Say what should change.');
+      if (askedStage && askedStage !== project.current_stage) {
+        return jsonError(409, 'This project has already moved on. Refresh to see where it stands.');
+      }
+      // A payment Razorpay took whose webhook never came still counts as paid.
+      const admin = serviceRoleClient();
+      if (admin) await reconcileProjectPayments(admin, Number(id));
+
+      const { data: moved, error: backErr } = await supabase.rpc('reopen_for_rework', { p_project_id: Number(id), p_note: note });
+      if (backErr) {
+        const why = Object.keys(REOPEN_REFUSED).find((k) => backErr.message?.includes(k));
+        return why ? jsonError(409, REOPEN_REFUSED[why]) : stageWriteError('Failed to send the work back', backErr);
+      }
+      const { data: updated } = await supabase.from('campaign_projects').select('*').eq('id', id).single();
+      log.info('project reopened for rework', { from: moved?.from, to: moved?.to });
+      captureServer('project_stage_advanced', user.id, {
+        project_id: id, from: moved?.from, to: moved?.to, via: 'reopen', actor_role: userRole,
+      }, req);
+      await logActivity(supabase, {
+        projectId: id, actorUserId: user.id, type: 'revisions_requested',
+        summary: 'Took back the approval and asked for a change', metadata: moved ?? {},
+      });
+      await notifyUser({
+        userId: counterpartyId!,
+        type: 'project_stage',
+        title: `${projectLabel}: a change was asked for`,
+        body: `${actorName} took back the approval and asked for a change. Open it to see what.`,
+        link: projectLink,
+        email: {
+          templateId: 'project_action_needed',
+          // Every time it happens is news, so not keyed on the stage alone.
+          dedupeKey: `reopened:${id}:${Date.now()}`,
+          data: {
+            recipientName,
+            projectName,
+            stage: moved?.to,
+            action: `${actorName} took back the approval and asked for a change. Send a new version when it is ready.`,
+            waitingSince: null,
+            dashboardUrl: projectLink,
+          },
+        },
+      });
       return NextResponse.json({ project: updated });
     }
 
