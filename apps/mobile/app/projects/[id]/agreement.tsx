@@ -18,7 +18,7 @@ import { useFetch } from '@/lib/use-fetch';
 import { useProjectLive } from '@/lib/realtime';
 import { askFirst, startPending, usePendingAct } from '@/lib/pending-act';
 import { partnerOf, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
-import { Button, ErrorState, Field, PressableScale, ScreenScroll, SkeletonCard, SlideToConfirm, StickyFooter, Txt } from '@/components/ui';
+import { Button, ErrorState, Field, KeyboardAvoider, PressableScale, ScreenScroll, SkeletonCard, SlideToConfirm, StickyFooter, Txt } from '@/components/ui';
 
 type Clause = { title: string; body: string };
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -116,7 +116,7 @@ export default function AgreementScreen() {
       );
     }
     return (
-      <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
         <ScreenScroll contentContainerStyle={{ gap: t.spacing.lg, paddingTop: t.spacing.sm }}>
           <Txt accessibilityRole="header" style={{ fontSize: 27, lineHeight: 32, fontWeight: '600', letterSpacing: -0.7 }}>{template.name}</Txt>
           <View style={{ borderRadius: 24, padding: 16, gap: 12, backgroundColor: t.color.surface }}>
@@ -143,7 +143,7 @@ export default function AgreementScreen() {
           {problem ? <Txt variant="footnote" tone="danger" accessibilityLiveRegion="polite">{problem}</Txt> : null}
           <Button label={`Send to ${partner.short}`} variant="brand" loading={busy} onPress={send} />
         </StickyFooter>
-      </View>
+      </KeyboardAvoider>
     );
   }
 

@@ -22,7 +22,7 @@ import { partnerOf, type ProjectEntry, type ProjectRow } from '@/lib/project-vie
 import { DealFacts, LinkRow, NowCard, nextOf } from '@/components/project-now';
 import { EntryContent, PaymentProof, useProjectJob } from '@/components/project-job';
 import { StageRows, didWhat } from '@/components/stage-record';
-import { Button, EmptyState, ErrorState, Field, ScreenScroll, SkeletonCard, SlideToConfirm, StickyFooter, Txt } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Field, KeyboardAvoider, ScreenScroll, SkeletonCard, SlideToConfirm, StickyFooter, Txt } from '@/components/ui';
 
 export default function StageScreen() {
   const t = useTheme();
@@ -97,6 +97,8 @@ export default function StageScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
       <Stack.Screen options={{ title: judging ? '' : line?.label ?? 'Step' }} />
+      {/* Round the page and its bottom bar together, or the bar and its field stay under the keyboard. */}
+      <KeyboardAvoider>
       <ScreenScroll refreshing={refreshing} onRefresh={() => { refresh(); feed.refresh(); }} contentContainerStyle={{ gap: t.spacing.xl, paddingTop: t.spacing.sm }}>
         {judging ? (
           <View style={{ gap: 4 }}>
@@ -162,6 +164,7 @@ export default function StageScreen() {
           <Button label="Send" size="md" loading={busy} disabled={!body.trim()} onPress={send} />
         </StickyFooter>
       ) : null}
+      </KeyboardAvoider>
       {job.sheets}
     </View>
   );

@@ -25,6 +25,7 @@ import {
 } from "@influnet/core";
 import { useTheme } from "@/lib/theme";
 import { endpoints } from "@/lib/api";
+import { useKeyboard } from "@/lib/use-keyboard";
 import { ProfileWebView } from "@/components/profile-web-view";
 import {
   Button,
@@ -54,6 +55,8 @@ export default function ProfileDesignScreen() {
   const [section, setSection] = useState<ProfileLayoutSection>("hero");
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Above the keyboard there is room for the note and its buttons, not the pickers.
+  const typing = useKeyboard().shown;
 
   async function load() {
     setFailed(false);
@@ -176,16 +179,18 @@ export default function ProfileDesignScreen() {
           backgroundColor: t.color.surfaceCard,
         }}
       >
-        <ChipRail>
-          {PROFILE_LAYOUT_ORDER.map((s) => (
-            <Chip
-              key={s}
-              label={PROFILE_LAYOUT_LABELS[s].title}
-              selected={s === section}
-              onPress={() => setSection(s)}
-            />
-          ))}
-        </ChipRail>
+        {typing ? null : (
+          <ChipRail>
+            {PROFILE_LAYOUT_ORDER.map((s) => (
+              <Chip
+                key={s}
+                label={PROFILE_LAYOUT_LABELS[s].title}
+                selected={s === section}
+                onPress={() => setSection(s)}
+              />
+            ))}
+          </ChipRail>
+        )}
 
         <View
           style={{ paddingHorizontal: t.spacing.screen, gap: t.spacing.sm }}
@@ -193,21 +198,23 @@ export default function ProfileDesignScreen() {
           <Txt variant="footnote" tone="muted">
             Design for {PROFILE_LAYOUT_LABELS[section].title.toLowerCase()}
           </Txt>
-          <ChipWrap>
-            {variants.map((v) => (
-              <Chip
-                key={v}
-                label={isDefault(v) ? `${labels[v]} · default` : labels[v]}
-                selected={v === current}
-                onPress={() =>
-                  setDraft({
-                    ...draft,
-                    sections: { ...draft.sections, [section]: v },
-                  })
-                }
-              />
-            ))}
-          </ChipWrap>
+          {typing ? null : (
+            <ChipWrap>
+              {variants.map((v) => (
+                <Chip
+                  key={v}
+                  label={isDefault(v) ? `${labels[v]} · default` : labels[v]}
+                  selected={v === current}
+                  onPress={() =>
+                    setDraft({
+                      ...draft,
+                      sections: { ...draft.sections, [section]: v },
+                    })
+                  }
+                />
+              ))}
+            </ChipWrap>
+          )}
 
           {section === "closer" ? (
             <Field
@@ -222,9 +229,11 @@ export default function ProfileDesignScreen() {
             />
           ) : null}
 
-          <Txt variant="footnote" tone="muted">
-            Pick featured posts and the opening post on the web page for now.
-          </Txt>
+          {typing ? null : (
+            <Txt variant="footnote" tone="muted">
+              Pick featured posts and the opening post on the web page for now.
+            </Txt>
+          )}
 
           <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
             <Button
@@ -244,7 +253,7 @@ export default function ProfileDesignScreen() {
               style={{ flex: 1 }}
             />
           </View>
-          {!dirty && username ? (
+          {!dirty && username && !typing ? (
             <Button
               label="View my public profile"
               size="md"

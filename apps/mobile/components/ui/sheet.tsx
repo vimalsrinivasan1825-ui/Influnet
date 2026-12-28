@@ -26,7 +26,7 @@ import BottomSheet, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 import { useKeyboard } from '@/lib/use-keyboard';
-import { RevealFocusedInputProvider, type RevealFocusedInput } from './keyboard-avoider';
+import { roomUnder, RevealFocusedInputProvider, type RevealFocusedInput } from './keyboard-avoider';
 import { Txt } from './text';
 
 /** True inside a Sheet: fields there must use the sheet-aware TextInput to rise above the keyboard. */
@@ -82,7 +82,8 @@ function useRevealInSheet(footerHeight: { current: number }) {
         frame.measureInWindow((_fx: number, fy: number, _fw: number, fh: number) => {
           input.measureInWindow((_ix, iy, _iw, ih) => {
             const margin = 24;
-            const below = iy + ih + margin - (fy + fh - footerHeight.current);
+            const room = fh - footerHeight.current;
+            const below = iy + ih + roomUnder(room, ih) - (fy + room);
             const above = iy - margin - fy;
             const delta = below > 0 ? below : above < 0 ? above : 0;
             if (delta) scroller.current?.scrollTo({ y: Math.max(0, fy - start + delta), animated: true });

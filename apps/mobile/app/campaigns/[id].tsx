@@ -425,7 +425,16 @@ export default function CampaignDetailScreen() {
       </>
     ) : null}
 
-    <Sheet ref={applySheet} title={`Apply to ${brandName}`}>
+    <Sheet ref={applySheet} title={`Apply to ${brandName}`} maxHeight={0.9} footer={(
+      <>
+        {applyError ? (
+          <Txt variant="footnote" tone="danger">
+            {applyError}
+          </Txt>
+        ) : null}
+        <Button label="Send" variant="brand" onPress={submitApplication} loading={applying} disabled={pitch.trim().length < 10} />
+      </>
+    )}>
       <Field
         label="Why you?"
         value={pitch}
@@ -446,12 +455,6 @@ export default function CampaignDetailScreen() {
         maxLength={9}
         keyboardType="number-pad"
       />
-      {applyError ? (
-        <Txt variant="footnote" tone="danger">
-          {applyError}
-        </Txt>
-      ) : null}
-      <Button label="Send" variant="brand" onPress={submitApplication} loading={applying} disabled={pitch.trim().length < 10} />
     </Sheet>
 
     {!isOwner && campaign.business_user?.id ? (

@@ -152,7 +152,12 @@ export default function ChangeDealScreen() {
 
       {ready && canAsk ? <StickyFooter><Button label="Ask for a change" onPress={openForm} /></StickyFooter> : null}
 
-      <Sheet ref={sheet} title="Change the deal" snapPoints={['85%']}>
+      <Sheet ref={sheet} title="Change the deal" snapPoints={['85%']} footer={form && partner ? (
+        <>
+          {problem ? <Txt variant="footnote" tone="danger" accessibilityLiveRegion="polite">{problem}</Txt> : null}
+          <Button label={`Send to ${partner.short}`} variant="brand" loading={sending} onPress={send} />
+        </>
+      ) : undefined}>
         {form && partner ? (
           <>
             <Txt variant="callout" tone="soft">Edit what should change. {partner.short} has to agree.</Txt>
@@ -166,8 +171,6 @@ export default function ChangeDealScreen() {
             <Field label="What gets made" value={form.deliverables} onChangeText={set('deliverables')} multiline maxLength={4000} />
             <Field label="Project name" value={form.title} onChangeText={set('title')} maxLength={200} />
             <Field label="About it" value={form.description} onChangeText={set('description')} multiline maxLength={4000} />
-            {problem ? <Txt variant="footnote" tone="danger" accessibilityLiveRegion="polite">{problem}</Txt> : null}
-            <Button label={`Send to ${partner.short}`} variant="brand" loading={sending} onPress={send} />
           </>
         ) : null}
       </Sheet>

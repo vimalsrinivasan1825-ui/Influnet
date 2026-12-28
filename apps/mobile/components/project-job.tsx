@@ -252,9 +252,10 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
 
   const problem = error ? <Txt variant="footnote" tone="danger" accessibilityLiveRegion="polite">{error}</Txt> : null;
 
+  // The buttons are footers: they stay above the keyboard while the words are typed.
   const sheets = (
     <>
-      <Sheet ref={composeSheet} title={compose?.title}>
+      <Sheet ref={composeSheet} title={compose?.title} maxHeight={0.9} footer={compose ? <>{problem}<Button label={compose.send} variant="brand" loading={busy === sheetAct} onPress={sendPost} /></> : undefined}>
         {compose ? (
           <>
             <Txt variant="callout" tone="soft">{compose.body}</Txt>
@@ -265,13 +266,11 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
                 <Field label="Or a link" placeholder="Drive, YouTube or Instagram link" value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
               </>
             ) : null}
-            {problem}
-            <Button label={compose.send} variant="brand" loading={busy === sheetAct} onPress={sendPost} />
           </>
         ) : null}
       </Sheet>
 
-      <Sheet ref={paySheet} title="How did you pay?">
+      <Sheet ref={paySheet} title="How did you pay?" maxHeight={0.9} footer={<>{problem}<Button label={`Send to ${partner}`} variant="brand" loading={busy === 'paid_other'} onPress={sendClaim} /></>}>
         <Txt variant="callout" tone="soft">{partner} checks this and confirms it. Then the project moves on.</Txt>
         <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
           {OUTSIDE_PAYMENT_METHODS.map((m) => {
@@ -294,15 +293,11 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
         </View>
         <FilePick file={proof} label="Add a payment screenshot" note={`Only you and ${partner} can see it`} onPick={() => void pick('proof')} onClear={() => setProof(null)} />
         <Field label="Payment ID (optional)" placeholder="UPI or bank reference" value={reference} onChangeText={setReference} maxLength={100} autoCapitalize="characters" autoCorrect={false} />
-        {problem}
-        <Button label={`Send to ${partner}`} variant="brand" loading={busy === 'paid_other'} onPress={sendClaim} />
       </Sheet>
 
-      <Sheet ref={refuseSheet} title="Not received yet?">
+      <Sheet ref={refuseSheet} title="Not received yet?" maxHeight={0.9} footer={<>{problem}<Button label={`Tell ${partner}`} variant="brand" loading={busy === 'refuse_payment'} onPress={() => run('refuse_payment', async () => { later('refuse_payment', () => answer('reject'), { onUndo: () => open(refuseSheet, 'refuse_payment') }); return null; })} /></>}>
         <Txt variant="callout" tone="soft">{partner} is told, and can check it and send it again.</Txt>
         <Field label="What is wrong (optional)" placeholder="I don't see it in my account yet" value={reason} onChangeText={setReason} maxLength={300} multiline />
-        {problem}
-        <Button label={`Tell ${partner}`} variant="brand" loading={busy === 'refuse_payment'} onPress={() => run('refuse_payment', async () => { later('refuse_payment', () => answer('reject'), { onUndo: () => open(refuseSheet, 'refuse_payment') }); return null; })} />
       </Sheet>
     </>
   );
