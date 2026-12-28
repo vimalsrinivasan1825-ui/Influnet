@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   extractSearchHandle,
+  resolveLookup,
   resolveLookupUsername,
   usernameFromProfileUrl,
 } from '@/lib/search-query';
@@ -147,5 +148,35 @@ describe('resolveLookupUsername', () => {
     // loosely. The lookup resolver must not — that difference is the feature.
     expect(extractSearchHandle('priya sharma')).toBe('priya sharma');
     expect(resolveLookupUsername('priya sharma')).toBeNull();
+  });
+});
+
+describe('resolveLookup', () => {
+  it('reads a bare word as a username and as an Instagram name', () => {
+    expect(resolveLookup(' @Priya ')).toEqual({ username: 'priya', instagram: 'priya' });
+  });
+
+  it('takes Instagram names our own usernames do not allow', () => {
+    expect(resolveLookup('priya.sharma..x')?.instagram).toBe('priya.sharma..x');
+  });
+
+  it('a link names one side only', () => {
+    expect(resolveLookup('https://influnet.io/priya')).toEqual({ username: 'priya', instagram: null });
+    for (const url of [
+      'https://www.instagram.com/Priya.Sharma/',
+      'instagram.com/priya.sharma?igsh=abc',
+      'https://m.instagram.com/priya.sharma/reel/xyz',
+    ]) {
+      expect(resolveLookup(url), url).toEqual({ username: null, instagram: 'priya.sharma' });
+    }
+  });
+
+  it('refuses posts, other sites and free text', () => {
+    for (const q of [
+      'https://instagram.com/p/Cabc123', 'https://instagram.com/reel/Cabc', 'https://instagram.com/stories/priya/1',
+      'https://linktr.ee/priya', 'notinflunet.com/priya', 'priya sharma', '', '  ',
+    ]) {
+      expect(resolveLookup(q), q).toBeNull();
+    }
   });
 });

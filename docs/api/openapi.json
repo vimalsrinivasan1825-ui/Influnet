@@ -5338,7 +5338,7 @@
           "discover"
         ],
         "operationId": "get_discover",
-        "summary": "Creator lookup for brands and creators. Returns `{results}`.",
+        "summary": "Exact creator lookup, never a list to browse. Returns `{results}`: at most two, the holder of that Influnet username first, then the owner of that proven Instagram name. Each has `matched_by`: `username` or `instagram`.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `discover:search` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/discover/route.ts`",
         "security": [
           {
@@ -5361,7 +5361,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Search text; only a username lookup resolves"
+            "description": "Influnet username, Instagram name, or a link to either profile"
           },
           {
             "name": "niche",

@@ -7,7 +7,7 @@
  * search screen funnel through that one route, this is the single place the
  * behaviour has to be right for every client.
  */
-import { UsernameSchema } from '@influnet/core';
+import { normalizeSocialHandle, UsernameSchema } from '@influnet/core';
 import { isTrustedHost } from '@/lib/site';
 
 /**
@@ -47,8 +47,8 @@ export function usernameFromProfileUrl(raw: string): string | null {
 }
 
 /**
- * The username a Find-creator box was pointed at, or null if it was not
- * pointed at one.
+ * The Influnet username a Find-creator box was pointed at, or null if it was
+ * not pointed at one. `resolveLookup` below adds Instagram names.
  *
  * This is a LOOKUP resolver, not a search parser, and the difference is the
  * point: it accepts an Influnet username, an `@username`, or a pasted Influnet
@@ -78,6 +78,35 @@ export function resolveLookupUsername(raw: string): string | null {
 
   const candidate = trimmed.replace(/^@/, '').toLowerCase();
   return UsernameSchema.safeParse(candidate).success ? candidate : null;
+}
+
+/** First path segments on instagram.com that are pages or posts, not people. */
+const INSTAGRAM_PAGES = new Set([
+  'p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 's', 'share', 'about', 'legal', 'web',
+]);
+
+/** The Instagram name in `@name`, `name` or an instagram.com profile link, or null. */
+function instagramName(raw: string): string | null {
+  const key = normalizeSocialHandle('instagram', raw)?.toLowerCase();
+  if (!key || !/^[a-z0-9._]{1,30}$/.test(key)) return null;
+  return raw.includes('/') && INSTAGRAM_PAGES.has(key) ? null : key;
+}
+
+/**
+ * Everything a Find-creator box can name: an Influnet username, an Instagram
+ * name, or a link to either (Instagram asked for by the owner, 2026-12-28).
+ *
+ * The two namespaces stay apart. A link says which one it means, so it fills
+ * only that half; a bare word could be either, so it fills both, and the route
+ * may answer with two different people. An Instagram name counts only when its
+ * owner has proven it (migration 215), which is checked by the route.
+ * Null means nobody was named, and nobody is suggested.
+ */
+export function resolveLookup(raw: string): { username: string | null; instagram: string | null } | null {
+  const trimmed = raw.trim();
+  const username = resolveLookupUsername(trimmed);
+  const instagram = usernameFromProfileUrl(trimmed) ? null : instagramName(trimmed);
+  return username || instagram ? { username, instagram } : null;
 }
 
 /**

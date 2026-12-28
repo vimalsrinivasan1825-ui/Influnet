@@ -180,7 +180,7 @@
     "summary": "Signup-time Instagram profile lookup (follower count, avatar) through Apify."
   },
   "GET /api/discover": {
-    "summary": "Creator lookup for brands and creators. Returns `{results}`.",
+    "summary": "Exact creator lookup, never a list to browse. Returns `{results}`: at most two, the holder of that Influnet username first, then the owner of that proven Instagram name. Each has `matched_by`: `username` or `instagram`.",
     "parameters": [
       {
         "name": "q",
@@ -189,7 +189,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Search text; only a username lookup resolves"
+        "description": "Influnet username, Instagram name, or a link to either profile"
       },
       {
         "name": "niche",
