@@ -156,7 +156,7 @@ export function BioVerifyStep({
           loading={status === 'checking'}
           disabled={status === 'checking'}
         />
-        {message ? (
+        {canDefer ? null : message ? (
           <Txt variant="footnote" tone={status === 'error' ? 'muted' : 'danger'}>
             {message}
           </Txt>

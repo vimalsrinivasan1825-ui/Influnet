@@ -151,6 +151,7 @@ export default function CreatorSignup() {
   const igHandle = instagram.replace(/^@/, '').trim().toLowerCase();
   const [deferredHandle, setDeferredHandle] = useState<string | null>(null);
   const igDeferred = igHandle.length > 1 && deferredHandle === igHandle;
+  const igOutage = igConnect.manualAllowed || igDeferred;
   useEffect(() => {
     if (igConnect.status === 'connected') setDeferredHandle(null);
   }, [igConnect.status]);
@@ -449,10 +450,12 @@ export default function CreatorSignup() {
         instagramAvailability.status !== 'invalid',
       body: (
         <View style={{ gap: t.spacing.lg }}>
-          <Txt variant="footnote" tone="muted">
-            Add your Instagram, then tap Connect so we can check it&apos;s public and show you what
-            we found. Nothing is posted to your accounts.
-          </Txt>
+          {igOutage ? null : (
+            <Txt variant="footnote" tone="muted">
+              Add your Instagram, then tap Connect so we can check it&apos;s public and show you what
+              we found. Nothing is posted to your accounts.
+            </Txt>
+          )}
           <SocialConnectField
             platform="instagram"
             label="Instagram handle"
@@ -467,14 +470,17 @@ export default function CreatorSignup() {
             hint={
               instagramAvailability.status === 'available' ? instagramAvailability.message : null
             }
+            outage={
+              igOutage ? (
+                <VerifyLaterCard
+                  handle={instagram}
+                  chosen={igDeferred}
+                  onChoose={() => setDeferredHandle(igHandle)}
+                  onRetry={igConnect.connect}
+                />
+              ) : null
+            }
           />
-          {igConnect.manualAllowed || igDeferred ? (
-            <VerifyLaterCard
-              handle={instagram}
-              chosen={igDeferred}
-              onChoose={() => setDeferredHandle(igHandle)}
-            />
-          ) : null}
           <SocialDisclosure
             subtitle="Optional. After signup you verify each one with your Influnet link, and brands see it once it is verified."
             items={[

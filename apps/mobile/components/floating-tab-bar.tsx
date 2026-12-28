@@ -77,6 +77,7 @@ import {
 import { useTheme } from '@/lib/theme';
 import { useTabBarVisibility } from '@/lib/tab-bar-visibility';
 import { Txt } from '@/components/ui';
+import { UpdateStrip } from '@/components/update-strip';
 
 const SLOT = 48;
 const GAP = 4;
@@ -250,6 +251,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         transitionTimingFunction: shown ? cubicBezier(0.22, 1, 0.36, 1) : 'ease-in',
       }}
     >
+      <UpdateStrip />
       <View
         onLayout={(e) => setInnerW(e.nativeEvent.layout.width - PAD * 2)}
         style={{

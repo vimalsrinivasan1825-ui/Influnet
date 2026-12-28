@@ -1,5 +1,6 @@
 /**
- * The visible half of lib/use-app-update.ts.
+ * The visible half of lib/use-app-update.ts. Test builds only: the live app
+ * downloads quietly instead (lib/update-policy.ts).
  *
  * One card in the middle of the screen, over a blurred background, for the whole
  * update: "New update available" with an Update button, then a progress bar
@@ -23,6 +24,8 @@ import { requireOptionalNativeModule } from 'expo';
 import { BlurView } from 'expo-blur';
 import { Download, RefreshCw } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { useQuietUpdate } from '@/lib/quiet-update';
+import { quietUpdates } from '@/lib/update-policy';
 import { useAppUpdate, type AppUpdateState } from '@/lib/use-app-update';
 import { Button, Txt } from './ui';
 
@@ -76,7 +79,17 @@ function ProgressBar({ progress }: { progress: number | undefined }) {
   );
 }
 
+/** The live app updates quietly; every other build gets the card. */
 export function AppUpdateBanner({ enabled }: { enabled: boolean }) {
+  return quietUpdates(Updates.channel) ? <QuietUpdate enabled={enabled} /> : <UpdateCard enabled={enabled} />;
+}
+
+function QuietUpdate({ enabled }: { enabled: boolean }) {
+  useQuietUpdate(enabled);
+  return null;
+}
+
+function UpdateCard({ enabled }: { enabled: boolean }) {
   const t = useTheme();
   const { state, download, restart } = useAppUpdate(enabled);
   const { downloadProgress } = Updates.useUpdates();

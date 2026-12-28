@@ -1,5 +1,6 @@
 /**
- * OTA update lifecycle, surfaced to the user instead of applied invisibly.
+ * OTA update lifecycle, surfaced to the user instead of applied invisibly. Test
+ * builds only: the live app updates quietly (lib/quiet-update.ts).
  *
  * expo-updates' default behaviour is silent: it checks and downloads in the
  * background on cold start, and the new code only takes effect on the NEXT
@@ -27,6 +28,24 @@ const FORCE_RESTART_AFTER_MS = 2 * 60_000;
 const RELOAD_DELAY_MS = 250;
 /** Still running this long after asking for a reload: it is not coming. */
 const STUCK_AFTER_MS = 10_000;
+
+/** Restart into the downloaded update. `stuck` runs if the restart fails or never comes. */
+export function reloadIntoUpdate(stuck: () => void): () => void {
+  // expo-updates covers the screen with a native overlay while it relaunches, and
+  // removes it when the new bundle reports it has loaded. On some Android phones
+  // that report never arrives and the overlay stayed up for minutes. Made fully
+  // transparent with no spinner, a stuck overlay is invisible (and does not take
+  // touches), so the app underneath is simply there.
+  const reload = () =>
+    void Updates.reloadAsync({
+      reloadScreenOptions: { backgroundColor: '#00000000', fade: false, spinner: { enabled: false } },
+    }).catch((err) => {
+      logger.warn('[app-update] reload failed', { err });
+      stuck();
+    });
+  const timers = [setTimeout(reload, RELOAD_DELAY_MS), setTimeout(stuck, STUCK_AFTER_MS)];
+  return () => timers.forEach(clearTimeout);
+}
 
 export function useAppUpdate(enabled: boolean) {
   const [state, setState] = useState<AppUpdateState>('idle');
@@ -69,29 +88,16 @@ export function useAppUpdate(enabled: boolean) {
     }
   }, [enabled, download]);
 
-  const restartTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => restartTimers.current.forEach(clearTimeout), []);
+  const stopTimers = useRef<() => void>(() => {});
+  useEffect(() => () => stopTimers.current(), []);
 
   const restart = useCallback(() => {
-    restartTimers.current.forEach(clearTimeout);
     // The card changes first, the reload follows. One Android phone (a Xiaomi)
     // froze during the reload, and a frozen app can only show what is already on
     // screen, so the "close it yourself" advice has to be there beforehand.
     setState('restarting');
-    const stuck = () => setState('stuck');
-    // expo-updates covers the screen with a native overlay while it relaunches, and
-    // removes it when the new bundle reports it has loaded. On some Android phones
-    // that report never arrives and the overlay stayed up for minutes. Made fully
-    // transparent with no spinner, a stuck overlay is invisible (and does not take
-    // touches), so the app underneath is simply there.
-    const reload = () =>
-      void Updates.reloadAsync({
-        reloadScreenOptions: { backgroundColor: '#00000000', fade: false, spinner: { enabled: false } },
-      }).catch((err) => {
-        logger.warn('[app-update] reload failed', { err });
-        stuck();
-      });
-    restartTimers.current = [setTimeout(reload, RELOAD_DELAY_MS), setTimeout(stuck, STUCK_AFTER_MS)];
+    stopTimers.current();
+    stopTimers.current = reloadIntoUpdate(() => setState('stuck'));
   }, []);
 
   const dismiss = useCallback(() => {

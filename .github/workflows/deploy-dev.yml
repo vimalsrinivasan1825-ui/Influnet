@@ -331,6 +331,7 @@ jobs:
                 "EMAIL_ALLOWLIST=" \
                 "EMAIL_TEST_SECRET=${{ secrets.EMAIL_TEST_SECRET }}" \
                 "APIFY_TOKEN=${{ secrets.APIFY_TOKEN }}" \
+                "APIFY_TOKEN_BACKUP=${{ secrets.APIFY_TOKEN_BACKUP }}" \
                 "SENTRY_DSN=${{ secrets.SENTRY_DSN }}" \
                 "SENTRY_RELEASE=${{ github.sha }}" \
                 "NEXT_PUBLIC_POSTHOG_KEY=${{ vars.POSTHOG_KEY }}" \

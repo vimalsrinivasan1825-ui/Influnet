@@ -11,10 +11,13 @@ export function VerifyLaterCard({
   handle,
   chosen,
   onChoose,
+  onRetry,
 }: {
   handle: string;
   chosen: boolean;
   onChoose: () => void;
+  /** Where this card stands in for the Connect button. */
+  onRetry?: () => void;
 }) {
   const t = useTheme();
   const at = `@${handle.replace(/^@/, '').trim()}`;
@@ -27,13 +30,14 @@ export function VerifyLaterCard({
         backgroundColor: t.color.surfaceMuted,
       }}
     >
-      <Txt variant="bodyStrong">{chosen ? `${at} added, not verified yet` : 'You can still sign up'}</Txt>
+      <Txt variant="bodyStrong">{chosen ? `${at} added, not verified yet` : 'Instagram checks are down right now'}</Txt>
       <Txt variant="footnote" tone="muted">
         {chosen
           ? "Tap Continue to finish signing up. We'll remind you to verify it once checks are working. Brands see it after that."
-          : `Add ${at} now and verify it later. We'll remind you once checks are working.`}
+          : `It's on our side, and you can still sign up. Add ${at} now and we'll remind you to verify it later.`}
       </Txt>
-      {chosen ? null : <Button label="Add it and verify later" variant="secondary" size="md" onPress={onChoose} />}
+      {chosen ? null : <Button label="Add it and verify later" size="md" onPress={onChoose} />}
+      {onRetry ? <Button label="Check again" variant="ghost" size="md" onPress={onRetry} /> : null}
     </View>
   );
 }

@@ -9,6 +9,7 @@
 
 import { logger } from '../logger';
 import { vendorEnabled } from '../feature-flags';
+import { isApifyConfigured, withApifyKey } from '../apify-keys';
 import { isCircuitOpen, withBreaker } from '../circuit-breaker';
 import { SocialProviderError, type SocialPlatform } from './types';
 
@@ -39,9 +40,7 @@ export const ACTORS = {
   twitter: () => process.env.APIFY_TWITTER_ACTOR?.trim() || 'apidojo~twitter-user-scraper',
 } as const;
 
-export function isApifyConfigured(): boolean {
-  return Boolean(process.env.APIFY_TOKEN?.trim());
-}
+export { isApifyConfigured };
 
 /**
  * Run an Apify actor synchronously and return its dataset items.
@@ -55,8 +54,7 @@ export async function runActor(
   actor: string,
   input: Record<string, unknown>,
 ): Promise<any[]> {
-  const token = process.env.APIFY_TOKEN?.trim();
-  if (!token) {
+  if (!isApifyConfigured()) {
     throw new SocialProviderError(platform, 'unauthorized', 'APIFY_TOKEN is not configured');
   }
 
@@ -71,7 +69,9 @@ export async function runActor(
   }
 
   try {
-    return await withBreaker('apify', () => runActorRequest(platform, actor, input, token));
+    return await withBreaker('apify', () =>
+      withApifyKey((token) => runActorRequest(platform, actor, input, token)),
+    );
   } catch (err) {
     // Same reason as apify-instagram.ts: callers only handle SocialProviderError.
     if (isCircuitOpen(err)) throw new SocialProviderError(platform, 'network', err.message);

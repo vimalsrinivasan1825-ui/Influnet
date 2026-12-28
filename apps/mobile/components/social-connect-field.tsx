@@ -37,6 +37,8 @@ export interface SocialConnectFieldProps {
   error?: string | null;
   /** Link-only platforms (Snapchat) render without a Connect button. */
   linkOnly?: boolean;
+  /** Checks are down: stands in for Connect and its error, except while one runs. */
+  outage?: React.ReactNode;
 }
 
 export function SocialConnectField({
@@ -49,6 +51,7 @@ export function SocialConnectField({
   hint,
   error,
   linkOnly,
+  outage,
 }: SocialConnectFieldProps) {
   const t = useTheme();
   const Icon = SOCIAL_ICONS[platform];
@@ -57,6 +60,7 @@ export function SocialConnectField({
 
   const busy = status === 'checking';
   const connected = status === 'connected';
+  const showOutage = !!outage && !busy;
   const failed = status === 'private' || status === 'notfound' || status === 'invalid';
 
   return (
@@ -82,7 +86,9 @@ export function SocialConnectField({
           the field split a phone's width between them: the handle scrolled
           out of sight while typing, and the button's own label had to compete
           with the hint and error lines the field pushes down. */}
-      {!linkOnly && (
+      {showOutage ? outage : null}
+
+      {!linkOnly && !showOutage && (
         <Button
           label={connected ? 'Recheck' : 'Connect'}
           variant={connected ? 'secondary' : 'primary'}
@@ -141,7 +147,7 @@ export function SocialConnectField({
         </Shell>
       )}
 
-      {status === 'error' && (
+      {status === 'error' && !showOutage && (
         <Shell tone="neutral">
           <AlertCircle size={20} color={t.color.contentMuted} />
           <Txt variant="footnote" tone="muted" style={{ flex: 1 }}>
