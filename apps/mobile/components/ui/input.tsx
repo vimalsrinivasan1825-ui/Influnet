@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type ReactNode } from 'react';
+import { useEffect, useState, useRef, type ReactNode, type RefObject } from 'react';
 import { TextInput, View, Pressable, type TextInputProps, type ViewStyle } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useInSheet } from './sheet';
@@ -19,6 +19,8 @@ export interface FieldProps extends TextInputProps {
   /** Leading adornment — platform marks on the social fields, mostly. */
   left?: ReactNode;
   containerStyle?: ViewStyle;
+  /** For a screen that puts the caret here itself. */
+  inputRef?: RefObject<TextInput | null>;
 }
 
 export function Field({
@@ -33,11 +35,13 @@ export function Field({
   autoFocus,
   onFocus,
   onBlur,
+  inputRef: givenRef,
   ...rest
 }: FieldProps) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const ownRef = useRef<TextInput>(null);
+  const inputRef = givenRef ?? ownRef;
   const revealFocusedInput = useRevealFocusedInput();
   // Is the caret at the end of the text? Only then does a new line push it down.
   const atEnd = useRef(true);

@@ -49,7 +49,7 @@ export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
         accessibilityRole={page ? 'button' : undefined}
         accessibilityLabel={page ? `See ${name}'s profile` : name}
         disabled={!page}
-        onPress={() => page && router.push({ pathname: '/creator/[username]', params: { username: page } })}
+        onPress={() => page && router.push({ pathname: '/creator/[username]', params: { username: page, name } })}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.7 : 1 })}
       >
         <Avatar uri={app.applicant?.avatarUrl} name={name} seed={app.creator?.id} size={62} />
@@ -58,7 +58,7 @@ export function ApplicantCard({ app, campaignTitle, open, busy, onAct }: {
           {app.applicant?.niche || app.applicant?.city ? (
             <Txt variant="footnote" tone="muted" numberOfLines={1}>{[app.applicant.niche, app.applicant.city].filter(Boolean).join(' · ')}</Txt>
           ) : null}
-          {page ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>See profile</Txt> : null}
+          {page ? <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>View profile</Txt> : null}
         </View>
         {page ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}
       </Pressable>

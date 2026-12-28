@@ -55,6 +55,7 @@ import { RoundButton } from '@/components/detail-screen';
 import { ChatPaper } from '@/components/chat-paper';
 import { Composer, copiedImage } from '@/components/chat/composer';
 import { MessageBubble, REACTIONS } from '@/components/chat/message-bubble';
+import { SwipeToReply } from '@/components/chat/swipe-to-reply';
 import { lookForProject } from '@/lib/project-icon';
 import { ART, PROJECT_ART, TILE_BG } from '@/lib/topic-art';
 import { ChatSignoffCard } from '@/components/chat-signoff-card';
@@ -188,11 +189,18 @@ function buildThread(messages: ChatMessage[], requests: RequestRow[]): ListItem[
 }
 
 /** What was asked for, in the asker's own words, at the top of the chat it opened. */
-function RequestBubble({ request, mine, scale }: { request: RequestRow; mine: boolean; scale: number }) {
+/** The request card as something to answer or copy. It lives in our table, not in Stream. */
+const asMessage = (r: RequestRow): ChatMessage => ({
+  id: `request:${r.id}`, body: r.message ?? '', sender_user_id: r.from_user_id, created_at: r.created_at,
+  deleted: false, attachments: [], reactions: [], quoted: null,
+});
+
+function RequestBubble({ request, mine, scale, onActions }: { request: RequestRow; mine: boolean; scale: number; onActions: (m: ChatMessage) => void }) {
   const t = useTheme();
   const { title, body } = splitRequest(request.message);
   return (
-    <View
+    <Pressable
+      onLongPress={() => onActions(asMessage(request))}
       style={{
         alignSelf: mine ? 'flex-end' : 'flex-start',
         maxWidth: '88%',
@@ -208,7 +216,7 @@ function RequestBubble({ request, mine, scale }: { request: RequestRow; mine: bo
       {title ? <Txt variant="body" style={{ fontWeight: '700', fontSize: 16 * scale, lineHeight: 23 * scale }}>{title}</Txt> : null}
       {body ? <Txt variant="body" style={{ fontSize: 16 * scale, lineHeight: 23 * scale }}>{body}</Txt> : null}
       {request.budget ? <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>Budget {formatCurrency(request.budget)}</Txt> : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -419,6 +427,20 @@ function TermBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
+function ActionRow({ icon: Icon, label, onPress, danger, first }: { icon: typeof Copy; label: string; onPress: () => void; danger?: boolean; first?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, borderTopWidth: first ? 0 : 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.5 : 1 })}
+    >
+      <Icon size={20} color={danger ? t.color.danger : t.color.content} />
+      <Txt variant="body" style={{ fontWeight: '600', color: danger ? t.color.danger : t.color.content }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 /** A new conversation is a new screen, even if the router reuses this one. */
 export default function ConversationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -434,7 +456,7 @@ function ConversationScreen() {
   // on the profile screen.
   const reportSheet = useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, ...from } = useLocalSearchParams<{ id: string; name?: string; role?: string; username?: string }>();
   const me = useSession((s) => s.profile?.id);
   // Per-account, so a shared device does not hand the second person the first
   // person's text size. See lib/use-chat-display.ts.
@@ -450,8 +472,9 @@ function ConversationScreen() {
   // The screen that opened this chat may not know the name (a notification
   // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
   const title = partner?.name || name || 'Chat';
-  const role = partner?.role;
-  const slug = partner?.slug;
+  // The server's answer first, then what the screen that opened this chat knew.
+  const role = partner?.role ?? from.role;
+  const slug = partner?.slug ?? from.username;
   const requests = useMemo(
     () => (chat.deal?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()),
     [chat.deal],
@@ -493,13 +516,15 @@ function ConversationScreen() {
   const actionSheet = useRef<SheetRef>(null);
   const [actionTarget, setActionTarget] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  /** Reading back to an older message, to learn whether it can take a reaction. */
+  const [finding, setFinding] = useState(false);
   const attachSheet = useRef<SheetRef>(null);
   const [files, setFiles] = useState<OutgoingFile[]>([]);
   const [canPaste, setCanPaste] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
-  const page = profileRoute(role, slug);
+  const page = profileRoute(role, slug, partner?.name || name);
   const openProfile = page ? () => router.push(page) : undefined;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
@@ -692,22 +717,32 @@ function ConversationScreen() {
     toEnd(false);
   }
 
-  const { react, resend, isLive } = chat;
+  const { react, resend, isLive, locate } = chat;
   const onReact = useCallback((message: ChatMessage, type: string) => {
     void Haptics.selectionAsync();
-    void react(message, type);
+    void react(message, type).then((ok) => setNotice(ok ? null : "Couldn't add that reaction. Check your connection and try again."));
   }, [react]);
 
   const openActions = useCallback((message: ChatMessage) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActionTarget(message);
     actionSheet.current?.expand();
-  }, []);
+    if (isLive(message) || message.id.startsWith('request:')) return;
+    setFinding(true);
+    void locate(message).then((real) => {
+      setFinding(false);
+      if (real) setActionTarget((now) => (now?.id === message.id ? real : now));
+    });
+  }, [isLive, locate]);
 
-  function startReply(message: ChatMessage) {
+  const startReply = useCallback((message: ChatMessage) => {
     setReplyTo(message);
     actionSheet.current?.close();
-  }
+    if (isLive(message) || message.id.startsWith('request:')) return;
+    void locate(message).then((real) => {
+      if (real) setReplyTo((now) => (now?.id === message.id ? real : now));
+    });
+  }, [isLive, locate]);
 
   async function copy(text: string) {
     await Clipboard.setStringAsync(text);
@@ -788,11 +823,16 @@ function ConversationScreen() {
       );
     }
     if (item.kind === 'request') {
-      return <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} />;
+      return (
+        <SwipeToReply onReply={() => startReply(asMessage(item.request))}>
+          <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} onActions={openActions} />
+        </SwipeToReply>
+      );
     }
     const message = item.message;
     const mine = message.sender_user_id === me;
     return (
+      <SwipeToReply disabled={message.deleted || !!message.status} onReply={() => startReply(message)}>
       <MessageBubble
         message={message}
         mine={mine}
@@ -805,8 +845,9 @@ function ConversationScreen() {
         onReact={onReact}
         onRetry={resend}
       />
+      </SwipeToReply>
     );
-  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend]);
+  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend, startReply]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
@@ -999,6 +1040,7 @@ function ConversationScreen() {
 
       <Composer
         draft={chat.savedDraft}
+        replyingTo={replyTo?.id}
         files={files}
         bottom={insets.bottom}
         onDraft={chat.onDraft}
@@ -1463,62 +1505,60 @@ function ConversationScreen() {
       </Sheet>
 
       {/* Long-press on a bubble: react, or reply to it. */}
-      <Sheet ref={actionSheet} title="Message" onClose={() => setActionTarget(null)}>
-        {actionTarget && isLive(actionTarget) ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.spacing.xs }}>
-          {REACTIONS.map((r) => (
-            <Pressable
-              key={r.type}
-              onPress={() => {
-                if (actionTarget) onReact(actionTarget, r.type);
-                actionSheet.current?.close();
-              }}
-              hitSlop={6}
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: actionTarget?.reactions.some((x) => x.type === r.type && x.mine)
-                  ? t.color.brandSoft
-                  : 'transparent',
-              }}
-            >
-              <Txt style={{ fontSize: 24 }}>{r.emoji}</Txt>
-            </Pressable>
-          ))}
-        </View>
-        ) : null}
-        <Button
-          label="Reply"
-          variant="secondary"
-          icon={<CornerUpLeft size={16} color={t.color.brand} />}
-          onPress={() => actionTarget && startReply(actionTarget)}
-        />
-        {actionTarget?.body ? (
-          <Button
-            label="Copy text"
-            variant="secondary"
-            icon={<Copy size={16} color={t.color.brand} />}
-            onPress={() => void copy(actionTarget.body)}
-          />
-        ) : null}
-        {actionTarget && firstLink(actionTarget.body) ? (
-          <Button
-            label="Copy link"
-            variant="secondary"
-            icon={<LinkIcon size={16} color={t.color.brand} />}
-            onPress={() => void copy(firstLink(actionTarget.body)!)}
-          />
-        ) : null}
-        {actionTarget && actionTarget.sender_user_id === me && isLive(actionTarget) ? (
-          <Button
-            label="Delete for everyone"
-            variant="ghost"
-            icon={<Trash2 size={16} color={t.color.danger} />}
-            onPress={() => confirmDelete(actionTarget)}
-          />
+      <Sheet ref={actionSheet} title={actionTarget?.sender_user_id === me ? 'Your message' : `From ${partnerName}`} onClose={() => setActionTarget(null)}>
+        {actionTarget ? (
+          <>
+            <Txt variant="callout" tone="soft" numberOfLines={2}>
+              {actionTarget.body.replace(/\s+/g, ' ').trim() || (actionTarget.attachments[0]?.type === 'image' ? 'Photo' : 'File')}
+            </Txt>
+            {isLive(actionTarget) ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderRadius: 30, padding: 6, backgroundColor: TILE_BG }}>
+                {REACTIONS.map((r) => {
+                  const on = actionTarget.reactions.some((x) => x.type === r.type && x.mine);
+                  return (
+                    <Pressable
+                      key={r.type}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React ${r.emoji}`}
+                      accessibilityState={{ selected: on }}
+                      onPress={() => {
+                        onReact(actionTarget, r.type);
+                        actionSheet.current?.close();
+                      }}
+                      style={({ pressed }) => ({
+                        width: 44,
+                        height: 44,
+                        borderRadius: 22,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1.5,
+                        borderColor: on ? t.color.brand : 'transparent',
+                        backgroundColor: on || pressed ? t.color.surfaceCard : 'transparent',
+                      })}
+                    >
+                      <Txt style={{ fontSize: 25, lineHeight: 32 }}>{r.emoji}</Txt>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Txt variant="footnote" tone="muted">
+                {finding
+                  ? 'Loading reactions…'
+                  : actionTarget.id.startsWith('request:')
+                    ? 'This is the request that opened the chat. You can reply to it, but not react.'
+                    : 'You can reply to this message, but not react to it right now.'}
+              </Txt>
+            )}
+            <View>
+              <ActionRow icon={CornerUpLeft} label="Reply" onPress={() => startReply(actionTarget)} first />
+              {actionTarget.body ? <ActionRow icon={Copy} label="Copy text" onPress={() => void copy(actionTarget.body)} /> : null}
+              {firstLink(actionTarget.body) ? <ActionRow icon={LinkIcon} label="Copy link" onPress={() => void copy(firstLink(actionTarget.body)!)} /> : null}
+              {actionTarget.sender_user_id === me && isLive(actionTarget) ? (
+                <ActionRow icon={Trash2} label="Delete for everyone" danger onPress={() => confirmDelete(actionTarget)} />
+              ) : null}
+            </View>
+          </>
         ) : null}
       </Sheet>
 

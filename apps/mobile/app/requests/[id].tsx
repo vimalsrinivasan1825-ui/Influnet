@@ -123,7 +123,7 @@ export default function RequestDetail() {
   const page = collab?.other_username;
   const openProfile = page ? () => router.push(other?.role === 'business_owner'
     ? { pathname: '/business/[username]', params: { username: page } }
-    : { pathname: '/creator/[username]', params: { username: page } }) : undefined;
+    : { pathname: '/creator/[username]', params: { username: page, name: otherName ?? '' } }) : undefined;
 
   async function setStatus(status: 'accepted' | 'declined' | 'pending' | 'on_hold' | 'cancelled') {
     setBusy(true);
@@ -169,10 +169,11 @@ export default function RequestDetail() {
                 accessibilityLabel={openProfile ? `See ${otherName ?? 'their'} profile` : undefined}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
               >
-                <Avatar name={otherName ?? undefined} seed={otherId} size={34} />
-                <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {otherName ?? 'Someone'}
-                </Txt>
+                <Avatar name={otherName ?? undefined} seed={otherId} size={40} />
+                <View style={{ flexShrink: 1 }}>
+                  <Txt variant="bodyStrong" numberOfLines={1}>{otherName ?? 'Someone'}</Txt>
+                  {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}>View profile</Txt> : null}
+                </View>
                 {isHeld ? <Badge label="On hold" tone="neutral" /> : null}
                 {unverifiedSender ? <Badge label="Not verified yet" tone="neutral" /> : null}
                 {openProfile ? <ChevronRight size={18} color={t.color.contentMuted} /> : null}

@@ -80,10 +80,12 @@ export interface ConversationRow {
 }
 
 /** Where someone's page is, or null when they have none to open. */
-export function profileRoute(role?: string | null, username?: string | null) {
+/** `name` titles the page while it loads, or when the server will not show the rest. */
+export function profileRoute(role?: string | null, username?: string | null, name?: string | null) {
   if (!username) return null;
-  if (role === 'influencer') return { pathname: '/creator/[username]' as const, params: { username } };
-  if (role === 'business_owner') return { pathname: '/business/[username]' as const, params: { username } };
+  const params = name ? { username, name } : { username };
+  if (role === 'influencer') return { pathname: '/creator/[username]' as const, params };
+  if (role === 'business_owner') return { pathname: '/business/[username]' as const, params };
   return null;
 }
 

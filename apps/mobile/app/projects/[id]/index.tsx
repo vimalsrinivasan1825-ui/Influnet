@@ -96,7 +96,7 @@ export default function ProjectScreen() {
   }
 
   const openProfile = username && !partner.deleted
-    ? () => router.push(brand ? { pathname: '/creator/[username]', params: { username } } : { pathname: '/business/[username]', params: { username } })
+    ? () => router.push(brand ? { pathname: '/creator/[username]', params: { username, name: partner.name } } : { pathname: '/business/[username]', params: { username } })
     : undefined;
 
   async function message() {
@@ -140,7 +140,7 @@ export default function ProjectScreen() {
           <Txt variant="bodyStrong" numberOfLines={1} style={{ fontWeight: '600' }}>{project.title}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
             <Txt variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>with {partner.name}</Txt>
-            {openProfile ? <ChevronRight size={14} color={t.color.contentMuted} /> : null}
+            {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}> · View profile</Txt> : null}
           </View>
         </Pressable>
         <RoundButton label="More options" onPress={() => menu.current?.expand()}><EllipsisVertical size={20} color={t.color.content} /></RoundButton>

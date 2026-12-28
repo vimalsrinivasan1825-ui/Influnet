@@ -4,7 +4,7 @@
  * connection waits in the thread and goes when there is one.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, AppState, Platform, Pressable, ScrollView, View, type TextInput } from 'react-native';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { ArrowUp, ClipboardPaste, FileText, Plus, X } from 'lucide-react-native';
@@ -22,9 +22,11 @@ export async function copiedImage(): Promise<OutgoingFile | null> {
   return { uri: img.data, name: `pasted-${Date.now()}.jpg`, mime: 'image/jpeg', image: true };
 }
 
-export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onSend }: {
+export function Composer({ draft, replyingTo, files, bottom, onDraft, onFiles, onAttach, onSend }: {
   /** Set once the saved draft has been read; typing is then the composer's own. */
   draft: string;
+  /** The message being answered. A new one opens the keyboard. */
+  replyingTo?: string;
   files: OutgoingFile[];
   bottom: number;
   onDraft: (text: string) => void;
@@ -37,6 +39,13 @@ export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onS
   const [canPaste, setCanPaste] = useState(false);
   /** The one on the clipboard has been pasted: do not offer it again. */
   const used = useRef(false);
+  const input = useRef<TextInput>(null);
+
+  useEffect(() => {
+    // After the message sheet, which puts the keyboard away as it closes.
+    const timer = replyingTo ? setTimeout(() => input.current?.focus(), 250) : undefined;
+    return () => clearTimeout(timer);
+  }, [replyingTo]);
 
   useEffect(() => {
     if (draft) setText((now) => now || draft);
@@ -142,6 +151,7 @@ export function Composer({ draft, files, bottom, onDraft, onFiles, onAttach, onS
           <Plus size={21} color={t.color.content} />
         </Pressable>
         <Field
+          inputRef={input}
           containerStyle={{ flex: 1 }}
           value={text}
           onChangeText={change}

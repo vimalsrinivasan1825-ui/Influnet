@@ -219,7 +219,7 @@ export default function MessagesScreen() {
     if (project.conversation_id) {
       router.push({
         pathname: '/conversations/[id]',
-        params: { id: project.conversation_id, name: partnerName },
+        params: { id: project.conversation_id, name: partnerName, role: project.partner?.role ?? '', username: project.partner?.username ?? '' },
       });
       return;
     }
@@ -236,14 +236,14 @@ export default function MessagesScreen() {
       invalidateFetchCache('conversations');
       router.push({
         pathname: '/conversations/[id]',
-        params: { id: res.data.conversation.id, name: partnerName },
+        params: { id: res.data.conversation.id, name: partnerName, role: project.partner.role ?? '', username: project.partner.username ?? '' },
       });
     }
   }
 
   const hasAnything = allChats.length > 0 || chatlessProjects.length > 0;
   const openRow = (row: ConversationRow) =>
-    router.push({ pathname: '/conversations/[id]', params: { id: row.id, name: row.name ?? 'Chat' } });
+    router.push({ pathname: '/conversations/[id]', params: { id: row.id, name: row.name ?? 'Chat', role: row.role ?? '', username: row.username ?? '' } });
   // A search ignores the switch: looking for a person should find them.
   const showing: Tab = q ? 'all' : tab;
   const pinned = showing === 'all' && !q ? chats.filter((c) => c.pinned) : [];

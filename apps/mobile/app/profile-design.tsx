@@ -251,7 +251,7 @@ export default function ProfileDesignScreen() {
               variant="ghost"
               onPress={() =>
                 router.push({
-                  pathname: "/creator/[username]",
+                  pathname: "/creator/public/[username]",
                   params: { username },
                 })
               }

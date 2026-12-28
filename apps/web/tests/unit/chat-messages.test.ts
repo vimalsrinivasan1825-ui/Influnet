@@ -69,3 +69,18 @@ describe('links', () => {
     expect(links.textParts(s).map((p: any) => p.text).join('')).toBe(s);
   });
 });
+
+describe('an older message shown from our own table', () => {
+  it('finds the real one by who, what and when', () => {
+    const real = msg('stream-1', 1, { body: 'hello' });
+    expect(m.twinOf(msg('uuid', 1.2, { body: 'hello' }), [real])).toBe(real);
+  });
+  it('never picks someone else, other words, or the same words on another day', () => {
+    const live = [msg('1', 1, { body: 'ok', sender_user_id: 'x' }), msg('2', 1, { body: 'okay' }), msg('3', 900, { body: 'ok' })];
+    expect(m.twinOf(msg('uuid', 1, { body: 'ok' }), live)).toBeNull();
+  });
+  it('reads back the words of a reply Stream could not quote', () => {
+    const got = m.fromStream({ id: '1', text: 'yes', user: { id: 'u' }, created_at: at(1), copied_quote: { body: 'The request', sender_user_id: 'b' } });
+    expect(got.quoted).toMatchObject({ body: 'The request', sender_user_id: 'b' });
+  });
+});

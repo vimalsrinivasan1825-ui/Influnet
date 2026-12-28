@@ -222,7 +222,7 @@ export default function SettingsScreen() {
                 onPress={() =>
                   router.push(
                     isCreator
-                      ? { pathname: '/creator/[username]', params: { username } }
+                      ? { pathname: '/creator/public/[username]', params: { username } }
                       : { pathname: '/business/[username]', params: { username } },
                   )
                 }

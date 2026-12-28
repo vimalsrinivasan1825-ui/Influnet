@@ -68,6 +68,17 @@ const TOPICS: Record<string, ImageSourcePropType> = {
   fitness: ART.fitness,
   lifestyle: ART.bag,
   gaming: ART.gaming,
+  // INDUSTRIES in @influnet/core, for a brand with no logo.
+  'Fashion & Apparel': ART.bag,
+  'Beauty & Personal Care': ART.makeup,
+  'Food & Beverage': ART.food,
+  Technology: ART.tech,
+  'Healthcare & Wellness': ART.fitness,
+  'Travel & Hospitality': ART.travel,
+  'Home & Lifestyle': ART.home,
+  'Entertainment & Media': ART.camera,
+  'Sports & Fitness': ART.fitness,
+  'Real Estate': ART.home,
 };
 
 /** For work with no topic we recognise. None of these claims a subject. */

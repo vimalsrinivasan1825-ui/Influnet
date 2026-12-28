@@ -225,8 +225,9 @@ export default function RootLayout() {
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
               <Stack.Screen name="guides" options={{ title: 'How things work' }} />
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
-              <Stack.Screen name="creator/[username]" options={{ headerShown: false }} />
-              <Stack.Screen name="business/[username]" options={{ title: '' }} />
+              <Stack.Screen name="creator/[username]" options={{ headerShown: false, ...whiteScreen }} />
+              <Stack.Screen name="creator/public/[username]" options={{ headerShown: false }} />
+              <Stack.Screen name="business/[username]" options={{ headerShown: false, ...whiteScreen }} />
               <Stack.Screen name="portfolio/index" options={{ title: 'Your work' }} />
               <Stack.Screen name="reviews" options={{ title: 'Brand ratings' }} />
               <Stack.Screen name="notification-settings" options={{ title: 'Notifications' }} />
@@ -240,8 +241,9 @@ export default function RootLayout() {
               <Stack.Screen name="campaigns/new" options={{ title: 'New campaign', ...whiteScreen }} />
               <Stack.Screen name="requests/new" options={{ title: 'Send a request' }} />
               <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
-              {/* Draws its own bar, so the name and the menu in it take taps. */}
-              <Stack.Screen name="conversations/[id]" options={{ headerShown: false, ...whiteScreen }} />
+              {/* Draws its own bar, so the name and the menu in it take taps. Swipe-back
+                  starts at the edge only: a drag on a message is a reply. */}
+              <Stack.Screen name="conversations/[id]" options={{ headerShown: false, fullScreenGestureEnabled: false, ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
               <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: '', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change the deal', ...whiteScreen }} />

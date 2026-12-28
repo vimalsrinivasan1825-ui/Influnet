@@ -44,6 +44,8 @@ export interface QuotedMessage {
   id: string;
   body: string;
   sender_user_id: string;
+  /** Answers something Stream does not hold (the request card, old history): the words travel with the reply. */
+  copied?: boolean;
 }
 
 export interface ChatMessage {
@@ -110,6 +112,7 @@ function fromAttachment(a: RawAttachment): ChatAttachment | null {
 export function fromStream(m: StreamMessage): ChatMessage {
   const at = m.created_at;
   const quoted = m.quoted_message;
+  const copied = (m as { copied_quote?: { body?: string; sender_user_id?: string } }).copied_quote;
   return {
     id: m.id,
     body: m.text ?? '',
@@ -119,8 +122,18 @@ export function fromStream(m: StreamMessage): ChatMessage {
     edited: !!(m as { message_text_updated_at?: unknown }).message_text_updated_at,
     attachments: ((m.attachments ?? []) as RawAttachment[]).map(fromAttachment).filter((a): a is ChatAttachment => !!a),
     reactions: reactionsFromStream(m),
-    quoted: quoted ? { id: quoted.id, body: quoted.text ?? '', sender_user_id: quoted.user?.id ?? '' } : null,
+    quoted: quoted ? { id: quoted.id, body: quoted.text ?? '', sender_user_id: quoted.user?.id ?? '' }
+      : copied?.body ? { id: '', body: copied.body, sender_user_id: copied.sender_user_id ?? '', copied: true } : null,
   };
+}
+
+/**
+ * The same message in Stream as a copy from our own table. The copy has its own
+ * id and cannot take a reaction, so who, what and when have to match.
+ */
+export function twinOf(m: ChatMessage, live: ChatMessage[]): ChatMessage | null {
+  const at = Date.parse(m.created_at);
+  return live.find((x) => !x.status && x.sender_user_id === m.sender_user_id && x.body === m.body && Math.abs(Date.parse(x.created_at) - at) < 60_000) ?? null;
 }
 
 /** An id of our own: Stream keeps it, so the sent copy and this one are the same message. */

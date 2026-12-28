@@ -61,7 +61,7 @@ export default function ConnectionsScreen() {
       ) : (
         <ListGroup>
           {people.map((row, i) => {
-            const page = profileRoute(row.role, row.username);
+            const page = profileRoute(row.role, row.username, row.name);
             return <ListRow
               key={row.id}
               title={row.name!}
@@ -84,7 +84,7 @@ export default function ConnectionsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/conversations/[id]',
-                  params: { id: row.id, name: row.name! },
+                  params: { id: row.id, name: row.name!, role: row.role ?? '', username: row.username ?? '' },
                 })
               }
             />;

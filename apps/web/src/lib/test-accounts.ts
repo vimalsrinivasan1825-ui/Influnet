@@ -78,6 +78,23 @@ export async function hiddenFromViewer(
   return tests;
 }
 
+/** Whether two people already have a conversation. Unreadable counts as no. */
+export async function shareAChat(
+  supabase: any,
+  a: string,
+  b: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(
+      "id, a:conversation_participants!inner(user_id), b:conversation_participants!inner(user_id)",
+    )
+    .eq("a.user_id", a)
+    .eq("b.user_id", b)
+    .limit(1);
+  return !error && (data?.length ?? 0) > 0;
+}
+
 /** True when exactly one of the two is a test account. */
 export async function crossesTestBoundary(
   a: string,
