@@ -74,10 +74,10 @@ export default function ConnectionsScreen() {
                   onPress={() => router.push(page)}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel={`See ${row.name}'s profile`}
+                  accessibilityLabel={`View ${row.name}'s profile`}
                   style={({ pressed }) => ({ minHeight: 44, paddingLeft: 8, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
                 >
-                  <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>See profile</Txt>
+                  <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>View profile</Txt>
                 </Pressable>
               ) : undefined}
               style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.color.hairline } : undefined}

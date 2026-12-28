@@ -240,7 +240,8 @@ export default function RootLayout() {
               <Stack.Screen name="campaigns/new" options={{ title: 'New campaign', ...whiteScreen }} />
               <Stack.Screen name="requests/new" options={{ title: 'Send a request' }} />
               <Stack.Screen name="requests/[id]" options={{ title: 'Request', ...whiteScreen }} />
-              <Stack.Screen name="conversations/[id]" options={{ title: '', ...whiteScreen }} />
+              {/* Draws its own bar, so the name and the menu in it take taps. */}
+              <Stack.Screen name="conversations/[id]" options={{ headerShown: false, ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
               <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: '', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change the deal', ...whiteScreen }} />

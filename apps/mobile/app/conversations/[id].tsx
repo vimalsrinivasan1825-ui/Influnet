@@ -8,7 +8,7 @@ import {
   Pressable,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -18,6 +18,7 @@ import {
   BellOff,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CornerUpLeft,
@@ -50,6 +51,7 @@ import {
   useChatDisplay,
   type ChatTextSize,
 } from '@/lib/use-chat-display';
+import { RoundButton } from '@/components/detail-screen';
 import { ChatPaper } from '@/components/chat-paper';
 import { Composer, copiedImage } from '@/components/chat/composer';
 import { MessageBubble, REACTIONS } from '@/components/chat/message-bubble';
@@ -426,7 +428,6 @@ export default function ConversationRoute() {
 function ConversationScreen() {
   const t = useTheme();
   const router = useRouter();
-  const navigation = useNavigation();
   const displaySheet = useRef<SheetRef>(null);
   // Report / block the other person, from the ⋮ menu (App Store 1.2, Google
   // UGC policy): a chat is where abuse actually arrives, so it can't live only
@@ -498,52 +499,9 @@ function ConversationScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    navigation.setOptions({
-      title,
-      headerTitleAlign: 'left',
-      // Their name opens their page: a brand that has just said yes has no other way back to it.
-      headerTitle: () => (
-        <Pressable
-          onPress={() => { const page = profileRoute(role, slug); if (page) router.push(page); }}
-          disabled={!slug}
-          accessibilityRole={slug ? 'button' : 'header'}
-          accessibilityLabel={slug ? `See ${title}'s profile` : title}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, maxWidth: 250, opacity: pressed ? 0.6 : 1 })}
-        >
-          <Avatar name={title} seed={partner?.id} size={36} />
-          <View style={{ flexShrink: 1 }}>
-            <Txt variant="title3" numberOfLines={1}>
-              {title}
-            </Txt>
-            {chat.typing || chat.online ? (
-              <Txt variant="caption" style={{ fontWeight: '600', color: chat.typing ? t.color.brand : t.color.contentSoft }}>
-                {chat.typing ? 'typing…' : 'Online'}
-              </Txt>
-            ) : slug ? (
-              <Txt variant="caption" tone="soft">See profile</Txt>
-            ) : null}
-          </View>
-        </Pressable>
-      ),
-      /**
-       * The only header action: display options plus report/block. Deliberately
-       * not a call button: this app does not place calls, and an affordance
-       * that looks like it does is a promise the product cannot keep.
-       */
-      headerRight: () => (
-        <Pressable
-          onPress={() => displaySheet.current?.expand()}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Chat options"
-          style={({ pressed }) => ({ paddingHorizontal: 4, opacity: pressed ? 0.5 : 1 })}
-        >
-          <MoreVertical size={20} color={t.color.content} />
-        </Pressable>
-      ),
-    });
-  }, [navigation, router, title, role, slug, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
+  const page = profileRoute(role, slug);
+  const openProfile = page ? () => router.push(page) : undefined;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   /** Newest first: the list is drawn from the bottom up, so it opens at the end. */
   const listItems = useMemo(() => buildThread(messages, requests).reverse(), [messages, requests]);
@@ -852,6 +810,34 @@ function ConversationScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      {/* Drawn here, not in the phone's own bar: that one does not pass taps on to
+          the name, and the menu beside it stopped answering too (2026-12-28). */}
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <RoundButton label="Back" onPress={goBack}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
+        <Pressable
+          onPress={openProfile}
+          disabled={!openProfile}
+          accessibilityRole={openProfile ? 'button' : 'header'}
+          accessibilityLabel={openProfile ? `${title}. View profile` : title}
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Avatar name={title} seed={partner?.id} size={40} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt variant="title3" numberOfLines={1}>{title}</Txt>
+            {openProfile || chat.typing || chat.online ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}>View profile</Txt> : null}
+                {chat.typing || chat.online ? (
+                  <Txt variant="caption" tone="soft" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>
+                    {`${openProfile ? '· ' : ''}${chat.typing ? 'typing…' : 'Online'}`}
+                  </Txt>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+        <RoundButton label="Chat options" onPress={() => displaySheet.current?.expand()}><MoreVertical size={20} color={t.color.content} /></RoundButton>
+      </View>
     <KeyboardAvoider>
       {/*
         The deal bar — the web's side panel, compressed to something you can
@@ -1158,19 +1144,18 @@ function ConversationScreen() {
       */}
       <Sheet ref={displaySheet} title="Chat options">
         <View style={{ gap: t.spacing.xl }}>
-          {slug ? (
+          {openProfile ? (
             <Pressable
               onPress={() => {
                 displaySheet.current?.close();
-                const page = profileRoute(role, slug);
-                if (page) router.push(page);
+                openProfile();
               }}
               accessibilityRole="button"
-              accessibilityLabel={`See ${title}'s profile`}
+              accessibilityLabel={`View ${title}'s profile`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.sm }}
             >
               <UserRound size={19} color={t.color.contentSoft} />
-              <Txt variant="bodyStrong" style={{ flex: 1, fontSize: 15 }}>See profile</Txt>
+              <Txt variant="bodyStrong" style={{ flex: 1, fontSize: 15 }}>View profile</Txt>
               <ChevronRight size={16} color={t.color.contentMuted} />
             </Pressable>
           ) : null}
