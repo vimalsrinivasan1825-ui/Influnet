@@ -34,7 +34,7 @@ function Badge({
 }) {
   const skin =
     tone === 'dark'
-      ? 'bg-white text-ink border-white'
+      ? 'bg-white text-night border-white'
       : 'bg-ink text-white border-ink';
   const dims = size === 'md' ? 'h-14 gap-3 px-5' : 'h-11 gap-2.5 px-3.5';
   const body = (

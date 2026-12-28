@@ -11,6 +11,7 @@ import SiteFooter from '@/components/site/site-footer';
 import AppSection from '@/components/site/app-section';
 import SiteWidgets from '@/components/site/site-widgets';
 import { BUSINESS_FAQS as FAQS } from '@/lib/faq-data';
+import NoDmBand from '@/components/nodm/nodm-band';
 import BrandHero from '@/components/brands/hero';
 import WhyTrio from '@/components/brands/why-trio';
 import Shortlist from '@/components/brands/shortlist';
@@ -59,7 +60,8 @@ export default function BusinessPage() {
           others={['DMs and WhatsApp', 'Spreadsheets']}
           rows={COMPARE}
         />
-        <section className="overflow-hidden bg-paper pb-24 sm:pb-32">
+        <NoDmBand role="business" />
+        <section className="overflow-hidden bg-paper py-24 sm:py-32">
           <KineticWords
             rowA={['Campaigns', 'Shortlists', 'Verified creators', 'Written terms', 'Payment gates']}
             rowB={['Projects', 'Invoices', 'Receipts', 'Reviews', 'Applications']}

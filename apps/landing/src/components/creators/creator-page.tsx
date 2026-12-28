@@ -10,6 +10,7 @@ import SiteWidgets from '@/components/site/site-widgets';
 import { CREATOR_FAQS as FAQS } from '@/lib/faq-data';
 import Compare, { type CompareRow } from '@/components/site/compare';
 import CreatorHero from './hero';
+import NoDmBand from '@/components/nodm/nodm-band';
 import DmStory from './dm-story';
 import WhoIsAsking from './who-is-asking';
 import OneLink from './one-link';
@@ -47,6 +48,7 @@ export default function CreatorPage() {
       <main>
         <CreatorHero />
         <DmStory />
+        <NoDmBand role="creator" />
         <WhoIsAsking />
         <OneLink />
         <CollabTrack />

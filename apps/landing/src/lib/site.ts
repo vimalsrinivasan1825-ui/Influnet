@@ -9,3 +9,6 @@ export const links = {
   signupBusiness: `${APP_URL}/signup/business`,
   signupInfluencer: `${APP_URL}/signup/influencer`,
 };
+
+/** This site's own address, for the sitemap, canonical links and share previews. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://influnet.io").replace(/\/+$/, "");
