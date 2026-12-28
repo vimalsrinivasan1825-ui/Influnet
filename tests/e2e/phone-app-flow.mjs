@@ -45,7 +45,46 @@ async function signIn(page, email) {
   await page.getByText('Sign in', { exact: true }).last().click();
 }
 
+/** Tap a field, then type, as a thumb does. `fill` would hide a field that cannot be typed in. */
+async function typeIn(field, text) {
+  await field.tap();
+  await field.page().keyboard.type(text, { delay: 15 });
+}
+
 const parts = {
+  /** Sign-up by tapping and typing, up to the proven number. Nothing is sent: every answer is made up here. */
+  async typing() {
+    for (const who of ['creator', 'business']) {
+      const page = await phone();
+      page.setDefaultTimeout(8000);
+      await page.route('**/api/**', (r) => {
+        const u = r.request().url();
+        const json = /auth\/config/.test(u) ? { phoneOtpEnabled: true } : /check-/.test(u) ? { available: true, valid: true } : /otp\/verify/.test(u) ? { verified: true, verificationToken: 'demo' } : { providerSessionId: 'demo', resendAfterSec: 30 };
+        return r.fulfill({ json });
+      });
+      await page.goto(`${BASE}/m/signup/${who}`);
+      const steps = who === 'creator'
+        ? [{ 'Your name': 'Arjun Nair' }, { yourname: 'arjunnair' }, { 'you@example.com': 'hello@example.com', 'Create a password': 'demo-pass-1', 'Repeat your password': 'demo-pass-1' }]
+        : [{ 'Arjun Mehta': 'Sneha Rao', 'Kadai Foods': 'Poppy', kadaifoods: 'poppy' }, { 'you@company.com': 'hello@example.com', 'Create a password': 'demo-pass-1' }];
+      for (const fields of steps) {
+        for (const [hint, text] of Object.entries(fields)) await typeIn(page.getByPlaceholder(hint, { exact: true }).filter({ visible: true }), text);
+        await page.waitForTimeout(1200);
+        await page.getByRole('button', { name: 'Continue' }).filter({ visible: true }).tap().catch(async (e) => { await page.shot(`typing-stuck-${who}`); throw e; });
+        await page.waitForTimeout(700);
+      }
+      await typeIn(page.getByPlaceholder('+91 98765 43210'), '9876543210');
+      await page.waitForTimeout(900);
+      await page.getByText('Send OTP').tap();
+      const boxes = page.locator('input[maxlength="6"], input[autocomplete="one-time-code"], input[autocomplete="off"]').filter({ visible: true });
+      const first = page.locator('input[autocomplete="one-time-code"]');
+      await first.waitFor();
+      const last = await boxes.last().boundingBox();
+      check(`${who} sign-up: all six code boxes are on the screen`, last.x + last.width <= page.viewportSize().width, JSON.stringify(last));
+      await typeIn(first, '123456');
+      check(`${who} sign-up: every field can be typed in, up to the proven number`, await page.getByText('has been verified').waitFor().then(() => true, () => false));
+      await page.shot(`typing-${who}`);
+    }
+  },
   async pay() {
     const page = await phone();
     await page.goto(`${BASE}/dashboard/projects/${PROJECT}`);

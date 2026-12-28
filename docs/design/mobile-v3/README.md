@@ -1,23 +1,34 @@
-# Mobile v3 — design prototype
+# Mobile v3 — prototype
 
-A single-file HTML prototype of the next mobile UI. **It is a design reference, not app code.** Nothing here ships; `apps/mobile` is the real app. The plan is to rebuild these screens in React Native one section at a time, using this as the spec.
+Every screen of the mobile app as it is today, for creators and businesses, laid out as flows you can tap through. **It is for looking and designing, not app code**: `apps/mobile` is the real app.
 
-## Status
+- `index.html` — the page that shows the screens. **Flows** lays one flow out side by side; **Walk through** is one phone you tap like the app.
+- `screens/<id>.html` — one real app screen each, as plain HTML. This is what you edit.
+- `app.css`, `art/` — the app's own styles and pictures, shared by all the screens.
+- `flows.js` — the list of flows, written by the capture script.
+- `first-design.html`, `projects.html` — the hand-drawn designs that came before the app was built (Home, sign-up, Level Up, and the project directions). Kept for reference.
 
-| Section | State |
-|---|---|
-| Creator sign-up (splash → intro → role → sign-up → verify phone → connect → verify Instagram → niches → rate → setup → "You're in") | **Finished. Ready to port.** |
-| Sign in, forgot password | Finished |
-| The five tabs (Home creator + business, Campaigns, Requests, Messages, Projects) | **Restyled 2026-12-20** to the onboarding language: tinted hero band, floating 3D object, 22px gutters, 28px cards, ink buttons/bars/badges, one accent button per screen. Filters, Received/Sent, save, decline+undo and chat search really work. The floating nav lives outside the scroll view and hides on scroll down. Pending sign-off. |
-| Deal flow, campaign detail, profile, utility (notifications, settings, search, billing) | **Restyled 2026-12-20** with the same shared `.app` rules as the tabs (ink bars/tags/ticks, 28px cards, one accent button). Notifications, settings and search rows now link to real screens; the push toggle works. Pending sign-off. |
-| Level Up (card on opening the app, your level, celebrations, badge sheets, star history, applicants) | **Added 2026-12-25.** Built in the app from these screens (`apps/mobile/app/level`, `components/level-up`). Medals are in `img/level-up`. |
-| Business sign-up, first-run homes | **Sketches only.** Layout ideas, not signed off. Do not port yet. |
+## Change something
 
-Scope rule while designing: work one flow at a time, finish it, then move on.
+- **Words, in the browser:** turn on **Edit words**, type on the phone, then **Save the file** and put it in `screens/`. Until then the change stays in your own browser.
+- **Anything else:** edit `screens/<id>.html`. The page shows each screen's file name on the right. `data-go="<id>"` on an element is where a tap goes; `data-go="back"` goes back.
+- **A new idea for a screen:** copy its file under a new name and add that name to `flows.js`, so the next refresh does not replace it.
+
+## Refresh it from the app
+
+After the app changes, this redraws every screen from the real one. It **overwrites** `screens/<id>.html`, `app.css` and `flows.js`.
+
+```bash
+node scripts/build-web-app.mjs
+WEB_PHONE_APP=1 NOTIFY_EMAILS_ENABLED=false BROADCAST_DRY_RUN=true npm run dev -w apps/web -- -p 3210
+node --env-file=apps/web/.env.local scripts/capture-prototype.mjs http://localhost:3210
+```
+
+Add ids at the end (`home,menu,chat`) to redo only those. The screens, the taps that reach them and the demo names are in `scripts/prototype-screens.mjs`. The capture never writes to the server, never runs a paid lookup, and replaces every person and brand with a made-up one, because this folder is published. When you add an account to it, add its names there too.
 
 ## Shared link (dev only)
 
-**https://dev.influnet.io/v3/index.html** — published by `deploy-dev.yml`, which copies this folder into the dev image. Staging has no such step, so it never appears there. Add `#home`, `#campaigns` or any other screen id to link straight to a screen.
+**https://dev.influnet.io/v3/index.html** — published by `deploy-dev.yml`, which copies this folder into the dev image. Staging has no such step, so it never appears there. Add `#home`, `#p-shoot` or any other screen id to link straight to a screen.
 
 On a phone it fills the screen like the real app: no frame, no fake status bar, and the phone's own keyboard. The phone's back gesture steps back a screen. The small tab on the right edge opens the screen list plus Creator/Business and Light/Dark. Use Add to Home Screen to lose the browser bars too.
 
@@ -32,7 +43,11 @@ cd docs/design/mobile-v3 && python3 -m http.server 4600
 
 Or use the `mobile-v3-prototype` entry in `.claude/launch.json`.
 
-The page shows an iPhone or Android frame in the centre, the screen list on the left and the UX-law note for each screen on the right. Light/Dark and Creator/Business switches are in the header. The choices are remembered in `localStorage` (`ifn-v3-*`).
+The app itself is light only, so Light/Dark colours the page around the phone. Your choices, notes and word changes are kept in `localStorage` (`ifn-v3-*`).
+
+# The first design
+
+Everything below is about `first-design.html`, written before the app was built.
 
 ## Design rules (carry these into the app)
 
@@ -44,7 +59,7 @@ The page shows an iPhone or Android frame in the centre, the screen list on the 
 
 ### Tokens
 
-Defined at the top of `index.html` under `:root` and `[data-theme=dark]`. Map them to `apps/mobile/lib/theme.tsx`.
+Defined at the top of `first-design.html` under `:root` and `[data-theme=dark]`. Map them to `apps/mobile/lib/theme.tsx`.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -96,7 +111,7 @@ Per `AGENTS.md`: ask before any native dependency or version change, and verify 
 
 ## Files
 
-- `index.html` — the whole prototype (HTML, CSS and JS in one file; about 75 screens).
+- `first-design.html` — that whole prototype (HTML, CSS and JS in one file; about 85 screens).
 - `img/` — cut-out illustrations and 3D objects used by the screens.
 - `img/src/` — **original uncut generations (about 34 MB).** Keep them so a cut-out can be redone, but they are the bulk of the folder's 47 MB.
 - `lib/confetti.min.js` — `canvas-confetti` 1.9.3, local copy.

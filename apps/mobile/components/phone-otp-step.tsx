@@ -5,7 +5,7 @@
  * step-valid check and pass it to register.
  */
 import { useRef } from 'react';
-import { ActivityIndicator, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, TextInput, View } from 'react-native';
 import { fontStyle } from '@/lib/fonts';
 import { ShieldCheck } from 'lucide-react-native';
 import { isValidIndianPhone, sanitizePhoneInput } from '@influnet/core';
@@ -86,7 +86,7 @@ function OtpBoxes({
           }}
           keyboardType="number-pad"
           textContentType="oneTimeCode"
-          autoComplete={i === 0 ? 'sms-otp' : 'off'}
+          autoComplete={i === 0 ? (Platform.OS === 'web' ? 'one-time-code' : 'sms-otp') : 'off'}
           editable={editable}
           selectTextOnFocus
           style={{

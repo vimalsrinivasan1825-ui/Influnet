@@ -4,7 +4,7 @@
  */
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Alert, Linking, Share, TextInput, type AlertButton } from 'react-native';
+import { Alert, Keyboard, Linking, Share, TextInput, type AlertButton } from 'react-native';
 import { router } from 'expo-router';
 import { AlertCard } from '@/web/alert-card';
 import { openUrl } from '@/web/open-url';
@@ -52,6 +52,15 @@ Share.share = async (content) => {
 const inputs = TextInput.State as unknown as { currentlyFocusedField: () => unknown; currentlyFocusedInput?: () => unknown };
 inputs.currentlyFocusedInput ??= () => inputs.currentlyFocusedField();
 
+// "Tap outside a field to put the keyboard away" also hears the tap ON the field
+// in a browser, which closed it before a letter could be typed.
+const dismiss = Keyboard.dismiss;
+Keyboard.dismiss = () => {
+  const tapped = window.event?.type === 'click' ? (window.event.target as Element | null) : null;
+  if (tapped && tapped === document.activeElement) return;
+  dismiss.call(Keyboard);
+};
+
 /** Going back, a screen comes in from the left (SCREEN_ENTER, screen-motion.web.tsx). */
 let forward: ReturnType<typeof setTimeout>;
 const fromTheLeft = () => {
@@ -90,6 +99,8 @@ input, textarea, [contenteditable] { outline: none; user-select: text; -webkit-u
 /* iPhones zoom the whole page into any field with smaller text. */
 @supports (-webkit-touch-callout: none) { input, textarea { font-size: max(16px, 1em) !important; } }
 /* A message box grows with its text, as it does in the app. */
+/* A browser gives a field a width of its own, so six code boxes ran off the screen. */
+input { min-width: 0; }
 textarea { field-sizing: content; }
 ::-webkit-scrollbar { display: none; }
 * { scrollbar-width: none; }
