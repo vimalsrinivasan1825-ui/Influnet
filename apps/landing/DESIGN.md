@@ -87,8 +87,11 @@ government ID, rate card/packages, LinkedIn, any user or business counts.
 - `/creators` — creator page (`src/components/creators/`).
 - `/business` — brand page (`src/components/business-page.tsx`, `src/components/brands/`).
   The old page's components in `src/components/landing/` are no longer rendered.
-- `/nodm` — the #NoDM campaign page (`src/components/nodm/`): copyable captions and
+- `/nodm` — the #NoDMOnlyInflunet campaign page (`src/components/nodm/`): copyable captions and
   shareable images in `public/nodm/`, made by `scripts/render-nodm-images.mjs`.
+  The hashtag is one word, `#NoDMOnlyInflunet`; it may break over two lines but never
+  takes a space or a full stop. `nodm-card.tsx` opens it as a card on `/creators` and
+  `/business`, once per visit after the intro, with Google and Instagram searches.
 - `/blog`, `/blog/<slug>` — articles. All of them live in `src/lib/blog-data.ts`; add one
   there and the list, page and sitemap pick it up.
 

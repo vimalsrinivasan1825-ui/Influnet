@@ -33,7 +33,7 @@ const columns = (role: Role): { title: string; links: FooterLink[] }[] => [
   {
     title: 'Company',
     links: [
-      { label: '#NoDM', href: '/nodm' },
+      { label: '#NoDMOnlyInflunet', href: '/nodm' },
       { label: 'Blog', href: '/blog' },
       { label: 'How it works', href: role === 'creator' ? '/creators#how' : '/business#steps' },
       { label: 'FAQ', href: `${ROLE_PATH[role]}#faq` },

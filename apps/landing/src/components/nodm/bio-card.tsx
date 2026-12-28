@@ -44,7 +44,7 @@ export default function BioCard() {
         </div>
         <div className="anim-rise" style={{ ['--d' as string]: '1.6s' }}>
           <div className="mt-2 font-display text-[26px] font-bold leading-tight tracking-[-0.02em]">
-            #NoDM, only Influnet
+            #NoDMOnlyInflunet
           </div>
           <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-magenta-tint px-4 py-3.5 text-[17px] font-semibold text-brand-deep">
             <LogoMark size={22} />

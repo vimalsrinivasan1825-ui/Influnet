@@ -12,6 +12,7 @@ import AppSection from '@/components/site/app-section';
 import SiteWidgets from '@/components/site/site-widgets';
 import { BUSINESS_FAQS as FAQS } from '@/lib/faq-data';
 import NoDmBand from '@/components/nodm/nodm-band';
+import NoDmCard from '@/components/nodm/nodm-card';
 import BrandHero from '@/components/brands/hero';
 import WhyTrio from '@/components/brands/why-trio';
 import Shortlist from '@/components/brands/shortlist';
@@ -78,6 +79,7 @@ export default function BusinessPage() {
       </main>
       <SiteFooter role="business" />
       <SiteWidgets role="business" />
+      <NoDmCard role="business" />
     </div>
   );
 }

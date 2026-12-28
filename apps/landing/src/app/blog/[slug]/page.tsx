@@ -76,7 +76,7 @@ export default async function PostPage({ params }: Props) {
         </div>
 
         <aside className="mt-16 rounded-[28px] bg-brand p-7 text-night sm:p-9">
-          <h2 className="font-display text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-5xl">#NoDM. Only Influnet.</h2>
+          <h2 className="font-display text-[clamp(30px,8.6vw,48px)] font-extrabold leading-none tracking-[-0.04em]">#NoDMOnlyInflunet</h2>
           <p className="mt-4 text-lg font-medium leading-relaxed">Get your free link, then grab the captions and images to tell brands about it.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <a href={SIGNUP_URL.creator} className="flex h-12 items-center rounded-full bg-night px-6 font-semibold text-white transition-colors hover:bg-white hover:text-night">Get your free link</a>

@@ -7,11 +7,11 @@ import { trackGA } from '@/components/analytics/google-analytics';
 type Caption = { id: string; label: string; text: (link: string) => string };
 
 const CAPTIONS: Caption[] = [
-  { id: 'bio', label: 'For your bio', text: (l) => `#NoDM, only Influnet\n${l}` },
+  { id: 'bio', label: 'For your bio', text: (l) => `#NoDMOnlyInflunet\n${l}` },
   {
     id: 'story',
     label: 'For a story',
-    text: (l) => `Brands, my DMs are for friends. Collabs go here: ${l}\n#NoDM only Influnet`,
+    text: (l) => `Brands, my DMs are for friends. Collabs go here: ${l}\n#NoDMOnlyInflunet`,
   },
   {
     id: 'reply',
@@ -23,7 +23,7 @@ const CAPTIONS: Caption[] = [
     id: 'post',
     label: 'For a reel or post',
     text: (l) =>
-      `How many paid collabs have I lost in my DMs? No idea, and that's the problem.\n\nSo from today: #NoDM, only Influnet. If you're a brand, send me a request with your name, your brief and your budget. I'll see it.\n\n${l}\n\n#NoDM #Influnet`,
+      `How many paid collabs have I lost in my DMs? No idea, and that's the problem.\n\nSo from today: #NoDMOnlyInflunet. If you're a brand, send me a request with your name, your brief and your budget. I'll see it.\n\n${l}`,
   },
 ];
 
@@ -106,7 +106,7 @@ export default function Captions() {
           >
             {/* A plain img: the file itself is what gets downloaded. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={im.src} width={im.w} height={im.h} alt={`${im.label}: #NoDM. Only Influnet.`} loading="lazy" className="h-auto w-full rounded-2xl" />
+            <img src={im.src} width={im.w} height={im.h} alt={`${im.label}: #NoDMOnlyInflunet`} loading="lazy" className="h-auto w-full rounded-2xl" />
             <span className="mt-3 flex items-center gap-2 text-[15px] font-semibold group-hover:underline">
               <Download className="size-4 shrink-0" aria-hidden />
               {im.label}
