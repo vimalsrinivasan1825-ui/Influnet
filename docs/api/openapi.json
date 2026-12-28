@@ -4917,7 +4917,7 @@
           "conversations"
         ],
         "operationId": "get_conversations",
-        "summary": "The caller's conversations, newest activity first, their projects (with `status`) and the terms waiting for an answer. Returns `{conversations, projects, proposals, has_more}`. `messages` holds the newest message only.",
+        "summary": "The caller's conversations, newest activity first, their projects (with `status`) and the terms waiting for an answer. Returns `{conversations, projects, proposals, has_more}`. `messages` holds the newest message only; each participant's `profile` is `{name, role, username}`, where `username` opens their page or is null.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/conversations/route.ts`",
         "security": [
           {

@@ -13,7 +13,7 @@
 
 export interface RawParticipant {
   user_id: string;
-  profile?: { name?: string | null; role?: string | null } | null;
+  profile?: { name?: string | null; role?: string | null; username?: string | null } | null;
 }
 
 export interface RawConversation {
@@ -44,6 +44,8 @@ export interface ConnectionRow {
   otherUserId: string | null;
   name: string | null;
   role: string | null;
+  /** Opens their page; null when they have none. */
+  username: string | null;
   preview: string | null;
   lastActivityAt: string;
   projectTitle: string | null;
@@ -77,6 +79,7 @@ export function toConnectionRows(
       otherUserId: otherId,
       name: project?.partner?.company_name || other?.profile?.name || project?.partner?.name || null,
       role: other?.profile?.role ?? project?.partner?.role ?? null,
+      username: other?.profile?.username ?? project?.partner?.username ?? null,
       preview: latest?.body ?? null,
       lastActivityAt: conversation.updated_at,
       projectTitle: project?.title ?? null,
@@ -97,6 +100,7 @@ export function toConnectionRows(
       otherUserId: otherId,
       name: project.partner?.company_name || project.partner?.name || null,
       role: project.partner?.role ?? null,
+      username: project.partner?.username ?? null,
       preview: null,
       lastActivityAt: project.created_at,
       projectTitle: project.title,

@@ -16,7 +16,8 @@ export interface RawConversation {
   updated_at: string;
   participants?: {
     user_id: string;
-    profile?: { name?: string | null; role?: string | null } | null;
+    /** `username` is absent on an older server. */
+    profile?: { name?: string | null; role?: string | null; username?: string | null } | null;
   }[];
   messages?: {
     id: string;
@@ -60,6 +61,9 @@ export interface ConversationRow {
   id: string;
   updated_at: string;
   otherUserId: string | null;
+  role: string | null;
+  /** Opens their page; null when they have none. */
+  username: string | null;
   /** Best available display name; null when the row carries no participant. */
   name: string | null;
   /** Preview text, or null when nobody has spoken yet. */
@@ -73,6 +77,14 @@ export interface ConversationRow {
   proposal: { fromMe: boolean; budget: number | null } | null;
   /** The caller has pinned this conversation to the top of the inbox. */
   pinned: boolean;
+}
+
+/** Where someone's page is, or null when they have none to open. */
+export function profileRoute(role?: string | null, username?: string | null) {
+  if (!username) return null;
+  if (role === 'influencer') return { pathname: '/creator/[username]' as const, params: { username } };
+  if (role === 'business_owner') return { pathname: '/business/[username]' as const, params: { username } };
+  return null;
 }
 
 const isOver = (p: RawConversationProject) => p.status === 'completed' || p.status === 'cancelled';
@@ -118,6 +130,8 @@ export function toConversationRows(
       id: conversation.id,
       updated_at: conversation.updated_at,
       otherUserId: other?.user_id ?? project?.partner?.id ?? null,
+      role: other?.profile?.role ?? project?.partner?.role ?? null,
+      username: other?.profile?.username ?? project?.partner?.username ?? null,
       name:
         project?.partner?.company_name ||
         other?.profile?.name ||

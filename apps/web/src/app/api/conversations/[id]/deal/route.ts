@@ -58,8 +58,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       .eq('id', otherUserId)
       .maybeSingle();
 
-    // The brand's profile slug, so the creator can open the (private,
-    // relationship-gated) business profile straight from the chat.
+    // The other side's profile slug, so either person can open the other's page
+    // straight from the chat: it is where both land once a request is accepted.
     let partnerSlug: string | null = null;
     if (partner?.role === 'business_owner') {
       // The caller's client cannot read business_profiles.username (column
@@ -67,6 +67,13 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       // Safe to resolve server-side: otherUserId is this conversation's
       // verified partner, and /b/<slug> enforces its own relationship gate.
       partnerSlug = (await businessCards([otherUserId])).get(otherUserId)?.username ?? null;
+    } else if (partner?.role === 'influencer') {
+      const { data: creator } = await supabase
+        .from('influencer_profiles')
+        .select('username')
+        .eq('user_id', otherUserId)
+        .maybeSingle();
+      partnerSlug = creator?.username ?? null;
     }
 
     // Every collaboration request between this pair, newest first. A brand and

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
+import { businessCards } from '@/lib/business-cards';
 import { repairPreviews } from '@/lib/conversation-previews';
 import { listLimit } from '@/lib/paginate';
 import { z } from 'zod';
@@ -16,19 +17,24 @@ const CONVERSATION_COLUMNS = `
   mine:conversation_participants!inner(user_id),
   participants:conversation_participants(
     user_id,
-    profile:profiles!conversation_participants_user_id_fkey(name, role)
+    profile:profiles!conversation_participants_user_id_fkey(name, role, creator:influencer_profiles(username))
   )
 `;
 
 const PARTNER = 'id, name, role, business:business_profiles(company_name), creator:influencer_profiles(username, niche)';
 
 /** The shape clients have always read: the newest message as a list of one. */
-function toRow(c: any, pinned: boolean) {
+function toRow(c: any, pinned: boolean, brandPage: (id: string) => string | null) {
   return {
     id: c.id,
     created_at: c.created_at,
     updated_at: c.last_message_at,
-    participants: c.participants,
+    // `username` opens that person's page. The page keeps its own rule about who may see it.
+    participants: (c.participants ?? []).map((p: any) => {
+      if (!p.profile) return p;
+      const { creator, ...profile } = p.profile;
+      return { ...p, profile: { ...profile, username: creator?.username ?? brandPage(p.user_id) } };
+    }),
     messages: c.last_message_sender_id
       ? [{
           id: `last:${c.id}`,
@@ -109,6 +115,13 @@ export async function GET(req: Request) {
 
     repairPreviews(user.id, rows);
 
+    // A brand's slug is outside the caller's column grants; everyone here shares a chat with them.
+    const brands = await businessCards(
+      rows.flatMap((c) => c.participants ?? [])
+        .filter((p: any) => p.user_id !== user.id && p.profile?.role === 'business_owner')
+        .map((p: any) => p.user_id),
+    );
+
     const projects = (projectRows.data ?? []).map((p: any) => {
       const partner = p.owner_user_id === user.id ? p.counterparty : p.owner;
       const { business, creator, ...person } = partner ?? {};
@@ -128,7 +141,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({
-      conversations: rows.map((c) => toRow(c, pinnedIds.has(c.id))),
+      conversations: rows.map((c) => toRow(c, pinnedIds.has(c.id), (id) => brands.get(id)?.username ?? null)),
       projects,
       // Terms waiting for an answer. Unreadable means none are marked.
       proposals: (proposalRows.data ?? [])

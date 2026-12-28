@@ -1,3 +1,4 @@
+import { Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
@@ -5,6 +6,7 @@ import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import {
+  profileRoute,
   toConversationRows,
   type RawConversation,
   type RawConversationProject,
@@ -17,6 +19,7 @@ import {
   ListRow,
   ScreenScroll,
   SkeletonCard,
+  Txt,
 } from '@/components/ui';
 
 export default function ConnectionsScreen() {
@@ -57,13 +60,26 @@ export default function ConnectionsScreen() {
         />
       ) : (
         <ListGroup>
-          {people.map((row, i) => (
-            <ListRow
+          {people.map((row, i) => {
+            const page = profileRoute(row.role, row.username);
+            return <ListRow
               key={row.id}
               title={row.name!}
               subtitle={row.projectTitle ? `Working on ${row.projectTitle}` : 'Connected'}
               left={<Avatar name={row.name ?? undefined} />}
               index={i}
+              showChevron={!page}
+              right={page ? (
+                <Pressable
+                  onPress={() => router.push(page)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${row.name}'s profile`}
+                  style={({ pressed }) => ({ minHeight: 44, paddingLeft: 8, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>See profile</Txt>
+                </Pressable>
+              ) : undefined}
               style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.color.hairline } : undefined}
               onPress={() =>
                 router.push({
@@ -71,8 +87,8 @@ export default function ConnectionsScreen() {
                   params: { id: row.id, name: row.name! },
                 })
               }
-            />
-          ))}
+            />;
+          })}
         </ListGroup>
       )}
     </ScreenScroll>

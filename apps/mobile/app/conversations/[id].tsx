@@ -30,10 +30,12 @@ import {
   Link as LinkIcon,
   Paperclip,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react-native';
 import { splitRequest } from '@/lib/request-text';
 import type { ChatMessage, OutgoingFile } from '@/lib/chat-messages';
+import { profileRoute } from '@/lib/conversations';
 import { firstLink } from '@/lib/message-links';
 import { useChat } from '@/lib/use-chat';
 import { useTheme } from '@/lib/theme';
@@ -102,7 +104,7 @@ import { maybeAskForPush } from '@/lib/push-prompt';
 interface DealPayload {
   /** The person on the other end — needed to open the Stream channel. */
   other_user_id?: string | null;
-  partner?: { id: string; name?: string | null; role?: string | null; verified_badge?: boolean | null } | null;
+  partner?: { id: string; name?: string | null; role?: string | null; slug?: string | null; verified_badge?: boolean | null } | null;
   request?: { id: string; status: string } | null;
   /** Every request between the pair, newest first. */
   requests?: RequestRow[];
@@ -447,6 +449,8 @@ function ConversationScreen() {
   // The screen that opened this chat may not know the name (a notification
   // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
   const title = partner?.name || name || 'Chat';
+  const role = partner?.role;
+  const slug = partner?.slug;
   const requests = useMemo(
     () => (chat.deal?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()),
     [chat.deal],
@@ -498,8 +502,15 @@ function ConversationScreen() {
     navigation.setOptions({
       title,
       headerTitleAlign: 'left',
+      // Their name opens their page: a brand that has just said yes has no other way back to it.
       headerTitle: () => (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 250 }}>
+        <Pressable
+          onPress={() => { const page = profileRoute(role, slug); if (page) router.push(page); }}
+          disabled={!slug}
+          accessibilityRole={slug ? 'button' : 'header'}
+          accessibilityLabel={slug ? `See ${title}'s profile` : title}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, maxWidth: 250, opacity: pressed ? 0.6 : 1 })}
+        >
           <Avatar name={title} seed={partner?.id} size={36} />
           <View style={{ flexShrink: 1 }}>
             <Txt variant="title3" numberOfLines={1}>
@@ -509,9 +520,11 @@ function ConversationScreen() {
               <Txt variant="caption" style={{ fontWeight: '600', color: chat.typing ? t.color.brand : t.color.contentSoft }}>
                 {chat.typing ? 'typing…' : 'Online'}
               </Txt>
+            ) : slug ? (
+              <Txt variant="caption" tone="soft">See profile</Txt>
             ) : null}
           </View>
-        </View>
+        </Pressable>
       ),
       /**
        * The only header action: display options plus report/block. Deliberately
@@ -530,7 +543,7 @@ function ConversationScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, title, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
+  }, [navigation, router, title, role, slug, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
 
   /** Newest first: the list is drawn from the bottom up, so it opens at the end. */
   const listItems = useMemo(() => buildThread(messages, requests).reverse(), [messages, requests]);
@@ -1145,6 +1158,23 @@ function ConversationScreen() {
       */}
       <Sheet ref={displaySheet} title="Chat options">
         <View style={{ gap: t.spacing.xl }}>
+          {slug ? (
+            <Pressable
+              onPress={() => {
+                displaySheet.current?.close();
+                const page = profileRoute(role, slug);
+                if (page) router.push(page);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`See ${title}'s profile`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.sm }}
+            >
+              <UserRound size={19} color={t.color.contentSoft} />
+              <Txt variant="bodyStrong" style={{ flex: 1, fontSize: 15 }}>See profile</Txt>
+              <ChevronRight size={16} color={t.color.contentMuted} />
+            </Pressable>
+          ) : null}
+
           <View style={{ gap: t.spacing.sm }}>
             <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
               Text size
