@@ -13,6 +13,26 @@ COPY apps/landing/package.json ./apps/landing/package.json
 
 RUN npm ci
 
+# The mobile app exported for the browser: what the site shows on a phone (/m).
+# A stage of its own, so the app's packages never reach the website's build.
+FROM base AS phone
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/landing/package.json ./apps/landing/package.json
+COPY apps/mobile/package.json ./apps/mobile/package.json
+COPY packages/api/package.json ./packages/api/package.json
+COPY packages/core/package.json ./packages/core/package.json
+COPY packages/tokens/package.json ./packages/tokens/package.json
+COPY packages/types/package.json ./packages/types/package.json
+RUN npm ci
+COPY . .
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
+ARG NEXT_PUBLIC_STREAM_API_KEY
+RUN node scripts/build-web-app.mjs
+
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
@@ -22,6 +42,7 @@ WORKDIR /app
 # NOT be copied — doing so breaks the build in a clean environment.
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+COPY --from=phone /app/apps/web/public/m ./apps/web/public/m
 
 # Disable telemetry during build
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -79,6 +100,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+# Phones get the app at /m, which this image holds. Set to 0 on the container to
+# go back to the dashboard on phones without a new build.
+ENV WEB_PHONE_APP=1
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs

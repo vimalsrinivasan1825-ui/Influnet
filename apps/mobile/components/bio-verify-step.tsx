@@ -18,6 +18,7 @@ import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
 import { CopyForBio } from '@/components/copy-for-bio';
 import { Button, Txt } from '@/components/ui';
 import { BioVerifyGuideModal, WatchGuideButton } from '@/components/bio-verify-guide-modal';
+import { VerifyLaterCard } from '@/components/verify-later-card';
 import { BioVerifyCelebration } from '@/components/bio-verify-celebration';
 
 export type BioVerifyStatus = 'idle' | 'checking' | 'verified' | 'missing' | 'private' | 'error';
@@ -25,6 +26,8 @@ export type BioVerifyStatus = 'idle' | 'checking' | 'verified' | 'missing' | 'pr
 export function useBioVerification(handle: string, username: string) {
   const [status, setStatus] = useState<BioVerifyStatus>('idle');
   const [message, setMessage] = useState<string | null>(null);
+  // The server says checks are down, so "verify later" may be offered.
+  const [canDefer, setCanDefer] = useState(false);
 
   async function verify() {
     const cleanHandle = handle.replace(/^@/, '').trim();
@@ -33,6 +36,7 @@ export function useBioVerification(handle: string, username: string) {
 
     setStatus('checking');
     setMessage(null);
+    setCanDefer(false);
 
     const res = await endpoints.verifyInstagramBio<{
       verified?: boolean;
@@ -41,6 +45,7 @@ export function useBioVerification(handle: string, username: string) {
     }>({ handle: cleanHandle, username: cleanUsername });
 
     if (!res.ok) {
+      setCanDefer((res.payload as { manual?: boolean } | null)?.manual === true);
       setStatus('error');
       setMessage(res.error ?? "We couldn't reach Instagram just now. Try again in a moment.");
       return;
@@ -59,9 +64,10 @@ export function useBioVerification(handle: string, username: string) {
   function reset() {
     setStatus('idle');
     setMessage(null);
+    setCanDefer(false);
   }
 
-  return { status, message, verify, reset };
+  return { status, message, canDefer, verify, reset };
 }
 
 // A pass here is the last gate before the wizard moves on by itself — see
@@ -79,7 +85,9 @@ export function BioVerifyStep({
   name,
   status,
   message,
+  canDefer,
   onVerify,
+  onLater,
   onContinue,
 }: {
   handle: string;
@@ -88,7 +96,10 @@ export function BioVerifyStep({
   name: string;
   status: BioVerifyStatus;
   message: string | null;
+  canDefer: boolean;
   onVerify: () => void;
+  /** Sign up now, verify once checks work again. */
+  onLater: () => void;
   /** Manual way past the celebration, alongside the parent's auto-advance. */
   onContinue: () => void;
 }) {
@@ -155,6 +166,7 @@ export function BioVerifyStep({
             work first time, wait a moment and try again.
           </Txt>
         )}
+        {canDefer ? <VerifyLaterCard handle={handle} chosen={false} onChoose={onLater} /> : null}
       </View>
     </View>
   );

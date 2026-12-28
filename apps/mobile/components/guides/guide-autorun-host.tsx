@@ -71,7 +71,7 @@ export function GuideAutoRunHost() {
         position: 'absolute',
         left: 12,
         right: 12,
-        bottom: insets.bottom + (Platform.OS === 'ios' ? 64 : 56),
+        bottom: insets.bottom + Platform.select({ ios: 64, web: 92, default: 56 }),
       }}
     >
       <View

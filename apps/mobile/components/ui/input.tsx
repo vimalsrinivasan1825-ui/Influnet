@@ -56,7 +56,10 @@ export function Field({
       inputRef.current?.focus();
       return;
     }
-    const id = setTimeout(() => inputRef.current?.focus(), 1500);
+    const id = setTimeout(() => {
+      // They may have tapped the next field by now: never pull them back.
+      if (!TextInput.State.currentlyFocusedInput()) inputRef.current?.focus();
+    }, 1500);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

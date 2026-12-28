@@ -41,6 +41,9 @@ on:
       - main
     paths:
       - 'apps/web/**'
+      # Phones are served the mobile app, built into the same image.
+      - 'apps/mobile/**'
+      - 'scripts/build-web-app.mjs'
       - 'packages/**'
       - 'supabase/migrations/**'
       - '.github/workflows/deploy-prod.yml'

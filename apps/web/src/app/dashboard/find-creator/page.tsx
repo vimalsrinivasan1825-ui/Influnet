@@ -1,10 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AtSign, ChevronDown, Link2, Loader2, MapPin, Search, UserRoundSearch } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { ChevronDown, Loader2, MapPin, Search, UserRoundSearch, X } from "lucide-react";
+import {
+  addLookup,
+  lookupHistoryKey,
+  parseLookups,
+  type LookupHistoryEntry,
+} from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
-import { resolveLookupUsername } from "@/lib/search-query";
+import { resolveLookup } from "@/lib/search-query";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,8 +31,8 @@ import type { UserRole } from "@/types";
  *
  * ── Why this is not a search box ──────────────────────────────────────────
  * Influnet deliberately does not publish a browsable roster of creators. This
- * resolves ONE username, or a pasted profile link, to ONE creator — and
- * answers "no creator with that username" for everything else. There are no
+ * resolves an Influnet username, an Instagram name its owner has proven, or a
+ * link to either, to that creator, and finds nobody for everything else. There are no
  * suggestions, no partial matches and no results-as-you-type, and all three
  * omissions are the feature rather than an unfinished state.
  *
@@ -34,7 +41,7 @@ import type { UserRole } from "@/types";
  * directory by another name; one that answers when you ask teaches them to
  * arrive with a username, which is the intended flow.
  *
- * `resolveLookupUsername` is the same resolver the API uses, called here only
+ * `resolveLookup` is the same resolver the API uses, called here only
  * to explain a bad input BEFORE spending a request on it — the server resolves
  * independently and is the one that decides.
  *
@@ -51,6 +58,8 @@ type Result = {
   username: string;
   headline: string | null;
   verified_badge?: boolean;
+  instagram_handle?: string | null;
+  matched_by?: "username" | "instagram";
   profile: { name: string; location: string | null };
 };
 
@@ -63,8 +72,8 @@ type CreatorPayload = Pick<
 type Outcome =
   | { kind: "idle" }
   | { kind: "searching" }
-  | { kind: "found"; creator: Result }
-  | { kind: "missing"; username: string }
+  | { kind: "found"; creator: Result; other: Result | null }
+  | { kind: "missing"; term: string }
   | { kind: "unparseable" }
   | { kind: "error" };
 
@@ -86,6 +95,8 @@ export default function FindCreatorPage() {
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const [profile, setProfile] = useState<ProfileState>({ status: "loading" });
   const [showProfile, setShowProfile] = useState(false);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [recent, setRecent] = useState<LookupHistoryEntry[]>([]);
   const profileRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -98,6 +109,8 @@ export default function FindCreatorPage() {
         setRoleLoading(false);
         return;
       }
+      setAccountId(session.user.id);
+      setRecent(readRecent(session.user.id));
       // `role` is one of the few columns `authenticated` holds a grant on —
       // naming any other here would fail the whole statement with 42501.
       const { data } = await supabase
@@ -110,47 +123,83 @@ export default function FindCreatorPage() {
     })();
   }, []);
 
-  const foundUsername = outcome.kind === "found" ? outcome.creator.username : null;
+  /** Kept in this browser, one list per account. */
+  const changeRecent = useCallback(
+    (next: (list: LookupHistoryEntry[]) => LookupHistoryEntry[]) => {
+      if (!accountId) return;
+      const list = next(readRecent(accountId));
+      setRecent(list);
+      try {
+        localStorage.setItem(lookupHistoryKey(accountId), JSON.stringify(list));
+      } catch {
+        // Storage is off or full: still shown until the page closes.
+      }
+    },
+    [accountId],
+  );
+
+  const found = outcome.kind === "found" ? outcome.creator : null;
 
   useEffect(() => {
-    if (!foundUsername) return;
+    if (!found) return;
+    const { user_id: userId, username } = found;
     let cancelled = false;
     setProfile({ status: "loading" });
     void (async () => {
       const res = await apiFetch<CreatorPayload>(
-        `/api/creators/${encodeURIComponent(foundUsername)}`,
+        `/api/creators/${encodeURIComponent(username)}`,
       );
       if (cancelled) return;
       setProfile(res.ok && res.data ? { status: "ready", ...res.data } : { status: "error" });
+      const loaded = res.ok ? res.data?.data : null;
+      if (loaded) {
+        changeRecent((list) =>
+          addLookup(list, {
+            userId,
+            username,
+            name: loaded.name,
+            avatarUrl: loaded.avatarUrl,
+            verified: loaded.isVerified,
+          }),
+        );
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [foundUsername]);
+  }, [found, changeRecent]);
 
   // Bring the profile into view when it opens — it renders below the fold.
   useEffect(() => {
     if (showProfile) profileRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [showProfile]);
 
-  async function lookup(e: React.FormEvent) {
-    e.preventDefault();
-    const username = resolveLookupUsername(term);
-    if (!username) {
+  async function lookup(query: string) {
+    setShowProfile(false);
+    if (!resolveLookup(query)) {
       setOutcome({ kind: "unparseable" });
       return;
     }
-    setShowProfile(false);
     setOutcome({ kind: "searching" });
     const res = await apiFetch<{ results: Result[] }>(
-      `/api/discover?q=${encodeURIComponent(username)}`,
+      `/api/discover?q=${encodeURIComponent(query)}`,
     );
     if (!res.ok) {
       setOutcome({ kind: "error" });
       return;
     }
-    const creator = res.data?.results?.[0];
-    setOutcome(creator ? { kind: "found", creator } : { kind: "missing", username });
+    const [creator, other] = res.data?.results ?? [];
+    setOutcome(
+      creator
+        ? { kind: "found", creator, other: other ?? null }
+        : { kind: "missing", term: query },
+    );
+  }
+
+  function openRecent(username: string) {
+    setTerm(username);
+    // As a link, so it can only mean this Influnet username.
+    void lookup(`influnet.io/${username}`);
   }
 
   if (roleLoading) return null;
@@ -171,20 +220,23 @@ export default function FindCreatorPage() {
     <div className="space-y-8 pb-10">
       <div className="mx-auto w-full max-w-2xl space-y-5 px-4 pt-6 sm:px-6">
         <div className="text-center">
-          <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-surface-muted text-content-soft">
-            <UserRoundSearch className="size-5" />
-          </span>
+          <Image src="/campaigns/find-creator.webp" alt="" width={136} height={136} className="mx-auto mb-3" priority />
           <h1 className="text-[1.375rem] font-semibold tracking-[-0.02em] text-content sm:text-2xl">
             Find creator
           </h1>
           <p className="mt-1 text-sm text-content-soft">
-            Enter a creator&rsquo;s username or paste their Influnet profile link.
+            Type a creator&rsquo;s Instagram name, Influnet username or link exactly.
           </p>
         </div>
 
         <Card className="p-4 sm:p-5">
-          <form onSubmit={lookup} className="flex flex-col gap-3 sm:flex-row">
-            <InputGroup icon={<AtSign className="size-4" />} className="flex-1">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void lookup(term.trim());
+            }}
+            className="flex flex-col gap-3 sm:flex-row">
+            <InputGroup icon={<Search className="size-4" />} className="flex-1">
               <Input
                 value={term}
                 onChange={(e) => {
@@ -192,11 +244,13 @@ export default function FindCreatorPage() {
                   if (outcome.kind !== "idle") setOutcome({ kind: "idle" });
                   setShowProfile(false);
                 }}
-                placeholder="username or influnet.io/username"
+                placeholder="Username, Instagram name or link"
+                maxLength={100}
+                disabled={outcome.kind === "searching"}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                aria-label="Creator username or profile link"
+                aria-label="Creator username, Instagram name or profile link"
                 className="h-11"
               />
             </InputGroup>
@@ -206,20 +260,40 @@ export default function FindCreatorPage() {
               className="h-11"
               disabled={!term.trim() || outcome.kind === "searching"}
             >
-              <Search className="size-4" />
-              {outcome.kind === "searching" ? "Looking up…" : "Look up"}
+              {outcome.kind === "searching" ? "Searching…" : "Search"}
             </Button>
           </form>
 
-          <p className="mt-3 text-center text-xs text-content-muted">
-            <Link2 className="mr-1.5 inline size-3.5 align-[-3px]" aria-hidden />
-            An exact lookup — it finds the one creator with that username, and does not suggest others.
-          </p>
+          <ul className="mt-4 grid gap-3 border-t border-hairline pt-4 text-xs text-content-muted sm:grid-cols-2">
+            <li className="flex items-center gap-2.5">
+              <Image src="/instagram-logo.png" alt="" width={24} height={24} className="size-6 object-contain" />
+              <span>
+                <b className="block font-medium text-content">Instagram name or link</b>
+                @priya.travels
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Image src="/influet_logo.png" alt="" width={24} height={24} className="size-6 object-contain" />
+              <span>
+                <b className="block font-medium text-content">Influnet username or link</b>
+                influnet.io/priyatravels
+              </span>
+            </li>
+          </ul>
         </Card>
+
+        {outcome.kind === "idle" && recent.length > 0 && (
+          <Recent
+            list={recent}
+            onOpen={openRecent}
+            onRemove={(id) => changeRecent((list) => list.filter((e) => e.userId !== id))}
+            onClear={() => changeRecent(() => [])}
+          />
+        )}
 
         {outcome.kind === "unparseable" && (
           <Notice>
-            That is not a username or an Influnet profile link. Try{" "}
+            That is not a username, an Instagram name or a profile link. Try{" "}
             <span className="font-medium text-content">theirusername</span> or{" "}
             <span className="font-medium text-content">influnet.io/theirusername</span>.
           </Notice>
@@ -227,9 +301,10 @@ export default function FindCreatorPage() {
 
         {outcome.kind === "missing" && (
           <Notice>
-            No creator with the username{" "}
-            <span className="font-medium text-content">@{outcome.username}</span>.
-            Check the spelling, or ask them for their profile link.
+            No creator matches{" "}
+            <span className="font-medium text-content">{outcome.term}</span> exactly. Check the
+            spelling. An Instagram name works once the creator has verified it on Influnet, so you
+            can also ask for their Influnet link.
           </Notice>
         )}
 
@@ -244,6 +319,20 @@ export default function FindCreatorPage() {
             showProfile={showProfile}
             onToggleProfile={() => setShowProfile((v) => !v)}
           />
+        )}
+
+        {outcome.kind === "found" && outcome.other && (
+          <Notice>
+            Also on Influnet: <b className="font-medium text-content">{outcome.other.profile.name}</b>,
+            whose Instagram is @{outcome.other.instagram_handle?.replace(/^@/, "")}.{" "}
+            <button
+              type="button"
+              className="font-medium text-brand hover:underline"
+              onClick={() => openRecent(outcome.other!.username)}
+            >
+              Show them instead
+            </button>
+          </Notice>
         )}
       </div>
 
@@ -289,6 +378,65 @@ export default function FindCreatorPage() {
         </section>
       )}
     </div>
+  );
+}
+
+function readRecent(accountId: string): LookupHistoryEntry[] {
+  try {
+    return parseLookups(localStorage.getItem(lookupHistoryKey(accountId)));
+  } catch {
+    return [];
+  }
+}
+
+function Recent({
+  list,
+  onOpen,
+  onRemove,
+  onClear,
+}: {
+  list: LookupHistoryEntry[];
+  onOpen: (username: string) => void;
+  onRemove: (userId: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <section aria-label="Recent searches">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <h2 className="text-sm font-semibold text-content">Recent searches</h2>
+        <button type="button" onClick={onClear} className="text-xs font-medium text-brand hover:underline">
+          Clear all
+        </button>
+      </div>
+      <Card className="divide-y divide-hairline overflow-hidden p-0">
+        {list.map((e) => (
+          <div key={e.userId} className="flex items-center">
+            <button
+              type="button"
+              onClick={() => onOpen(e.username)}
+              className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-surface-muted"
+            >
+              <Avatar name={e.name} src={e.avatarUrl} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-medium text-content">{e.name}</span>
+                  {e.verified && <VerifiedBadge status="verified" />}
+                </span>
+                <span className="block truncate text-xs text-content-muted">@{e.username}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(e.userId)}
+              aria-label={`Remove ${e.name} from recent searches`}
+              className="flex size-11 shrink-0 items-center justify-center text-content-muted hover:text-content"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        ))}
+      </Card>
+    </section>
   );
 }
 
@@ -360,6 +508,9 @@ function CreatorCard({
 
         <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2 text-sm text-content-muted">
           <span>@{creator.username}</span>
+          {creator.matched_by === "instagram" && (
+            <span>{creator.instagram_handle?.replace(/^@/, "")} on Instagram</span>
+          )}
           {location && (
             <span className="inline-flex items-center gap-1">
               <MapPin className="size-3.5" aria-hidden />

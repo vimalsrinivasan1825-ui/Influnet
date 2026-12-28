@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/api';
 import { fetchInstagramProfile, InstagramProviderError } from '@/lib/instagram';
+import { enforceLookupLimit, lookupUnavailableBody } from '@/lib/social/lookup-guard';
+import { logger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 // The default provider (Apify) runs a synchronous actor via
@@ -29,6 +31,9 @@ export async function GET(req: Request) {
       return jsonError(400, 'Instagram handle is required');
     }
 
+    const tooMany = await enforceLookupLimit(req, { scope: 'preview', platform: 'instagram', handle });
+    if (tooMany) return tooMany;
+
     const profile = await fetchInstagramProfile(handle);
 
     if (!profile) {
@@ -52,7 +57,8 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     if (error instanceof InstagramProviderError) {
-      return jsonError(503, `Provider error: ${error.kind}`);
+      logger.warn('scrape-instagram: provider error', { kind: error.kind, detail: error.message });
+      return NextResponse.json(lookupUnavailableBody('instagram'), { status: 503 });
     }
     return jsonError(500, 'Internal server error', error);
   }

@@ -10,7 +10,6 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
-import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExternalLink, FileText, ImagePlus, X } from 'lucide-react-native';
 import {
@@ -19,7 +18,7 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
-import { API_BASE_URL } from '@/lib/supabase';
+import { payForProject } from '@/lib/project-checkout';
 import { uploadImage, uploadPaymentProof, type PickedImage } from '@/lib/upload';
 import { askFirst, settlePending, startPending, usePendingAct } from '@/lib/pending-act';
 import { isImageUrl, isVideoUrl, type ProjectEntry, type ProjectRow } from '@/lib/project-view';
@@ -177,7 +176,7 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
       case 'remind': return router.push({ pathname: '/reminder', params: { project: id } });
       case 'support': return router.push('/support');
       case 'rate': return onRate();
-      case 'pay': return void WebBrowser.openBrowserAsync(`${API_BASE_URL}/dashboard/projects/${id}`).then(onChanged);
+      case 'pay': return void run(a, () => payForProject(id, project.current_stage));
       case 'paid_other': return open(paySheet, a);
       case 'refuse_payment': return open(refuseSheet, a);
       case 'withdraw_payment': return later(a, () => answer('withdraw'));

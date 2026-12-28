@@ -72,8 +72,7 @@ const browse = await biz.get('/api/discover?niche=Lifestyle');
 t('filter-only browse returns nothing rather than a roster', browse.body?.results?.length === 0,
   `status=${browse.status}`);
 
-const ig = await biz.get(`/api/discover?q=${encodeURIComponent('https://instagram.com/' + creator.persona.instagramHandle)}`);
-t('an Instagram URL does not resolve into our namespace', ig.body?.results?.length === 0);
+// Instagram names and links: verify-creator-lookup.mjs.
 
 console.log(bad === 0 ? '\nALL LIVE CHECKS PASSED' : `\n${bad} LIVE CHECK(S) FAILED`);
 process.exit(bad === 0 ? 0 : 1);

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSocialHandler, PLATFORM_LABEL, SocialProviderError } from '@/lib/social';
 import { inlineAvatar } from '@/lib/social/avatar';
+import { enforceLookupLimit, lookupUnavailableBody } from '@/lib/social/lookup-guard';
 import { logger } from '@/lib/logger';
 
 // One preview endpoint for every platform. The older /api/auth/scrape-instagram
@@ -46,9 +46,9 @@ function cachePut(key: string, data: unknown) {
 }
 
 export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const platform = url.searchParams.get('platform') ?? '';
   try {
-    const url = new URL(req.url);
-    const platform = url.searchParams.get('platform') ?? '';
     const rawHandle = url.searchParams.get('handle') ?? '';
 
     const handler = getSocialHandler(platform);
@@ -78,17 +78,15 @@ export async function GET(req: Request) {
     }
 
     // Unauthenticated rate-limit protection
-    const limited = await enforceRateLimit(req, {
-      bucket: `social:preview:${platform}`,
-      limit: 15,
-      windowMs: 60_000,
-    });
+    const limited =
+      (await enforceRateLimit(req, {
+        bucket: `social:preview:${platform}`,
+        limit: 15,
+        windowMs: 60_000,
+      })) ?? (await enforceLookupLimit(req, { scope: 'preview', platform: handler.platform, handle }));
     if (limited) {
-      // Return CORS headers with rate limit response
-      return new NextResponse(limited.body, {
-        status: limited.status,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-      });
+      for (const [k, v] of Object.entries(CORS_HEADERS)) limited.headers.set(k, v);
+      return limited;
     }
 
     if (!handler.isConfigured()) {
@@ -156,7 +154,11 @@ export async function GET(req: Request) {
     if (error?.message === 'SCRAPER_TIMEOUT') {
       logger.warn('social-preview: timeout contacting scraper', { error: error.message });
       return NextResponse.json(
-        { status: 'timeout', message: 'Instagram lookup took too long. Proceeding with handle.' },
+        {
+          status: 'timeout',
+          message: 'That check took too long. Please try again.',
+          manual: platform === 'instagram',
+        },
         { status: 504, headers: CORS_HEADERS }
       );
     }
@@ -168,13 +170,15 @@ export async function GET(req: Request) {
         detail: error.message,
       });
       return NextResponse.json(
-        { status: 'error', kind: error.kind, message: `Couldn't reach ${PLATFORM_LABEL[error.platform]} right now` },
+        { ...lookupUnavailableBody(error.platform), kind: error.kind },
         { status: 503, headers: CORS_HEADERS },
       );
     }
 
+    // Logged, not returned: the detail is ours, and the caller has no login.
+    logger.error('social-preview: unexpected error', { error: String(error?.message || error) });
     return NextResponse.json(
-      { error: 'Internal server error', detail: String(error?.message || error) },
+      { status: 'error', error: 'Internal server error', message: 'Something went wrong on our side. Please try again in a few minutes.' },
       { status: 500, headers: CORS_HEADERS }
     );
   }

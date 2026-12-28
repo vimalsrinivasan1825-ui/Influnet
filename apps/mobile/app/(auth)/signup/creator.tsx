@@ -22,6 +22,7 @@ import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { SocialConnectField } from '@/components/social-connect-field';
 import { SocialDisclosure } from '@/components/social-disclosure';
 import { BioVerifyStep, useBioVerification } from '@/components/bio-verify-step';
+import { VerifyLaterCard } from '@/components/verify-later-card';
 import { Button, Chip, ChipWrap, Field, Txt } from '@/components/ui';
 import { CreatorPreview } from '@/components/signup-preview';
 import { CityField } from '@/components/city-field';
@@ -145,6 +146,15 @@ export default function CreatorSignup() {
 
   const bioVerify = useBioVerification(instagram, username);
 
+  // Chosen for this exact handle while checks were down. It takes the ownership
+  // step out of the wizard; a check that later finds the account puts it back.
+  const igHandle = instagram.replace(/^@/, '').trim().toLowerCase();
+  const [deferredHandle, setDeferredHandle] = useState<string | null>(null);
+  const igDeferred = igHandle.length > 1 && deferredHandle === igHandle;
+  useEffect(() => {
+    if (igConnect.status === 'connected') setDeferredHandle(null);
+  }, [igConnect.status]);
+
   // A pass belongs to the handle+username it was checked against; changing
   // either one has to send them back through the check.
   useEffect(() => {
@@ -180,6 +190,7 @@ export default function CreatorSignup() {
         phoneVerificationToken: otp.token ?? undefined,
         username: username.trim().toLowerCase(),
         instagramHandle: instagram.trim().replace(/^@/, '') || undefined,
+        instagramDeferred: igDeferred || undefined,
         // Only sent when the scrape actually returned one, matching web. Without
         // it a mobile signup landed with instagram_followers NULL and ranked
         // below equivalent web signups in discovery until the first refresh.
@@ -457,6 +468,13 @@ export default function CreatorSignup() {
               instagramAvailability.status === 'available' ? instagramAvailability.message : null
             }
           />
+          {igConnect.manualAllowed || igDeferred ? (
+            <VerifyLaterCard
+              handle={instagram}
+              chosen={igDeferred}
+              onChoose={() => setDeferredHandle(igHandle)}
+            />
+          ) : null}
           <SocialDisclosure
             subtitle="Optional. After signup you verify each one with your Influnet link, and brands see it once it is verified."
             items={[
@@ -512,7 +530,7 @@ export default function CreatorSignup() {
     // Ownership gate. Only stands between the user and an account when they
     // actually claimed an Instagram handle — someone signing up on YouTube or
     // X alone has nothing to prove here and skips it entirely.
-    ...(instagram.trim().length > 1
+    ...(instagram.trim().length > 1 && !igDeferred
       ? [
           {
             key: 'bio-verify' as const,
@@ -528,6 +546,8 @@ export default function CreatorSignup() {
                 name={name}
                 status={bioVerify.status}
                 message={bioVerify.message}
+                canDefer={bioVerify.canDefer}
+                onLater={() => setDeferredHandle(igHandle)}
                 onVerify={() => void bioVerify.verify()}
                 onContinue={advanceFromVerify}
               />

@@ -81,16 +81,20 @@ function InstagramVerifyStep({
   name,
   verified,
   onVerified,
+  onLater,
 }: {
   handle: string;
   username: string;
   name: string;
   verified: boolean;
   onVerified: () => void;
+  /** Offered only when the server says checks are down. */
+  onLater: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [canDefer, setCanDefer] = useState(false);
 
   const profileUrl = publicProfileUrl(username);
   const displayUrl = publicProfileUrlDisplay(username);
@@ -98,6 +102,7 @@ function InstagramVerifyStep({
   const verify = async () => {
     setBusy(true);
     setMsg(null);
+    setCanDefer(false);
     try {
       const res = await fetch("/api/auth/verify-instagram-bio", {
         method: "POST",
@@ -108,8 +113,9 @@ function InstagramVerifyStep({
       if (res.ok && data.verified) {
         onVerified();
       } else if (res.status === 429) {
-        setMsg({ kind: "error", text: "Too many attempts — wait a moment and try again." });
+        setMsg({ kind: "error", text: data.message || "Too many attempts — wait a moment and try again." });
       } else {
+        setCanDefer(data.manual === true);
         setMsg({ kind: "error", text: data.message || "We couldn't find your link in that bio yet." });
       }
     } catch {
@@ -172,6 +178,7 @@ function InstagramVerifyStep({
         {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} I&apos;ve added it — Verify
       </Button>
       {msg && <p className="text-xs font-semibold text-danger">{msg.text}</p>}
+      {canDefer && <VerifyLaterCard handle={handle} chosen={false} onChoose={onLater} />}
 
       <VerifyGuideModal
         open={guideOpen}
@@ -181,6 +188,27 @@ function InstagramVerifyStep({
         handle={handle}
         name={name}
       />
+    </div>
+  );
+}
+
+/** Shown only while Instagram checks are down. The account stays unverified. */
+function VerifyLaterCard({ handle, chosen, onChoose }: { handle: string; chosen: boolean; onChoose: () => void }) {
+  return (
+    <div className="mt-3 rounded-xl border border-hairline bg-surface-muted px-4 py-3">
+      <p className="text-sm font-semibold text-content">
+        {chosen ? `@${handle} added, not verified yet` : "You can still sign up"}
+      </p>
+      <p className="mt-1 text-xs text-content-soft">
+        {chosen
+          ? "Finish signing up. We'll remind you to verify it once checks are working. Brands see it after that."
+          : `Add @${handle} now and verify it later. We'll remind you once checks are working.`}
+      </p>
+      {!chosen && (
+        <Button type="button" variant="outline" className="mt-3" onClick={onChoose}>
+          Add it and verify later
+        </Button>
+      )}
     </div>
   );
 }
@@ -251,6 +279,7 @@ function InfluencerSignupContent() {
   // live handle rather than a plain boolean so editing the handle after
   // verifying automatically un-verifies it without extra plumbing.
   const [instagramVerifiedHandle, setInstagramVerifiedHandle] = useState<string | null>(null);
+  const [deferredHandle, setDeferredHandle] = useState<string | null>(null);
   const [youtubeHandle, setYoutubeHandle] = useState("");
   const [twitterHandle, setTwitterHandle] = useState("");
   const [facebookHandle, setFacebookHandle] = useState("");
@@ -346,6 +375,12 @@ function InfluencerSignupContent() {
     (instagramAvailStatus === "available" || instagramAvailStatus === "error") &&
     (instagramConnect.status === "connected" || instagramConnect.status === "error");
   const instagramVerified = !!cleanInstagramHandle && instagramVerifiedHandle === cleanInstagramHandle;
+  // Chosen for this exact handle while checks were down; a check that later
+  // finds the account puts them back on the normal path.
+  const instagramDeferred = !!cleanInstagramHandle && !instagramVerified && deferredHandle === cleanInstagramHandle;
+  useEffect(() => {
+    if (instagramConnect.status === "connected") setDeferredHandle(null);
+  }, [instagramConnect.status]);
 
   // A handle that was typed must be one we actually found. 'error' passes:
   // that's our provider failing, not the creator's account, and holding a
@@ -395,7 +430,7 @@ function InfluencerSignupContent() {
       );
     // Instagram ownership must be proven before moving on — unless there's
     // no Instagram handle to prove (YouTube/Twitter carried step 3 instead).
-    if (step === 4) return !cleanInstagramHandle || instagramVerified;
+    if (step === 4) return !cleanInstagramHandle || instagramVerified || instagramDeferred;
     if (step === 5) return collabTypes.length > 0 && parseStartingPrice(startingPrice) !== null && negotiable !== null && consentComplete(consent);
     return true;
   };
@@ -497,6 +532,7 @@ function InfluencerSignupContent() {
         niche: [primaryNiche, ...secondaryNiches],
         bio,
         instagramHandle: cleanInstagramHandle || undefined,
+        instagramDeferred: instagramDeferred || undefined,
         youtubeHandle,
         twitterHandle,
         facebookHandle: facebookHandle.trim().replace(/^@/, "") || undefined,
@@ -880,6 +916,13 @@ function InfluencerSignupContent() {
                   }
                   helper="We'll verify you own this account next."
                 />
+                {(instagramConnect.manualAllowed || instagramDeferred) && (
+                  <VerifyLaterCard
+                    handle={cleanInstagramHandle}
+                    chosen={instagramDeferred}
+                    onChoose={() => setDeferredHandle(cleanInstagramHandle)}
+                  />
+                )}
 
                 <SocialDisclosure
                   subtitle="Optional. After signup you verify each one with your Influnet link, and brands see it once it is verified."
@@ -938,7 +981,9 @@ function InfluencerSignupContent() {
           {step === 4 && (
             <div className="flex flex-col gap-4">
               <h2 className="border-b border-hairline pb-2 text-lg font-semibold text-content">Verify your Instagram</h2>
-              {cleanInstagramHandle ? (
+              {instagramDeferred ? (
+                <VerifyLaterCard handle={cleanInstagramHandle} chosen onChoose={() => {}} />
+              ) : cleanInstagramHandle ? (
                 <>
                   <p className="text-sm text-content-soft">
                     Show us @{cleanInstagramHandle} is yours. {WHY_VERIFY.short}
@@ -949,6 +994,7 @@ function InfluencerSignupContent() {
                     name={`${firstName} ${lastName}`}
                     verified={instagramVerified}
                     onVerified={() => setInstagramVerifiedHandle(cleanInstagramHandle)}
+                    onLater={() => setDeferredHandle(cleanInstagramHandle)}
                   />
                 </>
               ) : (

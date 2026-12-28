@@ -64,7 +64,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requireOptionalNativeModule } from 'expo';
@@ -194,7 +194,9 @@ function Glass({ routeKey }: { routeKey: string }) {
       </View>
     );
   }
-  return <View style={[fill, { backgroundColor: 'rgba(255,255,255,0.88)' }]} pointerEvents="none" />;
+  // The browser has a blur of its own.
+  const web = Platform.OS === 'web' ? ({ backgroundColor: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(22px)' } as ViewStyle) : null;
+  return <View style={[fill, { backgroundColor: 'rgba(255,255,255,0.88)' }, web]} pointerEvents="none" />;
 }
 
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {

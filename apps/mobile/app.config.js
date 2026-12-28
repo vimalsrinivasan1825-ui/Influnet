@@ -22,6 +22,20 @@
  */
 const config = require('./app.json');
 
+/**
+ * The website's phone view (scripts/build-web-app.mjs): the same screens,
+ * exported for the browser and served by apps/web at /m. app.json has to list
+ * "web" for Expo to export it, so every other build and update takes it out
+ * again and never sees a third platform.
+ */
+if (process.env.INFLUNET_WEB_APP === '1') {
+  config.expo.platforms = ['web'];
+  config.expo.web = { ...config.expo.web, bundler: 'metro', output: 'single' };
+  config.expo.experiments = { ...config.expo.experiments, baseUrl: '/m' };
+} else {
+  config.expo.platforms = ['ios', 'android'];
+}
+
 const profile = process.env.EAS_BUILD_PROFILE;
 const isDevClientBuild = profile === 'development';
 

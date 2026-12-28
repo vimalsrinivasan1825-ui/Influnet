@@ -231,6 +231,8 @@ export interface SocialConnectResult {
   status: SocialConnectStatus;
   profile: SocialPreview | null;
   message: string | null;
+  /** Checks are down, and the server allows adding the handle unverified. */
+  manualAllowed: boolean;
   /** The handle the current status belongs to — null until one connects. */
   connectedHandle: string | null;
   /** Run the lookup for the handle currently in the field. */
@@ -289,6 +291,7 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
     profile: SocialPreview | null;
     message: string | null;
     handle: string | null;
+    manual?: boolean;
   }>({ status: 'idle', profile: null, message: null, handle: null });
 
   const requestId = useRef(0);
@@ -346,6 +349,7 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
           status?: string;
           profile?: SocialPreview | null;
           message?: string;
+          manual?: boolean;
         };
 
         // The route reports its own verdict; a non-ok response without one is
@@ -355,6 +359,7 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
           status,
           profile: data.profile ?? null,
           message: data.message ?? null,
+          manual: status === 'error' && data.manual === true,
         };
 
         if (status !== 'error') cache.current.set(`${platform}:${value}`, settled);
@@ -370,6 +375,7 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
     status: state.status,
     profile: state.profile,
     message: state.message,
+    manualAllowed: state.manual === true,
     connectedHandle: state.status === 'connected' ? state.handle : null,
     connect,
     reset,

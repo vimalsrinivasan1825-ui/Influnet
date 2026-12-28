@@ -9,7 +9,7 @@
 
 import { logger } from '../logger';
 import { vendorEnabled } from '../feature-flags';
-import { withBreaker } from '../circuit-breaker';
+import { isCircuitOpen, withBreaker } from '../circuit-breaker';
 import { SocialProviderError, type SocialPlatform } from './types';
 
 const APIFY_BASE = 'https://api.apify.com/v2';
@@ -70,7 +70,13 @@ export async function runActor(
     throw new SocialProviderError(platform, 'network', 'Scraping is temporarily disabled');
   }
 
-  return withBreaker('apify', () => runActorRequest(platform, actor, input, token));
+  try {
+    return await withBreaker('apify', () => runActorRequest(platform, actor, input, token));
+  } catch (err) {
+    // Same reason as apify-instagram.ts: callers only handle SocialProviderError.
+    if (isCircuitOpen(err)) throw new SocialProviderError(platform, 'network', err.message);
+    throw err;
+  }
 }
 
 async function runActorRequest(

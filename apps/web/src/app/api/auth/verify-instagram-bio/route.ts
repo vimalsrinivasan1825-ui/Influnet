@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/api';
 import { fetchInstagramProfile, InstagramProviderError } from '@/lib/instagram';
+import { enforceLookupLimit, lookupUnavailableBody } from '@/lib/social/lookup-guard';
+import { logger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { profileLinksToUsername } from '@/lib/verification-ownership';
 
@@ -68,6 +70,9 @@ export async function POST(req: Request) {
       return jsonError(400, 'Invalid username');
     }
 
+    const tooMany = await enforceLookupLimit(req, { scope: 'bio', platform: 'instagram', handle });
+    if (tooMany) return tooMany;
+
     const profile = await fetchInstagramProfile(handle);
     if (!profile) {
       return jsonError(404, 'Instagram profile not found');
@@ -104,7 +109,8 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     if (error instanceof InstagramProviderError) {
-      return jsonError(503, `Provider error: ${error.kind}`);
+      logger.warn('verify-instagram-bio: provider error', { kind: error.kind, detail: error.message });
+      return NextResponse.json(lookupUnavailableBody('instagram'), { status: 503 });
     }
     return jsonError(500, 'Internal server error', error);
   }

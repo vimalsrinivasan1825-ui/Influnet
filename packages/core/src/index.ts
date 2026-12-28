@@ -25,6 +25,7 @@ export * from './guides';
 export * from './email-domain';
 export * from './profile-origin';
 export * from './social-networks';
+export * from './lookup-history';
 export * from './social-ownership';
 export * from './social-logos';
 export * from './visit-sources';

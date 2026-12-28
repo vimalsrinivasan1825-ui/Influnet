@@ -5298,7 +5298,7 @@ const spec = {
           "cron"
         ],
         "operationId": "post_cron_maintenance",
-        "summary": "POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, digest } Daily housekeeping for the admin CRM: • purge OTP sessions/audit rows older than 9",
+        "summary": "POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, verifyLater, digest } Daily housekeeping for the admin CRM: • purge OTP sessions/audit rows",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/maintenance/route.ts`",
         "security": [
           {
@@ -5352,7 +5352,7 @@ const spec = {
           "discover"
         ],
         "operationId": "get_discover",
-        "summary": "Creator lookup for brands and creators. Returns `{results}`.",
+        "summary": "Exact creator lookup, never a list to browse. Returns `{results}`: at most two, the holder of that Influnet username first, then the owner of that proven Instagram name. Each has `matched_by`: `username` or `instagram`.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `discover:search` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/discover/route.ts`",
         "security": [
           {
@@ -5375,7 +5375,7 @@ const spec = {
             "schema": {
               "type": "string"
             },
-            "description": "Search text; only a username lookup resolves"
+            "description": "Influnet username, Instagram name, or a link to either profile"
           },
           {
             "name": "niche",

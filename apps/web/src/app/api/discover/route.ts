@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { hiddenFromViewer } from '@/lib/test-accounts';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { resolveLookupUsername } from '@/lib/search-query';
+import { resolveLookup } from '@/lib/search-query';
+import { findCreatorIds, type LookupMatch } from '@/lib/creator-lookup';
+import { serviceRoleClient } from '@/lib/supabase/service';
 import { z } from 'zod';
 import { captureServer } from '@/lib/analytics-server';
-
-const PAGE_SIZE = 24;
 
 const QuerySchema = z.object({
   q: z.string().max(100).optional(),
@@ -24,12 +24,12 @@ const QuerySchema = z.object({
  * This route spent most of its life as a real search: the RPC matched name,
  * headline, bio and niche tags, so typing "food" returned a roster of food
  * creators. That roster is now switched off deliberately — a brand reaches a
- * creator it already knows, by username or by a pasted profile link, and the
- * platform does not offer a directory of people to browse through.
+ * creator it already knows, by Influnet username, by the Instagram name that
+ * creator has proven, or by a pasted link to either, and the platform does not offer a directory of people to browse through.
  *
  * Two things follow from that, and both are load-bearing:
  *
- *   • A query that does not resolve to a username returns `{ results: [] }`,
+ *   • A query that does not name anybody returns `{ results: [] }`,
  *     not an error and not a near-miss. No suggestions, no "did you mean" —
  *     those are the browse behaviour wearing a different hat.
  *   • The niche / industry / location filters are accepted and IGNORED rather
@@ -42,10 +42,10 @@ const QuerySchema = z.object({
  * because nothing else about the plan vocabulary changed and removing a key
  * from a shipped mobile bundle's expectations buys nothing.
  *
- * The RPC (migration 048, extended by 102 and 145) is unchanged and still
- * matches broadly — this route discards everything that is not an exact
- * username hit, which is how it behaved before 2026-09-02. Narrowing here
- * rather than in SQL keeps the one RPC serving the admin match tooling too.
+ * `findCreatorIds` decides who matches, exactly; the RPC (migration 145) then
+ * loads each one by id, so it still applies its own rules on who is visible.
+ * A bare word can be one person's username and another's Instagram name, so
+ * there are at most two results, username first, each with `matched_by`.
  */
 export async function GET(req: Request) {
   try {
@@ -72,49 +72,49 @@ export async function GET(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid query parameters' }, { status: 400 });
     }
-    const { q, cursor, id } = parsed.data;
+    const { q, id } = parsed.data;
 
     // `id` is a different question — "give me this one creator, by uuid" — and
     // is how /dashboard/requests/new renders the person a request is being
     // addressed to. It never took a query and is untouched by the above.
-    const username = id ? null : q ? resolveLookupUsername(q) : null;
+    const want = !id && q ? resolveLookup(q) : null;
 
-    if (!id && !username) {
+    if (!id && !want) {
       // Nothing to look up: free text, a half-typed word, or filters alone.
       return NextResponse.json({ userRole: role, results: [], nextCursor: null });
     }
 
-    const { data, error } = await supabase.rpc('search_influencers', {
-      p_q: username,
-      p_niche: null,
-      p_location: null,
-      p_cursor: cursor ?? null,
-      p_limit: PAGE_SIZE,
-      p_id: id ?? null,
-    });
-    if (error) return jsonError(500, 'Failed to fetch creators', error);
+    let matches: LookupMatch[] = [];
+    if (want) {
+      const admin = serviceRoleClient();
+      if (!admin) return jsonError(500, 'Failed to fetch creators', new Error('service role key missing'));
+      matches = await findCreatorIds(admin, want);
+    }
 
-    const rows = (data as any[]) || [];
-
-    // The exact-match narrowing. The RPC matched loosely to find the row; only
-    // the one whose username IS what was asked for is an answer. Without this
-    // a lookup for "vimal" would also return every creator with "vimal" in
-    // their bio, which is the roster this route no longer serves.
-    const matched = username
-      ? rows.filter((r) => String(r.username ?? '').toLowerCase() === username)
-      : rows;
+    const loaded = await Promise.all(
+      (id ? [id] : matches.map((m) => m.userId)).map((one) =>
+        supabase.rpc('search_influencers', {
+          p_q: null, p_niche: null, p_location: null, p_cursor: null, p_limit: 1, p_id: one,
+        }),
+      ),
+    );
+    const failed = loaded.find((r) => r.error);
+    if (failed) return jsonError(500, 'Failed to fetch creators', failed.error);
+    const matched = loaded.flatMap((r, i) =>
+      ((r.data as any[]) || []).map((row) => (id ? row : { ...row, matched_by: matches[i].matchedBy })),
+    );
     // Test accounts (migration 212) never appear to a real user.
     const hidden = await hiddenFromViewer(user.id, matched.map((r) => r.user_id ?? r.id));
     const results = matched.filter((r) => !hidden.has(r.user_id ?? r.id));
 
     /**
-     * Match analytics (migration 160). The typed query is NEVER stored — it is
-     * now always a username, which makes it more identifying than before, not
+     * Match analytics (migration 160). The typed query is NEVER stored — it
+     * always names a person, which makes it more identifying than before, not
      * less. Fire-and-forget: a logging failure must not fail a lookup.
      */
     void (supabase.rpc as any)('log_search_event', {
       p_surface: 'discover',
-      p_has_query: Boolean(username),
+      p_has_query: Boolean(want),
       p_query_length: (q ?? '').length,
       p_niche: null,
       p_industry: null,
@@ -123,12 +123,12 @@ export async function GET(req: Request) {
     }).then(() => {}, () => {});
 
     // Same rule as log_search_event above: never the query, only its shape.
-    captureServer('discover_searched', user.id, { has_query: Boolean(username), found: results.length > 0 }, req);
+    captureServer('discover_searched', user.id, { has_query: Boolean(want), found: results.length > 0 }, req);
 
     return NextResponse.json({
       userRole: role,
       results,
-      // An exact lookup returns at most one row, so there is never a next page.
+      // An exact lookup returns at most two rows, so there is never a next page.
       nextCursor: null,
     });
   } catch (error: any) {

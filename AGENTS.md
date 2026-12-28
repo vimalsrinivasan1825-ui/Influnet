@@ -137,6 +137,21 @@ live update, marks everything out of date at once.
   call `markFetchStale(key)` itself, or the screen shows old data.
 - Two screens may share a `cacheKey` only if they ask the same question.
 
+## On a phone, the website IS the mobile app
+
+`apps/web/src/proxy.ts` sends phones from `/dashboard/*`, `/login` and `/signup`
+to `/m`, which is `apps/mobile` exported for the browser
+(`scripts/build-web-app.mjs`, inside the Docker image). Computers and tablets keep
+the dashboard. So a dashboard change is not seen on phones: change the app screen.
+
+- A browser version of a module is `lib/<name>.web.ts`, with the **same extension**
+  as the original or Metro takes the original. More in `apps/mobile/web/README.md`.
+- A new dashboard page that people get links to needs a line in `appPath()`
+  (`apps/web/src/lib/phone-app.ts`), or phones open the desktop page.
+- `WEB_PHONE_APP=0` on the container turns it off without a build;
+  `?view=desktop` does it for one phone.
+- Check with `tests/e2e/phone-app-flow.mjs` and `phone-app-sweep.mjs`.
+
 ## The stage machine has three exits and one way back
 
 Leaving a stage is not always `advance`:

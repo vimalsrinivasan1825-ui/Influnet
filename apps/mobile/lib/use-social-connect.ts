@@ -47,11 +47,14 @@ export interface SocialConnectResult {
   status: SocialConnectStatus;
   profile: SocialPreview | null;
   message: string | null;
+  /** Checks are down, and the server allows adding the handle unverified. */
+  manualAllowed: boolean;
   connect: () => void;
   reset: () => void;
 }
 
 interface Settled {
+  manual?: boolean;
   status: SocialConnectStatus;
   profile: SocialPreview | null;
   message: string | null;
@@ -148,9 +151,11 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
         status?: string;
         profile?: SocialPreview | null;
         message?: string;
+        manual?: boolean;
       };
       const settled: Settled = {
         status: toConnectStatus(body.status),
+        manual: body.manual === true,
         profile: body.profile ?? null,
         message: body.message ?? null,
       };
@@ -160,5 +165,5 @@ export function useSocialConnect(platform: string, handle: string): SocialConnec
     })();
   }, [platform, value]);
 
-  return { status: state.status, profile: state.profile, message: state.message, connect, reset };
+  return { status: state.status, profile: state.profile, message: state.message, manualAllowed: state.status === 'error' && state.manual === true, connect, reset };
 }

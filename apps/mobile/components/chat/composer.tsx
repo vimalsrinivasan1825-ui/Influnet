@@ -65,6 +65,8 @@ export function Composer({ draft, replyingTo, files, bottom, onDraft, onFiles, o
   // This button is the only way to paste a picture: the keyboard's own paste
   // needs a text box that accepts pictures, and React Native's does not.
   useEffect(() => {
+    // A browser asks permission just to look, so there the button is not offered.
+    if (Platform.OS === 'web') return;
     void lookForImage();
     const again = () => {
       used.current = false;
