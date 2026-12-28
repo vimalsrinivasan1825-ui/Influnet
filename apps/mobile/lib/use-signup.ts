@@ -241,6 +241,8 @@ export interface SignupResult {
   error?: string;
   /** True when Supabase requires email confirmation before a session exists. */
   needsConfirmation?: boolean;
+  /** The phone confirmation ran out: ask for a new code, then try again. */
+  phoneExpired?: boolean;
 }
 
 /**
@@ -268,7 +270,9 @@ export async function hasSessionFor(email: string): Promise<boolean> {
  */
 async function finishRegistration(payload: Record<string, unknown>, email: string): Promise<SignupResult> {
   const res = await endpoints.register({ ...payload, email: email.trim() });
-  if (!res.ok) return { ok: false, error: res.error ?? 'Could not create your profile.' };
+  if (!res.ok) {
+    return { ok: false, phoneExpired: res.status === 403, error: res.error ?? 'Could not create your profile.' };
+  }
 
   // Kick off social verification so the trust badge starts processing straight
   // away, as web does. Fire-and-forget: never blocks signup, and it can be

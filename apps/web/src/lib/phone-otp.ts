@@ -78,7 +78,8 @@ export async function callPhoneOtpFunction(
 
 export type PhoneVerificationCheck =
   | { ok: true; phoneE164: string }
-  | { ok: false; error: string };
+  /** `unknown`: we could not ask, which says nothing about the token. */
+  | { ok: false; error: string; unknown?: true };
 
 /**
  * Server-side proof that this phone number was OTP-verified in the last 30
@@ -106,7 +107,7 @@ export async function validatePhoneVerification(
 
   if (error) {
     console.error('validate_phone_verification_token failed:', error.message);
-    return { ok: false, error: 'Could not confirm mobile verification.' };
+    return { ok: false, error: 'Could not confirm mobile verification.', unknown: true };
   }
 
   const result = (data ?? {}) as { ok?: boolean; phoneE164?: string; error?: string };

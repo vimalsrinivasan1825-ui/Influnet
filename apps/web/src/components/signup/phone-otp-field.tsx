@@ -83,6 +83,8 @@ interface PhoneOtpFieldProps {
   verifiedToken: string | null;
   label?: string;
   disabled?: boolean;
+  /** Kept with the confirmed number until the account exists (migration 239). */
+  signup?: { email: string; name: string; role: string };
 }
 
 export function PhoneOtpField({
@@ -92,6 +94,7 @@ export function PhoneOtpField({
   verifiedToken,
   label = "Mobile number",
   disabled = false,
+  signup,
 }: PhoneOtpFieldProps) {
   const phoneOtpEnabled = usePhoneOtpEnabled();
   const [sending, setSending] = useState(false);
@@ -172,7 +175,7 @@ export function PhoneOtpField({
         const res = await fetch("/api/phone-otp/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, otp: code, providerSessionId }),
+          body: JSON.stringify({ phone, otp: code, providerSessionId, signup }),
         });
         const data = await res.json();
         if (!res.ok || !data.verified) {
@@ -194,7 +197,7 @@ export function PhoneOtpField({
         setVerifying(false);
       }
     },
-    [phone, providerSessionId, onVerifiedChange],
+    [phone, providerSessionId, onVerifiedChange, signup],
   );
 
   const setDigitsAndMaybeSubmit = (next: string[]) => {
@@ -364,6 +367,9 @@ export function PhoneOtpField({
         <p className="mt-1.5 text-xs text-content-muted">
           We&apos;ll text you a code to confirm this number.
         </p>
+      )}
+      {signup && !verified && (
+        <p className="mt-1.5 text-xs text-content-muted">If you stop halfway, we may email you to help you finish.</p>
       )}
     </div>
   );

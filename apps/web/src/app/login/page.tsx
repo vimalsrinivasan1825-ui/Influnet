@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { canFinishSignup } from "@/lib/finish-signup";
 import { recordWebSignIn } from "@/lib/web-accounts";
 import { track } from "@/lib/analytics";
 import { AlertTriangle, Loader2 } from "lucide-react";
@@ -84,12 +85,9 @@ function LoginContent() {
               // token is good for 30 minutes). Say so instead of dropping the
               // user into the app with no profile row.
               const body = await res.json().catch(() => ({}));
-              if (body?.reason === "phone_unverified") {
-                setError(
-                  "Your mobile verification expired before you confirmed your email. Please sign up again to re-verify your number.",
-                );
+              if (canFinishSignup(body?.reason)) {
                 localStorage.removeItem("influnet_pending_registration");
-                await sb.auth.signOut();
+                router.push("/signup/finish");
                 return;
               }
             }
@@ -136,16 +134,13 @@ function LoginContent() {
               .maybeSingle());
           } else {
             const body = await res.json().catch(() => ({}));
-            // Mobile verification can't be inherited — the token is single-use
-            // and short-lived, and rebuilding must never be a way around the
-            // OTP gate. Send them to the wizard to re-verify rather than
-            // creating a profile with an unverified number.
-            setError(
-              body?.reason === "phone_unverified"
-                ? "Your mobile verification expired before you confirmed your email. Please sign up again to re-verify your number."
-                : body?.error ||
-                  "We couldn't finish setting up your account. Please sign up again.",
-            );
+            // Mobile verification can't be inherited, and rebuilding must never
+            // be a way around the OTP gate: they confirm the number again there.
+            if (canFinishSignup(body?.reason)) {
+              router.push("/signup/finish");
+              return;
+            }
+            setError(body?.error || "We couldn't finish setting up your account. Please try again in a moment.");
             await sb.auth.signOut();
             return;
           }

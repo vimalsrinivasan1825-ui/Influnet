@@ -161,6 +161,21 @@ people must take now, set `extra.importantUpdateFrom` in `apps/mobile/app.json` 
 same time as `LAST_COMMIT_TIME`: phones on older code get a slim "Update ready" bar on
 the tab bar. Leave it set; moving it forward asks people again.
 
+## A login can exist without a profile
+
+Signup makes the login first (`auth.signUp`), then the profile
+(`/api/auth/register`). Anything refused in between strands a person: their email
+counts as taken and signing up again is impossible. So:
+
+- Check whatever `register` can refuse **before** `signUp`: the 30-minute phone
+  code (`/api/phone-otp/check`), a hole in the wizard, the username.
+- A new refusal needs a `reason`, and a way out on both finish screens
+  (`apps/mobile/components/finish-signup.tsx`, `apps/web/src/app/signup/finish`).
+- Wizard steps move with `setStep((s) => (s === step ? s + 1 : s))`. A plain
+  `s + 1` lets a double tap skip a step.
+- `signup_starts` (239) holds the email of people who confirmed a phone and have
+  no account yet. Deleted at signup, or after 60 days.
+
 ## Two Apify keys
 
 `APIFY_TOKEN` is used first; when that account refuses, `APIFY_TOKEN_BACKUP` takes over

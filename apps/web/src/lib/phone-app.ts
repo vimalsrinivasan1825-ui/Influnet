@@ -41,6 +41,8 @@ export function appPath(pathname: string, params: URLSearchParams): string | nul
   }
   // The app's sign-up always ends on Home, so one that has to end elsewhere (an
   // invitation, say) stays on the website's.
+  // Its first screen repairs a half-finished signup by itself.
+  if (root === 'signup' && section === 'finish') return '/';
   if (root === 'signup' && !params.has('next')) {
     return section === 'influencer' ? '/signup/creator' : section === 'business' ? '/signup/business' : '/signup';
   }

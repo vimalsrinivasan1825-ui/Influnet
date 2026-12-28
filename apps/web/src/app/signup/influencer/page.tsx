@@ -35,6 +35,7 @@ import {
 } from "@/lib/hooks/use-availability";
 import { SocialConnectField } from "@/components/signup/social-connect-field";
 import { SocialDisclosure } from "@/components/signup/social-disclosure";
+import { canFinishSignup, phoneStillGood, PHONE_EXPIRED } from "@/lib/finish-signup";
 import { PhoneOtpField, usePhoneOtpEnabled } from "@/components/signup/phone-otp-field";
 import { cn } from "@/lib/utils";
 import { publicProfileUrl, publicProfileUrlDisplay } from "@/lib/site";
@@ -498,6 +499,11 @@ function InfluencerSignupContent() {
       setError("Some earlier details are missing — please complete them first.");
       return;
     }
+    if (!cleanInstagramHandle) {
+      setStep(3);
+      setError("Add your Instagram to finish signing up.");
+      return;
+    }
     setIsLoading(true);
     try {
       // Final guard: re-check availability right before creating the auth user.
@@ -516,6 +522,13 @@ function InfluencerSignupContent() {
         }
       } catch {
         // Network hiccup — fall through; register_profile still enforces uniqueness.
+      }
+
+      if (phoneOtpEnabled && !(await phoneStillGood(phone, phoneToken))) {
+        setPhoneToken(null);
+        setStep(1);
+        setError(PHONE_EXPIRED);
+        return;
       }
 
       const sb = createClient();
@@ -576,6 +589,12 @@ function InfluencerSignupContent() {
         });
         if (!res.ok) {
           const resData = await res.json();
+          // The login exists now, so signing up again would only say "already
+          // registered". The finish page asks for whatever was refused.
+          if (canFinishSignup(resData.reason)) {
+            router.push("/signup/finish");
+            return;
+          }
           setError(resData.error || "Failed to create profile record");
           return;
         }
@@ -777,6 +796,7 @@ function InfluencerSignupContent() {
                 onPhoneChange={setPhone}
                 verifiedToken={phoneToken}
                 onVerifiedChange={setPhoneToken}
+                signup={{ email, name: `${firstName} ${lastName}`.trim(), role: "influencer" }}
               />
               <div>
                 <Label>Password</Label>

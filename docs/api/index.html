@@ -6340,6 +6340,36 @@ const spec = {
         }
       }
     },
+    "/api/phone-otp/check": {
+      "post": {
+        "tags": [
+          "phone-otp"
+        ],
+        "operationId": "post_phone_otp_check",
+        "summary": "POST /api/phone-otp/check { phone, token } → { valid } Asked right before the login is created.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `phone-otp:check` 180/0.01s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/phone-otp/check/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "phone-otp:check",
+            "limit": 180,
+            "windowSeconds": 0.01
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/phone-otp/send": {
       "post": {
         "tags": [

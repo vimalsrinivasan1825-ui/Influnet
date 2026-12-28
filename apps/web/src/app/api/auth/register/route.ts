@@ -9,6 +9,7 @@ import { deliverEmail } from '@/lib/email/policy';
 import { consentProblem, consentVersion, stripConsentFields } from '@/lib/signup-consent';
 import { captureServer } from '@/lib/analytics-server';
 import { rememberVerifyLater } from '@/lib/instagram-verify-later';
+import { forgetSignupStart } from '@/lib/signup-starts';
 
 export async function POST(req: Request) {
   try {
@@ -117,13 +118,26 @@ export async function POST(req: Request) {
       // Reconstruction must never be a way to skip mobile verification: if no
       // valid token is available (body or pending row) and the OTP gate is on,
       // the phone gate below rejects with 403 phone_unverified.
-      rawPayload = { ...metadata, phoneVerificationToken: pendingToken };
+      // The finish-signup screens may correct the three details that can leave
+      // someone stuck. Named one by one: nothing else is inherited silently.
+      const fixes: Record<string, string> = {};
+      for (const key of ['phone', 'instagramHandle', 'username'] as const) {
+        const value = rawBody?.[key];
+        if (typeof value === 'string' && value.trim()) fixes[key] = value.trim();
+      }
+      rawPayload = { ...metadata, ...fixes, phoneVerificationToken: pendingToken };
     }
 
     // Validate the body — role is guaranteed to be business_owner | influencer after this.
     // 'admin' is not an accepted value and will cause a 400.
     const parsed = RegisterProfileSchema.safeParse(rawPayload);
     if (!parsed.success) {
+      if (parsed.error.issues.some((i) => i.code === 'custom' && i.path[0] === 'instagramHandle')) {
+        return NextResponse.json(
+          { error: 'Add your Instagram to finish signing up.', reason: 'no_social_handle' },
+          { status: 400 },
+        );
+      }
       return NextResponse.json(
         { error: 'Invalid registration payload', details: parsed.error.format() },
         { status: 400 }
@@ -210,8 +224,13 @@ export async function POST(req: Request) {
       // for the person signing up ('Username already taken', 'Invalid Influnet
       // username' — see migration 031). Replacing them with a generic string
       // would turn a fixable form error into a dead end.
+      if (/already taken/i.test(error.message)) {
+        return NextResponse.json({ error: error.message, reason: 'username_taken' }, { status: 409 });
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+
+    if (payload.phone) await forgetSignupStart(payload.phone);
 
     // register_profile only knows the old price tiers. Non-fatal: the account
     // exists either way, and Settings can set the price.

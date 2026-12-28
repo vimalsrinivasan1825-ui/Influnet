@@ -77,6 +77,9 @@ function artFor(title: string) {
   return ART.phone;
 }
 
+/** Where the phone is confirmed; an expired code comes back here. */
+const PHONE_STEP = 3;
+
 export default function CreatorSignup() {
   const t = useTheme();
   const router = useRouter();
@@ -121,7 +124,7 @@ export default function CreatorSignup() {
   const { suggestions, loading: suggestionsLoading } = useUsernameSuggestions(name, username.length === 0);
   const emailAvailability = useEmailAvailability(email);
   const instagramAvailability = useInstagramAvailability(instagram);
-  const otp = usePhoneOtp();
+  const otp = usePhoneOtp({ email, name, role: 'influencer' });
   const otpRequired = useOtpRequirement();
 
   // Lookups now run on an explicit Connect tap instead of a typing debounce.
@@ -168,7 +171,20 @@ export default function CreatorSignup() {
   const usernameOk = availability === 'available' || availability === 'error';
   const emailOk = emailAvailability.status === 'available' || emailAvailability.status === 'error';
 
+  function askForNewCode() {
+    otp.expire();
+    setStep(PHONE_STEP);
+  }
+
   async function submit() {
+    // Nothing may be created from a wizard with a hole in it: the server would
+    // refuse the profile after the login exists.
+    const missing = steps.findIndex((s) => !s.valid);
+    if (missing !== -1) {
+      setStep(missing);
+      setError('Please finish this step first.');
+      return;
+    }
     setBusy(true);
     setError(null);
 
@@ -182,6 +198,10 @@ export default function CreatorSignup() {
     // resume logic handles the retry case correctly — so the server is now
     // the only source of truth here, not a racy client guess.
     try {
+      if (otpRequired && !(await otp.stillGood())) {
+        askForNewCode();
+        return;
+      }
       const result = await completeSignup(email, password, {
         role: 'influencer',
         name: name.trim(),
@@ -221,6 +241,10 @@ export default function CreatorSignup() {
         ...consentPayload(consent),
       });
 
+      if (result.phoneExpired) {
+        askForNewCode();
+        return;
+      }
       if (!result.ok) {
         setError(result.error ?? 'Could not create your account.');
         return;
@@ -251,7 +275,9 @@ export default function CreatorSignup() {
     // advance — otherwise a footer tap plus the auto-advance timer would move
     // two steps and skip a question outright.
     if (isBioVerifyStep) return advanceFromVerify();
-    return step === steps.length - 1 ? void submit() : setStep((s) => s + 1);
+    // Only from the step on screen: a tap landing together with the timer below,
+    // or a double tap, used to jump two and skip the Instagram step.
+    return step === steps.length - 1 ? void submit() : setStep((s) => (s === step ? s + 1 : s));
   };
   const back = () => setStep((s) => Math.max(0, s - 1));
 
@@ -265,13 +291,13 @@ export default function CreatorSignup() {
   // everywhere else the user taps Continue. Wait, per user request, this no
   // longer auto-advances. The user must manually click Continue on the sticky footer.
   const advanceFromVerify = useCallback(() => {
-    setStep((s) => s + 1);
-  }, []);
+    setStep((s) => (s === step ? s + 1 : s));
+  }, [step]);
 
   // Verified: let the green state sit for a moment, then move on by itself.
   useEffect(() => {
-    if (step !== 3 || !otp.token || !otpRequired) return;
-    const timer = setTimeout(() => setStep((x) => (x === 3 ? 4 : x)), 2500);
+    if (step !== PHONE_STEP || !otp.token || !otpRequired) return;
+    const timer = setTimeout(() => setStep((x) => (x === PHONE_STEP ? x + 1 : x)), 2500);
     return () => clearTimeout(timer);
   }, [step, otp.token, otpRequired]);
 
@@ -427,7 +453,7 @@ export default function CreatorSignup() {
       // is safer than letting someone past a gate that turns out to be on, which
       // register would then reject with the account already created.
       valid: otpRequired === null ? false : otpRequired ? !!otp.token : true,
-      body: <PhoneOtpStep otp={otp} required={otpRequired === true} />,
+      body: <PhoneOtpStep otp={otp} required={otpRequired === true} note="If you stop halfway, we may email you to help you finish." />,
     },
     {
       title: 'Connect where',

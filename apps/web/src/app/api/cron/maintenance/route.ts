@@ -9,6 +9,7 @@ import { renewalCopy } from '@/lib/renewal-reminders';
 import { getTemplate } from '@/lib/email/templates';
 import { renderAndSend } from '@/lib/email/policy';
 import { sendVerifyLaterReminders } from '@/lib/instagram-verify-later';
+import { purgeSignupStarts } from '@/lib/signup-starts';
 import { loadObservability } from '@/lib/observability-dashboard';
 
 /**
@@ -21,6 +22,7 @@ import { loadObservability } from '@/lib/observability-dashboard';
  *     (migration 155's renewal_reminder_candidates, deduped per 20 h);
  *   • reminders to creators who signed up while Instagram checks were down
  *     (migration 238), once checks work again;
+ *   • unfinished signups older than 60 days are forgotten (migration 239);
  *   • G17: a daily ops digest emailed to every super admin;
  *   • last, so nothing waits on it: old rows from the tables that only grow
  *     (migration 221 lists them and how long each is kept).
@@ -78,6 +80,8 @@ export async function POST(req: Request) {
     }
 
     const verifyLater = await sendVerifyLaterReminders(admin);
+
+    await purgeSignupStarts();
 
     const digest = await sendAdminDigest(admin);
 
