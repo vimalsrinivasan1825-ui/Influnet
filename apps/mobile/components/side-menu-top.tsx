@@ -1,21 +1,24 @@
 /**
- * What stands under the name in the side menu: a creator's level with their
- * badges below it, or a business's own numbers. And the pale ground behind both.
+ * The top of the side menu: a creator's verified badge beside the photo and their
+ * level under the name, or a business's own numbers. And the pale ground behind.
  */
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Href } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { badgeInfo, levelByNumber, LEVELS, type LevelUp } from '@influnet/core';
+import Animated, { useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { levelByNumber, LEVELS, type LevelUp } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { toConversationRows, type RawConversation, type RawConversationProject } from '@/lib/conversations';
 import { fetchShared, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
+import { heroLook } from '@/lib/home-hero';
 import type { HomePayload } from '@/lib/home-model';
 import { useSession } from '@/lib/session';
 import { useSideMenu } from '@/lib/use-side-menu';
 import { useTheme } from '@/lib/theme';
 import { Card, Txt } from '@/components/ui';
+import { HeroMotion } from './home-hero-motion';
 import { Medal } from './level-up/medal';
 
 /** Pale grey, with faint rings, fading into the menu. It does not move. */
@@ -43,41 +46,57 @@ export function MenuGround({ width, height }: { width: number; height: number })
   );
 }
 
-/** The level badge large, and every other badge they hold small below it. */
-export function BadgesCard({ levelUp, width, paused, onPress }: { levelUp: LevelUp; width: number; paused: boolean; onPress: () => void }) {
+/** Seconds, moving only while the menu is fully in. Shared by everything that floats here. */
+export function useMenuClock(on: boolean): SharedValue<number> {
+  const still = useReducedMotion();
+  const clock = useSharedValue(3);
+  const frame = useFrameCallback((f) => {
+    clock.value += Math.min(60, f.timeSincePreviousFrame ?? 0) / 1000;
+  }, false);
+  useEffect(() => {
+    frame.setActive(on && !still);
+    return () => frame.setActive(false);
+  }, [frame, on, still]);
+  return clock;
+}
+
+const FLOAT = 36;
+
+/** The verified badge alone, to the right of the photo. The rest live on the badges page (owner, 2026-12-28). */
+export function VerifiedMedal({ levelUp, left, top, clock, onPress }: { levelUp: LevelUp; left: number; top: number; clock: SharedValue<number>; onPress: () => void }) {
+  const drift = useAnimatedStyle(() => ({ transform: [{ translateY: Math.sin(clock.value * 1.3) * 2 }] }));
+  if (!levelUp.badges.some((b) => b.key === 'verified')) return null;
+  return (
+    <Animated.View style={[{ position: 'absolute', left, top: top - FLOAT / 2 }, drift]}>
+      <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel="Verified badge. See your badges">
+        <Medal badge="verified" size={FLOAT} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** Their level, on that badge's own moving background. */
+export function LevelStrip({ levelUp, width, height, clock, paused, onPress }: { levelUp: LevelUp; width: number; height: number; clock: SharedValue<number>; paused: boolean; onPress: () => void }) {
   const t = useTheme();
   const level = levelByNumber(levelUp.level) ?? LEVELS[0];
-  const held = levelUp.badges.filter((b) => badgeInfo(b.key));
-  const names = held.map((b) => badgeInfo(b.key)!.name);
-  const inner = width - 32;
-  // Six is the most there can be, and they stay on one line on every phone.
-  const small = Math.min(46, Math.floor((inner - 6 * (held.length - 1)) / Math.max(1, held.length)));
+  const look = heroLook(true, level.key);
+  const art = height - 8;
+  const white = { color: t.color.white };
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${level.name}, level ${level.level} of ${LEVELS.length}. ${names.length ? `Badges: ${names.join(', ')}` : 'No other badges yet'}. See your badges`}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+      accessibilityLabel={`${level.name}, level ${level.level} of ${LEVELS.length}. See your level`}
+      style={({ pressed }) => ({ height, borderRadius: 22, overflow: 'hidden', backgroundColor: look.deep, opacity: pressed ? 0.85 : 1 })}
     >
-      <Card style={{ padding: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Medal level={level.key} size={inner < 230 ? 88 : 108} alive paused={paused} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="footnote" tone="muted">Level {level.level} of {LEVELS.length}</Txt>
-            <Txt variant="title2" numberOfLines={2} style={{ fontWeight: '700' }}>{level.name}</Txt>
-          </View>
-          <ChevronRight size={18} color={t.color.contentMuted} />
+      <HeroMotion key={look.key} clock={clock} look={look} w={width} h={height} x={width - 14 - art / 2} y={height / 2} />
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 14 }}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[white, { fontWeight: '700' }]}>{level.name}</Txt>
+          <Txt variant="footnote" style={[white, { fontWeight: '600' }]}>Level {level.level} of {LEVELS.length}</Txt>
         </View>
-        <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.color.hairline }}>
-          {held.length ? (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {held.map((b) => <Medal key={b.key} badge={b.key} size={small} />)}
-            </View>
-          ) : (
-            <Txt variant="footnote" tone="muted">Your other badges will show here. See how to earn them.</Txt>
-          )}
-        </View>
-      </Card>
+        <Medal level={level.key} size={art} alive paused={paused} />
+      </View>
     </Pressable>
   );
 }
@@ -118,14 +137,14 @@ export function BusinessCard({ home, go }: { home: HomePayload | undefined; go: 
   ];
   return (
     <Card padded={false} style={{ overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', paddingVertical: 6 }}>
+      <View style={{ flexDirection: 'row', paddingVertical: 2 }}>
         {cells.map((c, i) => (
           <Pressable
             key={c.label}
             onPress={() => go(c.href)}
             accessibilityRole="button"
             accessibilityLabel={`${c.value ?? 'Unknown'} ${i ? `${c.label.toLowerCase()} projects` : 'connections'}`}
-            style={({ pressed }) => ({ flex: i ? 1 : 1.25, alignItems: 'center', paddingVertical: 10, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ flex: i ? 1 : 1.25, alignItems: 'center', paddingVertical: 8, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
           >
             <Txt variant="title1" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>{c.value ?? '–'}</Txt>
             <Txt variant="caption" tone="muted" numberOfLines={1}>{c.label}</Txt>
@@ -136,7 +155,7 @@ export function BusinessCard({ home, go }: { home: HomePayload | undefined; go: 
         <Pressable
           onPress={() => go('/projects')}
           accessibilityRole="button"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.color.brand }} />
           <Txt variant="callout" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>{yours === 1 ? '1 project needs you' : `${yours} projects need you`}</Txt>

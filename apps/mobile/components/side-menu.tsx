@@ -11,7 +11,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vi
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, type Href } from 'expo-router';
 import {
-  AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, Eye, Images, Megaphone, MousePointerClick,
+  AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, Eye, Images, Megaphone,
   Search, Settings, Share2, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -32,11 +32,11 @@ import { Avatar, Txt, VerifiedBadge } from '@/components/ui';
 import { ProBar } from './pro-bar';
 import { ProChip } from './pro/gold';
 import { ProRing } from './pro/pro-ring';
-import { BadgesCard, BusinessCard, MenuGround } from './side-menu-top';
+import { BusinessCard, LevelStrip, MenuGround, VerifiedMedal, useMenuClock } from './side-menu-top';
 
 const PAD = 22;
 
-function Row({ icon: Icon, title, hint, figure, onPress }: { icon: LucideIcon; title: string; hint?: string; figure?: string | null; onPress: () => void }) {
+function Row({ icon: Icon, title, hint, figure, height, onPress }: { icon: LucideIcon; title: string; hint?: string; figure?: string | null; height: number; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable
@@ -44,23 +44,22 @@ function Row({ icon: Icon, title, hint, figure, onPress }: { icon: LucideIcon; t
       accessibilityRole="button"
       accessibilityLabel={[title, figure, hint].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
-        minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: PAD, paddingVertical: 6,
+        minHeight: height, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: PAD,
         backgroundColor: pressed ? t.color.hairline : 'transparent',
       })}
     >
-      <Icon size={22} color={t.color.content} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="bodyStrong" numberOfLines={1}>{title}</Txt>
-        {hint ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{hint}</Txt> : null}
-      </View>
-      {figure ? <Txt variant="bodyStrong" style={{ color: t.color.brand, fontVariant: ['tabular-nums'] }}>{figure}</Txt> : null}
+      <Icon size={20} color={t.color.content} />
+      <Txt variant="callout" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>{title}</Txt>
+      {hint ? <Txt variant="caption" tone="muted" numberOfLines={1} style={{ marginLeft: -6 }}>{hint}</Txt> : null}
+      <View style={{ flex: 1 }} />
+      {figure ? <Txt variant="callout" style={{ color: t.color.brand, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{figure}</Txt> : null}
     </Pressable>
   );
 }
 
 function Rule() {
   const t = useTheme();
-  return <View style={{ height: 1, marginHorizontal: PAD, marginVertical: 8, backgroundColor: t.color.hairlineStrong }} />;
+  return <View style={{ height: 1, marginHorizontal: PAD, marginVertical: 5, backgroundColor: t.color.hairlineStrong }} />;
 }
 
 export function SideMenu() {
@@ -152,7 +151,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
 
   const profile = useSession((s) => s.profile);
   const levelUp = useLevelUp((s) => s.levelUp);
-  const { isPro } = useEntitlements();
+  const { isPro, enabled, entitlements } = useEntitlements();
   const isCreator = profile?.role === 'influencer';
   const name = (isCreator ? null : profile?.company_name) ?? profile?.name ?? 'Your profile';
   // The numbers Home already holds: nothing more is asked for here.
@@ -160,78 +159,98 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const home = numbers?.home;
   const verified = !!profile?.verified_badge || !!home?.profile?.verified;
   const views = home?.attention?.profile_views;
-  const taps = home?.reach?.clicks;
   const live = numbers?.campaigns?.filter((c) => c.status === 'live').length;
   const paid = home?.money?.settled_payments_exist ? home.money.earned : null;
 
   const go = (href: Href) => closeSideMenu(() => router.push(href));
-  const small = width < 300 || height < 640;
+  const seeLevel = () => go('/level' as Href);
+  const clock = useMenuClock(settled);
+
+  // ── Everything fits without scrolling: the rows share what is left ──
+  // Larger system text can still outgrow it, and then the middle scrolls.
+  const small = width < 300 || height < 680;
+  const photo = small ? 62 : 76;
+  const strip = small ? 68 : 82;
+  const top = insets.top + 12;
+  const foot = Math.max(insets.bottom, 8);
+  const plans = enabled && entitlements?.billingApplies !== false;
+  const card = isCreator ? (levelUp ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
+  const rows = isCreator || paid ? 5 : 4;
+  const taken = top + photo + 58 + (card + 20) + 11 + (plans ? 66 : 0) + 5 + foot;
+  const row = Math.max(36, Math.min(50, Math.floor((height - taken) / (rows + 2))));
 
   return (
     <>
-      <MenuGround width={width} height={insets.top + 260} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 10 }} showsVerticalScrollIndicator={false}>
+      <MenuGround width={width} height={top + photo + 150} />
+      <ScrollView style={{ flex: 1 }} alwaysBounceVertical={false} contentContainerStyle={{ paddingTop: top }} showsVerticalScrollIndicator={false}>
         <Pressable
           onPress={() => go('/profile')}
           accessibilityRole="button"
           accessibilityLabel={`${name}${verified ? ', verified' : ''}${isPro ? ', Influnet Pro' : ''}. View profile`}
           style={({ pressed }) => ({ alignItems: 'center', paddingHorizontal: PAD, opacity: pressed ? 0.7 : 1 })}
         >
-          <ProRing size={small ? 68 : 80} idle={t.color.white} paused={!settled}>
+          <ProRing size={photo} idle={t.color.white} paused={!settled}>
             {(inner) => <Avatar uri={isCreator ? profile?.avatar_url : profile?.logo_url} name={name} size={inner} />}
           </ProRing>
-          <View style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10 }}>
+          <View style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 8, minHeight: 28 }}>
             <Txt variant="title2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontWeight: '700' }}>{name}</Txt>
             {verified ? <VerifiedBadge size={20} /> : null}
             {isPro ? <ProChip paused={!settled} /> : null}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>View profile</Txt>
             <ChevronRight size={14} strokeWidth={2.4} color={t.color.brand} />
           </View>
         </Pressable>
 
-        <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
+        {/* Over the photo's row, so it comes after it; only the badges themselves take taps. */}
+        {isCreator && levelUp ? (
+          <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <VerifiedMedal levelUp={levelUp} left={width / 2 + photo / 2 + 12} top={top + photo / 2} clock={clock} onPress={seeLevel} />
+          </View>
+        ) : null}
+
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
           {isCreator ? (
-            levelUp ? <BadgesCard levelUp={levelUp} width={width - 32} paused={!settled} onPress={() => go('/level' as Href)} /> : null
+            levelUp ? <LevelStrip levelUp={levelUp} width={width - 32} height={strip} clock={clock} paused={!settled} onPress={seeLevel} /> : null
           ) : (
             <BusinessCard home={home} go={go} />
           )}
         </View>
 
         <Row
+          height={row}
           icon={Eye}
           title={isCreator ? 'Profile views' : 'Page views'}
-          hint="Last 30 days"
+          hint={width < 300 ? undefined : '30 days'}
           figure={views == null ? null : formatCount(views)}
           onPress={() => go(isCreator ? '/profile-viewers' : { pathname: '/insights', params: { show: 'profile' } })}
         />
         {isCreator ? (
           <>
-            <Row icon={MousePointerClick} title="Link taps" figure={taps == null ? null : formatCount(taps)} onPress={() => go({ pathname: '/insights', params: { show: 'visitors' } })} />
             <Rule />
-            <Row icon={Images} title="Portfolio" onPress={() => go('/portfolio')} />
-            <Row icon={Share2} title="Social accounts" onPress={() => go('/social-accounts')} />
-            <Row icon={BookUser} title="Contacts" onPress={() => go('/contacts')} />
-            <Row icon={AlarmClock} title="Reminders" onPress={() => go('/reminders')} />
+            <Row height={row} icon={Images} title="Portfolio" onPress={() => go('/portfolio')} />
+            <Row height={row} icon={Share2} title="Social accounts" onPress={() => go('/social-accounts')} />
+            <Row height={row} icon={BookUser} title="Contacts" onPress={() => go('/contacts')} />
+            <Row height={row} icon={AlarmClock} title="Reminders" onPress={() => go('/reminders')} />
           </>
         ) : (
           <>
-            <Row icon={Megaphone} title="Live campaigns" figure={live == null ? null : String(live)} onPress={() => go('/campaigns')} />
-            {paid ? <Row icon={Wallet} title="Paid to creators" figure={formatCompactCurrency(paid)} onPress={() => go({ pathname: '/insights', params: { show: 'money' } })} /> : null}
+            <Row height={row} icon={Megaphone} title="Live campaigns" figure={live == null ? null : String(live)} onPress={() => go('/campaigns')} />
+            {paid ? <Row height={row} icon={Wallet} title="Paid to creators" figure={formatCompactCurrency(paid)} onPress={() => go({ pathname: '/insights', params: { show: 'money' } })} /> : null}
             <Rule />
-            <Row icon={Search} title="Find a creator" onPress={() => go('/search')} />
-            <Row icon={BadgeCheck} title="Verify business email" onPress={() => go('/verify-business-email' as Href)} />
+            <Row height={row} icon={Search} title="Find a creator" onPress={() => go('/search')} />
+            <Row height={row} icon={BadgeCheck} title="Verify business email" onPress={() => go('/verify-business-email' as Href)} />
           </>
         )}
-        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
-          <ProBar onOpen={closeSideMenu} paused={!settled} />
+        <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+          <ProBar compact onOpen={closeSideMenu} paused={!settled} />
         </View>
       </ScrollView>
 
-      <View style={{ borderTopWidth: 1, borderTopColor: t.color.hairlineStrong, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 10) }}>
-        <Row icon={Settings} title="Settings and privacy" onPress={() => go('/settings')} />
-        <Row icon={ArrowLeftRight} title="Switch account" onPress={() => closeSideMenu(() => useAccountSheet.getState().open())} />
+      <View style={{ borderTopWidth: 1, borderTopColor: t.color.hairlineStrong, paddingTop: 4, paddingBottom: foot }}>
+        <Row height={row} icon={Settings} title="Settings and privacy" onPress={() => go('/settings')} />
+        <Row height={row} icon={ArrowLeftRight} title="Switch account" onPress={() => closeSideMenu(() => useAccountSheet.getState().open())} />
       </View>
 
       <Pressable
@@ -240,7 +259,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
         accessibilityRole="button"
         accessibilityLabel="Close"
         style={({ pressed }) => ({
-          position: 'absolute', top: insets.top + 10, right: 14, width: 40, height: 40, borderRadius: 20,
+          position: 'absolute', top: insets.top + 10, right: 12, width: 36, height: 36, borderRadius: 18,
           alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.white, opacity: pressed ? 0.6 : 1,
           boxShadow: '0 4px 14px -4px rgba(17,17,20,0.22)',
         })}
