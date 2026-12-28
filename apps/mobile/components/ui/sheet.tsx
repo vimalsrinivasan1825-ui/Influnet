@@ -159,6 +159,13 @@ export const Sheet = forwardRef<
   const { scroller, top, reveal } = useRevealInSheet(footerHeight);
   const { height: screen } = useWindowDimensions();
   if (!footer) footerHeight.current = 0;
+  /**
+   * A tall sheet is one to read or fill in, so a finger on its content always
+   * scrolls. Letting the content drag the sheet as well locks the scroll whenever
+   * the sheet is a hair off its resting place, and it stuck. The handle and a tap
+   * outside still close it.
+   */
+  const tall = !!snapPoints || !!footer || !!maxHeight;
 
   /**
    * The sheet is mounted only while it is open, and opens at index 0 rather
@@ -205,6 +212,7 @@ export const Sheet = forwardRef<
       index={0}
       snapPoints={snapPoints}
       enablePanDownToClose
+      enableContentPanningGesture={!tall}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       // Not "adjustResize": the app draws edge to edge, so Android never resizes

@@ -326,11 +326,17 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
       setDeal(dealRes.data ?? null);
       // The only place the API says who to open the channel with.
       if (dealRes.data?.other_user_id) connect.current(dealRes.data.other_user_id);
-      else setLoading(false);
+      else if (!channelRef.current) {
+        // Their account is gone. What was said can still be read.
+        void getConversationChannel(id, null).catch(() => null).then((channel) => {
+          if (channel) attach(channel);
+          else if (!gone.current) setLoading(false);
+        });
+      }
     } else {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, attach]);
 
   // The other side accepting, a request changing, and declining or withdrawing
   // (which touch only project_proposals, hence its own watch: migration 148).

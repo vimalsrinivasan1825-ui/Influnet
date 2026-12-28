@@ -17,6 +17,7 @@ import { formatCount } from '@/lib/format';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { nameFor } from '@/lib/conversations';
 import { useFetch } from '@/lib/use-fetch';
 import { campaignArt } from '@/lib/topic-art';
 import { RatingCard, type BrandRating } from '@/components/brand-ratings';
@@ -79,6 +80,7 @@ export default function CreatorDetail() {
   );
   const c = res?.data;
   const name = c?.name || knownName || `@${username}`;
+  const shownName = nameFor(name, !!res?.isOwner)!;
   const art = campaignArt(c?.niches, username);
   const canReport = !!res && !res.isOwner && !!res.userId;
   const openPublic = () => router.push({ pathname: '/creator/public/[username]', params: { username, name } });
@@ -169,7 +171,7 @@ export default function CreatorDetail() {
   return (
     <View style={{ flex: 1 }}>
       <DetailScreen
-        title={name}
+        title={shownName}
         hero={<ProfilePicture uri={c?.avatarUrl} art={art} name={name} />}
         refreshing={refreshing}
         onRefresh={refresh}
@@ -183,7 +185,7 @@ export default function CreatorDetail() {
         {c ? (
           <>
             <ProfileTitle
-              name={name}
+              name={shownName}
               verified={c.isVerified}
               line={[list(c.niches?.slice(0, 2)), c.location].filter(Boolean).join(' · ')}
               about={c.tagline}

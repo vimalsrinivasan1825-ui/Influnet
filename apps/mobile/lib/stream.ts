@@ -175,7 +175,7 @@ export function heldConversationChannel(conversationId: string): Channel | null 
  * real names — creating it client-side would skip the participant check that
  * route performs.
  */
-export async function getConversationChannel(conversationId: string, otherUserId: string) {
+export async function getConversationChannel(conversationId: string, otherUserId: string | null) {
   const instance = await getStreamClient();
   if (!instance) return null;
 
@@ -194,6 +194,8 @@ export async function getConversationChannel(conversationId: string, otherUserId
     lastFailureReason = null;
     return found[0];
   }
+  // Nobody on the other end any more, so there is nothing to make.
+  if (!otherUserId) return null;
 
   let ensured;
   try {

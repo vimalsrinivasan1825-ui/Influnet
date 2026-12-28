@@ -77,7 +77,14 @@ export interface ConversationRow {
   proposal: { fromMe: boolean; budget: number | null } | null;
   /** The caller has pinned this conversation to the top of the inbox. */
   pinned: boolean;
+  /** The other person's account is gone: old messages can be read, nothing can be sent. */
+  gone: boolean;
 }
+
+export const GONE_NAME = 'Deleted account';
+
+/** Your own name is never shown as if it were somebody else's. */
+export const nameFor = (name: string | null, isMe: boolean) => (name && isMe ? `${name} (You)` : name);
 
 /** Where someone's page is, or null when they have none to open. */
 /** `name` titles the page while it loads, or when the server will not show the rest. */
@@ -116,29 +123,31 @@ export function toConversationRows(
   const terms = new Map((proposals ?? []).map((p) => [p.conversation_id, p]));
 
   const rows = (conversations ?? []).map((conversation) => {
-    // With only two people in a conversation, "not me" is the other one. When
-    // myUserId isn't known yet, fall back to the first participant rather than
-    // rendering a nameless row.
-    const other =
-      conversation.participants?.find((p) => p.user_id !== myUserId) ??
-      conversation.participants?.[0];
+    // With only two people in a conversation, "not me" is the other one. Never
+    // fall back to yourself: deleting an account takes it out of its chats, and
+    // the chat left behind then read as one with your own name (2026-12-28).
+    const people = conversation.participants ?? [];
+    const other = people.find((p) => p.user_id !== myUserId);
 
     const project = byConversationId.get(conversation.id);
     const latest = conversation.messages?.[0];
     const offer = terms.get(conversation.id);
     const live = !!project && !isOver(project);
+    const otherUserId = other?.user_id ?? project?.partner?.id ?? null;
+    const gone = people.length > 0 && !otherUserId;
 
     return {
       id: conversation.id,
       updated_at: conversation.updated_at,
-      otherUserId: other?.user_id ?? project?.partner?.id ?? null,
+      otherUserId,
       role: other?.profile?.role ?? project?.partner?.role ?? null,
       username: other?.profile?.username ?? project?.partner?.username ?? null,
-      name:
-        project?.partner?.company_name ||
-        other?.profile?.name ||
-        project?.partner?.name ||
-        null,
+      name: gone
+        ? GONE_NAME
+        : nameFor(
+            project?.partner?.company_name || other?.profile?.name || project?.partner?.name || null,
+            !!myUserId && otherUserId === myUserId,
+          ),
       preview: latest?.body ?? null,
       lastMessageAt: latest?.created_at ?? null,
       lastFromThem: !!latest && !!myUserId && latest.sender_user_id !== myUserId,
@@ -147,6 +156,7 @@ export function toConversationRows(
       group: (live ? 'projects' : offer || !project ? 'requests' : 'finished') as ChatGroup,
       proposal: offer ? { fromMe: offer.from_me, budget: offer.budget } : null,
       pinned: !!conversation.pinned,
+      gone,
     };
   });
 

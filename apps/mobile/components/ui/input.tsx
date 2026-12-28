@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode, type RefObject } from 'react';
 import { TextInput, View, Pressable, type TextInputProps, type ViewStyle } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useInSheet } from './sheet';
+import { SheetTextInput } from './sheet-text-input';
 import { useTheme } from '@/lib/theme';
 import { fontStyle } from '@/lib/fonts';
 import { MAX_FONT_SCALE } from './text';
@@ -61,7 +61,7 @@ export function Field({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const v3c = { surface: dark ? '#15151D' : '#F6F6F9', bg: dark ? '#0B0B10' : '#FFFFFF', ink: dark ? '#F4F4F8' : '#0C0C12', ink2: dark ? '#A9A9BC' : '#5A5A6E', ink3: dark ? '#6E6E84' : '#9C9CB0', danger: '#D93636' };
-  const Input = (inSheet ? BottomSheetTextInput : TextInput) as typeof TextInput;
+  const Input = (inSheet ? SheetTextInput : TextInput) as typeof TextInput;
 
   const borderColor = error
     ? t.color.danger

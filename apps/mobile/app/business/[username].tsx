@@ -28,6 +28,7 @@ import {
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { nameFor } from '@/lib/conversations';
 import { useFetch } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { campaignArt } from '@/lib/topic-art';
@@ -168,6 +169,7 @@ export default function BusinessDetail() {
   }
 
   const name = biz?.name || knownName || 'Brand';
+  const shownName = nameFor(name, isOwner)!;
   const since = monthYear(biz?.memberSince ?? null);
   // A nought says nothing good about a new brand, so it is left out.
   const tiles = biz
@@ -227,7 +229,7 @@ export default function BusinessDetail() {
   return (
     <View style={{ flex: 1 }}>
       <DetailScreen
-        title={name}
+        title={shownName}
         hero={<ProfilePicture logo uri={biz?.avatarUrl} art={campaignArt(biz?.industry ? [biz.industry, biz.industry.toLowerCase()] : null, username)} name={name} />}
         refreshing={refreshing}
         onRefresh={refresh}
@@ -246,7 +248,7 @@ export default function BusinessDetail() {
         ) : (
           <>
             <ProfileTitle
-              name={name}
+              name={shownName}
               verified={biz.isVerified}
               line={[biz.industry, biz.location].filter(Boolean).join(' · ')}
               about={biz.mission || 'This brand partners with creators on Influnet.'}
