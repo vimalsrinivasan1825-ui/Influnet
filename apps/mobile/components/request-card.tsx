@@ -11,7 +11,8 @@ import { ShieldAlert } from 'lucide-react-native';
 import { flowOf } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { formatCurrency, timeAgo } from '@/lib/format';
-import { Avatar, Badge, Button, PressableScale, Txt } from '@/components/ui';
+import { PersonAvatar } from '@/components/person-avatar';
+import { Badge, Button, PressableScale, Txt } from '@/components/ui';
 
 export interface RequestCardData {
   id: string;
@@ -19,6 +20,7 @@ export interface RequestCardData {
   created_at: string;
   partnerId: string;
   partnerName: string | null;
+  partnerUsername?: string | null;
   /** The ask itself: its title, or the opening of the message. */
   ask: string | null;
   /** The deal's own state, already resolved from `deal_state ?? status`. */
@@ -66,7 +68,7 @@ export function RequestCard({
     >
       <View style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Avatar name={data.partnerName ?? undefined} seed={data.partnerId} size={52} />
+          <PersonAvatar id={data.partnerId} role={isCreator ? 'business_owner' : 'influencer'} username={data.partnerUsername} name={data.partnerName} size={52} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Txt variant="title3" numberOfLines={1}>
               {data.partnerName || 'Someone'}

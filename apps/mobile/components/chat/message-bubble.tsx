@@ -188,25 +188,29 @@ export const MessageBubble = memo(function MessageBubble({
       ) : null}
 
       {message.reactions.length > 0 && !message.deleted ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignSelf: mine ? 'flex-end' : 'flex-start' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -11, marginHorizontal: 12, alignSelf: mine ? 'flex-end' : 'flex-start' }}>
           {message.reactions.map((r) => (
             <Pressable
               key={r.type}
               onPress={() => onReact(message, r.type)}
+              onLongPress={actions}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`${REACTION_EMOJI.get(r.type) ?? r.type} ${r.count}${r.mine ? ', yours. Tap to take it back' : ''}`}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 3,
-                paddingHorizontal: 7,
-                paddingVertical: 2,
-                borderRadius: t.radii.md,
+                gap: 4,
+                minHeight: 27,
+                paddingHorizontal: 8,
+                borderRadius: 14,
                 borderWidth: 1,
                 borderColor: r.mine ? t.color.brand : t.color.hairline,
                 backgroundColor: r.mine ? t.color.brandSoft : t.color.surfaceCard,
               }}
             >
-              <Txt variant="caption" style={{ fontSize: 12 }}>{REACTION_EMOJI.get(r.type) ?? r.type}</Txt>
-              <Txt variant="caption" tone="muted" style={{ fontSize: 11 }}>{r.count}</Txt>
+              <Txt variant="caption" style={{ fontSize: 14, lineHeight: 19 }}>{REACTION_EMOJI.get(r.type) ?? r.type}</Txt>
+              {r.count > 1 ? <Txt variant="caption" tone="soft" style={{ fontSize: 12, fontWeight: '600' }}>{r.count}</Txt> : null}
             </Pressable>
           ))}
         </View>

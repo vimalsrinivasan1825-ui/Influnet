@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { withAuth, jsonError } from '@/lib/api';
-import { hiddenFromViewer } from '@/lib/test-accounts';
+import { hiddenFromViewer, shareAChat } from '@/lib/test-accounts';
 import { resolveProfileLayout } from '@influnet/core';
 import {
   buildCreatorProfileView,
@@ -43,8 +43,12 @@ export async function GET(
   if (error || !profileData) return jsonError(404, 'Creator not found');
   const profile = profileData as RawPublicProfile;
   if (!profile.userId) return jsonError(404, 'Creator not found');
-  // A test account (migration 212) is not there for a real user.
-  if ((await hiddenFromViewer(user.id, [profile.userId])).size > 0) return jsonError(404, 'Creator not found');
+  // A test account (migration 212) is not there for a real user, unless the two
+  // already have a chat: marking someone later must not close the page of a
+  // creator the brand is working with (2026-12-28).
+  if ((await hiddenFromViewer(user.id, [profile.userId])).size > 0 && !(await shareAChat(supabase, user.id, profile.userId))) {
+    return jsonError(404, 'Creator not found');
+  }
 
   const isOwner = user.id === profile.userId;
 

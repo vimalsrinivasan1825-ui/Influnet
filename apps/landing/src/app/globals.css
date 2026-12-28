@@ -223,3 +223,43 @@ html.lenis body {
     transform: none;
   }
 }
+
+/* Reading pages (/nodm, /blog): light by default, dark when chosen. */
+.themed {
+  background: var(--paper);
+  color: var(--ink);
+}
+[data-theme="dark"] .themed {
+  color-scheme: dark;
+  --paper: #141118;
+  --paper-deep: #221c29;
+  --ink: #f7f3f9;
+  --ink-soft: #c9c1d1;
+  --muted: #a097aa;
+  --line: #342c3d;
+  --line-strong: #4b4157;
+  --card: #1c1722;
+  --magenta-tint: #3b1530;
+  --brand-deep: #ff72ba;
+}
+
+/* #NoDM hero: the old bio line is crossed out and the new one takes over. Runs
+   once, in CSS, so the finished card is there without JavaScript. */
+@keyframes nodm-strike {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.nodm-strike {
+  transform-origin: left center;
+  animation: nodm-strike 0.5s cubic-bezier(0.65, 0, 0.35, 1) 1.1s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nodm-strike,
+  .themed .anim-rise {
+    animation: none;
+  }
+}

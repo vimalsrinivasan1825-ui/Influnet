@@ -17,6 +17,7 @@ import {
   fromStream,
   mergeMessages,
   newMessageId,
+  twinOf,
   withLatestPage,
   withMessage,
   type ChatMessage,
@@ -145,7 +146,7 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
         if (!channel) return;
         try {
           const attachments = m.files?.length ? await Promise.all(m.files.map((f) => upload(channel, f))) : undefined;
-          const res = await channel.sendMessage({ id: m.id, text: m.body, quoted_message_id: m.quoted?.id, attachments } as Parameters<Channel['sendMessage']>[0]);
+          const res = await channel.sendMessage({ id: m.id, text: m.body, quoted_message_id: m.quoted?.copied ? undefined : m.quoted?.id, copied_quote: m.quoted?.copied ? { body: m.quoted.body, sender_user_id: m.quoted.sender_user_id } : undefined, attachments } as Parameters<Channel['sendMessage']>[0]);
           setLive((now) => withMessage(now, fromStream(res.message)));
           return;
         } catch (err) {
@@ -182,8 +183,8 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
 
   const send = useCallback((body: string, files: OutgoingFile[], replyTo: ChatMessage | null) => {
     if (!me || (!body && !files.length)) return;
-    // History from before Stream has no message there to quote.
-    const quotable = replyTo && liveNow.current.some((m) => m.id === replyTo.id);
+    // The request card and history from before Stream have no message there to quote.
+    const inStream = replyTo && liveNow.current.some((m) => m.id === replyTo.id);
     const m: ChatMessage = {
       id: newMessageId(me),
       body,
@@ -192,7 +193,7 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
       deleted: false,
       attachments: [],
       reactions: [],
-      quoted: quotable ? { id: replyTo.id, body: replyTo.body, sender_user_id: replyTo.sender_user_id } : null,
+      quoted: replyTo ? { id: replyTo.id, body: inStream ? replyTo.body : replyTo.body.slice(0, 200), sender_user_id: replyTo.sender_user_id, copied: !inStream } : null,
       status: 'sending',
       files: files.length ? files : undefined,
     };
@@ -385,10 +386,13 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
       const oldest = sent.reduce((a, b) => (Date.parse(b.created_at) < Date.parse(a.created_at) ? b : a));
       const { messages } = await channel.query({ messages: { limit: OLDER_PAGE, id_lt: oldest.id } });
       more.current.end = messages.length < OLDER_PAGE;
-      setLive((now) => {
+      const join = (now: ChatMessage[]) => {
         const have = new Set(now.map((m) => m.id));
         return [...messages.map(fromStream).filter((m) => !have.has(m.id)), ...now];
-      });
+      };
+      // At once, not at the next draw: locate() asks for page after page.
+      liveNow.current = join(liveNow.current);
+      setLive(join);
     } catch {
       // The next scroll to the top asks again.
     } finally {
@@ -397,16 +401,33 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
   }, []);
 
   // ── Acting on one message ───────────────────────────────────────────
-  /** Tapping an emoji you already left takes it back, as on the web. */
-  const react = useCallback(async (m: ChatMessage, type: string) => {
+  /**
+   * Until older pages are read, the thread shows our own table's copies of them,
+   * and a copy cannot take a reaction. Reads back to `m` and returns the real one.
+   */
+  const locate = useCallback(async (m: ChatMessage): Promise<ChatMessage | null> => {
+    const from = Date.parse(m.created_at) - 60_000;
+    for (let page = 0; page < 12 && channelRef.current && !more.current.end; page++) {
+      const sent = liveNow.current.filter((x) => !x.status);
+      if (!sent.length || Math.min(...sent.map((x) => Date.parse(x.created_at))) < from) break;
+      if (more.current.busy) await pause(250);
+      else await loadOlder();
+    }
+    return twinOf(m, liveNow.current);
+  }, [loadOlder]);
+
+  /** Tapping an emoji you already left takes it back, as on the web. False when it did not go. */
+  const react = useCallback(async (m: ChatMessage, type: string): Promise<boolean> => {
     const channel = channelRef.current;
-    if (!channel) return;
+    if (!channel) return false;
     try {
       // The reaction events bring the new state; history from Postgres has none.
       if (m.reactions.find((r) => r.type === type)?.mine) await channel.deleteReaction(m.id, type);
       else await channel.sendReaction(m.id, { type });
+      return true;
     } catch (err) {
       if (__DEV__) console.warn('[chat] reaction failed:', err);
+      return false;
     }
   }, []);
 
@@ -426,5 +447,5 @@ export function useChat<Deal extends { other_user_id?: string | null }>(id: stri
   /** Only what Stream holds can be answered, reacted to or deleted. */
   const isLive = useCallback((m: ChatMessage) => liveNow.current.some((x) => x.id === m.id), []);
 
-  return { messages, deal, otherRead, error, loading, typing, online, savedDraft, load, send, resend, onDraft, loadOlder, react, remove, isLive };
+  return { messages, deal, otherRead, error, loading, typing, online, savedDraft, load, send, resend, onDraft, loadOlder, locate, react, remove, isLive };
 }

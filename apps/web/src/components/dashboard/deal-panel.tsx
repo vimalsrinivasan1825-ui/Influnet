@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  Building2,
   Check,
   ChevronDown,
   FolderKanban,
@@ -12,6 +11,7 @@ import {
   Hourglass,
   Loader2,
   X,
+  UserRound,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
@@ -257,7 +257,21 @@ export function DealPanel({
     );
   }
 
-  if (!deal?.request) return null;
+  // Always on show, both ways round: this chat is where a brand and a creator land
+  // once a request is accepted, and the only way back to the other one's page.
+  const slug = deal?.partner?.slug;
+  const profileLink = slug ? (
+    <Link
+      href={deal?.partner?.role === "business_owner" ? `/b/${slug}` : `/${slug}`}
+      className="inline-flex min-h-8 shrink-0 items-center gap-1 text-xs font-semibold text-brand hover:underline"
+    >
+      <UserRound className="size-3.5" /> See profile
+    </Link>
+  ) : null;
+
+  if (!deal?.request) {
+    return profileLink && <div className="border-b border-hairline bg-surface-card px-4 py-1.5">{profileLink}</div>;
+  }
 
   const request = deal.request;
   const { proposal, viewer, partner } = deal;
@@ -289,9 +303,11 @@ export function DealPanel({
 
   return (
     <div className="border-b border-hairline bg-surface-card">
+      <div className="flex items-center gap-3 px-4 pb-1.5 pt-3">
+      {profileLink}
       <button
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center gap-2 px-4 pb-1.5 pt-3 text-left"
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
       >
         <Handshake className="size-3.5 shrink-0 text-brand" />
         <span className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-brand">
@@ -324,6 +340,7 @@ export function DealPanel({
           )}
         />
       </button>
+      </div>
 
       {expanded && (
         // A single gap governs every block below instead of each one carrying
@@ -333,19 +350,6 @@ export function DealPanel({
         // handful of individually-tuned margins is exactly the setup where
         // that kind of gap silently goes missing. One flex gap can't do that.
         <div className="flex flex-col gap-4 px-4 pb-3.5">
-          {/* Business profiles are private — this link only resolves for a
-              creator who actually has a request or project with the brand. It
-              lives outside the request card so it stays reachable once that
-              card is superseded by the projects list. */}
-          {partner?.role === "business_owner" && partner.slug && (
-            <Link
-              href={`/b/${partner.slug}`}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-            >
-              <Building2 className="size-3" /> View brand profile
-            </Link>
-          )}
-
           {/* Ownership trust signal — only meaningful when the other side is a
               creator, i.e. only a business viewer ever sees this. */}
           {partner?.role === "influencer" && (

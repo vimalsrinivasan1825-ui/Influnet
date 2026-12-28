@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MessageSquare, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -96,14 +97,14 @@ export default function ConnectionsPage() {
       ) : (
         <Card className="divide-y divide-hairline p-0">
           {rows.map((row) => (
+            <div key={row.id} className="flex items-center transition-colors hover:bg-surface-muted">
             <button
-              key={row.id}
               onClick={() =>
                 row.conversationId
                   ? router.push(`/dashboard/messages?conv=${row.conversationId}`)
                   : router.push("/dashboard/messages")
               }
-              className="flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-surface-muted sm:px-6"
+              className="flex min-w-0 flex-1 items-center gap-3.5 px-5 py-4 text-left sm:px-6"
             >
               <Avatar name={row.name ?? undefined} size="md" />
               <div className="min-w-0 flex-1">
@@ -129,6 +130,16 @@ export default function ConnectionsPage() {
                 {timeAgo(row.lastActivityAt)}
               </div>
             </button>
+            {row.username && (
+              <Link
+                href={`/${row.username}`}
+                aria-label={`See ${row.name}'s profile`}
+                className="shrink-0 py-4 pr-5 text-xs font-semibold text-brand hover:underline sm:pr-6"
+              >
+                See profile
+              </Link>
+            )}
+            </div>
           ))}
         </Card>
       )}

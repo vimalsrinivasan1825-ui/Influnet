@@ -1,22 +1,25 @@
+import { Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { PersonAvatar } from '@/components/person-avatar';
 import { useFetch } from '@/lib/use-fetch';
 import {
+  profileRoute,
   toConversationRows,
   type RawConversation,
   type RawConversationProject,
 } from '@/lib/conversations';
 import {
-  Avatar,
   EmptyState,
   ErrorState,
   ListGroup,
   ListRow,
   ScreenScroll,
   SkeletonCard,
+  Txt,
 } from '@/components/ui';
 
 export default function ConnectionsScreen() {
@@ -57,22 +60,35 @@ export default function ConnectionsScreen() {
         />
       ) : (
         <ListGroup>
-          {people.map((row, i) => (
-            <ListRow
+          {people.map((row, i) => {
+            const page = profileRoute(row.role, row.username, row.name);
+            return <ListRow
               key={row.id}
               title={row.name!}
               subtitle={row.projectTitle ? `Working on ${row.projectTitle}` : 'Connected'}
-              left={<Avatar name={row.name ?? undefined} />}
+              left={<PersonAvatar id={row.otherUserId} role={row.role} username={row.username} name={row.name} />}
               index={i}
+              showChevron={!page}
+              right={page ? (
+                <Pressable
+                  onPress={() => router.push(page)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${row.name}'s profile`}
+                  style={({ pressed }) => ({ minHeight: 44, paddingLeft: 8, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '600' }}>View profile</Txt>
+                </Pressable>
+              ) : undefined}
               style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.color.hairline } : undefined}
               onPress={() =>
                 router.push({
                   pathname: '/conversations/[id]',
-                  params: { id: row.id, name: row.name! },
+                  params: { id: row.id, name: row.name!, role: row.role ?? '', username: row.username ?? '' },
                 })
               }
-            />
-          ))}
+            />;
+          })}
         </ListGroup>
       )}
     </ScreenScroll>

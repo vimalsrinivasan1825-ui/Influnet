@@ -87,3 +87,10 @@ government ID, rate card/packages, LinkedIn, any user or business counts.
 - `/creators` — creator page (`src/components/creators/`).
 - `/business` — brand page (`src/components/business-page.tsx`, `src/components/brands/`).
   The old page's components in `src/components/landing/` are no longer rendered.
+- `/nodm` — the #NoDM campaign page (`src/components/nodm/`): copyable captions and
+  shareable images in `public/nodm/`, made by `scripts/render-nodm-images.mjs`.
+- `/blog`, `/blog/<slug>` — articles. All of them live in `src/lib/blog-data.ts`; add one
+  there and the list, page and sitemap pick it up.
+
+`/nodm` and `/blog` have Light / Dark buttons (light by default). Inside `.themed`, put
+`text-paper` on `bg-ink`, never `text-white`, or dark mode shows white on white.

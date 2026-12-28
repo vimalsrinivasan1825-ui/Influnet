@@ -19,33 +19,26 @@ import { useRef, useState } from 'react';
 import { Alert, Linking, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Briefcase,
-  CalendarDays,
   ChevronRight,
   Globe,
-  Handshake,
   Lock,
   Mail,
-  MapPin,
   Phone,
-  ShieldCheck,
-  Users,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { useEntitlements } from '@/lib/use-entitlements';
+import { campaignArt } from '@/lib/topic-art';
+import { DetailScreen, FactList, FactTiles } from '@/components/detail-screen';
+import { ProfilePicture, ProfileSection, ProfileTitle } from '@/components/profile-parts';
 import { ReportLink, ReportSheet } from '@/components/report-sheet';
 import {
-  Avatar,
-  Badge,
   Button,
   Card,
   EmptyState,
   ErrorState,
-  ScreenScroll,
-  SectionLabel,
   SkeletonCard,
   StickyFooter,
   Txt,
@@ -97,7 +90,7 @@ function monthYear(iso: string | null): string | null {
 export default function BusinessDetail() {
   const t = useTheme();
   const router = useRouter();
-  const { username, campaign: fromCampaign } = useLocalSearchParams<{ username: string; campaign?: string }>();
+  const { username, campaign: fromCampaign, name: knownName } = useLocalSearchParams<{ username: string; campaign?: string; name?: string }>();
   const myUserId = useSession((s) => s.session?.user.id);
   const [messaging, setMessaging] = useState(false);
   const reportSheet = useRef<SheetRef>(null);
@@ -167,35 +160,79 @@ export default function BusinessDetail() {
     if (res.ok && res.data?.conversation?.id) {
       router.push({
         pathname: '/conversations/[id]',
-        params: { id: res.data.conversation.id, name: biz.name },
+        params: { id: res.data.conversation.id, name: biz.name, role: 'business_owner', username },
       });
     } else {
       Alert.alert('Could not open the chat', res.error ?? 'Please try again.');
     }
   }
 
-  const stats = biz
-    ? ([
-        { icon: Handshake, label: 'Completed collabs', value: String(biz.completedCollaborations) },
-        { icon: Users, label: 'Creators partnered', value: String(biz.totalPartners) },
-        monthYear(biz.memberSince)
-          ? { icon: CalendarDays, label: 'On Influnet since', value: monthYear(biz.memberSince)! }
-          : null,
-        {
-          icon: ShieldCheck,
-          label: 'Verification',
-          value: biz.isVerified
-            ? 'Verified'
-            : biz.approvalStatus === 'approved'
-              ? 'Approved'
-              : 'Unverified',
-        },
-      ].filter(Boolean) as { icon: typeof Handshake; label: string; value: string }[])
+  const name = biz?.name || knownName || 'Brand';
+  const since = monthYear(biz?.memberSince ?? null);
+  // A nought says nothing good about a new brand, so it is left out.
+  const tiles = biz
+    ? [
+        biz.completedCollaborations > 0 ? { label: biz.completedCollaborations === 1 ? 'Deal done' : 'Deals done', value: String(biz.completedCollaborations) } : null,
+        biz.totalPartners > 0 ? { label: biz.totalPartners === 1 ? 'Creator' : 'Creators', value: String(biz.totalPartners) } : null,
+        since ? { label: 'Joined', value: since, wide: true } : null,
+      ].filter((f) => f !== null)
+    : [];
+  const facts = biz
+    ? [
+        { label: 'Industry', value: biz.industry },
+        { label: 'Type', value: biz.businessType },
+        { label: 'Team', value: biz.teamSize },
+        { label: 'Based in', value: biz.location },
+        { label: 'Run by', value: biz.ownerName && biz.ownerName !== biz.name ? biz.ownerName : null },
+        { label: 'Checked by Influnet', value: biz.isVerified ? 'Verified' : biz.approvalStatus === 'approved' ? 'Approved' : 'Not yet' },
+      ].filter((f): f is { label: string; value: string } => !!f.value)
     : [];
 
+  const footer = biz && res && (inContact || forCampaign) ? (
+        <StickyFooter>
+          {isOwner ? (
+            <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
+          ) : !inContact ? (
+            // Not in contact yet: applying is how a creator gets to talk to them.
+            <Button label="See campaigns" onPress={() => router.navigate('/campaigns')} />
+          ) : (
+            <>
+              {forCampaign && !forCampaign.myStatus ? (
+                <Button
+                  label="Apply with your pitch"
+                  variant="brand"
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id, apply: '1' } })}
+                />
+              ) : forCampaign ? (
+                <Button
+                  label="See your application"
+                  variant={inContact ? 'primary' : 'secondary'}
+                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id } })}
+                />
+              ) : null}
+              {inContact ? (
+                <Button
+                  label="Message this brand"
+                  variant={forCampaign ? 'secondary' : 'primary'}
+                  size={forCampaign ? 'md' : undefined}
+                  loading={messaging}
+                  onPress={() => void messageBrand()}
+                />
+              ) : null}
+            </>
+          )}
+        </StickyFooter>
+      ) : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: t.color.surface }}>
-      <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
+    <View style={{ flex: 1 }}>
+      <DetailScreen
+        title={name}
+        hero={<ProfilePicture logo uri={biz?.avatarUrl} art={campaignArt(biz?.industry ? [biz.industry, biz.industry.toLowerCase()] : null, username)} name={name} />}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        footer={footer}
+      >
         {loading ? (
           <SkeletonCard />
         ) : error ? (
@@ -208,72 +245,26 @@ export default function BusinessDetail() {
           <ErrorState message="You don't have access to this profile." />
         ) : (
           <>
-            {/* Same private-view notice the web page shows a non-owner — this
-                is visible ONLY because of a live relationship, and that is
-                worth saying so it doesn't read as a public page. */}
-            {!isOwner ? (
-              <Card
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  gap: t.spacing.sm,
-                  backgroundColor: t.color.brandSoft,
-                  borderColor: t.color.brand + '33',
-                }}
-              >
-                <Lock size={16} color={t.color.brand} style={{ marginTop: 2 }} />
-                <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>
-                  {inContact
+            <ProfileTitle
+              name={name}
+              verified={biz.isVerified}
+              line={[biz.industry, biz.location].filter(Boolean).join(' · ')}
+              about={biz.mission || 'This brand partners with creators on Influnet.'}
+            >
+              {/* Why this private page is open to them, and what they can do. */}
+              <Txt variant="footnote" tone="muted" center style={{ marginTop: 6 }}>
+                {isOwner
+                  ? 'This is what creators you work with see.'
+                  : inContact
                     ? `${res.connectedBecause ?? 'You and this brand are connected.'} You can message each other.`
                     : 'You can message this brand once it accepts your pitch, or you accept its request.'}
-                </Txt>
-              </Card>
-            ) : null}
-
-            <Card raised style={{ gap: t.spacing.md, alignItems: 'center' }}>
-              <Avatar uri={biz.avatarUrl} name={biz.name} size={76} />
-              <View style={{ alignItems: 'center', gap: 3 }}>
-                <Txt variant="title1" center>
-                  {biz.name}
-                </Txt>
-                {biz.ownerName && biz.ownerName !== biz.name ? <Txt variant="callout">Run by {biz.ownerName}</Txt> : null}
-                {biz.industry || biz.location ? (
-                  <Txt variant="callout" tone="muted">
-                    {[biz.industry, biz.location].filter(Boolean).join(' · ')}
-                  </Txt>
-                ) : null}
-              </View>
-
-              {biz.isVerified ? <Badge label="Verified brand" tone="ok" /> : null}
-
-              <Txt variant="body" tone="soft" center>
-                {biz.mission || 'This brand partners with creators on Influnet.'}
               </Txt>
+            </ProfileTitle>
 
-              {isOwner ? (
-                <Badge label="This is what creators you work with see" tone="brand" />
-              ) : null}
-            </Card>
-
-            {stats.length > 0 ? (
-              <Card style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
-                {stats.map((s) => (
-                  <View key={s.label} style={{ minWidth: '42%', flex: 1, gap: 4 }}>
-                    <s.icon size={16} color={t.color.brand} />
-                    <Txt variant="title3" style={{ fontVariant: ['tabular-nums'] }}>
-                      {s.value}
-                    </Txt>
-                    <Txt variant="caption" tone="muted">
-                      {s.label}
-                    </Txt>
-                  </View>
-                ))}
-              </Card>
-            ) : null}
+            {tiles.length ? <FactTiles tiles={tiles} /> : null}
 
             {!isOwner && campaigns.length > 0 ? (
-              <>
-                <SectionLabel>Open campaigns</SectionLabel>
+              <ProfileSection title="Open campaigns">
                 <Card style={{ paddingVertical: t.spacing.xs }}>
                   {campaigns.map((c, i) => (
                     <Pressable
@@ -297,12 +288,11 @@ export default function BusinessDetail() {
                     </Pressable>
                   ))}
                 </Card>
-              </>
+              </ProfileSection>
             ) : null}
 
             {biz.brandStory ? (
-              <>
-                <SectionLabel>About the brand</SectionLabel>
+              <ProfileSection title="About the brand">
                 <Card>
                   <Txt variant="body" tone="soft">
                     {biz.brandStory}
@@ -313,12 +303,11 @@ export default function BusinessDetail() {
                     </Txt>
                   ) : null}
                 </Card>
-              </>
+              </ProfileSection>
             ) : null}
 
             {!isOwner ? (
-              <>
-                <SectionLabel>Contact</SectionLabel>
+              <ProfileSection title="Contact">
                 <Card style={{ gap: t.spacing.sm }}>
                   {contact ? (
                     <>
@@ -375,12 +364,11 @@ export default function BusinessDetail() {
                     </>
                   )}
                 </Card>
-              </>
+              </ProfileSection>
             ) : null}
 
             {biz.products || biz.services ? (
-              <>
-                <SectionLabel>What they offer</SectionLabel>
+              <ProfileSection title="What they offer">
                 <Card style={{ gap: t.spacing.md }}>
                   {biz.products ? (
                     <View style={{ gap: 2 }}>
@@ -403,37 +391,10 @@ export default function BusinessDetail() {
                     </View>
                   ) : null}
                 </Card>
-              </>
+              </ProfileSection>
             ) : null}
 
-            {biz.teamSize || biz.businessType ? (
-              <Card style={{ flexDirection: 'row', gap: t.spacing.lg }}>
-                {biz.businessType ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs }}>
-                    <Briefcase size={15} color={t.color.contentSoft} />
-                    <Txt variant="footnote" tone="soft">
-                      {biz.businessType}
-                    </Txt>
-                  </View>
-                ) : null}
-                {biz.teamSize ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs }}>
-                    <Users size={15} color={t.color.contentSoft} />
-                    <Txt variant="footnote" tone="soft">
-                      {biz.teamSize} team
-                    </Txt>
-                  </View>
-                ) : null}
-                {biz.location ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs }}>
-                    <MapPin size={15} color={t.color.contentSoft} />
-                    <Txt variant="footnote" tone="soft">
-                      {biz.location}
-                    </Txt>
-                  </View>
-                ) : null}
-              </Card>
-            ) : null}
+            <ProfileSection title="Good to know"><FactList rows={facts} /></ProfileSection>
 
             {/* Report or block this brand (App Store 1.2); not on your own profile. */}
             {biz && !isOwner ? (
@@ -441,7 +402,7 @@ export default function BusinessDetail() {
             ) : null}
           </>
         )}
-      </ScreenScroll>
+      </DetailScreen>
 
       {biz && !isOwner ? (
         <ReportSheet
@@ -452,41 +413,6 @@ export default function BusinessDetail() {
         />
       ) : null}
 
-      {biz && res && (inContact || forCampaign) ? (
-        <StickyFooter>
-          {isOwner ? (
-            <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
-          ) : !inContact ? (
-            // Not in contact yet: applying is how a creator gets to talk to them.
-            <Button label="See campaigns" onPress={() => router.navigate('/campaigns')} />
-          ) : (
-            <>
-              {forCampaign && !forCampaign.myStatus ? (
-                <Button
-                  label="Apply with your pitch"
-                  variant="brand"
-                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id, apply: '1' } })}
-                />
-              ) : forCampaign ? (
-                <Button
-                  label="See your application"
-                  variant={inContact ? 'primary' : 'secondary'}
-                  onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: forCampaign.id } })}
-                />
-              ) : null}
-              {inContact ? (
-                <Button
-                  label="Message this brand"
-                  variant={forCampaign ? 'secondary' : 'primary'}
-                  size={forCampaign ? 'md' : undefined}
-                  loading={messaging}
-                  onPress={() => void messageBrand()}
-                />
-              ) : null}
-            </>
-          )}
-        </StickyFooter>
-      ) : null}
     </View>
   );
 }

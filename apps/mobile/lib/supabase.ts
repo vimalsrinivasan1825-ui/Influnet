@@ -91,9 +91,9 @@ export const API_BASE_URL = apiBaseUrl;
 export const AUTH_STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 
 /**
- * Every network call supabase-js makes on mobile is an AUTH call — token
- * refresh, sign-in, sign-out, getUser. There is no `supabase.from()` /
- * `.storage` / `.functions` here; product data goes through `/api/*` and image
+ * Nearly every network call supabase-js makes on mobile is an AUTH call — token
+ * refresh, sign-in, sign-out, getUser. The two exceptions are small reads no API
+ * route answers (lib/people-photos.ts, lib/use-deal-brief.ts); all other product data goes through `/api/*` and image
  * uploads use XMLHttpRequest (see lib/upload.ts).
  *
  * auth-js's own fetch (`_handleRequest` in @supabase/auth-js) has NO timeout

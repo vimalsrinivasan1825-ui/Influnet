@@ -55,6 +55,7 @@ export function RoundButton({
 
 export function DetailScreen({
   art,
+  hero,
   title,
   actions,
   footer,
@@ -64,6 +65,8 @@ export function DetailScreen({
 }: {
   /** Omit while loading: the ground is drawn without an object. */
   art?: ImageSourcePropType;
+  /** Drawn on the ground in place of the object: someone's photo or logo. */
+  hero?: ReactNode;
   /** Shown in the bar once the picture has scrolled away. */
   title?: string;
   actions?: ReactNode;
@@ -102,6 +105,7 @@ export function DetailScreen({
               <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFade)" />
             </Svg>
           </View>
+          {hero}
         </View>
         <View style={{ paddingHorizontal: t.spacing.screen, gap: t.spacing['2xl'] }}>{children}</View>
       </ScreenScroll>

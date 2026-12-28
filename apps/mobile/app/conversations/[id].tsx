@@ -8,7 +8,7 @@ import {
   Pressable,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,8 +16,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import {
   BellOff,
-  Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CornerUpLeft,
@@ -30,17 +30,21 @@ import {
   Link as LinkIcon,
   Paperclip,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react-native';
 import { splitRequest } from '@/lib/request-text';
 import type { ChatMessage, OutgoingFile } from '@/lib/chat-messages';
+import { profileRoute } from '@/lib/conversations';
 import { firstLink } from '@/lib/message-links';
 import { useChat } from '@/lib/use-chat';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useNotificationToast } from '@/lib/notification-toast';
-import { DateField } from '@/components/date-field';
+import { useDealBrief } from '@/lib/use-deal-brief';
+import { PersonAvatar } from '@/components/person-avatar';
+import { TermsSheet, type DealTerms } from '@/components/chat/terms-sheet';
 import { formatCurrency, formatDayLabel } from '@/lib/format';
 import {
   TEXT_SCALE as TEXT_SCALE_PREVIEW,
@@ -48,9 +52,11 @@ import {
   useChatDisplay,
   type ChatTextSize,
 } from '@/lib/use-chat-display';
+import { RoundButton } from '@/components/detail-screen';
 import { ChatPaper } from '@/components/chat-paper';
 import { Composer, copiedImage } from '@/components/chat/composer';
 import { MessageBubble, REACTIONS } from '@/components/chat/message-bubble';
+import { SwipeToReply } from '@/components/chat/swipe-to-reply';
 import { lookForProject } from '@/lib/project-icon';
 import { ART, PROJECT_ART, TILE_BG } from '@/lib/topic-art';
 import { ChatSignoffCard } from '@/components/chat-signoff-card';
@@ -74,13 +80,10 @@ function stageLine(stage: string | null, flowKey: string | null): string {
 }
 
 import {
-  Avatar,
   Badge,
   Button,
   Card,
-  Field,
   KeyboardAvoider,
-  SegmentedControl,
   Sheet,
   Txt,
   VerifiedBadge,
@@ -102,7 +105,7 @@ import { maybeAskForPush } from '@/lib/push-prompt';
 interface DealPayload {
   /** The person on the other end — needed to open the Stream channel. */
   other_user_id?: string | null;
-  partner?: { id: string; name?: string | null; role?: string | null; verified_badge?: boolean | null } | null;
+  partner?: { id: string; name?: string | null; role?: string | null; slug?: string | null; verified_badge?: boolean | null } | null;
   request?: { id: string; status: string } | null;
   /** Every request between the pair, newest first. */
   requests?: RequestRow[];
@@ -117,6 +120,7 @@ interface DealPayload {
     description?: string | null;
     advance_amount?: number | null;
     due_date?: string | null;
+    created_at?: string | null;
   }[];
   proposal?: {
     id: string;
@@ -184,11 +188,18 @@ function buildThread(messages: ChatMessage[], requests: RequestRow[]): ListItem[
 }
 
 /** What was asked for, in the asker's own words, at the top of the chat it opened. */
-function RequestBubble({ request, mine, scale }: { request: RequestRow; mine: boolean; scale: number }) {
+/** The request card as something to answer or copy. It lives in our table, not in Stream. */
+const asMessage = (r: RequestRow): ChatMessage => ({
+  id: `request:${r.id}`, body: r.message ?? '', sender_user_id: r.from_user_id, created_at: r.created_at,
+  deleted: false, attachments: [], reactions: [], quoted: null,
+});
+
+function RequestBubble({ request, mine, scale, onActions }: { request: RequestRow; mine: boolean; scale: number; onActions: (m: ChatMessage) => void }) {
   const t = useTheme();
   const { title, body } = splitRequest(request.message);
   return (
-    <View
+    <Pressable
+      onLongPress={() => onActions(asMessage(request))}
       style={{
         alignSelf: mine ? 'flex-end' : 'flex-start',
         maxWidth: '88%',
@@ -204,7 +215,7 @@ function RequestBubble({ request, mine, scale }: { request: RequestRow; mine: bo
       {title ? <Txt variant="body" style={{ fontWeight: '700', fontSize: 16 * scale, lineHeight: 23 * scale }}>{title}</Txt> : null}
       {body ? <Txt variant="body" style={{ fontSize: 16 * scale, lineHeight: 23 * scale }}>{body}</Txt> : null}
       {request.budget ? <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>Budget {formatCurrency(request.budget)}</Txt> : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -240,18 +251,6 @@ interface DealSummary {
   terms: DealTerms | null;
   /** True when the project is finished or cancelled — shown as a settled record. */
   settled: boolean;
-}
-
-interface DealTerms {
-  title: string;
-  description: string | null;
-  budget: number | null;
-  advance: number | null;
-  dueDate: string | null;
-  flowKey: string;
-  deliverables: string | null;
-  isBarter: boolean;
-  barterDetails: string | null;
 }
 
 /**
@@ -415,6 +414,20 @@ function TermBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
+function ActionRow({ icon: Icon, label, onPress, danger, first }: { icon: typeof Copy; label: string; onPress: () => void; danger?: boolean; first?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, borderTopWidth: first ? 0 : 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.5 : 1 })}
+    >
+      <Icon size={20} color={danger ? t.color.danger : t.color.content} />
+      <Txt variant="body" style={{ fontWeight: '600', color: danger ? t.color.danger : t.color.content }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 /** A new conversation is a new screen, even if the router reuses this one. */
 export default function ConversationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -424,14 +437,13 @@ export default function ConversationRoute() {
 function ConversationScreen() {
   const t = useTheme();
   const router = useRouter();
-  const navigation = useNavigation();
   const displaySheet = useRef<SheetRef>(null);
   // Report / block the other person, from the ⋮ menu (App Store 1.2, Google
   // UGC policy): a chat is where abuse actually arrives, so it can't live only
   // on the profile screen.
   const reportSheet = useRef<SheetRef>(null);
   const insets = useSafeAreaInsets();
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, ...from } = useLocalSearchParams<{ id: string; name?: string; role?: string; username?: string }>();
   const me = useSession((s) => s.profile?.id);
   // Per-account, so a shared device does not hand the second person the first
   // person's text size. See lib/use-chat-display.ts.
@@ -447,6 +459,9 @@ function ConversationScreen() {
   // The screen that opened this chat may not know the name (a notification
   // doesn't), and some pass the word 'Chat' instead, so the loaded one wins.
   const title = partner?.name || name || 'Chat';
+  // The server's answer first, then what the screen that opened this chat knew.
+  const role = partner?.role ?? from.role;
+  const slug = partner?.slug ?? from.username;
   const requests = useMemo(
     () => (chat.deal?.requests ?? []).filter((q) => q.status === 'accepted' && q.message?.trim()),
     [chat.deal],
@@ -457,80 +472,28 @@ function ConversationScreen() {
   const [respondBusy, setRespondBusy] = useState(false);
   const [respondError, setRespondError] = useState<string | null>(null);
 
-  // Proposing terms — the step that turns an agreed chat into a real project.
-  // Mobile could only ever respond to the other side's proposal; a business
-  // working from their phone had to move to the web app to start the project.
-  const proposeSheet = useRef<SheetRef>(null);
-  const [pTitle, setPTitle] = useState('');
-  const [pDescription, setPDescription] = useState('');
-  const [pBudget, setPBudget] = useState('');
-  const [pAdvance, setPAdvance] = useState('');
-  // Flow choice. The web propose form already had this; this screen had no
-  // way to reach short_pay_after or short_pay_before at all — every mobile
-  // proposal silently landed on 'full' regardless of what the business
-  // actually wanted, forcing a one-off deal through the 12-stage pipeline.
-  // Found and fixed 2026-09-16.
-  const [pFlowKey, setPFlowKey] = useState<'full' | 'short_pay_after' | 'short_pay_before'>('short_pay_after');
-  const [pDueDate, setPDueDate] = useState('');
-  const [pDeliverables, setPDeliverables] = useState('');
-  const [pIsBarter, setPIsBarter] = useState(false);
-  const [pBarterDetails, setPBarterDetails] = useState('');
-  // The 12-stage pipeline is for few people, so it hides behind an Advanced toggle.
-  const [pAdvanced, setPAdvanced] = useState(false);
-  // Set while a creator edits the brand's terms: the old proposal is closed first.
-  const [counterOf, setCounterOf] = useState<string | null>(null);
-  const pIsShort = pFlowKey !== 'full';
-  const [proposeBusy, setProposeBusy] = useState(false);
-  const [proposeError, setProposeError] = useState<string | null>(null);
+  // Sending terms: the step that turns an agreed chat into a real project.
+  const termsSheet = useRef<SheetRef>(null);
+  // Set while someone edits the other side's terms.
+  const [counter, setCounter] = useState<{ proposalId: string; terms: DealTerms } | null>(null);
+  const brief = useDealBrief(chat.deal, me);
 
   // Reply-to and reaction-picker state — both open from a long-press on a
   // bubble, via the same action sheet.
   const actionSheet = useRef<SheetRef>(null);
   const [actionTarget, setActionTarget] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  /** Reading back to an older message, to learn whether it can take a reaction. */
+  const [finding, setFinding] = useState(false);
   const attachSheet = useRef<SheetRef>(null);
   const [files, setFiles] = useState<OutgoingFile[]>([]);
   const [canPaste, setCanPaste] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    navigation.setOptions({
-      title,
-      headerTitleAlign: 'left',
-      headerTitle: () => (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 250 }}>
-          <Avatar name={title} seed={partner?.id} size={36} />
-          <View style={{ flexShrink: 1 }}>
-            <Txt variant="title3" numberOfLines={1}>
-              {title}
-            </Txt>
-            {chat.typing || chat.online ? (
-              <Txt variant="caption" style={{ fontWeight: '600', color: chat.typing ? t.color.brand : t.color.contentSoft }}>
-                {chat.typing ? 'typing…' : 'Online'}
-              </Txt>
-            ) : null}
-          </View>
-        </View>
-      ),
-      /**
-       * The only header action: display options plus report/block. Deliberately
-       * not a call button: this app does not place calls, and an affordance
-       * that looks like it does is a promise the product cannot keep.
-       */
-      headerRight: () => (
-        <Pressable
-          onPress={() => displaySheet.current?.expand()}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Chat options"
-          style={({ pressed }) => ({ paddingHorizontal: 4, opacity: pressed ? 0.5 : 1 })}
-        >
-          <MoreVertical size={20} color={t.color.content} />
-        </Pressable>
-      ),
-    });
-  }, [navigation, title, partner?.id, chat.typing, chat.online, t.color.content, t.color.brand, t.color.contentSoft]);
+  const page = profileRoute(role, slug, partner?.name || name);
+  const openProfile = page ? () => router.push(page) : undefined;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   /** Newest first: the list is drawn from the bottom up, so it opens at the end. */
   const listItems = useMemo(() => buildThread(messages, requests).reverse(), [messages, requests]);
@@ -546,24 +509,10 @@ function ConversationScreen() {
 
   const toEnd = useCallback((animated: boolean) => listRef.current?.scrollToOffset({ offset: 0, animated }), []);
 
-  /** Fill the propose form from terms already on the table, so nobody retypes them. */
-  function prefillFrom(terms: DealTerms | null) {
-    if (!terms) return;
-    setPTitle(terms.title);
-    setPDescription(terms.description ?? '');
-    setPBudget(terms.budget ? String(terms.budget) : '');
-    setPAdvance(terms.advance ? String(terms.advance) : '');
-    setPFlowKey(
-      terms.flowKey === 'short_pay_after' || terms.flowKey === 'short_pay_before'
-        ? terms.flowKey
-        : 'full',
-    );
-    setPDueDate(terms.dueDate ?? '');
-    setPDeliverables(terms.deliverables ?? '');
-    setPIsBarter(terms.isBarter);
-    setPBarterDetails(terms.barterDetails ?? '');
-    setPAdvanced(terms.flowKey === 'full');
-    setProposeError(null);
+  function openTerms(editing: typeof counter = null) {
+    setCounter(editing);
+    dealSheet.current?.close();
+    termsSheet.current?.expand();
   }
 
   /**
@@ -611,108 +560,6 @@ function ConversationScreen() {
     void load();
   }
 
-  /**
-   * Put fresh terms on the table. The other side then accepts (which creates
-   * the project) or declines — nothing is committed by sending alone.
-   *
-   * Budget/advance are optional here exactly as on web: the pair may have
-   * already settled the number in chat and just want the project opened.
-   */
-  async function submitProposal() {
-    if (!deal?.collabRequestId) return;
-    const title = pTitle.trim();
-    if (!title) {
-      setProposeError('Give the project a title.');
-      return;
-    }
-
-    // Keep the sign so "-500" is rejected rather than silently becoming 500 —
-    // the same bug that was fixed on the web request form.
-    const budget = pBudget.trim() ? Number(pBudget.replace(/[^0-9.-]/g, '')) : undefined;
-    const advance = pAdvance.trim() ? Number(pAdvance.replace(/[^0-9.-]/g, '')) : undefined;
-    if (budget !== undefined && (!Number.isFinite(budget) || budget < 0)) {
-      setProposeError('Budget must be a positive number.');
-      return;
-    }
-    if (advance !== undefined && (!Number.isFinite(advance) || advance < 0)) {
-      setProposeError('Advance must be a positive number.');
-      return;
-    }
-    if (budget !== undefined && advance !== undefined && advance > budget) {
-      setProposeError('The advance can’t be more than the total budget.');
-      return;
-    }
-    // Same three rules the server enforces (propose_project(), migration 121)
-    // — checked here too so the error reads as a form problem, not a failed
-    // request, and matching web's copy exactly.
-    if (pIsShort && !pDueDate.trim()) {
-      setProposeError('A short-term project needs a delivery date.');
-      return;
-    }
-    if (pIsShort && (!budget || budget <= 0) && !pIsBarter) {
-      setProposeError('A short-term project needs a budget or must be marked as barter.');
-      return;
-    }
-    if (pIsBarter && !pBarterDetails.trim()) {
-      setProposeError('Barter projects need a description of what is being exchanged.');
-      return;
-    }
-
-    setProposeBusy(true);
-    setProposeError(null);
-
-    // Countering: close the proposal being edited, then send the revised one.
-    if (counterOf) {
-      const closed = await endpoints.respondToDeal(id, {
-        proposal_id: counterOf,
-        action: 'decline',
-        note: 'Counter-proposal sent',
-      });
-      if (!closed.ok) {
-        setProposeBusy(false);
-        setProposeError(closed.error);
-        return;
-      }
-      setCounterOf(null);
-    }
-
-    const res = await endpoints.updateDeal(id, {
-      collab_request_id: deal.collabRequestId,
-      title,
-      description: pDescription.trim() || undefined,
-      flow_key: pFlowKey,
-      budget: pIsBarter ? 0 : budget,
-      // short_flow_no_advance: an advance only means something in the full
-      // flow's separate advance/final split. Short flows pay the whole
-      // budget at their one payment stage.
-      advance_amount: pIsShort ? undefined : advance,
-      due_date: pDueDate.trim() ? pDueDate.trim() : undefined,
-      deliverables: pIsShort && pDeliverables.trim() ? pDeliverables.trim() : undefined,
-      is_barter: pIsShort && pIsBarter ? true : undefined,
-      barter_details: pIsShort && pIsBarter ? pBarterDetails.trim() : undefined,
-    });
-    setProposeBusy(false);
-
-    if (!res.ok) {
-      setProposeError(res.error);
-      return;
-    }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    proposeSheet.current?.close();
-    setPTitle('');
-    setPDescription('');
-    setPBudget('');
-    setPAdvance('');
-    setPFlowKey('short_pay_after');
-    setPAdvanced(false);
-    setCounterOf(null);
-    setPDueDate('');
-    setPDeliverables('');
-    setPIsBarter(false);
-    setPBarterDetails('');
-    void load();
-  }
-
   function send(body: string) {
     chat.send(body, files, replyTo);
     setFiles([]);
@@ -721,22 +568,32 @@ function ConversationScreen() {
     toEnd(false);
   }
 
-  const { react, resend, isLive } = chat;
+  const { react, resend, isLive, locate } = chat;
   const onReact = useCallback((message: ChatMessage, type: string) => {
     void Haptics.selectionAsync();
-    void react(message, type);
+    void react(message, type).then((ok) => setNotice(ok ? null : "Couldn't add that reaction. Check your connection and try again."));
   }, [react]);
 
   const openActions = useCallback((message: ChatMessage) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActionTarget(message);
     actionSheet.current?.expand();
-  }, []);
+    if (isLive(message) || message.id.startsWith('request:')) return;
+    setFinding(true);
+    void locate(message).then((real) => {
+      setFinding(false);
+      if (real) setActionTarget((now) => (now?.id === message.id ? real : now));
+    });
+  }, [isLive, locate]);
 
-  function startReply(message: ChatMessage) {
+  const startReply = useCallback((message: ChatMessage) => {
     setReplyTo(message);
     actionSheet.current?.close();
-  }
+    if (isLive(message) || message.id.startsWith('request:')) return;
+    void locate(message).then((real) => {
+      if (real) setReplyTo((now) => (now?.id === message.id ? real : now));
+    });
+  }, [isLive, locate]);
 
   async function copy(text: string) {
     await Clipboard.setStringAsync(text);
@@ -817,11 +674,16 @@ function ConversationScreen() {
       );
     }
     if (item.kind === 'request') {
-      return <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} />;
+      return (
+        <SwipeToReply onReply={() => startReply(asMessage(item.request))}>
+          <RequestBubble request={item.request} mine={item.request.from_user_id === me} scale={scale} onActions={openActions} />
+        </SwipeToReply>
+      );
     }
     const message = item.message;
     const mine = message.sender_user_id === me;
     return (
+      <SwipeToReply disabled={message.deleted || !!message.status} onReply={() => startReply(message)}>
       <MessageBubble
         message={message}
         mine={mine}
@@ -834,11 +696,115 @@ function ConversationScreen() {
         onReact={onReact}
         onRetry={resend}
       />
+      </SwipeToReply>
     );
-  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend]);
+  }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend, startReply]);
+
+  // Nothing agreed yet, so the strip opens the terms themselves, already filled in.
+  const fresh = !!deal?.canPropose && !deal.terms;
+  const stripTitle = deal?.projectTitle ?? (fresh ? brief?.title || null : null);
+  const stripStatus = fresh && brief !== undefined ? 'Review and send' : deal?.status;
+  const stripBudget = deal?.budget ?? (fresh ? brief?.budget : null);
+
+  const dealFooter = (
+    <>
+        {respondError ? (
+          <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>
+            <Txt variant="footnote" tone="danger">
+              {respondError}
+            </Txt>
+          </Card>
+        ) : null}
+
+        {deal?.canRespond ? (
+          <View style={{ gap: t.spacing.sm }}>
+            <Button
+              label="Accept these terms"
+              onPress={() => respondToProposal('accept')}
+              loading={respondBusy}
+            />
+            <Button
+              label="Edit terms & send back"
+              variant="secondary"
+              onPress={() => {
+                if (deal.proposalId && deal.terms) openTerms({ proposalId: deal.proposalId, terms: deal.terms });
+              }}
+            />
+            <Button
+              label="Decline"
+              variant="ghost"
+              onPress={() => respondToProposal('decline')}
+              loading={respondBusy}
+            />
+          </View>
+        ) : deal?.canWithdraw ? (
+          <Button
+            label="Withdraw these terms"
+            variant="secondary"
+            onPress={() => respondToProposal('withdraw')}
+            loading={respondBusy}
+          />
+        ) : deal?.canPropose ? (
+          <View style={{ gap: t.spacing.sm }}>
+            <Txt variant="footnote" tone="muted">
+              Agreed the scope in chat? Put it in writing — they accept, and the project opens.
+            </Txt>
+            <Button
+              label="Propose project terms"
+              icon={<Handshake size={16} color={t.color.white} />}
+              onPress={() => openTerms()}
+            />
+          </View>
+        ) : (
+          <Txt variant="footnote" tone="muted">
+            {deal?.awaitingMe
+              ? 'Terms are waiting on you.'
+              : 'Nothing is committed until you both approve a project. Agree the scope here first.'}
+          </Txt>
+        )}
+
+        {deal?.projectId ? (
+          <Button
+            label="Open the project"
+            onPress={() => {
+              dealSheet.current?.close();
+              router.push({ pathname: '/projects/[id]', params: { id: deal.projectId! } });
+            }}
+          />
+        ) : null}
+    </>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      {/* Drawn here, not in the phone's own bar: that one does not pass taps on to
+          the name, and the menu beside it stopped answering too (2026-12-28). */}
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <RoundButton label="Back" onPress={goBack}><ChevronLeft size={22} color={t.color.content} /></RoundButton>
+        <Pressable
+          onPress={openProfile}
+          disabled={!openProfile}
+          accessibilityRole={openProfile ? 'button' : 'header'}
+          accessibilityLabel={openProfile ? `${title}. View profile` : title}
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+        >
+          <PersonAvatar id={partner?.id} role={role} username={slug} name={title} size={40} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt variant="title3" numberOfLines={1}>{title}</Txt>
+            {openProfile || chat.typing || chat.online ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}>View profile</Txt> : null}
+                {chat.typing || chat.online ? (
+                  <Txt variant="caption" tone="soft" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>
+                    {`${openProfile ? '· ' : ''}${chat.typing ? 'typing…' : 'Online'}`}
+                  </Txt>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+        <RoundButton label="Chat options" onPress={() => displaySheet.current?.expand()}><MoreVertical size={20} color={t.color.content} /></RoundButton>
+      </View>
     <KeyboardAvoider>
       {/*
         The deal bar — the web's side panel, compressed to something you can
@@ -853,9 +819,9 @@ function ConversationScreen() {
       */}
       {deal ? (
         <Pressable
-          onPress={() => dealSheet.current?.expand()}
+          onPress={() => (fresh ? openTerms() : dealSheet.current?.expand())}
           accessibilityRole="button"
-          accessibilityLabel={`${deal.projectTitle ?? 'Deal'}. ${deal.status}. Open deal terms`}
+          accessibilityLabel={`${stripTitle ?? 'Deal'}. ${stripStatus}. Open deal terms`}
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
@@ -871,22 +837,22 @@ function ConversationScreen() {
           })}
         >
           <Image
-            source={deal.projectTitle ? PROJECT_ART[lookForProject(deal.projectTitle, deal.projectId).glyph] : ART.briefcase}
+            source={stripTitle ? PROJECT_ART[lookForProject(stripTitle, deal.projectId ?? deal.collabRequestId ?? id).glyph] : ART.briefcase}
             resizeMode="contain"
             accessible={false}
             style={{ width: 42, height: 42 }}
           />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            {deal.projectTitle ? (
+            {stripTitle ? (
               <Txt variant="callout" style={{ fontWeight: '700' }} numberOfLines={1}>
-                {deal.projectTitle}
+                {stripTitle}
               </Txt>
             ) : null}
             {/* Pink only when it is waiting on you. */}
             <Txt variant="footnote" numberOfLines={1} style={{ fontWeight: '600', color: deal.awaitingMe ? t.color.brand : t.color.contentSoft }}>
-              {deal.status}
+              {stripStatus}
               {deal.projectTitle ? stageLine(deal.currentStage, deal.flowKey) : ''}
-              {deal.budget ? ` · ${formatCurrency(deal.budget)}` : ''}
+              {stripBudget ? ` · ${formatCurrency(stripBudget)}` : ''}
             </Txt>
           </View>
           <ChevronRight size={17} color={t.color.contentMuted} />
@@ -1000,6 +966,7 @@ function ConversationScreen() {
 
       <Composer
         draft={chat.savedDraft}
+        replyingTo={replyTo?.id}
         files={files}
         bottom={insets.bottom}
         onDraft={chat.onDraft}
@@ -1012,7 +979,7 @@ function ConversationScreen() {
 
       {/* Outside the avoider: a sheet lifts itself, and inside it would be
           lifted twice. */}
-      <Sheet ref={dealSheet} title="Deal terms">
+      <Sheet ref={dealSheet} title="Deal terms" maxHeight={0.75} footer={dealFooter}>
         {/* Ownership trust signal — only meaningful when the other side is a
             creator, i.e. only a business viewer ever sees this. */}
         {partner?.role === 'influencer' ? (
@@ -1063,78 +1030,6 @@ function ConversationScreen() {
             <TermRow label="Budget" value={formatCurrency(deal?.budget)} />
           )}
         </Card>
-
-        {respondError ? (
-          <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>
-            <Txt variant="footnote" tone="danger">
-              {respondError}
-            </Txt>
-          </Card>
-        ) : null}
-
-        {deal?.canRespond ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Button
-              label="Accept these terms"
-              onPress={() => respondToProposal('accept')}
-              loading={respondBusy}
-            />
-            <Button
-              label="Edit terms & send back"
-              variant="secondary"
-              onPress={() => {
-                prefillFrom(deal.terms);
-                setCounterOf(deal.proposalId);
-                dealSheet.current?.close();
-                proposeSheet.current?.expand();
-              }}
-            />
-            <Button
-              label="Decline"
-              variant="ghost"
-              onPress={() => respondToProposal('decline')}
-              loading={respondBusy}
-            />
-          </View>
-        ) : deal?.canWithdraw ? (
-          <Button
-            label="Withdraw these terms"
-            variant="secondary"
-            onPress={() => respondToProposal('withdraw')}
-            loading={respondBusy}
-          />
-        ) : deal?.canPropose ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted">
-              Agreed the scope in chat? Put it in writing — they accept, and the project opens.
-            </Txt>
-            <Button
-              label="Propose project terms"
-              icon={<Handshake size={16} color={t.color.white} />}
-              onPress={() => {
-                setCounterOf(null);
-                dealSheet.current?.close();
-                proposeSheet.current?.expand();
-              }}
-            />
-          </View>
-        ) : (
-          <Txt variant="footnote" tone="muted">
-            {deal?.awaitingMe
-              ? 'Terms are waiting on you.'
-              : 'Nothing is committed until you both approve a project. Agree the scope here first.'}
-          </Txt>
-        )}
-
-        {deal?.projectId ? (
-          <Button
-            label="Open the project"
-            onPress={() => {
-              dealSheet.current?.close();
-              router.push({ pathname: '/projects/[id]', params: { id: deal.projectId! } });
-            }}
-          />
-        ) : null}
       </Sheet>
 
       {/*
@@ -1145,6 +1040,22 @@ function ConversationScreen() {
       */}
       <Sheet ref={displaySheet} title="Chat options">
         <View style={{ gap: t.spacing.xl }}>
+          {openProfile ? (
+            <Pressable
+              onPress={() => {
+                displaySheet.current?.close();
+                openProfile();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${title}'s profile`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.sm }}
+            >
+              <UserRound size={19} color={t.color.contentSoft} />
+              <Txt variant="bodyStrong" style={{ flex: 1, fontSize: 15 }}>View profile</Txt>
+              <ChevronRight size={16} color={t.color.contentMuted} />
+            </Pressable>
+          ) : null}
+
           <View style={{ gap: t.spacing.sm }}>
             <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
               Text size
@@ -1290,220 +1201,74 @@ function ConversationScreen() {
         />
       ) : null}
 
-      <Sheet ref={proposeSheet} title="Propose project terms">
-        <Txt variant="footnote" tone="muted">
-          {partner?.name ?? 'They'} reviews this and accepts or declines. Accepting is what
-          actually creates the project — sending it commits nothing.
-        </Txt>
-
-        <Field
-          label="Project title"
-          placeholder="Diwali reel series"
-          value={pTitle}
-          onChangeText={(v) => {
-            setPTitle(v);
-            if (proposeError) setProposeError(null);
-          }}
-        />
-
-        <Field
-          label="What's involved (optional)"
-          placeholder="Two 30-second reels featuring the new range, shot at home, delivered by the 20th."
-          value={pDescription}
-          onChangeText={setPDescription}
-          multiline
-          hint="Scope, deliverables and timing — the clearer this is, the fewer change requests later."
-        />
-
-        <Txt variant="footnote" tone="muted" style={{ marginTop: 4, marginBottom: 6 }}>
-          How should payment work?
-        </Txt>
-        <SegmentedControl
-          segments={[
-            { value: 'short_pay_after', label: 'Deliver first' },
-            { value: 'short_pay_before', label: 'Pay first' },
-          ]}
-          value={pFlowKey === 'full' ? ('' as 'short_pay_after') : pFlowKey}
-          onChange={(v) => {
-            setPFlowKey(v);
-            setPAdvanced(false);
-            setPAdvance('');
-            if (proposeError) setProposeError(null);
-          }}
-        />
-        <Txt variant="caption" tone="muted" style={{ marginTop: 4 }}>
-          {pFlowKey === 'short_pay_before'
-            ? 'Advance payment: they are paid first, then deliver.'
-            : pFlowKey === 'short_pay_after'
-              ? 'They deliver first, then you pay.'
-              : 'Using the advanced 12-stage pipeline.'}
-        </Txt>
-        <Pressable
-          onPress={() => {
-            const next = !pAdvanced;
-            setPAdvanced(next);
-            setPFlowKey(next ? 'full' : 'short_pay_after');
-            setPIsBarter(false);
-          }}
-          style={{ paddingVertical: 8 }}
-          accessibilityRole="button"
-        >
-          <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>
-            {pAdvanced ? '← Back to quick project' : 'Advanced: full 12-stage pipeline'}
-          </Txt>
-        </Pressable>
-
-        <Field
-          label={pFlowKey === 'short_pay_before' ? 'Amount paid up front (₹) *' : pIsShort ? 'Budget (₹) *' : 'Total budget (optional)'}
-          placeholder={pIsBarter ? '0 (barter)' : '50000'}
-          value={pIsBarter ? '0' : pBudget}
-          editable={!pIsBarter}
-          onChangeText={(v) => {
-            setPBudget(v);
-            if (proposeError) setProposeError(null);
-          }}
-          keyboardType="number-pad"
-          hint={pIsShort ? undefined : "Leave blank if you've already settled it in chat."}
-        />
-
-        {pIsShort ? (
-          <>
-            <DateField
-              label="Delivery date *"
-              value={pDueDate}
-              onChange={(v) => {
-                setPDueDate(v);
-                if (proposeError) setProposeError(null);
-              }}
-            />
-            <Field
-              label="Deliverables (optional)"
-              placeholder="Specific deliverables for this short project…"
-              value={pDeliverables}
-              onChangeText={setPDeliverables}
-              multiline
-            />
-            <Pressable
-              onPress={() => {
-                setPIsBarter((b) => !b);
-                if (!pIsBarter) setPBudget('0');
-              }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}
-            >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 4,
-                  borderWidth: 1.5,
-                  borderColor: pIsBarter ? t.color.brand : t.color.hairlineStrong,
-                  backgroundColor: pIsBarter ? t.color.brand : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {pIsBarter ? <Check size={14} color={t.color.white} /> : null}
-              </View>
-              <Txt variant="footnote">This is a barter (no cash payment)</Txt>
-            </Pressable>
-            {pIsBarter ? (
-              <Field
-                label="What's being exchanged? *"
-                placeholder="e.g. product for content"
-                value={pBarterDetails}
-                onChangeText={setPBarterDetails}
-                multiline
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-          <DateField label="Delivery date (optional)" value={pDueDate} onChange={setPDueDate} />
-          <Field
-            label="Advance payment (optional)"
-            placeholder="15000"
-            value={pAdvance}
-            onChangeText={(v) => {
-              setPAdvance(v);
-              if (proposeError) setProposeError(null);
-            }}
-            keyboardType="number-pad"
-            hint="Paid up front at the deposit stage. Must not exceed the total."
-          />
-          </>
-        )}
-
-        {proposeError ? (
-          <Txt variant="footnote" tone="danger" style={{ marginTop: 2 }}>
-            {proposeError}
-          </Txt>
-        ) : null}
-
-        <Button
-          label="Send these terms"
-          onPress={submitProposal}
-          disabled={proposeBusy || !pTitle.trim()}
-          loading={proposeBusy}
-        />
-      </Sheet>
+      <TermsSheet
+        sheetRef={termsSheet}
+        conversationId={id}
+        requestId={deal?.collabRequestId ?? null}
+        brief={brief}
+        counter={counter}
+        partner={partner}
+        onSent={() => {
+          setCounter(null);
+          void load();
+        }}
+      />
 
       {/* Long-press on a bubble: react, or reply to it. */}
-      <Sheet ref={actionSheet} title="Message" onClose={() => setActionTarget(null)}>
-        {actionTarget && isLive(actionTarget) ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.spacing.xs }}>
-          {REACTIONS.map((r) => (
-            <Pressable
-              key={r.type}
-              onPress={() => {
-                if (actionTarget) onReact(actionTarget, r.type);
-                actionSheet.current?.close();
-              }}
-              hitSlop={6}
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: actionTarget?.reactions.some((x) => x.type === r.type && x.mine)
-                  ? t.color.brandSoft
-                  : 'transparent',
-              }}
-            >
-              <Txt style={{ fontSize: 24 }}>{r.emoji}</Txt>
-            </Pressable>
-          ))}
-        </View>
-        ) : null}
-        <Button
-          label="Reply"
-          variant="secondary"
-          icon={<CornerUpLeft size={16} color={t.color.brand} />}
-          onPress={() => actionTarget && startReply(actionTarget)}
-        />
-        {actionTarget?.body ? (
-          <Button
-            label="Copy text"
-            variant="secondary"
-            icon={<Copy size={16} color={t.color.brand} />}
-            onPress={() => void copy(actionTarget.body)}
-          />
-        ) : null}
-        {actionTarget && firstLink(actionTarget.body) ? (
-          <Button
-            label="Copy link"
-            variant="secondary"
-            icon={<LinkIcon size={16} color={t.color.brand} />}
-            onPress={() => void copy(firstLink(actionTarget.body)!)}
-          />
-        ) : null}
-        {actionTarget && actionTarget.sender_user_id === me && isLive(actionTarget) ? (
-          <Button
-            label="Delete for everyone"
-            variant="ghost"
-            icon={<Trash2 size={16} color={t.color.danger} />}
-            onPress={() => confirmDelete(actionTarget)}
-          />
+      <Sheet ref={actionSheet} title={actionTarget?.sender_user_id === me ? 'Your message' : `From ${partnerName}`} onClose={() => setActionTarget(null)}>
+        {actionTarget ? (
+          <>
+            <Txt variant="callout" tone="soft" numberOfLines={2}>
+              {actionTarget.body.replace(/\s+/g, ' ').trim() || (actionTarget.attachments[0]?.type === 'image' ? 'Photo' : 'File')}
+            </Txt>
+            {isLive(actionTarget) ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderRadius: 30, padding: 6, backgroundColor: TILE_BG }}>
+                {REACTIONS.map((r) => {
+                  const on = actionTarget.reactions.some((x) => x.type === r.type && x.mine);
+                  return (
+                    <Pressable
+                      key={r.type}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React ${r.emoji}`}
+                      accessibilityState={{ selected: on }}
+                      onPress={() => {
+                        onReact(actionTarget, r.type);
+                        actionSheet.current?.close();
+                      }}
+                      style={({ pressed }) => ({
+                        width: 44,
+                        height: 44,
+                        borderRadius: 22,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1.5,
+                        borderColor: on ? t.color.brand : 'transparent',
+                        backgroundColor: on || pressed ? t.color.surfaceCard : 'transparent',
+                      })}
+                    >
+                      <Txt style={{ fontSize: 25, lineHeight: 32 }}>{r.emoji}</Txt>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Txt variant="footnote" tone="muted">
+                {finding
+                  ? 'Loading reactions…'
+                  : actionTarget.id.startsWith('request:')
+                    ? 'This is the request that opened the chat. You can reply to it, but not react.'
+                    : 'You can reply to this message, but not react to it right now.'}
+              </Txt>
+            )}
+            <View>
+              <ActionRow icon={CornerUpLeft} label="Reply" onPress={() => startReply(actionTarget)} first />
+              {actionTarget.body ? <ActionRow icon={Copy} label="Copy text" onPress={() => void copy(actionTarget.body)} /> : null}
+              {firstLink(actionTarget.body) ? <ActionRow icon={LinkIcon} label="Copy link" onPress={() => void copy(firstLink(actionTarget.body)!)} /> : null}
+              {actionTarget.sender_user_id === me && isLive(actionTarget) ? (
+                <ActionRow icon={Trash2} label="Delete for everyone" danger onPress={() => confirmDelete(actionTarget)} />
+              ) : null}
+            </View>
+          </>
         ) : null}
       </Sheet>
 

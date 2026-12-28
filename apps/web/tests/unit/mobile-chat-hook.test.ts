@@ -169,4 +169,26 @@ describe('a conversation in the app', () => {
     expect(texts()).toEqual(['', 'fixed']);
     expect(chat.messages[0].deleted).toBe(true);
   });
+
+  it('reads back to an older message so it can take a reaction', async () => {
+    net.held = net.channel = fakeChannel([wire('9', 'new', 'them', 500)]);
+    const full = Array.from({ length: 30 }, (_, i) => wire(`m${i}`, `middle ${i}`, 'them', 300 + i));
+    const pages = [full, [wire('1', 'first', 'them', 0)]];
+    net.channel.query = vi.fn(async () => ({ messages: pages.shift() ?? [] }));
+    await open();
+    const copy = { ...chat.messages[0], id: 'our-uuid', body: 'first', created_at: wire('', '', '', 0).created_at.toISOString() };
+    let real: any;
+    await act(async () => { real = await chat.locate(copy); });
+    expect(real?.id).toBe('1');
+  });
+
+  it('quotes the request card in its own words', async () => {
+    net.held = net.channel = fakeChannel([]);
+    await open();
+    act(() => chat.send('Yes please', [], { id: 'request:1', body: 'Two reels', sender_user_id: 'them' } as any));
+    await settle(10);
+    const sent = net.channel.sendMessage.mock.calls[0][0];
+    expect(sent.quoted_message_id).toBeUndefined();
+    expect(sent.copied_quote).toEqual({ body: 'Two reels', sender_user_id: 'them' });
+  });
 });
