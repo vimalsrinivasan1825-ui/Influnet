@@ -8,6 +8,7 @@ import { phoneOtpEnabled, validatePhoneVerification } from '@/lib/phone-otp';
 import { deliverEmail } from '@/lib/email/policy';
 import { consentProblem, consentVersion, stripConsentFields } from '@/lib/signup-consent';
 import { captureServer } from '@/lib/analytics-server';
+import { rememberVerifyLater } from '@/lib/instagram-verify-later';
 
 export async function POST(req: Request) {
   try {
@@ -159,6 +160,9 @@ export async function POST(req: Request) {
     // real 2Factor match; we re-check it against phone_otp_sessions so a caller
     // who skips the UI (or POSTs this endpoint directly) still can't register
     // with an unverified number.
+    const instagramDeferred = payload.instagramDeferred === true;
+    delete payload.instagramDeferred;
+
     const phoneToken = (payload as Record<string, unknown>).phoneVerificationToken;
     delete (payload as Record<string, unknown>).phoneVerificationToken;
 
@@ -260,6 +264,9 @@ export async function POST(req: Request) {
         // no separate "complete your profile" step after account creation, so
         // this fires at the same instant rather than never firing at all.
         captureServer('profile_completed', userId, { role: payload.role }, req);
+        if (instagramDeferred && payload.role === 'influencer' && payload.instagramHandle) {
+          await rememberVerifyLater(userId);
+        }
         await deliverEmail({
           userId,
           templateId: 'welcome',

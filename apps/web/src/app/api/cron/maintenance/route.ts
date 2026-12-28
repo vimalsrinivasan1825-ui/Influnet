@@ -8,16 +8,19 @@ import { jsonError } from '@/lib/api';
 import { renewalCopy } from '@/lib/renewal-reminders';
 import { getTemplate } from '@/lib/email/templates';
 import { renderAndSend } from '@/lib/email/policy';
+import { sendVerifyLaterReminders } from '@/lib/instagram-verify-later';
 import { loadObservability } from '@/lib/observability-dashboard';
 
 /**
- * POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, digest }
+ * POST /api/cron/maintenance → { otpPurge, rowPurge, renewalReminders, verifyLater, digest }
  *
  * Daily housekeeping for the admin CRM:
  *   • purge OTP sessions/audit rows older than 90 days (migration 154 — phone
  *     numbers are personal data and have no use after that);
  *   • Pro renewal reminders at 7 / 3 / 1 days before expiry and once just after
  *     (migration 155's renewal_reminder_candidates, deduped per 20 h);
+ *   • reminders to creators who signed up while Instagram checks were down
+ *     (migration 238), once checks work again;
  *   • G17: a daily ops digest emailed to every super admin;
  *   • last, so nothing waits on it: old rows from the tables that only grow
  *     (migration 221 lists them and how long each is kept).
@@ -74,6 +77,8 @@ export async function POST(req: Request) {
       if (ok) sent += 1;
     }
 
+    const verifyLater = await sendVerifyLaterReminders(admin);
+
     const digest = await sendAdminDigest(admin);
 
     const rowPurge = await purgeOldRows(admin);
@@ -82,6 +87,7 @@ export async function POST(req: Request) {
       otpPurge: purgeErr ? null : otpPurge,
       rowPurge,
       renewalReminders: { candidates: (candidates ?? []).length, sent },
+      verifyLater,
       digest,
     };
     logger.info('[cron/maintenance] complete', result);

@@ -273,7 +273,8 @@ async function finishRegistration(payload: Record<string, unknown>, email: strin
   // Kick off social verification so the trust badge starts processing straight
   // away, as web does. Fire-and-forget: never blocks signup, and it can be
   // re-run from the verification screen if it fails.
-  void endpoints.startVerification({}).catch(() => {});
+  // Nothing to check yet for someone who signed up while checks were down.
+  if (payload.instagramDeferred !== true) void endpoints.startVerification({}).catch(() => {});
 
   try {
     await useSession.getState().loadProfile();

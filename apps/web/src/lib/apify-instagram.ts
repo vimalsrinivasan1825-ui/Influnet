@@ -11,7 +11,7 @@
 
 import { logger } from './logger';
 import { vendorEnabled } from './feature-flags';
-import { withBreaker } from './circuit-breaker';
+import { isCircuitOpen, withBreaker } from './circuit-breaker';
 import {
   HikerApiError,
   normalizeHandle,
@@ -77,7 +77,14 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
     throw new HikerApiError('network', 'Instagram lookups are temporarily disabled');
   }
 
-  return withBreaker('apify', () => getInstagramUserRequest(handle, token));
+  try {
+    return await withBreaker('apify', () => getInstagramUserRequest(handle, token));
+  } catch (err) {
+    // Callers only know HikerApiError. An open breaker escaping as its own class
+    // was treated as a crash and answered with a 500.
+    if (isCircuitOpen(err)) throw new HikerApiError('network', err.message);
+    throw err;
+  }
 }
 
 async function getInstagramUserRequest(

@@ -208,6 +208,8 @@ export const RegisterProfileSchema = z.object({
   // One price and a yes/no (migration 218). Older app versions send priceRange.
   startingPrice: z.number().int().min(1).max(100_000_000).optional(),
   priceNegotiable: z.boolean().optional(),
+  /** Checks were down at signup: the handle is unproven and reminders follow. */
+  instagramDeferred: z.boolean().optional(),
   instagramFollowers: z.number().optional(),
   facebookFollowers: z.number().optional(),
   twitterFollowers: z.number().optional(),
