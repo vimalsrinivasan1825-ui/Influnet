@@ -6,12 +6,15 @@ import { Loader2, PhoneCall } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ProPayCard } from "@/components/pay/pro-pay-card";
 
 interface SubRequest {
   id: string;
   months: number;
   status: "pending" | "contacted" | "approved" | "declined" | "cancelled";
   created_at: string;
+  /** Set once the team has sent a payment card (migration 236). */
+  payment: { step: string; pay_path: string } | null;
 }
 
 /**
@@ -19,7 +22,7 @@ interface SubRequest {
  * them, takes the money, and switches Pro on from the console. Shown under the
  * upgrade card for anyone on Free.
  */
-export function SubscriptionRequestCard() {
+export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
   const [request, setRequest] = useState<SubRequest | null | undefined>(undefined);
   const [months, setMonths] = useState(1);
   const [phone, setPhone] = useState("");
@@ -63,6 +66,14 @@ export function SubscriptionRequestCard() {
   if (request === undefined) return null;
   const open = request && (request.status === "pending" || request.status === "contacted");
 
+  if (open && request.payment) {
+    return (
+      <Card className="max-w-md p-5 sm:p-6">
+        <ProPayCard payPath={request.payment.pay_path} onStep={(step) => { if (step === "done") onPaid?.(); }} />
+      </Card>
+    );
+  }
+
   return (
     <Card className="max-w-xl p-5">
       <div className="flex items-center gap-2">
@@ -74,7 +85,7 @@ export function SubscriptionRequestCard() {
           <p className="mt-2 text-sm text-content-soft">
             {request.status === "contacted"
               ? "The team has been in touch about your request. Pro switches on as soon as your payment is confirmed."
-              : `Request sent on ${new Date(request.created_at).toLocaleDateString()} for ${request.months} month${request.months === 1 ? "" : "s"}. The team will call or message you to arrange payment.`}
+              : `Request sent on ${new Date(request.created_at).toLocaleDateString()} for ${request.months} month${request.months === 1 ? "" : "s"}. The team will send your payment details here.`}
           </p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={withdraw} disabled={busy}>
             Withdraw request
@@ -83,7 +94,7 @@ export function SubscriptionRequestCard() {
       ) : (
         <>
           <p className="mt-2 text-sm text-content-soft">
-            Send a request and the team will reach out to arrange payment by UPI or bank transfer. Pro switches on once it is confirmed.
+            Send a request and the team will send you a payment card. Pay by UPI or bank transfer, add your receipt, and Pro switches on once it is confirmed.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">

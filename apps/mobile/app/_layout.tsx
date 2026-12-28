@@ -258,8 +258,8 @@ export default function RootLayout() {
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same
                   convention as projects/[id]/index above. */}
-              <Stack.Screen name="support/index" options={{ title: 'Help & support' }} />
-              <Stack.Screen name="support/[id]" options={{ title: 'Conversation' }} />
+              <Stack.Screen name="support/index" options={{ headerShown: false, ...whiteScreen }} />
+              <Stack.Screen name="support/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />

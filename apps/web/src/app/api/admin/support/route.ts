@@ -1,5 +1,6 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
+import { tellSupportReply } from '@/lib/support-chat';
 
 /**
  * The admin support inbox.
@@ -73,7 +74,8 @@ export async function GET(req: Request) {
 
     // Counters come from the RPC so the numbers on the badge and the numbers
     // in the list can never disagree because of a different WHERE clause.
-    const { data: stats } = await supabase.rpc('get_admin_support_stats');
+    // Through the admin's own client: the RPC refuses the service role.
+    const { data: stats } = await callerClient(req).rpc('get_admin_support_stats');
 
     return adminJson(req, { tickets: data ?? [], stats: stats ?? null });
   } catch (error) {
@@ -116,6 +118,12 @@ export async function POST(req: Request) {
       .single();
 
     if (error) return jsonError(500, 'Could not send the reply', error);
+
+    // An internal note is for the team: the person must never hear of it.
+    if (!internal) {
+      const { data: ticket } = await supabase.from('support_tickets').select('user_id').eq('id', ticketId).maybeSingle();
+      if (ticket) await tellSupportReply(ticket.user_id, ticketId, message);
+    }
 
     await auditAdmin({
       actorId: user.id,

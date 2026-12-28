@@ -42,6 +42,8 @@ import { Alert, Pressable, View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import { ProjectIcon } from '@/components/project-cover';
 import { ART } from '@/lib/topic-art';
+import { SUPPORT_NAME } from '@influnet/core';
+import { SupportChatRow } from '@/components/support-chat-row';
 import { HOME_ART } from '@/lib/home-art';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
@@ -312,6 +314,8 @@ export default function MessagesScreen() {
         onRefresh={refresh}
         centerShort={!loading && !error && !hasAnything && !collab?.collab}
       >
+        {/* Its own pink card, never one of the chats: help is always in the same place. */}
+        {!q || SUPPORT_NAME.toLowerCase().includes(q) ? <SupportChatRow /> : null}
         {query.trim() ? null : <CollabChatRow state={collab} />}
         {loading ? (
           <>

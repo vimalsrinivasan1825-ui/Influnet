@@ -17,6 +17,7 @@ import { Button, Card, Txt } from '@/components/ui';
 import { endpoints } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { toMobileHref } from '@/lib/notification-link';
+import { ProPaymentHost } from '@/components/pro-payment-card';
 
 interface Announcement {
   broadcast_id: string;
@@ -67,8 +68,6 @@ export function AnnouncementHost() {
     },
     [router],
   );
-
-  if (items.length === 0) return null;
 
   const modal = items.find((a) => a.style === 'modal');
   const banner = items.find((a) => a.style === 'banner');
@@ -143,6 +142,8 @@ export function AnnouncementHost() {
           </View>
         ) : null}
       </Modal>
+      {/* Two pop-ups at once would fight over the screen: the broadcast goes first. */}
+      <ProPaymentHost waiting={!!modal} />
     </>
   );
 }

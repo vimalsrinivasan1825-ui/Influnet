@@ -10,7 +10,7 @@
  * sees matches what the counters say.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -101,8 +101,8 @@ export default function AdminSupportPage() {
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const loadQueue = useCallback(async (which: string) => {
-    setLoading(true);
+  const loadQueue = useCallback(async (which: string, quiet = false) => {
+    if (!quiet) setLoading(true);
     const qs = which === "queue" ? "" : `?status=${which}`;
     const res = await apiFetch<{ tickets: Ticket[]; stats: SupportStats | null }>(
       `/api/admin/support${qs}`,
@@ -121,6 +121,22 @@ export default function AdminSupportPage() {
     void loadQueue(filter);
   }, [filter, loadQueue]);
 
+  // People write here as a chat, so new messages appear without a reload.
+  const selectedId = selected?.id;
+  const openId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    openId.current = selectedId;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void loadQueue(filter, true);
+      if (!selectedId) return;
+      void apiFetch<{ messages: TicketMessage[] }>(`/api/admin/support?id=${encodeURIComponent(selectedId)}`).then((res) => {
+        if (res.ok && res.data && openId.current === selectedId) setMessages(res.data.messages || []);
+      });
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [filter, loadQueue, selectedId]);
+
   const openThread = useCallback(async (ticket: Ticket) => {
     setSelected(ticket);
     setThreadLoading(true);
@@ -136,6 +152,12 @@ export default function AdminSupportPage() {
     }
     setThreadLoading(false);
   }, []);
+
+  // The notification for a new message names the ticket (?id=…).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) void openThread({ id } as Ticket);
+  }, [openThread]);
 
   async function send() {
     if (!selected || reply.trim().length === 0) return;
@@ -179,7 +201,7 @@ export default function AdminSupportPage() {
       <PageHeader
         eyebrow="Customer support"
         title="Support inbox"
-        subtitle="Every request a user has sent, oldest wait first"
+        subtitle="Everyone who wrote to Influnet Support, longest wait first. Your reply appears in their chat."
         icon={<Inbox />}
       />
 
@@ -311,7 +333,7 @@ export default function AdminSupportPage() {
                       {selected.user?.name ?? "Deleted user"}
                     </AdminUserLink>{" "}
                     · {selected.user?.email} · opened{" "}
-                    {new Date(selected.created_at).toLocaleDateString()}
+                    {selected.created_at ? new Date(selected.created_at).toLocaleDateString() : ""}
                   </p>
                 </div>
               </div>

@@ -13,6 +13,7 @@ import DashboardSidebar from "@/components/dashboard/sidebar";
 import DashboardHeader from "@/components/dashboard/header";
 import { GuideRoot } from "@/components/guides/guide-root";
 import { AnnouncementHost } from "@/components/dashboard/announcement-host";
+import { ProPaymentPopup } from "@/components/dashboard/pro-payment-popup";
 import { useNotificationStore, NotificationItem } from "@/store/notification-store";
 import { useAuthStore } from "@/store/auth-store";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
@@ -41,6 +42,7 @@ const TOASTABLE: Record<string, string> = {
   collab_declined: "Request declined",
   project_stage: "Project updated",
   project_cancel: "Project cancellation",
+  support: "Influnet Support",
 };
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -376,6 +378,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <main className="flex-1">
           {/* Admin broadcasts shown in-app (migration 157). */}
           <AnnouncementHost />
+          {role === "influencer" && <ProPaymentPopup />}
           {showVerifBanner && (
             <div className="px-4 pt-4 sm:px-6 lg:px-8">
               <div

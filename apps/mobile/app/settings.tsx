@@ -294,7 +294,7 @@ export default function SettingsScreen() {
 
         <SettingsGroup title="Help">
           <SettingsRow icon={CirclePlay} tint={SETTING_TINT.orange} title="How things work" hint="Every short walkthrough" onPress={() => router.push('/guides' as Href)} />
-          <SettingsRow icon={LifeBuoy} tint={SETTING_TINT.green} title="Help and support" hint="A real person reads every request" onPress={() => router.push('/support')} />
+          <SettingsRow icon={LifeBuoy} tint={SETTING_TINT.green} title="Influnet Support" hint="Chat with our team" onPress={() => router.push('/support')} />
           <SettingsRow icon={MessageSquareHeart} tint={SETTING_TINT.pink} title="Send feedback" hint="An idea, or something confusing" onPress={() => router.push('/feedback')} />
           <SettingsRow icon={Star} tint={SETTING_TINT.gold} title="Rate Influnet" action hint="On Google Play" onPress={() => void rateApp()} />
           <SettingsRow icon={FileText} title="Legal" hint="Terms, privacy and refunds" onPress={() => router.push('/legal')} />
