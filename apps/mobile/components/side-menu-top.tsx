@@ -1,13 +1,12 @@
 /**
- * The top of the side menu: a creator's verified badge beside the photo and their
- * level under the name, or a business's own numbers. And the pale ground behind.
+ * The top of the side menu: a creator's level under the name, or a business's own numbers. And the pale ground behind.
  */
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Href } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import Animated, { useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { levelByNumber, LEVELS, type LevelUp } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { toConversationRows, type RawConversation, type RawConversationProject } from '@/lib/conversations';
@@ -58,21 +57,6 @@ export function useMenuClock(on: boolean): SharedValue<number> {
     return () => frame.setActive(false);
   }, [frame, on, still]);
   return clock;
-}
-
-const FLOAT = 36;
-
-/** The verified badge alone, to the right of the photo. The rest live on the badges page (owner, 2026-12-28). */
-export function VerifiedMedal({ levelUp, left, top, clock, onPress }: { levelUp: LevelUp; left: number; top: number; clock: SharedValue<number>; onPress: () => void }) {
-  const drift = useAnimatedStyle(() => ({ transform: [{ translateY: Math.sin(clock.value * 1.3) * 2 }] }));
-  if (!levelUp.badges.some((b) => b.key === 'verified')) return null;
-  return (
-    <Animated.View style={[{ position: 'absolute', left, top: top - FLOAT / 2 }, drift]}>
-      <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel="Verified badge. See your badges">
-        <Medal badge="verified" size={FLOAT} />
-      </Pressable>
-    </Animated.View>
-  );
 }
 
 /** Their level, on that badge's own moving background. */

@@ -556,7 +556,7 @@ export default function HomeScreen() {
       <VerifiedCelebration
         visible={nudge === 'celebrate'}
         name={(home?.profile.name ?? profile?.name ?? '').trim().split(/\s+/)[0] || null}
-        onDismiss={() => {
+        onDashboard={() => {
           markCelebrated();
           // Said here once already; the Verified badge must not say it again.
           markLevelUpSeen({ badges: ['verified'] });

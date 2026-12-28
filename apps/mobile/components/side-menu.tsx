@@ -32,7 +32,7 @@ import { Avatar, Txt, VerifiedBadge } from '@/components/ui';
 import { ProBar } from './pro-bar';
 import { ProChip } from './pro/gold';
 import { ProRing } from './pro/pro-ring';
-import { BusinessCard, LevelStrip, MenuGround, VerifiedMedal, useMenuClock } from './side-menu-top';
+import { BusinessCard, LevelStrip, MenuGround, useMenuClock } from './side-menu-top';
 
 const PAD = 22;
 
@@ -202,13 +202,6 @@ const Inside = memo(function Inside({ width }: { width: number }) {
             <ChevronRight size={14} strokeWidth={2.4} color={t.color.brand} />
           </View>
         </Pressable>
-
-        {/* Over the photo's row, so it comes after it; only the badges themselves take taps. */}
-        {isCreator && levelUp ? (
-          <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            <VerifiedMedal levelUp={levelUp} left={width / 2 + photo / 2 + 12} top={top + photo / 2} clock={clock} onPress={seeLevel} />
-          </View>
-        ) : null}
 
         <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
           {isCreator ? (
