@@ -28,49 +28,95 @@ import {
 } from '@influnet/core';
 import { endpoints } from './api';
 import { logger } from './logger';
+import { keepHeldPlan, STALE_FREE_MS } from './plan-answer';
 
 interface EntitlementsState {
   entitlements: Entitlements | null;
   /** True until the first fetch settles (either way). */
   loading: boolean;
-  /** Guards against overlapping fetches. */
-  inflight: boolean;
+  /** Resolves when the answer is in; calls made meanwhile share it. */
   load: (opts?: { force?: boolean }) => Promise<void>;
 }
+
+let inflight: Promise<void> | null = null;
+// Bumped on sign-out, so a late answer never gives one person's plan to another.
+let run = 0;
+let proSeenAt = 0;
+let recheck: ReturnType<typeof setTimeout> | undefined;
 
 export const useEntitlementsStore = create<EntitlementsState>((set, get) => ({
   entitlements: null,
   loading: true,
-  inflight: false,
 
-  load: async ({ force = false } = {}) => {
-    const { inflight, entitlements } = get();
-    if (inflight) return;
-    if (entitlements && !force) return;
+  load: ({ force = false } = {}) => {
+    if (inflight) return inflight;
+    if (get().entitlements && !force) return Promise.resolve();
 
-    set({ inflight: true });
-    try {
-      const res = await endpoints.getEntitlements<Entitlements>();
-      // On failure we keep whatever we had (or null), which reads as
-      // "not Pro" and "cannot do the gated thing" everywhere below. Showing
-      // the free view when unsure is the harmless direction — the API still
-      // lets an entitled user through.
-      if (res.ok && res.data) {
-        set({ entitlements: res.data });
-      } else if (!entitlements) {
-        logger.warn('[entitlements] lookup failed', { status: res.status, error: res.error });
+    const mine = run;
+    const asked = (async () => {
+      try {
+        const res = await endpoints.getEntitlements<Entitlements>();
+        if (mine !== run) return;
+        const held = get().entitlements;
+        // On failure we keep whatever we had (or null), which reads as
+        // "not Pro" and "cannot do the gated thing" everywhere below. Showing
+        // the free view when unsure is the harmless direction — the API still
+        // lets an entitled user through.
+        if (res.ok && res.data) {
+          const now = Date.now();
+          if (res.data.tier === 'pro') proSeenAt = now;
+          if (keepHeldPlan(held, res.data, proSeenAt, now)) {
+            // Ask again once every server copy has forgotten the old answer.
+            clearTimeout(recheck);
+            recheck = setTimeout(() => void get().load({ force: true }), Math.max(5_000, proSeenAt + STALE_FREE_MS - now));
+          } else {
+            set({ entitlements: res.data });
+          }
+        } else if (!held) {
+          logger.warn('[entitlements] lookup failed', { status: res.status, error: res.error });
+        }
+      } catch (err) {
+        logger.warn('[entitlements] lookup threw', { err });
+      } finally {
+        if (mine === run) {
+          inflight = null;
+          set({ loading: false });
+        }
       }
-    } catch (err) {
-      logger.warn('[entitlements] lookup threw', { err });
-    } finally {
-      set({ inflight: false, loading: false });
-    }
+    })();
+    inflight = asked;
+    return asked;
   },
 }));
 
 /** Called on sign-out so the next account does not inherit this one's plan. */
 export function resetEntitlements(): void {
-  useEntitlementsStore.setState({ entitlements: null, loading: true, inflight: false });
+  run += 1;
+  inflight = null;
+  proSeenAt = 0;
+  clearTimeout(recheck);
+  useEntitlementsStore.setState({ entitlements: null, loading: true });
+}
+
+const refresh = () => useEntitlementsStore.getState().load({ force: true });
+
+/**
+ * Asks every few seconds until Pro shows, for just after a payment: the server
+ * can take up to a minute to agree with itself. Returns a function that stops it.
+ */
+export function waitForPro(everyMs = 5_000, forMs = 90_000): () => void {
+  let stopped = false;
+  const until = Date.now() + forMs;
+  void (async () => {
+    while (!stopped && Date.now() < until) {
+      await refresh();
+      if (stopped || useEntitlementsStore.getState().entitlements?.tier === 'pro') return;
+      await new Promise((r) => setTimeout(r, everyMs));
+    }
+  })();
+  return () => {
+    stopped = true;
+  };
 }
 
 export interface UseEntitlements {
@@ -81,8 +127,12 @@ export interface UseEntitlements {
   /** Whether paid plans exist in this deployment at all. */
   enabled: boolean;
   can: (feature: GatedFeature) => boolean;
-  /** Force a re-fetch — call after a successful upgrade. */
-  refresh: () => void;
+  /**
+   * Force a re-fetch — call after a successful upgrade. The same function on
+   * every render: a new one each time made any effect that depends on it ask
+   * again after every answer, without end.
+   */
+  refresh: () => Promise<void>;
 }
 
 export function useEntitlements(): UseEntitlements {
@@ -101,7 +151,7 @@ export function useEntitlements(): UseEntitlements {
     enabled: entitlements?.subscriptionsEnabled ?? false,
     can: (feature: GatedFeature) =>
       entitlements ? hasFeature(entitlements.tier, feature) : false,
-    refresh: () => void load({ force: true }),
+    refresh,
   };
 }
 

@@ -1,250 +1,118 @@
 /**
- * Plan & billing — the mobile twin of apps/web/src/app/dashboard/billing.
+ * Plan & billing. One screen, one question at a time:
  *
- * Shows the caller's current plan, their usage against each Free ceiling, a
- * plain Free-vs-Pro list built from the SERVER's `freeLimits` (never hard-coded
- * numbers — they live in billing_settings so they can change without a ship),
- * and an Upgrade button that runs the in-app Razorpay checkout.
+ *   Free                what Pro is, the ways to get it, what it adds
+ *   Asked the team      where the request stands (request-card.tsx)
+ *   Pro                 the gold member card and everything that is unlocked
  *
- * Renders nothing plan-related when `subscriptionsEnabled` is false: paid plans
- * do not exist in that deployment and a locked door nobody can open is worse
- * than no door.
+ * Each way to pay, the comparison and the plan details open in a sheet from the
+ * bottom. Limits and prices come from the server (`freeLimits`, `price`), never
+ * from here. Draws no plan at all where `subscriptionsEnabled` is false.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { BadgeCheck, Check, Sparkles } from 'lucide-react-native';
-import { formatPrice, planFeatures, planMeters, type Entitlements } from '@influnet/core';
-import { useTheme } from '@/lib/theme';
-import { useEntitlements } from '@/lib/use-entitlements';
+import { ChevronRight } from 'lucide-react-native';
+import { formatPrice, planMeters, planPerks, type Entitlements, type PlanPerk } from '@influnet/core';
+import { PRO_ART, GOLD_TINT } from '@/lib/pro-art';
+import { isSwitchingOn } from '@/lib/plan-answer';
 import { loadProRequest, useProRequest } from '@/lib/pro-request';
-import { ProPaymentBody } from '@/components/pro-payment-card';
-import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
+import { useTheme } from '@/lib/theme';
+import { useEntitlements, waitForPro } from '@/lib/use-entitlements';
 import { usePlayBilling } from '@/lib/use-play-billing';
-import { endpoints } from '@/lib/api';
-import { API_BASE_URL } from '@/lib/supabase';
-import {
-  Button,
-  Card,
-  Field,
-  SegmentedControl,
-  EmptyState,
-  ScreenScroll,
-  SectionLabel,
-  Txt,
-} from '@/components/ui';
+import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
+import { TintGround } from '@/components/level-up/tint-ground';
+import { MemberCard, planDates } from '@/components/pro/member-card';
+import { day, FloatingCrown, PerkRow, StateLine } from '@/components/pro/parts';
+import { RequestCard } from '@/components/pro/request-card';
+import { WaysSheet, waysToPay, type WaysRef } from '@/components/pro/ways';
+import { Button, Card, EmptyState, ErrorState, ProgressBar, ScreenScroll, SectionLabel, Sheet, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 
-// The plan card's own tones: white to pale grey, ink text, pink accent.
-const PLAN = {
-  from: '#FFFFFF',
-  via: '#F7F7F9',
-  to: '#ECECF0',
-  edge: '#E2E2E8',
-  ink: '#111114',
-  inkSoft: '#3B3B44',
-  accent: '#D90B7C',
-};
-
-function fmtDate(iso: string | null): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+function LinkRow({ art, title, hint, first, onPress }: { art?: number; title: string; hint?: string; first?: boolean; onPress: () => void }) {
   const t = useTheme();
-  const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
-  const atCap = used >= limit;
-  const near = !atCap && pct >= 75;
-  const color = atCap ? t.color.danger : near ? t.color.warn : t.color.brand;
-
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Txt variant="footnote" tone="soft">{label}</Txt>
-        <Txt variant="footnote" style={{ color, fontWeight: '700' }}>
-          {used} of {limit}
-        </Txt>
-      </View>
-      <View
-        style={{
-          height: 6,
-          borderRadius: 999,
-          backgroundColor: t.color.surfaceMuted,
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          style={{
-            height: '100%',
-            width: `${Math.max(pct, used > 0 ? 6 : 0)}%`,
-            borderRadius: 999,
-            backgroundColor: color,
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
-/**
- * A gold surface with a slow one-pass sheen — the mobile answer to the web's
- * `.pro-shine`. SVG gradient (react-native-svg is already a dep) + a reanimated
- * highlight that sweeps across every few seconds and rests.
- */
-function GoldPanel({ children, style }: { children: React.ReactNode; style?: object }) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const reduced = useReducedMotion();
-  const x = useSharedValue(-0.4);
-
-  useEffect(() => {
-    if (reduced || size.w === 0) return;
-    x.value = withDelay(
-      900,
-      withRepeat(withTiming(1.4, { duration: 1500, easing: Easing.inOut(Easing.ease) }), -1, false),
-    );
-  }, [reduced, size.w, x]);
-
-  const sheenStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value * size.w }, { skewX: '-16deg' }],
-    opacity: x.value > 0 && x.value < 1.1 ? 0.55 : 0,
-  }));
-
-  return (
-    <View
-      onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout;
-        setSize((p) => (p.w === width && p.h === height ? p : { w: width, h: height }));
-      }}
-      style={[
-        {
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: PLAN.edge,
-          overflow: 'hidden',
-          padding: 18,
-          gap: 12,
-          backgroundColor: PLAN.from,
-        },
-        style,
-      ]}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[title, hint].filter(Boolean).join('. ')}
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.color.hairline, opacity: pressed ? 0.5 : 1 })}
     >
-      {size.w > 0 && (
-        <Svg width={size.w} height={size.h} style={{ position: 'absolute', top: 0, left: 0 }}>
-          <Defs>
-            <SvgGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={PLAN.from} />
-              <Stop offset="0.55" stopColor={PLAN.via} />
-              <Stop offset="1" stopColor={PLAN.to} />
-            </SvgGradient>
-          </Defs>
-          <Rect x="0" y="0" width={size.w} height={size.h} fill="url(#gold)" />
-        </Svg>
-      )}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          { position: 'absolute', top: -20, bottom: -20, left: 0, width: size.w * 0.28, backgroundColor: '#FFFFFF' },
-          sheenStyle,
-        ]}
-      />
-      {children}
-    </View>
+      {art ? <Image source={art} contentFit="contain" accessible={false} style={{ width: 46, height: 46 }} /> : null}
+      <View style={{ flex: 1, gap: 1 }}>
+        <Txt variant="callout" style={{ fontWeight: '600' }}>{title}</Txt>
+        {hint ? <Txt variant="footnote" tone="muted">{hint}</Txt> : null}
+      </View>
+      <ChevronRight size={19} color={t.color.contentMuted} />
+    </Pressable>
   );
 }
 
-/** The subscribed-user card: status, this billing period, days left. */
-function ProCard({ ent }: { ent: Entitlements }) {
-  const now = Date.now();
-  const end = ent.currentPeriodEnd ? new Date(ent.currentPeriodEnd).getTime() : null;
-  // The subscription row carries no period-start, and one payment buys a fixed
-  // 30 days (PRO_PERIOD_DAYS in lib/payments/subscription.ts) — so the start is
-  // arithmetic from the end.
-  const start = ent.manual && ent.startsAt
-    ? new Date(ent.startsAt).getTime()
-    : end ? end - 30 * 86_400_000 : null;
-  const daysLeft = end ? Math.max(0, Math.ceil((end - now) / 86_400_000)) : null;
-  const inGrace = !!ent.graceUntil && new Date(ent.graceUntil).getTime() > now && (!end || end <= now);
-
+/** What has been used, then Free beside Pro. */
+function Comparison({ ent, perks }: { ent: Entitlements; perks: PlanPerk[] }) {
+  const t = useTheme();
+  const meters = planMeters(ent);
   return (
-    <GoldPanel>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Sparkles size={18} color={PLAN.accent} />
-        <Txt variant="title3" style={{ color: PLAN.ink }}>Influnet Pro</Txt>
-        <View
-          style={{
-            marginLeft: 'auto',
-            paddingHorizontal: 8,
-            paddingVertical: 3,
-            borderRadius: 999,
-            backgroundColor: 'rgba(255,255,255,0.65)',
-            borderWidth: 1,
-            borderColor: PLAN.edge,
-          }}
-        >
-          <Txt variant="caption" style={{ color: PLAN.accent, fontWeight: '800' }}>
-            {inGrace ? 'GRACE' : ent.cancelAtPeriodEnd ? 'ENDING' : 'ACTIVE'}
-          </Txt>
+    <>
+      {meters.length ? (
+        <View style={{ gap: 14, marginBottom: 8 }}>
+          <SectionLabel>What you have used</SectionLabel>
+          {meters.map((m) => (
+            <View key={m.label} style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                <Txt variant="footnote" tone="soft" style={{ flexShrink: 1 }}>{m.label}</Txt>
+                <Txt variant="footnote" style={{ fontWeight: '600', color: m.used >= m.limit ? t.color.brand : t.color.content }}>{`${m.used} of ${m.limit}`}</Txt>
+              </View>
+              <ProgressBar color={t.color.brand} progress={m.limit > 0 ? m.used / m.limit : 1} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View>
+        <View style={{ flexDirection: 'row', paddingBottom: 8 }}>
+          <Txt variant="footnote" tone="muted" style={{ flex: 1.5 }}>Each plan gives you</Txt>
+          <Txt variant="footnote" tone="muted" center style={{ flex: 1 }}>Free</Txt>
+          <Txt variant="footnote" center style={{ flex: 1, fontWeight: '600' }}>Pro</Txt>
+        </View>
+        {perks.map((p) => (
+          <View key={p.key} accessible accessibilityLabel={`${p.name}. Free: ${p.limit}. Pro: ${p.pro}`} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.color.hairline }}>
+            <Txt variant="footnote" style={{ flex: 1.5 }}>{p.name}</Txt>
+            <Txt variant="footnote" tone="soft" center style={{ flex: 1 }}>{p.limit}</Txt>
+            {/* The portfolio is the one limit Pro raises instead of removing. */}
+            <Txt variant="footnote" center style={{ flex: 1, fontWeight: '600' }}>{p.key === 'portfolio' ? 'More' : p.key === 'viewers' || p.key === 'contacts' ? 'All' : 'No limit'}</Txt>
+          </View>
+        ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.color.hairline }}>
+          <Txt variant="footnote" style={{ flex: 1.5 }}>Verified badge</Txt>
+          <Txt variant="footnote" tone="soft" center style={{ flex: 1 }}>Standard</Txt>
+          <Txt variant="footnote" center style={{ flex: 1, fontWeight: '600' }}>Gold</Txt>
         </View>
       </View>
-
-      <Txt variant="footnote" style={{ color: PLAN.inkSoft }}>
-        Everything is unlocked.
-        {ent.cancelAtPeriodEnd ? ' Your plan will not renew.' : ''}
-      </Txt>
-
-      <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: '#E2E2E8', paddingTop: 10 }}>
-        {start && end && (
-          <Row label={ent.manual ? 'Your plan runs' : 'This billing period'} value={`${fmtDate(new Date(start).toISOString())} → ${fmtDate(new Date(end).toISOString())}`} />
-        )}
-        {daysLeft !== null && (
-          <Row
-            label={ent.cancelAtPeriodEnd ? 'Access ends in' : 'Renews in'}
-            value={daysLeft === 0 ? 'today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
-          />
-        )}
-        {ent.provider && (
-          <Row
-            label="Pays by"
-            value={
-              ent.provider === 'google_play'
-                ? ent.autoRenewing ? 'Google Play · autopay' : 'Google Play · autopay off'
-                : ent.provider === 'razorpay'
-                  ? 'Autopay'
-                  : 'Arranged with the team'
-            }
-          />
-        )}
-        {inGrace && ent.graceUntil && (
-          <Row label="Grace period until" value={fmtDate(ent.graceUntil) ?? '—'} />
-        )}
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-        <BadgeCheck size={14} color={PLAN.accent} />
-        <Txt variant="caption" style={{ color: PLAN.accent, fontWeight: '700' }}>
-          Gold verified badge active
-        </Txt>
-      </View>
-    </GoldPanel>
+      <Txt variant="caption" tone="muted" center>Requests from brands, chat, projects and payments are free on both.</Txt>
+    </>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function PlanDetails({ ent }: { ent: Entitlements }) {
+  const t = useTheme();
+  const { start, end, inGrace, renews } = planDates(ent);
+  const rows: [string, string | null][] = [
+    ['Started', start ? day(new Date(start).toISOString()) : null],
+    [renews ? 'Renews on' : 'Ends on', end ? day(new Date(end).toISOString()) : null],
+    ['Pay by', inGrace ? day(ent.graceUntil) : null],
+    ['Paid through', ent.provider === 'google_play' ? 'Google Play' : ent.provider === 'razorpay' ? 'Razorpay' : ent.provider === 'manual' ? 'The Influnet team' : null],
+  ];
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Txt variant="caption" style={{ color: PLAN.inkSoft }}>{label}</Txt>
-      <Txt variant="caption" style={{ color: PLAN.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>
-        {value}
+    <View>
+      {rows.filter(([, v]) => v).map(([label, value], i) => (
+        <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: t.color.hairline }}>
+          <Txt variant="callout" tone="soft">{label}</Txt>
+          <Txt variant="callout" style={{ fontWeight: '600', flexShrink: 1, textAlign: 'right' }}>{value}</Txt>
+        </View>
+      ))}
+      <Txt variant="footnote" tone="muted" style={{ marginTop: 10 }}>
+        {renews ? 'Your plan goes on by itself.' : 'This plan does not renew by itself. When it ends you go back to Free and keep everything you made.'}
+        {ent.provider === 'google_play' ? ' Manage it in Play Store, under Subscriptions.' : ''}
       </Txt>
     </View>
   );
@@ -252,312 +120,133 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export default function BillingScreen() {
   const t = useTheme();
-  const { entitlements, loading, isPro, enabled, refresh } = useEntitlements();
-  const { upgrade, busy } = useUpgrade();
-  const proRequest = useProRequest((st) => st.request);
+  const { entitlements: ent, loading, isPro, enabled, refresh } = useEntitlements();
+  const request = useProRequest((s) => s.request);
   // Android: Pro through Google Play's own purchase sheet (migration 212).
-  const play = usePlayBilling(entitlements?.playProductId ?? null);
-
-  async function onPlaySubscribe() {
-    const outcome = await play.subscribe();
-    if (outcome.status === 'active') {
-      Alert.alert('Welcome to Pro', 'Your subscription is active. Google Play renews it every month until you cancel.');
-      refresh();
-    } else if (outcome.status === 'pending') {
-      Alert.alert('Payment pending', 'Google Play is still confirming your payment. Pro switches on as soon as it does.');
-    } else if (outcome.status === 'failed') {
-      Alert.alert('Subscription not completed', outcome.message);
-    }
-  }
-
-  async function onPlayRestore() {
-    const outcome = await play.restore();
-    if (!outcome) Alert.alert('Nothing to restore', 'No Google Play subscription was found on this phone.');
-    else if (outcome.status === 'active') {
-      Alert.alert('Restored', 'Your Pro subscription is active again.');
-      refresh();
-    } else if (outcome.status === 'failed') Alert.alert('Could not restore', outcome.message);
-  }
+  const play = usePlayBilling(ent?.playProductId ?? null);
+  const ways = useRef<WaysRef>(null);
+  const compare = useRef<SheetRef>(null);
+  const details = useRef<SheetRef>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [restored, setRestored] = useState<string | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
-
-  // Pick the plan up the moment the user comes back from paying on the web.
-  useEffect(() => {
+  const look = useCallback(() => Promise.all([refresh(), loadProRequest()]), [refresh]);
+  // On opening, and on coming back to the app: from paying, or from a notification.
+  useFocusEffect(useCallback(() => {
+    void look();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+      if (state === 'active') void look();
     });
     return () => sub.remove();
-  }, [refresh]);
+  }, [look]));
 
-  // Sign in on the website (it asks for a login if there is none) and pay from
-  // the billing page there. Nothing is granted here: the plan arrives through
-  // the same entitlements call once the web payment is confirmed.
-  function onSubscribeOnWeb() {
-    const next = encodeURIComponent('/dashboard/billing');
-    Linking.openURL(`${API_BASE_URL}/login?next=${next}`).catch(() =>
-      Alert.alert('Could not open the website', 'Please open influnet.io in your browser and sign in.'),
+  const switchingOn = isSwitchingOn(request, isPro, Date.now());
+  useEffect(() => (switchingOn ? waitForPro() : undefined), [switchingOn]);
+  // Pro arrived: the sheet that was waiting for it has nothing left to say.
+  useEffect(() => {
+    if (isPro) ways.current?.close();
+  }, [isPro]);
+
+  // Until both answers are in, neither plan is shown: guessing one and swapping
+  // it a moment later is the flicker this screen used to have.
+  if ((loading && !ent) || (enabled && !isPro && request === undefined)) {
+    return (
+      <ScreenScroll contentContainerStyle={{ gap: t.spacing.lg }}>
+        <SkeletonCard />
+        <SkeletonCard />
+      </ScreenScroll>
     );
   }
-
-  async function onUpgrade() {
-    const outcome = await upgrade();
-    switch (outcome.status) {
-      case 'paid':
-        Alert.alert(
-          'Payment received',
-          'Your upgrade is being confirmed — this usually takes a few seconds.',
-        );
-        refresh();
-        break;
-      case 'already_pro':
-        Alert.alert('You are already on Pro', 'Nothing to do here.');
-        refresh();
-        break;
-      case 'failed':
-        Alert.alert('Payment not completed', outcome.message);
-        break;
-      case 'unavailable':
-        Alert.alert('Upgrade unavailable', outcome.message);
-        break;
-      case 'cancelled':
-      default:
-        break;
-    }
-  }
-
-  if (loading && !entitlements) {
+  if (!ent) return <ScreenScroll><ErrorState message="We could not load your plan. Check your connection." onRetry={() => void look()} /></ScreenScroll>;
+  if (!enabled) {
     return (
       <ScreenScroll>
-        <Txt tone="muted">Loading your plan…</Txt>
+        <EmptyState title="Plans aren't available yet" body="Everything is unlocked on this build." />
       </ScreenScroll>
     );
   }
 
-  if (!enabled || !entitlements) {
-    return (
-      <ScreenScroll>
-        <EmptyState
-          title="Plans aren't available yet"
-          body="Everything is unlocked on this build."
-        />
-      </ScreenScroll>
-    );
-  }
-
-  const features = planFeatures(entitlements.freeLimits);
-  const meters = planMeters(entitlements);
-  // A payment card from the team replaces the other ways to buy, so nobody pays twice.
-  const hasCard = !isPro && !!proRequest?.payment && (proRequest.status === 'pending' || proRequest.status === 'contacted');
-  const canBuy = !isPro && !hasCard;
-
-  return (
-    <ScreenScroll
-      contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: t.spacing.xl }}
-      refreshing={refreshing}
-      onRefresh={async () => {
-        setRefreshing(true);
-        await Promise.resolve(refresh());
-        setRefreshing(false);
-      }}
-    >
-      {/* Current plan */}
-      {isPro ? (
-        <ProCard ent={entitlements} />
-      ) : (
-        <Card style={{ gap: t.spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={18} color={t.color.contentMuted} />
-            <Txt variant="title3">Free plan</Txt>
-          </View>
-          <Txt tone="soft" variant="footnote">
-            {HIDE_PRO_PURCHASE
-              ? "You're on the Free plan. Pro lifts the limits below and turns your verified badge gold."
-              : "You're on the Free plan. Upgrade to lift the limits below and turn your verified badge gold."}
-          </Txt>
-
-          {meters.length > 0 && (
-            <View style={{ gap: t.spacing.md, marginTop: 4 }}>
-              {meters.map((m) => (
-                <Meter
-                  key={m.label}
-                  label={m.label}
-                  used={m.used}
-                  limit={m.limit}
-                />
-              ))}
-            </View>
-          )}
-        </Card>
-      )}
-
-      {hasCard && <RequestSubscriptionCard />}
-
-      {canBuy && play.available && play.ready && (
-        <Button
-          label={play.busy ? 'Opening Google Play…' : `Subscribe with Google Play${play.price ? ` — ${play.price}/mo` : ''}`}
-          onPress={onPlaySubscribe}
-          loading={play.busy}
-          icon={<Sparkles size={18} color={t.color.white} />}
-        />
-      )}
-      {canBuy && play.available && play.ready && (
-        <Txt variant="caption" tone="muted" center>
-          Pay with UPI, card or anything else on your Google Play account. Renews monthly; cancel any time in Play Store → Subscriptions.
-        </Txt>
-      )}
-
-      {canBuy && !HIDE_PRO_PURCHASE && !play.available && (
-        <Button
-          label={busy ? 'Opening checkout…' : `Upgrade to Pro — ${formatPrice(entitlements.price.paise, entitlements.price.currency)}/mo`}
-          onPress={onUpgrade}
-          loading={busy}
-          icon={<Sparkles size={18} color={t.color.white} />}
-        />
-      )}
-
-      {canBuy && !play.available && (
-        <Button
-          label="Subscribe on the website"
-          variant={HIDE_PRO_PURCHASE ? 'primary' : 'secondary'}
-          onPress={onSubscribeOnWeb}
-          icon={<Sparkles size={18} color={HIDE_PRO_PURCHASE ? t.color.white : t.color.brand} />}
-        />
-      )}
-      {canBuy && !play.available && (
-        <Txt variant="caption" tone="muted" center>
-          Opens influnet.io. Sign in, pay there, then come back — your plan updates by itself.
-        </Txt>
-      )}
-
-      {canBuy && <RequestSubscriptionCard />}
-
-      {play.available && (
-        <Button label="Restore Google Play purchase" variant="ghost" onPress={onPlayRestore} disabled={play.busy} />
-      )}
-
-      {/* What Free includes */}
-      <View style={{ gap: t.spacing.sm }}>
-        <SectionLabel>What Free includes</SectionLabel>
-        <Card style={{ gap: 10 }}>
-          {features.free.map((f) => (
-            <View key={f} style={{ flexDirection: 'row', gap: 8 }}>
-              <Check size={15} color={t.color.ok} style={{ marginTop: 3 }} />
-              <Txt variant="footnote" tone="soft" style={{ flex: 1 }}>{f}</Txt>
-            </View>
-          ))}
-        </Card>
-      </View>
-
-      {/* What Pro adds / your benefits */}
-      <View style={{ gap: t.spacing.sm }}>
-        <SectionLabel>{isPro ? 'Your Pro benefits' : 'What Pro adds'}</SectionLabel>
-        <GoldPanel style={{ gap: 10, padding: 16 }}>
-          {features.pro.map((f) => (
-            <View key={f} style={{ flexDirection: 'row', gap: 8 }}>
-              <Check size={15} color={PLAN.accent} style={{ marginTop: 3 }} />
-              <Txt variant="footnote" style={{ flex: 1, color: PLAN.inkSoft }}>{f}</Txt>
-            </View>
-          ))}
-        </GoldPanel>
-      </View>
-
-      {!HIDE_PRO_PURCHASE && (
-        <Txt variant="caption" tone="muted" center>
-          Secure payment by Razorpay · Cancel any time
-        </Txt>
-      )}
-    </ScreenScroll>
-  );
-}
-
-type MonthsKey = '1' | '3' | '6' | '12';
-
-/**
- * "Pay the team directly" (migration 212): the creator asks, the team calls,
- * takes the money, and switches Pro on from the console.
- */
-function RequestSubscriptionCard() {
-  const t = useTheme();
-  const request = useProRequest((st) => st.request);
-  const [months, setMonths] = useState<MonthsKey>('1');
-  const [phone, setPhone] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  // Also on every return to this screen: they come back here from paying.
-  useFocusEffect(useCallback(() => { void loadProRequest(); }, []));
-
-  async function send() {
-    setBusy(true);
-    const res = await endpoints.createSubscriptionRequest({
-      months: Number(months),
-      contactPhone: phone.trim() || undefined,
-      note: note.trim() || undefined,
-    });
-    setBusy(false);
-    if (!res.ok) {
-      Alert.alert('Request not sent', res.error || 'Please try again.');
-      return;
-    }
-    Alert.alert('Request sent', 'The team will send your payment details here in the app.');
-    void loadProRequest();
-  }
-
-  async function withdraw() {
-    setBusy(true);
-    const res = await endpoints.cancelSubscriptionRequest();
-    setBusy(false);
-    if (!res.ok) Alert.alert('Could not withdraw', res.error || 'Please try again.');
-    void loadProRequest();
-  }
-
-  if (request === undefined) return null;
+  const perks = planPerks(ent.freeLimits);
   const open = !!request && (request.status === 'pending' || request.status === 'contacted');
-  if (open && request.payment) {
-    return (
-      <Card style={{ gap: t.spacing.md }}>
-        <ProPaymentBody request={request} />
-      </Card>
-    );
-  }
+
+  const onRestore = async () => {
+    setRestored(null);
+    const out = await play.restore();
+    if (out?.status === 'active') await refresh();
+    setRestored(!out ? 'No Google Play subscription was found on this phone.' : out.status === 'active' ? 'Your Pro subscription is active again.' : out.status === 'failed' ? out.message : 'Google Play is still confirming your payment.');
+  };
 
   return (
-    <Card style={{ gap: t.spacing.md }}>
-      <Txt variant="title3">Prefer to pay us directly?</Txt>
-      {open ? (
-        <>
-          <Txt tone="soft" variant="footnote">
-            {request!.status === 'contacted'
-              ? 'The team has been in touch. Pro switches on as soon as your payment is confirmed.'
-              : `Request sent for ${request!.months} month${request!.months === 1 ? '' : 's'}. The team will send your payment details here.`}
-          </Txt>
-          <Button label="Withdraw request" variant="secondary" onPress={withdraw} loading={busy} />
-        </>
-      ) : (
-        <>
-          <Txt tone="soft" variant="footnote">
-            Ask for Pro and the team will send you a payment card. Pay by UPI or bank transfer, then add your receipt.
-          </Txt>
-          <SegmentedControl<MonthsKey>
-            segments={[
-              { value: '1', label: '1 mo' },
-              { value: '3', label: '3 mo' },
-              { value: '6', label: '6 mo' },
-              { value: '12', label: '1 yr' },
-            ]}
-            value={months}
-            onChange={setMonths}
-          />
-          <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} />
-          <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={1000} />
-          <Button label="Request a subscription" variant="secondary" onPress={send} loading={busy} />
-        </>
-      )}
-    </Card>
+    <>
+      <ScreenScroll
+        contentContainerStyle={{ gap: t.spacing.lg, paddingBottom: t.spacing.xl }}
+        refreshing={refreshing}
+        onRefresh={async () => {
+          setRefreshing(true);
+          await look();
+          setRefreshing(false);
+        }}
+      >
+        {isPro ? (
+          <>
+            <MemberCard ent={ent} />
+            <Card style={{ paddingVertical: 6 }}>
+              <LinkRow first title="Dates and payment" hint="When it started, when it ends" onPress={() => details.current?.expand()} />
+            </Card>
+          </>
+        ) : request && (open || switchingOn) ? (
+          <RequestCard request={request} switchingOn={switchingOn} />
+        ) : (
+          <>
+            <Card padded={false} style={{ overflow: 'hidden' }}>
+              <View style={{ alignItems: 'center', paddingTop: 26, paddingBottom: 30, paddingHorizontal: 20 }}>
+                <TintGround tint={GOLD_TINT} curve={18} glow={{ x: 0.5, y: 0.38 }} />
+                <FloatingCrown size={184} />
+                <Txt variant="display" center accessibilityRole="header" style={{ marginTop: 14 }}>Influnet Pro</Txt>
+                <Txt variant="callout" tone="soft" center style={{ marginTop: 4 }}>Apply more, reach more brands and wear the gold.</Txt>
+                {HIDE_PRO_PURCHASE ? null : (
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 14 }}>
+                    <Txt variant="title1">{formatPrice(ent.price.paise, ent.price.currency)}</Txt>
+                    <Txt variant="callout" tone="soft">a month</Txt>
+                  </View>
+                )}
+              </View>
+            </Card>
+
+            {request?.status === 'declined' ? (
+              <StateLine text="Your last request was not taken forward. You can ask again below, or write to us in Support." />
+            ) : null}
+
+            <View style={{ gap: t.spacing.xs }}>
+              <SectionLabel>Choose how to get Pro</SectionLabel>
+              <Card style={{ paddingVertical: 4 }}>
+                {waysToPay(ent, play).map((w, i) => (
+                  <LinkRow key={w.key} first={i === 0} art={PRO_ART[w.key] as number} title={w.title} hint={w.hint} onPress={() => ways.current?.open(w.key)} />
+                ))}
+              </Card>
+            </View>
+          </>
+        )}
+
+        <View style={{ gap: t.spacing.xs }}>
+          <SectionLabel>{isPro ? 'Everything you have' : 'What Pro adds'}</SectionLabel>
+          <Card style={{ paddingVertical: 6 }}>
+            {(isPro ? perks : perks.slice(0, 4)).map((p, i) => <PerkRow key={p.key} perk={p} first={i === 0} compare={!isPro} />)}
+            {isPro ? null : <LinkRow title="Compare Free and Pro" hint="And see what you have used" onPress={() => compare.current?.expand()} />}
+          </Card>
+        </View>
+
+        {play.available ? (
+          <View style={{ gap: t.spacing.sm }}>
+            {restored ? <StateLine text={restored} /> : null}
+            <Button label="Restore Google Play purchase" variant="ghost" size="md" onPress={onRestore} disabled={play.busy} />
+          </View>
+        ) : null}
+      </ScreenScroll>
+
+      <WaysSheet ref={ways} ent={ent} play={play} />
+      <Sheet ref={compare} title="Free and Pro" maxHeight={0.88}><Comparison ent={ent} perks={perks} /></Sheet>
+      <Sheet ref={details} title="Dates and payment"><PlanDetails ent={ent} /></Sheet>
+    </>
   );
 }

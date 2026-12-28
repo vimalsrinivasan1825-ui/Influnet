@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const auth = await withAuth(req);
   if (!auth.ok) return auth.res;
 
-  const ent = await resolveEntitlements(auth.supabase, auth.user.id);
+  const ent = await resolveEntitlements(auth.supabase, auth.user.id, { fresh: true });
 
   return NextResponse.json(ent, {
     // `no-store`, not a short max-age.
@@ -31,9 +31,11 @@ export async function GET(req: Request) {
     // watched nothing change, which is the single worst moment to look broken.
     // Even an explicit refresh hit the HTTP cache rather than the server.
     //
-    // Nothing is lost by removing it: resolveEntitlements() already memoises
-    // per user for 60s in-process, so this costs a cheap round trip, not a
-    // database read. `private` stays regardless — a shared cache handing one
+    // `fresh` above is the same lesson one layer down: the server runs several
+    // copies, each with its own memory, and only the one that switched Pro on
+    // forgets the old plan. Reading the database every time costs one query per
+    // app open; without it the plan flipped between Free and Pro for a minute
+    // (2026-12-28). `private` stays regardless — a shared cache handing one
     // user's plan to another would be far worse than either.
     headers: { 'Cache-Control': 'private, no-store' },
   });

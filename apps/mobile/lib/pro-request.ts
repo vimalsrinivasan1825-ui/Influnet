@@ -15,6 +15,8 @@ export interface ProRequest {
   months: number;
   status: 'pending' | 'contacted' | 'approved' | 'declined' | 'cancelled';
   created_at: string;
+  /** When the team last acted on it: approved, declined or sent the card. */
+  handled_at?: string | null;
   /** pay: waiting for the creator. checking: the team is looking at the receipt. */
   payment: {
     step: 'none' | 'pay' | 'checking' | 'done' | 'closed';

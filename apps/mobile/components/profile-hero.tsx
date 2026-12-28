@@ -16,6 +16,8 @@ import { ArrowLeft, Camera, Bell, EyeOff, Play, Share } from 'lucide-react-nativ
 import { ProfileSocials } from '@/components/social-accounts';
 import { tileShadow, useTheme } from '@/lib/theme';
 import { Txt, VerifiedBadge } from '@/components/ui';
+import { GoldFrame, ProChip } from '@/components/pro/gold';
+import { useEntitlements } from '@/lib/use-entitlements';
 import type { PortfolioItem } from '@/components/portfolio-grid';
 
 /** System emoji per niche — the design's 3D objects, in the type every phone has. */
@@ -105,6 +107,7 @@ export function ProfileHero(p: ProfileHeroProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { isPro } = useEntitlements();
   // 400pt on the 390pt-wide board; same proportion on every phone.
   const heroH = profileHeroHeight(width);
 
@@ -183,6 +186,7 @@ export function ProfileHero(p: ProfileHeroProps) {
               {p.name}
             </Txt>
             {p.verified ? <VerifiedBadge size={24} /> : null}
+            {isPro ? <ProChip /> : null}
           </View>
           {p.username || p.city ? (
             <Txt style={{ fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: 'rgba(255,255,255,0.9)' }}>
@@ -192,11 +196,10 @@ export function ProfileHero(p: ProfileHeroProps) {
         </View>
       </View>
 
-      {/* ── The three numbers, overlapping the photo ─────────── */}
+      {/* ── The three numbers, overlapping the photo. Gold edge on Pro ─ */}
+      <GoldFrame on={isPro} radius={28} style={{ marginTop: -PROFILE_STATS_OVERLAP, marginHorizontal: 20 }}>
       <View
         style={{
-          marginTop: -PROFILE_STATS_OVERLAP,
-          marginHorizontal: 20,
           flexDirection: 'row',
           backgroundColor: t.color.surfaceCard,
           borderRadius: 28,
@@ -215,6 +218,7 @@ export function ProfileHero(p: ProfileHeroProps) {
           </View>
         ))}
       </View>
+      </GoldFrame>
 
       {/* ── Niches, actions, accounts ───────────────────── */}
       <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 14 }}>
