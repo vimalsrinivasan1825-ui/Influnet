@@ -43,11 +43,12 @@ export const monthsText = (n: number) => (n === 12 ? '1 year' : `${n} month${n =
 
 /** Opens any UPI app with everything filled in; the QR code holds the same text. */
 export function upiLink(p: { upiId: string; payeeName: string; amountPaise: number; note: string }): string {
-  const q = [
-    ['pa', p.upiId], ['pn', p.payeeName], ['am', (p.amountPaise / 100).toFixed(2)], ['cu', 'INR'], ['tn', p.note],
+  // Several UPI apps read an encoded @ in the ID as part of the name, so it stays plain.
+  const id = p.upiId.split('@').map(encodeURIComponent).join('@');
+  const rest = [
+    ['pn', p.payeeName], ['am', (p.amountPaise / 100).toFixed(2)], ['cu', 'INR'], ['tn', p.note],
   ].map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
-  // Several UPI apps read an encoded @ as part of the name.
-  return `upi://pay?${q.join('&').replace('%40', '@')}`;
+  return `upi://pay?pa=${id}&${rest.join('&')}`;
 }
 
 export interface PaymentDetails {

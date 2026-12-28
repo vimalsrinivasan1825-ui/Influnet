@@ -104,6 +104,9 @@ describe('the helpers', () => {
   it('writes a UPI link every app can read', () => {
     const link = upiLink({ upiId: 'influnet@okbank', payeeName: 'Influnet & Co', amountPaise: 99950, note: 'Influnet Pro' });
     expect(link).toBe('upi://pay?pa=influnet@okbank&pn=Influnet%20%26%20Co&am=999.50&cu=INR&tn=Influnet%20Pro');
+    // Only the ID keeps a plain @, and nothing in a name can add a second amount.
+    expect(upiLink({ upiId: 'influnet@okbank', payeeName: 'A@B&am=1', amountPaise: 100, note: 'x@y' }))
+      .toBe('upi://pay?pa=influnet@okbank&pn=A%40B%26am%3D1&am=1.00&cu=INR&tn=x%40y');
   });
   it('knows a UPI ID from an email', () => {
     expect(['influnet@okbank', '9876543210@ybl', 'a.b-c@upi'].every((v) => UPI_ID.test(v))).toBe(true);
