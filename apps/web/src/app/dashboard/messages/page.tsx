@@ -22,6 +22,7 @@ import { MessageSquare, Plus, FolderKanban, MoreVertical, Pin, PinOff, Trash2, L
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { DealPanel } from "@/components/dashboard/deal-panel";
+import { SupportChat, SupportRow } from "@/components/dashboard/support-chat";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { cn } from "@/lib/utils";
 
@@ -133,6 +134,8 @@ function MessagesContent() {
   /** The chat on screen now, for answers that arrive after another was opened. */
   const openId = useRef<string | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
+  /** The chat with our own team. Not one of the conversations: it has its own pane. */
+  const [support, setSupport] = useState(false);
   // Who this conversation is with, resolved from our own tables. The Stream
   // channel name is shared by both members, so it can never be the partner's
   // name — that is what made each side see themselves in the header.
@@ -391,6 +394,7 @@ function MessagesContent() {
     // All in one go, so another person's messages are never under this name.
     const held = streamClient && heldChannel(streamClient, convId);
     openId.current = convId;
+    setSupport(false);
     setOpenFailed(false);
     setActiveConvId(convId);
     setActivePartner(other?.profile?.name || projectPartner?.company_name || projectPartner?.name || null);
@@ -481,6 +485,7 @@ function MessagesContent() {
   const closeConversation = useCallback(() => {
     openId.current = null;
     setActiveConvId(null);
+    setSupport(false);
   }, []);
 
   if (loading) {
@@ -498,7 +503,7 @@ function MessagesContent() {
       <div
         className={cn(
           "flex w-full max-w-[20rem] shrink-0 flex-col border-r border-hairline bg-surface-card max-md:max-w-none",
-          activeConvId && "max-md:hidden",
+          (activeConvId || support) && "max-md:hidden",
         )}
       >
         <div className="flex items-center justify-between px-4 pb-2 pt-4">
@@ -507,6 +512,14 @@ function MessagesContent() {
         </div>
 
         <div ref={menuRef} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-2">
+          <SupportRow
+            active={support}
+            onOpen={() => {
+              closeConversation();
+              setSupport(true);
+            }}
+          />
+
           {/* Active projects */}
           {projects.length > 0 && (
             <>
@@ -694,10 +707,10 @@ function MessagesContent() {
       <div
         className={cn(
           "str-chat flex min-w-0 flex-1 flex-col bg-surface-card",
-          !activeConvId && "max-md:hidden",
+          !activeConvId && !support && "max-md:hidden",
         )}
       >
-        {activeConvId && (
+        {(activeConvId || support) && (
           <button
             onClick={closeConversation}
             className="flex items-center gap-2 border-b border-hairline px-4 py-3 text-sm font-semibold text-content-soft transition-colors hover:text-content md:hidden"
@@ -716,7 +729,9 @@ function MessagesContent() {
             onProjectCreated={() => void fetchConversations()}
           />
         )}
-        {!activeConvId ? (
+        {support ? (
+          <SupportChat />
+        ) : !activeConvId ? (
           <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
             <span className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-brand-soft text-brand">
               <MessageSquare className="size-7" />

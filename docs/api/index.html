@@ -107,6 +107,9 @@ const spec = {
       "name": "notifications"
     },
     {
+      "name": "pay"
+    },
+    {
       "name": "payments"
     },
     {
@@ -2371,13 +2374,73 @@ const spec = {
         }
       }
     },
+    "/api/admin/subscriptions/payment-details": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_subscriptions_payment_details",
+        "summary": "Where customers pay for Pro: the UPI ID and bank details on every payment page (migration 236).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/payment-details/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_admin_subscriptions_payment_details",
+        "summary": "Where customers pay for Pro: the UPI ID and bank details on every payment page (migration 236).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/payment-details/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/subscriptions/requests": {
       "get": {
         "tags": [
           "admin"
         ],
         "operationId": "get_admin_subscriptions_requests",
-        "summary": "Manual subscription requests, console side (migration 212).",
+        "summary": "Manual subscription requests, console side (migrations 212, 236).",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
         "security": [
           {
@@ -2406,7 +2469,7 @@ const spec = {
           "admin"
         ],
         "operationId": "patch_admin_subscriptions_requests",
-        "summary": "Manual subscription requests, console side (migration 212).",
+        "summary": "Manual subscription requests, console side (migrations 212, 236).",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/requests/route.ts`",
         "security": [
           {
@@ -5926,6 +5989,124 @@ const spec = {
         }
       }
     },
+    "/api/pay/{token}/receipt": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "operationId": "post_pay_by_token_receipt",
+        "summary": "A one-time place to upload the receipt for a Pro payment (migration 236).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `pay:receipt` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/pay/[token]/receipt/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "pay:receipt",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/pay/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "operationId": "get_pay_by_token",
+        "summary": "The payment page for a Pro request (migration 236).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `pay:view` 60/60s, `pay:submit` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/pay/[token]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "pay:view",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "pay:submit",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "operationId": "post_pay_by_token",
+        "summary": "The payment page for a Pro request (migration 236).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `pay:view` 60/60s, `pay:submit` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/pay/[token]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "pay:view",
+            "limit": 60,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "pay:submit",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/payments/google-play/rtdn": {
       "post": {
         "tags": [
@@ -8249,6 +8430,78 @@ const spec = {
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/support/chat": {
+      "get": {
+        "tags": [
+          "support"
+        ],
+        "operationId": "get_support_chat",
+        "summary": "The caller's one conversation with Influnet Support (migration 237).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `support:chat` 40/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/support/chat/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "support:chat",
+            "limit": 40,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "support"
+        ],
+        "operationId": "post_support_chat",
+        "summary": "The caller's one conversation with Influnet Support (migration 237).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `support:chat` 40/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/support/chat/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "support:chat",
+            "limit": 40,
+            "windowSeconds": 0.06
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

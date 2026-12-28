@@ -65,6 +65,10 @@ export type AdminAction =
   | 'ad_spend_deleted'
   | 'manual_payment_recorded'
   | 'manual_payment_voided'
+  // Collecting for Pro requests (migration 236)
+  | 'pro_payment_details_updated'
+  | 'pro_payment_card_sent'
+  | 'pro_receipt_sent_back'
   // Level Up (migration 216)
   | 'level_up_enabled'
   | 'level_up_disabled'

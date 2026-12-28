@@ -29,6 +29,7 @@ export * from './social-ownership';
 export * from './social-logos';
 export * from './visit-sources';
 export * from './inbox';
+export * from './support-chat';
 export * from './app-rating';
 export * from './first-collab';
 export * from './nudges';

@@ -4,6 +4,7 @@ import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { serviceRoleClient } from '@/lib/supabase/service';
 import { subscriptionsEnabled } from '@/lib/entitlements';
+import { monthsText, payPath, proPaymentStep, tellProTeam } from '@/lib/payments/pro-payment';
 
 /**
  * Manual subscription requests (migration 212).
@@ -12,7 +13,9 @@ import { subscriptionsEnabled } from '@/lib/entitlements';
  * them, takes the money, and approves the request from the console, which
  * grants Pro for the agreed months.
  *
- * GET    → { request }  the caller's latest request, or null
+ * GET    → { request }  the caller's latest request, or null. `request.payment` is
+ *          { step, amount_paise, message, problem, sent_at, pay_path } once the
+ *          team has sent a payment card (migration 236), else null
  * POST   { months?, contactPhone?, note? } → { request }
  * DELETE → { ok }       withdraw the caller's open request
  *
@@ -26,6 +29,7 @@ const Body = z.object({
 });
 
 const COLUMNS = 'id, months, contact_phone, note, status, created_at, updated_at, handled_at';
+const PAYMENT_COLUMNS = 'amount_paise, pay_token, payment_sent_at, payment_message, receipt_at, receipt_problem';
 
 export async function GET(req: Request) {
   try {
@@ -33,13 +37,27 @@ export async function GET(req: Request) {
     if (!auth.ok) return auth.res;
     const { data, error } = await auth.supabase
       .from('subscription_requests')
-      .select(COLUMNS)
+      .select(`${COLUMNS}, ${PAYMENT_COLUMNS}`)
       .eq('user_id', auth.user.id)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) return jsonError(500, 'Could not load your request', error);
-    return NextResponse.json({ request: data ?? null }, { headers: { 'Cache-Control': 'private, no-store' } });
+    let request = null;
+    if (data) {
+      const { amount_paise, pay_token, payment_sent_at, payment_message, receipt_at, receipt_problem, ...rest } = data as any;
+      request = {
+        ...rest,
+        payment: pay_token && payment_sent_at
+          ? {
+              step: proPaymentStep({ status: rest.status, payment_sent_at, receipt_at }),
+              amount_paise, message: payment_message, problem: receipt_problem, sent_at: payment_sent_at,
+              pay_path: payPath(pay_token),
+            }
+          : null,
+      };
+    }
+    return NextResponse.json({ request }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return jsonError(500, 'Could not load your request', error);
   }
@@ -84,7 +102,9 @@ export async function POST(req: Request) {
       }
       return jsonError(500, 'Could not send your request', error);
     }
-    return NextResponse.json({ request: data }, { status: 201 });
+    const { data: person } = await admin.from('profiles').select('name').eq('id', user.id).maybeSingle();
+    await tellProTeam(`${person?.name || 'A creator'} asked for Pro`, `They want ${monthsText(data.months)}. Send them a payment card.`);
+    return NextResponse.json({ request: { ...data, payment: null } }, { status: 201 });
   } catch (error) {
     return jsonError(500, 'Could not send your request', error);
   }
@@ -101,9 +121,11 @@ export async function DELETE(req: Request) {
       .update({ status: 'cancelled' })
       .eq('user_id', auth.user.id)
       .in('status', ['pending', 'contacted'])
+      // A sent receipt means they paid: withdrawing would lose their money.
+      .is('receipt_at', null)
       .select('id');
     if (error) return jsonError(500, 'Could not withdraw your request', error);
-    if (!data?.length) return jsonError(404, 'You have no open request');
+    if (!data?.length) return jsonError(409, 'There is no request to withdraw, or we are already checking your payment');
     return NextResponse.json({ ok: true });
   } catch (error) {
     return jsonError(500, 'Could not withdraw your request', error);

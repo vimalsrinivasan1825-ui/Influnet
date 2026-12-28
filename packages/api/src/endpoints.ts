@@ -400,6 +400,11 @@ export function createEndpoints(api: ApiClient) {
       api.post<T>(`/api/support/tickets/${encodeURIComponent(id)}`, { message }),
     closeTicket: <T = unknown>(id: string) =>
       api.patch<T>(`/api/support/tickets/${encodeURIComponent(id)}`, { status: 'closed' }),
+    /** The one conversation with Influnet Support. `read` marks it as seen. */
+    getSupportChat: <T = unknown>(opts: { read?: boolean; summary?: boolean } = {}) =>
+      api.get<T>(`/api/support/chat${opts.summary ? '?summary=1' : opts.read ? '?read=1' : ''}`),
+    sendSupportMessage: <T = unknown>(body: { message: string; category?: string; context?: Record<string, string | undefined> }) =>
+      api.post<T>('/api/support/chat', body),
     sendFeedback: <T = unknown>(body: unknown) => api.post<T>('/api/feedback', body),
 
     // ── Verification ───────────────────────────────────────────────

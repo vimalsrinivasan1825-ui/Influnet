@@ -12,7 +12,7 @@
  * tests/unit/signed-out-route.test.ts compares this with the app directory.
  */
 export const NOT_USERNAMES: ReadonlySet<string> = new Set([
-  'api', 'app', 'business', 'checkout', 'creators', 'dashboard', 'influnet', 'join',
+  'api', 'app', 'business', 'checkout', 'pay', 'creators', 'dashboard', 'influnet', 'join',
   'legal', 'login', 'privacy', 'refunds', 'signup', 'terms',
 ]);
 

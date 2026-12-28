@@ -14,6 +14,7 @@ import {
   Crown,
   Eye,
   FolderKanban,
+  LifeBuoy,
   Megaphone,
   MessageSquare,
   OctagonAlert,
@@ -61,6 +62,8 @@ export function notificationKind(type: string | null | undefined, t: Theme): Not
       return { Icon: Crown, color: c.warn, soft: c.warnSoft, action: 'See plans' };
     case 'announcement':
       return { Icon: Megaphone, color: c.brand, soft: c.brandSoft, action: 'Open' };
+    case 'support':
+      return { Icon: LifeBuoy, color: c.brand, soft: c.brandSoft, action: 'Reply' };
     case 'reminder':
       return { Icon: CalendarClock, color: c.warn, soft: c.warnSoft, action: 'Open' };
     default:
@@ -81,6 +84,7 @@ const KIND_ART: Record<string, ImageSourcePropType> = {
   upsell: ART.trophy,
   announcement: ART.megaphone,
   reminder: ART.calendar,
+  support: ART.chat,
 };
 
 /**

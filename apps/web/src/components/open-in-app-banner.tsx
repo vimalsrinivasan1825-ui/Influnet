@@ -30,6 +30,8 @@ function isMobileWeb(): boolean {
   if (typeof navigator === 'undefined') return false;
   // In the app's WebView — never nudge.
   if ((window as any).ReactNativeWebView) return false;
+  // The payment page is opened from the app; the banner would cover its button.
+  if (window.location.pathname.startsWith('/pay/')) return false;
   const ua = navigator.userAgent || '';
   return /android|iphone|ipad|ipod/i.test(ua);
 }

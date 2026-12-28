@@ -1,63 +1,105 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
-import { auditAdmin } from '@/lib/admin-audit';
+import { auditAdmin, type AdminAction } from '@/lib/admin-audit';
 import { invalidateEntitlements } from '@/lib/entitlements';
+import { notifyUser } from '@/lib/notify';
+import {
+  loadPaymentDetails, monthsText, newPayToken, payPath, proPaymentStep, RECEIPT_BUCKET, rupeesText,
+} from '@/lib/payments/pro-payment';
 import { z } from 'zod';
 
 /**
- * Manual subscription requests, console side (migration 212).
+ * Manual subscription requests, console side (migrations 212, 236).
  *
- * GET   ?status=open|all → { requests, counts }
- * PATCH { id, action: 'contacted' | 'decline' | 'approve', note?, starts_at?, ends_at? }
+ * GET   ?status=open|all → { requests, counts, price_paise }
+ * PATCH { id, action, … } → { ok, status, … }
+ *   contacted  { note? }
+ *   send_card  { amount_paise, months?, message? }  the creator gets a card in
+ *              the app, a push and an email; → { pay_path } to share by hand
+ *   ask_again  { note }  the receipt was wrong; they pay or upload again
+ *   approve    { amount_paise?, method?, reference?, note?, starts_at?, ends_at? }
+ *              gives Pro and records the payment when there is an amount
+ *   decline    { note? }
  *
- * `approve` grants Pro for the window given (default: now → now + the months
- * asked for) through the same manual `subscriptions` row as a direct grant
- * (208), and closes the request. Section `subscribers` (path prefix
- * `subscriptions`): GET needs view, PATCH needs manage.
+ * Section `subscribers` (path prefix `subscriptions`): GET needs view, PATCH
+ * needs manage.
  */
-const Patch = z.object({
-  id: z.string().uuid(),
-  action: z.enum(['contacted', 'decline', 'approve']),
-  note: z.string().max(1000).optional(),
-  starts_at: z.string().datetime({ offset: true }).optional(),
-  ends_at: z.string().datetime({ offset: true }).optional(),
-});
+const Amount = z.number().int().min(100, 'Enter the amount').max(100_000_000, 'That amount is too large');
+const Note = z.string().trim().max(1000).optional();
+const Patch = z.discriminatedUnion('action', [
+  z.object({ id: z.string().uuid(), action: z.literal('contacted'), note: Note }),
+  z.object({ id: z.string().uuid(), action: z.literal('decline'), note: Note }),
+  z.object({
+    id: z.string().uuid(), action: z.literal('send_card'), amount_paise: Amount,
+    months: z.number().int().min(1).max(24).optional(), message: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    id: z.string().uuid(), action: z.literal('ask_again'),
+    note: z.string().trim().min(1, 'Say what is wrong, so they can fix it').max(300),
+  }),
+  z.object({
+    id: z.string().uuid(), action: z.literal('approve'), note: Note,
+    amount_paise: Amount.optional(), method: z.enum(['upi', 'bank_transfer', 'cash', 'other']).default('upi'),
+    reference: z.string().trim().max(100).optional(),
+    starts_at: z.string().datetime({ offset: true }).optional(), ends_at: z.string().datetime({ offset: true }).optional(),
+  }),
+]);
+
+const OPEN = ['pending', 'contacted'];
+const RECEIPT_LINK_SECONDS = 60 * 60;
+
+const REFUSALS: Record<string, [number, string]> = {
+  request_not_found: [404, 'Request not found'],
+  request_closed: [409, 'This request is already closed'],
+  pays_automatically: [409, 'This account already pays automatically; no manual plan needed'],
+  reference_used: [409, 'That payment ID is already recorded for another payment. Check it before giving Pro.'],
+  bad_dates: [400, 'The end date must be after the start date'],
+};
 
 export async function GET(req: Request) {
   try {
     const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
-    const { supabase } = auth;
+    const { supabase, access } = auth;
     const status = new URL(req.url).searchParams.get('status') ?? 'open';
 
     let q = supabase
       .from('subscription_requests')
-      .select('id, user_id, months, contact_phone, note, status, admin_note, handled_at, created_at')
+      .select('id, user_id, months, contact_phone, note, status, admin_note, handled_at, created_at, amount_paise, pay_token, payment_sent_at, payment_message, paid_method, paid_reference, receipt_path, receipt_at, receipt_problem')
       .order('created_at', { ascending: false })
       .limit(300);
-    if (status === 'open') q = q.in('status', ['pending', 'contacted']);
+    if (status === 'open') q = q.in('status', OPEN);
     const { data, error } = await q;
     if (error) return jsonError(500, 'Could not load requests', error);
+    const rows = (data ?? []) as any[];
 
-    const ids = [...new Set((data ?? []).map((r: any) => r.user_id))];
-    const { data: people } = ids.length
-      ? await supabase.from('profiles').select('id, name, email, phone, is_test_user').in('id', ids)
-      : { data: [] };
-    const byId = new Map<string, any>((people ?? []).map((p: any) => [p.id, p]));
-
-    const { count: open } = await supabase
-      .from('subscription_requests')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['pending', 'contacted']);
+    const ids = [...new Set(rows.map((r) => r.user_id))];
+    // A receipt is a picture of an amount, so it goes with the hidden money fields.
+    const paths = access.hiddenFields.includes('money') ? [] : rows.map((r) => r.receipt_path).filter(Boolean);
+    const [people, open, settings, links] = await Promise.all([
+      ids.length
+        ? supabase.from('profiles').select('id, name, email, phone, is_test_user').in('id', ids)
+        : { data: [] },
+      supabase.from('subscription_requests').select('id', { count: 'exact', head: true }).in('status', OPEN),
+      supabase.from('billing_settings').select('pro_price_paise').maybeSingle(),
+      paths.length ? supabase.storage.from(RECEIPT_BUCKET).createSignedUrls(paths, RECEIPT_LINK_SECONDS) : { data: [] },
+    ]);
+    const byId = new Map<string, any>((people.data ?? []).map((p: any) => [p.id, p]));
+    const linkFor = new Map<string, string>((links.data ?? []).map((l: any) => [l.path, l.signedUrl]));
 
     return adminJson(req, {
-      requests: (data ?? []).map((r: any) => ({
+      requests: rows.map(({ pay_token, receipt_path, ...r }) => ({
         ...r,
+        step: proPaymentStep(r),
+        pay_path: pay_token ? payPath(pay_token) : null,
+        receipt_url: linkFor.get(receipt_path) ?? null,
+        receipt_is_pdf: !!receipt_path?.endsWith('.pdf'),
         name: byId.get(r.user_id)?.name ?? null,
         email: byId.get(r.user_id)?.email ?? null,
         phone: r.contact_phone || byId.get(r.user_id)?.phone || null,
         is_test_user: !!byId.get(r.user_id)?.is_test_user,
       })),
-      counts: { open: open ?? 0 },
+      counts: { open: open.count ?? 0 },
+      price_paise: settings.data?.pro_price_paise ?? null,
     });
   } catch (error) {
     return jsonError(500, 'Could not load requests', error);
@@ -76,70 +118,102 @@ export async function PATCH(req: Request) {
 
     const { data: request, error: readErr } = await supabase
       .from('subscription_requests')
-      .select('id, user_id, months, status')
+      .select('id, user_id, months, status, pay_token, payment_sent_at, receipt_at, receipt_path')
       .eq('id', body.id)
       .maybeSingle();
     if (readErr) return jsonError(500, 'Could not load the request', readErr);
     if (!request) return jsonError(404, 'Request not found');
-    if (!['pending', 'contacted'].includes(request.status)) {
-      return jsonError(409, 'This request is already closed');
-    }
+    if (!OPEN.includes(request.status)) return jsonError(409, 'This request is already closed');
 
-    const now = new Date();
-    if (body.action === 'approve') {
-      const starts = body.starts_at ? new Date(body.starts_at) : now;
-      const ends = body.ends_at
-        ? new Date(body.ends_at)
-        : new Date(new Date(starts).setMonth(starts.getMonth() + request.months));
-      if (!(ends.getTime() > starts.getTime())) return jsonError(400, 'The end date must be after the start date');
-
-      const { data: existing } = await supabase
-        .from('subscriptions')
-        .select('provider, manual, status, current_period_end')
-        .eq('user_id', request.user_id)
-        .maybeSingle();
-      const paidLive =
-        existing && !existing.manual && ['razorpay', 'google_play'].includes(existing.provider ?? '')
-        && existing.status === 'active' && existing.current_period_end && new Date(existing.current_period_end) > now;
-      if (paidLive) return jsonError(409, 'This account already pays automatically; no manual plan needed');
-
-      const { error } = await supabase.from('subscriptions').upsert(
-        {
-          user_id: request.user_id,
-          tier: 'pro',
-          status: 'active',
-          manual: true,
-          provider: 'manual',
-          starts_at: starts.toISOString(),
-          current_period_end: ends.toISOString(),
-          grace_until: null,
-          cancel_at_period_end: true,
-          auto_renewing: false,
-          granted_by: user.id,
-          grant_note: body.note?.trim() || 'Approved subscription request',
-        },
-        { onConflict: 'user_id' },
-      );
-      if (error) return jsonError(500, 'Could not grant the subscription', error);
-      invalidateEntitlements(request.user_id);
-    }
-
-    const status = body.action === 'approve' ? 'approved' : body.action === 'decline' ? 'declined' : 'contacted';
-    const { error: updErr } = await supabase
-      .from('subscription_requests')
-      .update({ status, admin_note: body.note?.trim() || null, handled_by: user.id, handled_at: now.toISOString() })
-      .eq('id', body.id);
-    if (updErr) return jsonError(500, 'Could not update the request', updErr);
-
-    await auditAdmin({
-      actorId: user.id,
-      actorEmail: user.email,
-      action: 'user_updated',
-      targetId: request.user_id,
-      targetType: 'subscription',
-      metadata: { subscription_request: body.id, status },
-      req,
+    const audit = (action: AdminAction, metadata: Record<string, unknown>) => auditAdmin({
+      actorId: user.id, actorEmail: user.email, action, targetId: request.user_id, targetType: 'subscription',
+      metadata: { subscription_request: body.id, ...metadata }, req,
     });
+    const handled = { handled_by: user.id, handled_at: new Date().toISOString() };
+
+    if (body.action === 'send_card') {
+      const details = await loadPaymentDetails(supabase);
+      if (!details.upi_id && !details.bank_details) {
+        return jsonError(409, 'Add your UPI ID or bank details first, under Payment details');
+      }
+      const months = body.months ?? request.months;
+      const token = request.pay_token ?? newPayToken();
+      const { data: sent, error } = await supabase
+        .from('subscription_requests')
+        .update({
+          ...handled, status: 'contacted', months, amount_paise: body.amount_paise, pay_token: token,
+          payment_message: body.message || null, payment_sent_at: new Date().toISOString(), receipt_problem: null,
+        })
+        .eq('id', body.id).in('status', OPEN).is('receipt_at', null)
+        .select('id');
+      if (error) return jsonError(500, 'Could not send the payment card', error);
+      if (!sent?.length) return jsonError(409, 'They have already sent a receipt. Refresh and check it first');
+
+      const title = `Your Influnet Pro is ready: ${rupeesText(body.amount_paise)}`;
+      const text = body.message || `Pay for ${monthsText(months)} of Pro by UPI or bank transfer, then add your receipt.`;
+      await notifyUser({
+        userId: request.user_id, type: 'reminder', title, body: text, link: '/dashboard/billing',
+        // The email goes straight to the payment page, which needs no sign-in.
+        email: {
+          category: 'payment', dedupeKey: `pro_card:${body.id}:${Date.now()}`,
+          data: { title, body: text, link: payPath(token), ctaLabel: 'Pay for Pro' },
+        },
+      });
+      await audit('pro_payment_card_sent', { amount_paise: body.amount_paise, months });
+      return adminJson(req, { ok: true, status: 'contacted', pay_path: payPath(token) });
+    }
+
+    if (body.action === 'ask_again') {
+      const { data: reopened, error } = await supabase
+        .from('subscription_requests')
+        .update({ ...handled, receipt_at: null, receipt_path: null, paid_method: null, paid_reference: null, receipt_problem: body.note })
+        .eq('id', body.id).in('status', OPEN).not('receipt_at', 'is', null)
+        .select('id');
+      if (error) return jsonError(500, 'Could not send it back', error);
+      if (!reopened?.length) return jsonError(409, 'There is no receipt waiting. Refresh to see the latest');
+      const title = 'Please check your Pro payment';
+      await notifyUser({
+        userId: request.user_id, type: 'reminder', title, body: body.note, link: '/dashboard/billing',
+        email: {
+          category: 'payment', dedupeKey: `pro_receipt_back:${body.id}:${Date.now()}`,
+          data: { title, body: body.note, link: request.pay_token ? payPath(request.pay_token) : '/dashboard/billing', ctaLabel: 'Send it again' },
+        },
+      });
+      // The file stays in storage; its path is kept here so it can still be found.
+      await audit('pro_receipt_sent_back', { reason: body.note, receipt_path: request.receipt_path });
+      return adminJson(req, { ok: true, status: request.status });
+    }
+
+    if (body.action === 'approve') {
+      const { data: given, error } = await supabase.rpc('approve_subscription_request', {
+        p_id: body.id, p_actor: user.id, p_amount_paise: body.amount_paise ?? null, p_method: body.method,
+        p_reference: body.reference || null, p_starts_at: body.starts_at ?? null, p_ends_at: body.ends_at ?? null,
+        p_note: body.note || null,
+      });
+      if (error) {
+        const known = Object.keys(REFUSALS).find((k) => error.message?.includes(k));
+        return known ? jsonError(...REFUSALS[known]) : jsonError(500, 'Could not give Pro, so nothing was saved', error);
+      }
+      invalidateEntitlements(request.user_id);
+      const until = new Date(given.ends_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+      await notifyUser({
+        userId: request.user_id, type: 'reminder', title: 'You are on Influnet Pro',
+        body: `${body.amount_paise ? 'We got your payment. ' : ''}Pro is on until ${until}.`, link: '/dashboard/billing',
+        email: { category: 'payment', dedupeKey: `pro_approved:${body.id}` },
+      });
+      await audit('user_updated', { status: 'approved', amount_paise: body.amount_paise ?? null, payment_id: given.payment_id, ends_at: given.ends_at });
+      return adminJson(req, { ok: true, status: 'approved' });
+    }
+
+    const status = body.action === 'decline' ? 'declined' : 'contacted';
+    const { data: changed, error: updErr } = await supabase
+      .from('subscription_requests')
+      .update({ ...handled, status, admin_note: body.note || null })
+      .eq('id', body.id).in('status', OPEN)
+      .select('id');
+    if (updErr) return jsonError(500, 'Could not update the request', updErr);
+    if (!changed?.length) return jsonError(409, 'This request is already closed');
+    await audit('user_updated', { status });
     return adminJson(req, { ok: true, status });
   } catch (error) {
     return jsonError(500, 'Could not update the request', error);

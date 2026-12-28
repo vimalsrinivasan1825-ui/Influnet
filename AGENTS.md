@@ -222,6 +222,23 @@ share one test account, but each needs its own webhook URL
 200 `no-ledger-row`, so Razorpay never retries. Pro subscriptions still rely on
 the webhook alone.
 
+## Money for Pro can come in by hand, and only the team gives Pro
+
+Migration 236. From **Subscribers** the team sends a payment card for a Pro
+request; the creator pays on `/pay/<token>` (public, no login) and adds a
+receipt. **Nothing the creator does gives Pro:** only
+`approve_subscription_request()` does, called from the console. Only a super
+admin can change the UPI ID or bank details. Store builds
+(`EXPO_PUBLIC_HIDE_PRO_PURCHASE=1`) open the page in the phone's own browser.
+
+## Influnet Support is one chat over many tickets
+
+`/api/support/chat` joins a person's `support_tickets` into one thread
+(`lib/support-chat.ts`, migration 237). It is not a Stream channel and never
+appears among the conversations. The older `/api/support/tickets` routes stay for
+installed apps. An `internal` message is a note for the team: never notify the
+person about one, and never return one outside `/api/admin/support`.
+
 ## The admin CRM can message real people
 
 `/dashboard/admin/broadcasts` sends real push notifications, in-app pop-ups and
