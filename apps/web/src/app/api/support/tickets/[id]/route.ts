@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { jsonError, withAuth } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { tellSupportTeam } from '@/lib/support-chat';
 
 /**
  * One ticket thread: read it, reply to it, close it.
@@ -70,6 +71,9 @@ export async function POST(
       return jsonError(400, 'Write a reply between 1 and 5000 characters');
     }
 
+    // Read before the write: the trigger turns awaiting_admin on.
+    const { data: before } = await supabase.from('support_tickets').select('awaiting_admin').eq('id', id).maybeSingle();
+
     // `from_admin` is claimed here but ALSO enforced by the RLS insert policy,
     // which only lets a non-admin write rows with from_admin = false. A forged
     // client cannot make a message look like it came from support.
@@ -85,6 +89,10 @@ export async function POST(
       .single();
 
     if (error) return jsonError(500, 'Could not send your reply', error);
+    if (role !== 'admin' && before && !before.awaiting_admin) {
+      const { data: me } = await supabase.from('profiles').select('name').eq('id', user.id).maybeSingle();
+      await tellSupportTeam(id, me?.name ?? null, message);
+    }
     return NextResponse.json({ message: data }, { status: 201 });
   } catch (error) {
     return jsonError(500, 'Could not send your reply', error);

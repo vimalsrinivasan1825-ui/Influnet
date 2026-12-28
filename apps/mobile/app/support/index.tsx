@@ -1,201 +1,203 @@
 /**
- * Help & support — the mobile half of the same ticket system the web uses.
- *
- * Same endpoints, same rows: a request opened on the phone is answerable from
- * the admin inbox and readable later on the web, which is the point of putting
- * support in the database rather than in an email inbox.
+ * Influnet Support: one chat with the team, in the app's pink so it never looks
+ * like a chat with a brand or a creator. The team answers from the console
+ * (/dashboard/admin/support); /api/support/chat joins it all into one thread.
  */
-import { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
-import { LifeBuoy, Plus } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
-import { endpoints } from '@/lib/api';
-import { useFetch } from '@/lib/use-fetch';
-import { timeAgo } from '@/lib/format';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, FlatList, Platform, Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
+import Constants from 'expo-constants';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ArrowUp, ChevronLeft } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SUPPORT_LINE, SUPPORT_NAME, SUPPORT_TOPICS, supportWelcome, type SupportChatMessage } from '@influnet/core';
+import { RoundButton } from '@/components/detail-screen';
+import { Button, Chip, ChipWrap, Field, KeyboardAvoider, Txt } from '@/components/ui';
 import { track } from '@/lib/analytics';
-import {
-  Badge,
-  Button,
-  Card,
-  Chip,
-  EmptyState,
-  ErrorState,
-  Field,
-  ListGroup,
-  ListRow,
-  ScreenScroll,
-  SkeletonCard,
-  Txt,
-} from '@/components/ui';
+import { endpoints } from '@/lib/api';
+import { formatDayLabel, formatMessageTime } from '@/lib/format';
+import { useNotificationSummary } from '@/lib/notification-summary';
+import { useNotificationToast } from '@/lib/notification-toast';
+import { useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme';
+import { useFetch } from '@/lib/use-fetch';
 
-interface Ticket {
-  id: string;
-  subject: string;
-  category: string;
-  status: string;
-  created_at: string;
-  awaiting_admin: boolean;
-}
+const LINK = '/dashboard/support';
+/** A reply also arrives by notification; this covers a phone where that is off. */
+const LOOK_AGAIN_MS = 8000;
 
-const CATEGORIES = [
-  { value: 'account', label: 'My account' },
-  { value: 'payment', label: 'Payments' },
-  { value: 'verification', label: 'Verification' },
-  { value: 'project', label: 'A project' },
-  { value: 'bug', label: 'Something broken' },
-  { value: 'other', label: 'Something else' },
-];
+type Row = SupportChatMessage & { sending?: boolean };
 
-const STATUS_TONE: Record<string, 'warn' | 'info' | 'ok' | 'neutral'> = {
-  open: 'warn',
-  pending: 'info',
-  resolved: 'ok',
-  closed: 'neutral',
-};
-
-export default function SupportScreen() {
+export default function SupportChatScreen() {
   const t = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const name = useSession((s) => s.profile?.name);
+  const [text, setText] = useState('');
+  const [topic, setTopic] = useState<string | null>(null);
+  const [sending, setSending] = useState<Row | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
 
-  const [composing, setComposing] = useState(false);
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
-  const [category, setCategory] = useState('other');
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const { data, error, loading, refreshing, refresh } = useFetch(
-    () => endpoints.listTickets<{ tickets: Ticket[] }>(),
-    { cacheKey: 'support-tickets' },
+  const { data, error, loading, revalidate, refresh, setData } = useFetch(
+    () => endpoints.getSupportChat<{ messages: SupportChatMessage[]; unread: number; solved: boolean }>({ read: true }),
+    { cacheKey: 'support-chat' },
   );
 
-  const tickets = data?.tickets ?? [];
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') revalidate();
+      }, LOOK_AGAIN_MS);
+      return () => clearInterval(timer);
+    }, [revalidate]),
+  );
 
-  async function create() {
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      await endpoints.createTicket({
-        subject: subject.trim(),
-        message: message.trim(),
-        category,
-        context: { platform: 'mobile' },
-      });
-      track('support_ticket_opened', { category });
-      setComposing(false);
-      setSubject('');
-      setMessage('');
-      setCategory('other');
-      await refresh();
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Could not open your request');
-    } finally {
-      setSubmitting(false);
+  // The reply is on this screen: show it here, not as a card over it.
+  const arrived = useNotificationToast((s) => s.queue.find((n) => n.link === LINK)?.id);
+  useEffect(() => {
+    if (!arrived) return;
+    useNotificationToast.getState().dismiss(arrived);
+    revalidate();
+    void endpoints
+      .markNotificationsRead({ action: 'mark_read', notificationIds: [arrived] })
+      .then(() => useNotificationSummary.getState().refresh())
+      .catch(() => {});
+  }, [arrived, revalidate]);
+
+  const messages = data?.messages;
+  const rows = useMemo<Row[]>(() => [...(sending ? [sending] : []), ...[...(messages ?? [])].reverse()], [messages, sending]);
+
+  async function send() {
+    const message = text.trim();
+    if (!message || sending) return;
+    setText('');
+    setFailed(null);
+    setSending({ id: 'sending', body: message, from_admin: false, created_at: new Date().toISOString(), sending: true });
+    const res = await endpoints.sendSupportMessage<{ message: SupportChatMessage }>({
+      message,
+      category: topic ?? undefined,
+      context: { route: 'support-chat', platform: Platform.OS, app_version: Constants.expoConfig?.version },
+    });
+    setSending(null);
+    if (!res.ok || !res.data) {
+      // Nothing typed is ever lost.
+      setText((now) => (now ? `${message}\n${now}` : message));
+      setFailed(res.error ?? 'Your message was not sent. Please try again.');
+      return;
     }
+    const sent = res.data.message;
+    if (!messages?.length) track('support_ticket_opened', { category: topic ?? 'other' });
+    setData((now) => ({ unread: 0, solved: false, messages: [...(now?.messages ?? []).filter((m) => m.id !== sent.id), sent] }));
   }
 
-  if (loading && !data) {
-    return (
-      <ScreenScroll>
-        <SkeletonCard />
-        <SkeletonCard />
-      </ScreenScroll>
-    );
-  }
-
-  if (error && !data) {
-    return (
-      <ScreenScroll>
-        <ErrorState message="Could not load your requests." onRetry={refresh} />
-      </ScreenScroll>
-    );
-  }
+  const ready = !!text.trim() && !sending;
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
-      {composing ? (
-        <Card style={styles.form}>
-          <Txt variant="bodyStrong">What do you need help with?</Txt>
+    <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.color.brandSoft }}>
+        <RoundButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages'))}>
+          <ChevronLeft size={22} color={t.color.content} />
+        </RoundButton>
+        <Image source={require('@/assets/icon.png')} accessible={false} style={{ width: 40, height: 40, borderRadius: 13 }} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="title3" numberOfLines={1} accessibilityRole="header" style={{ color: t.color.brandStrong }}>{SUPPORT_NAME}</Txt>
+          <Txt variant="caption" tone="soft" numberOfLines={1}>{SUPPORT_LINE}</Txt>
+        </View>
+      </View>
 
-          <View style={styles.chips}>
-            {CATEGORIES.map((c) => (
-              <Chip
-                key={c.value}
-                label={c.label}
-                selected={category === c.value}
-                onPress={() => setCategory(c.value)}
-              />
-            ))}
+      <KeyboardAvoider>
+        {loading && !data ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={t.color.brand} /></View>
+        ) : error && !data ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+            <Txt variant="body" tone="soft" center>Could not load the chat.</Txt>
+            <Button label="Try again" variant="secondary" size="md" onPress={refresh} />
           </View>
-
-          <Field
-            label="Short summary"
-            value={subject}
-            onChangeText={setSubject}
-            placeholder="e.g. My verification is stuck"
-            maxLength={200}
+        ) : (
+          <FlatList
+            data={rows}
+            inverted
+            keyExtractor={(m) => m.id}
+            keyboardShouldPersistTaps="handled"
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: t.spacing.screen, gap: t.spacing.sm }}
+            renderItem={({ item, index }) => {
+              const day = formatDayLabel(item.created_at);
+              const older = rows[index + 1];
+              return (
+                <View style={{ gap: t.spacing.sm }}>
+                  {!older || formatDayLabel(older.created_at) !== day ? <Txt variant="caption" tone="muted" center>{day}</Txt> : null}
+                  <Bubble team={item.from_admin} body={item.body} when={item.sending ? 'Sending…' : formatMessageTime(item.created_at)} />
+                </View>
+              );
+            }}
+            // Inverted, so the footer is the top: where the chat begins.
+            ListFooterComponent={
+              <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.sm }}>
+                <Bubble team body={supportWelcome(name)} />
+                {rows.length ? null : (
+                  <ChipWrap>
+                    {SUPPORT_TOPICS.map((s) => (
+                      <Chip key={s.key} label={s.label} selected={topic === s.key} onPress={() => setTopic(topic === s.key ? null : s.key)} />
+                    ))}
+                  </ChipWrap>
+                )}
+              </View>
+            }
+            ListHeaderComponent={
+              data?.solved && !sending ? (
+                <Txt variant="caption" tone="muted" center style={{ paddingTop: t.spacing.sm }}>Marked as solved. Still need help? Just write again.</Txt>
+              ) : null
+            }
           />
-          <Field
-            label="What happened?"
-            value={message}
-            onChangeText={setMessage}
-            placeholder="The more detail, the faster we can help."
-            multiline
-            numberOfLines={5}
-          />
+        )}
 
-          {submitError ? (
-            <Txt variant="footnote" tone="danger">
-              {submitError}
-            </Txt>
-          ) : null}
-
-          <View style={styles.actions}>
-            <Button label="Cancel" variant="ghost" onPress={() => setComposing(false)} />
-            <Button
-              label="Send request"
-              onPress={create}
-              loading={submitting}
-              disabled={subject.trim().length < 3 || message.trim().length < 10}
+        <View style={{ backgroundColor: t.color.surfaceCard, paddingBottom: insets.bottom + t.spacing.sm, paddingHorizontal: 14, paddingTop: t.spacing.sm, gap: 6 }}>
+          {failed ? <Txt variant="footnote" tone="danger">{failed}</Txt> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.sm }}>
+            <Field
+              containerStyle={{ flex: 1 }}
+              value={text}
+              onChangeText={setText}
+              maxLength={5000}
+              placeholder="Write to our team"
+              accessibilityLabel="Message to Influnet Support"
+              multiline
+              style={{ minHeight: 44, maxHeight: 120 }}
             />
+            <Pressable
+              onPress={() => void send()}
+              disabled={!ready}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? t.color.brand : t.color.hairlineStrong }}
+            >
+              <ArrowUp size={21} color={t.color.white} strokeWidth={2.4} />
+            </Pressable>
           </View>
-        </Card>
-      ) : (
-        <Button
-          label="New request"
-          icon={<Plus size={16} color={t.color.white} />}
-          onPress={() => setComposing(true)}
-        />
-      )}
-
-      {tickets.length === 0 && !composing ? (
-        <EmptyState
-          icon={<LifeBuoy size={28} color={t.color.contentMuted} />}
-          title="No requests yet"
-          body="When something goes wrong or you're unsure, open a request and a real person picks it up."
-        />
-      ) : (
-        <ListGroup>
-          {tickets.map((ticket) => (
-            <ListRow
-              key={ticket.id}
-              title={ticket.subject}
-              subtitle={`Opened ${timeAgo(ticket.created_at)}`}
-              right={
-                <Badge label={ticket.status} tone={STATUS_TONE[ticket.status] ?? 'neutral'} />
-              }
-              onPress={() => router.push(`/support/${ticket.id}`)}
-            />
-          ))}
-        </ListGroup>
-      )}
-    </ScreenScroll>
+        </View>
+      </KeyboardAvoider>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-});
+function Bubble({ team, body, when }: { team: boolean; body: string; when?: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ alignSelf: team ? 'flex-start' : 'flex-end', maxWidth: '82%', gap: 3 }}>
+      <View
+        style={{
+          backgroundColor: team ? t.color.brandSoft : t.color.brand,
+          borderRadius: t.radii.lg,
+          borderBottomLeftRadius: team ? 6 : t.radii.lg,
+          borderBottomRightRadius: team ? t.radii.lg : 6,
+          paddingHorizontal: 15,
+          paddingVertical: 11,
+        }}
+      >
+        <Txt variant="body" selectable style={{ color: team ? t.color.content : t.color.white }}>{body}</Txt>
+      </View>
+      {when ? <Txt variant="caption" tone="muted" style={{ alignSelf: team ? 'flex-start' : 'flex-end' }}>{when}</Txt> : null}
+    </View>
+  );
+}

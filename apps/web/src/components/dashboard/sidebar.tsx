@@ -757,7 +757,7 @@ function SidebarFooter({
       )}
       <FooterLink
         href="/dashboard/support"
-        label="Help & support"
+        label="Influnet Support"
         icon={LifeBuoy}
         collapsed={collapsed}
         onNavigate={onNavigate}

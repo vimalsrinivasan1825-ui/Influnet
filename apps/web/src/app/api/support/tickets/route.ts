@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
 import { jsonError, withAuth } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { SUPPORT_CATEGORIES as CATEGORIES, tellSupportTeam } from '@/lib/support-chat';
 
 /**
- * A user's own support tickets.
+ * A user's own support tickets. Installed apps older than the support chat
+ * (/api/support/chat) still open and read them here.
  *
  * Deliberately uses the CALLER's client rather than a service-role one: the
  * RLS policies in migration 098 already restrict a user to their own rows, so
  * the database is the boundary and this route cannot leak someone else's
  * ticket even if the query is wrong.
  */
-
-const CATEGORIES = ['account', 'payment', 'verification', 'project', 'bug', 'other'] as const;
 
 /**
  * Keys we accept on `context`.
@@ -121,6 +121,8 @@ export async function POST(req: Request) {
       return jsonError(500, 'Your request was created but the message did not save', messageError);
     }
 
+    const { data: me } = await supabase.from('profiles').select('name').eq('id', user.id).maybeSingle();
+    await tellSupportTeam(ticket.id, me?.name ?? null, message);
     return NextResponse.json({ ticket }, { status: 201 });
   } catch (error) {
     return jsonError(500, 'Could not open your support request', error);
