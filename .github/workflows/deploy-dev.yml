@@ -6,6 +6,9 @@ on:
       - dev
     paths:
       - 'apps/web/**'
+      # Phones are served the mobile app, built into the same image.
+      - 'apps/mobile/**'
+      - 'scripts/build-web-app.mjs'
       - 'packages/**'
       # A migration-only change is still a deploy: without this the schema
       # job below would never fire for a PR that only adds SQL.

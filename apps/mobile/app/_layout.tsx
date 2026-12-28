@@ -1,5 +1,6 @@
+import '@/lib/platform-setup';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,7 +14,9 @@ import { useSession } from '@/lib/session';
 import { setUnauthorizedHandler } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { syncPushToken, usePushNotificationRouting } from '@/lib/push';
-import { BrandSplash } from '@/components/brand/splash';
+import { BootScreen, BrandSplash } from '@/components/brand/splash';
+import { introOver } from '@/lib/intro';
+import { introSeen, markIntroSeen } from '@/lib/intro-once';
 import { useBootProgress } from '@/lib/use-boot-progress';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AppUpdateBanner } from '@/components/app-update-banner';
@@ -23,7 +26,7 @@ import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
-import { SCREEN_SLIDE } from '@/lib/screen-motion';
+import { SCREEN_ENTER, SCREEN_SLIDE } from '@/lib/screen-motion';
 import { UndoHost } from '@/components/undo-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
@@ -45,7 +48,7 @@ requestTrackingConsent();
 /** Pushed screens on a white page rather than the grey ground. */
 const whiteScreen = {
   headerStyle: { backgroundColor: palette.surfaceCard },
-  contentStyle: { backgroundColor: palette.surfaceCard },
+  contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surfaceCard },
 };
 
 export default function RootLayout() {
@@ -58,6 +61,7 @@ export default function RootLayout() {
   const loadingProfile = useSession((s) => s.loadingProfile);
 
   const [introDone, setIntroDone] = useState(false);
+  const [skipIntro] = useState(introSeen);
 
   // Plus Jakarta Sans, the app's only face. A failed load still resolves
   // (`error` set) so a bad font file can never hold the splash forever —
@@ -82,6 +86,13 @@ export default function RootLayout() {
   const boot = useBootProgress(fontsReady);
 
   useEffect(() => init(), [init]);
+
+  useEffect(() => {
+    if (skipIntro && appReady && fontsReady) {
+      introOver();
+      setIntroDone(true);
+    }
+  }, [skipIntro, appReady, fontsReady]);
 
   // Register (or re-register) this device's push token whenever a session
   // becomes active — covers first sign-in, a later app open with a stored
@@ -191,7 +202,8 @@ export default function RootLayout() {
               the navigator so a render error in any screen is contained
               instead of unmounting the whole app. */}
           <ErrorBoundary label="root">
-            <Stack
+            {/* A browser can open any screen first, before we know who this is. */}
+            {Platform.OS === 'web' && !appReady ? null : <Stack
               screenOptions={{
                 // Sideways between screens everywhere, never a zoom or a rise.
                 ...SCREEN_SLIDE,
@@ -200,7 +212,7 @@ export default function RootLayout() {
                 headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
                 headerBackButtonDisplayMode: 'minimal',
                 headerTintColor: palette.content,
-                contentStyle: { backgroundColor: palette.surface },
+                contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surface },
               }}
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -282,20 +294,24 @@ export default function RootLayout() {
               <Stack.Screen name="first-collab/index" options={{ headerShown: false }} />
               <Stack.Screen name="first-collab/chat" options={{ headerShown: false }} />
               <Stack.Screen name="first-collab/help" options={{ headerShown: false }} />
-            </Stack>
+            </Stack>}
           </ErrorBoundary>
 
           {/* Covers the first frame until the stored session has been read and
               the first screen's data is in, so nothing renders signed-out and
               swaps to signed-in, and Home opens loaded rather than skeletal. */}
-          {!introDone ? (
+          {!introDone && skipIntro ? <View style={StyleSheet.absoluteFill}><BootScreen status={boot.status} /></View> : null}
+          {!introDone && !skipIntro ? (
             <BrandSplash
               canExit={appReady && fontsReady && boot.done}
               fontsReady={fontsReady}
               progress={boot.progress}
               status={boot.status}
               onReady={hideNative}
-              onDone={() => setIntroDone(true)}
+              onDone={() => {
+                markIntroSeen();
+                setIntroDone(true);
+              }}
             />
           ) : null}
 
@@ -328,7 +344,7 @@ export default function RootLayout() {
 
           {/* Contextual guide auto-run + the guide modal. No-ops while signed
               out or for admins. */}
-          <GuideRoot />
+          {Platform.OS !== 'web' || introDone ? <GuideRoot /> : null}
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

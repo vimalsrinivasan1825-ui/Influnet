@@ -4,7 +4,7 @@
  * did happen. No alerts: the sheet always holds the latest state.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, View } from 'react-native';
+import { AppState, Linking, Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight } from 'lucide-react-native';
@@ -32,7 +32,7 @@ export function waysToPay(ent: Entitlements, play: Play): WayRow[] {
   const rows: WayRow[] = [];
   if (play.available && play.ready) rows.push({ key: 'play', title: 'Google Play', hint: play.price ? `${play.price} a month, renews by itself` : 'Renews by itself every month' });
   if (!play.available && !HIDE_PRO_PURCHASE) rows.push({ key: 'card', title: 'Pay now', hint: `${price} a month by UPI or card` });
-  if (!play.available) rows.push({ key: 'web', title: 'Pay on the website', hint: 'Opens influnet.io, then come back here' });
+  if (!play.available && Platform.OS !== 'web') rows.push({ key: 'web', title: 'Pay on the website', hint: 'Opens influnet.io, then come back here' });
   rows.push({ key: 'team', title: 'Pay our team directly', hint: 'We send you a payment card' });
   return rows;
 }

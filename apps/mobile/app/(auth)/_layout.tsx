@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { palette } from '@influnet/tokens';
 import { fontStyle } from '@/lib/fonts';
-import { SCREEN_SLIDE } from '@/lib/screen-motion';
+import { SCREEN_ENTER, SCREEN_SLIDE } from '@/lib/screen-motion';
 
 export default function AuthLayout() {
   return (
@@ -13,7 +13,7 @@ export default function AuthLayout() {
         headerTintColor: palette.content,
         headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
         headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: palette.surface },
+        contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surface },
       }}
     >
       <Stack.Screen name="welcome" options={{ headerShown: false }} />

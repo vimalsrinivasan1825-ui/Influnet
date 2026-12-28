@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 import { SchemeThemeProvider, useTheme } from '@/lib/theme';
@@ -23,7 +23,8 @@ function LoginScreen() {
   const t = useTheme();
   const v = useV3();
   const router = useRouter();
-  const { add } = useLocalSearchParams<{ add?: string }>();
+  // `next` and `message` come from the website's login links (apps/web/src/lib/phone-app.ts).
+  const { add, next, message } = useLocalSearchParams<{ add?: string; next?: string; message?: string }>();
   const adding = add === '1';
   const activateSession = useSession((s) => s.activateSession);
 
@@ -87,7 +88,8 @@ function LoginScreen() {
     // remount, or the app keeps showing the old account's data.
     await activateSession(data.session, adding);
     setBusy(false);
-    router.replace('/');
+    // The gate at '/' repairs an account without a profile, so it always comes first then.
+    router.replace(next?.startsWith('/') && useSession.getState().profile ? (next as Href) : '/');
   }
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !busy;
@@ -98,7 +100,7 @@ function LoginScreen() {
       artAspect={800 / 733}
       artHeight={200}
       title={adding ? 'Add an\naccount' : 'Welcome back'}
-      sub={adding ? 'Sign in to another account. You can switch between them any time.' : 'Sign in with your email to pick up where you left off.'}
+      sub={adding ? 'Sign in to another account. You can switch between them any time.' : message?.slice(0, 120) || 'Sign in with your email to pick up where you left off.'}
       error={error}
       hideBack={!router.canGoBack()}
       cta={{ label: 'Sign in', onPress: signIn, loading: busy, disabled: !canSubmit }}

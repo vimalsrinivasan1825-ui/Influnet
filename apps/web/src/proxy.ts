@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { movedProfileRedirect } from '@/lib/moved-profiles';
 import { safeNextPath } from '@/lib/safe-next';
 import { profileSiteRedirect } from '@/lib/profile-redirect';
+import { PHONE_APP, VIEW_COOKIE, asView, phoneAppRedirect } from '@/lib/phone-app';
 import { SIGNED_OUT_PREFIX, signedOutProfilePath } from '@/lib/public-profile/signed-out-route';
 
 // Next.js 16: the `middleware` file convention was renamed to `proxy`,
@@ -69,6 +70,35 @@ export async function proxy(request: NextRequest) {
     return res;
   }
 
+  // Phones get the mobile app itself, at /m (see lib/phone-app).
+  const cookieNames = request.cookies.getAll().map((c) => c.name);
+  const chosenView = asView(request.nextUrl.searchParams.get('view'));
+  const toApp = phoneAppRedirect({
+    on: process.env.WEB_PHONE_APP === '1',
+    url: new URL(request.url),
+    method: request.method,
+    userAgent: request.headers.get('user-agent'),
+    view: request.cookies.get(VIEW_COOKIE)?.value,
+    isRsc: request.headers.has('rsc'),
+    signedIn: cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n)),
+  });
+  const inPhoneApp = request.nextUrl.pathname === PHONE_APP || request.nextUrl.pathname.startsWith(`${PHONE_APP}/`);
+  if (toApp || inPhoneApp) {
+    // The app reads and refreshes the session itself, so there is none to do here.
+    const target = toApp ? new URL(toApp, 'http://placeholder') : null;
+    const url = request.nextUrl.clone();
+    if (target) {
+      url.pathname = target.pathname;
+      url.search = target.search;
+    }
+    const res = target ? NextResponse.redirect(url, 307) : NextResponse.next({ request: { headers } });
+    // The same address answers differently on a phone and a computer.
+    if (target) res.headers.set('cache-control', 'private, no-store');
+    if (chosenView) res.cookies.set(VIEW_COOKIE, chosenView, { path: '/', sameSite: 'lax' });
+    res.headers.set('x-request-id', requestId);
+    return res;
+  }
+
   // The prerendered copy has no address of its own.
   if (request.nextUrl.pathname.startsWith(`${SIGNED_OUT_PREFIX}/`)) {
     const url = request.nextUrl.clone();
@@ -97,6 +127,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const res = await updateSession(request, headers);
+  if (chosenView) res.cookies.set(VIEW_COOKIE, chosenView, { path: '/', sameSite: 'lax' });
   res.headers.set('x-request-id', requestId);
   return res;
 }

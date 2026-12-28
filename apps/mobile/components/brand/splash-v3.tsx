@@ -334,7 +334,7 @@ export function BrandSplash({
               <TecstellarCredit />
             </Animated.View>
             {late && !canExit ? (
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 16) + 96, alignItems: 'center', gap: 8 }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, top: Math.max(seam + 150 * k + 24, H - Math.max(insets.bottom, 16) - 125), alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 120, height: 3, borderRadius: 2, backgroundColor: '#FFE6F3', overflow: 'hidden' }}>
                   <View style={{ width: `${Math.max(8, progress * 100)}%`, height: 3, backgroundColor: PINK }} />
                 </View>

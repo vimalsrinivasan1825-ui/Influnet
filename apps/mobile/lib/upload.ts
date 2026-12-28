@@ -46,6 +46,7 @@
  * build until a new binary ships, so it cannot go out over OTA.
  */
 import { endpoints } from './api';
+import { appendFile } from './file-part';
 
 export interface PickedImage {
   uri: string;
@@ -111,11 +112,11 @@ export async function uploadImage(
   const form = new FormData();
   // RN's proprietary local-file part — see the note at the top for why this
   // shape survives here but not through `fetch`.
-  form.append('file', {
+  await appendFile(form, 'file', {
     uri: image.uri,
     name: image.fileName || `upload-${Date.now()}.jpg`,
     type: image.mimeType || 'image/jpeg',
-  } as unknown as Blob);
+  });
   form.append('api_key', api_key);
   form.append('timestamp', String(timestamp));
   form.append('signature', signature);
@@ -144,7 +145,7 @@ export async function uploadPaymentProof(projectId: string, image: PickedImage):
 
   const form = new FormData();
   form.append('cacheControl', '3600');
-  form.append('', { uri: image.uri, name: image.fileName || 'payment', type } as unknown as Blob);
+  await appendFile(form, '', { uri: image.uri, name: image.fileName || 'payment', type });
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', upload_url);

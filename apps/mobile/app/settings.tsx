@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -286,7 +286,7 @@ export default function SettingsScreen() {
             icon={Bell}
             tint={SETTING_TINT.red}
             title="Notifications"
-            value={pushOn}
+            value={Platform.OS === 'web' ? null : pushOn}
             onPress={() => router.push('/notification-settings')}
           />
           <SettingsRow icon={Mail} tint={SETTING_TINT.blue} title="Email" hint="Choose which emails you get" onPress={() => router.push('/email-preferences')} />

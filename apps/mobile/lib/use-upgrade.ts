@@ -13,20 +13,10 @@
  * webhook, and tell the caller it may take a moment either way.
  */
 import { useCallback, useState } from 'react';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import { endpoints } from './api';
-import { API_BASE_URL } from './supabase';
+import { takeProPayment, type CheckoutOrder } from './pro-checkout';
 import { logger } from './logger';
 import { useEntitlementsStore } from './use-entitlements';
-
-interface CheckoutOrder {
-  orderId: string;
-  amount: number;
-  currency: string;
-  keyId: string | null;
-  prefillEmail: string | null;
-}
 
 export type UpgradeOutcome =
   | { status: 'paid' }
@@ -78,37 +68,9 @@ export function useUpgrade() {
         return { status: 'unavailable', message: 'Payments are not configured right now.' };
       }
 
-      const returnUrl = Linking.createURL('billing-return');
-      const q = new URLSearchParams({
-        order: res.data.orderId,
-        amount: String(res.data.amount),
-        currency: res.data.currency,
-        key: res.data.keyId,
-        return: returnUrl,
-      });
-      const url = `${API_BASE_URL}/checkout/pro?${q.toString()}`;
-
-      const result = await WebBrowser.openAuthSessionAsync(url, returnUrl);
-
-      if (result.type !== 'success' || !result.url) {
-        // dismissed / cancel / os-close — all "user backed out"
-        return { status: 'cancelled' };
-      }
-
-      const parsed = Linking.parse(result.url);
-      const status = String(parsed.queryParams?.status ?? '');
-
-      if (status === 'paid') {
-        await pollForPro();
-        return { status: 'paid' };
-      }
-      if (status === 'failed') {
-        return {
-          status: 'failed',
-          message: String(parsed.queryParams?.reason ?? 'That payment did not go through.'),
-        };
-      }
-      return { status: 'cancelled' };
+      const out = await takeProPayment(res.data);
+      if (out.status === 'paid') await pollForPro();
+      return out;
     } catch (err) {
       logger.warn('[upgrade] flow threw', { err });
       return { status: 'unavailable', message: 'Something went wrong. Please try again.' };

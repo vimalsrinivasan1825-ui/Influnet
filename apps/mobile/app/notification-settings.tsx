@@ -3,7 +3,7 @@
  * not here on purpose: switching those off would break the product, not quieten it.
  */
 import { useCallback, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Bell, Clock, Lightbulb, Megaphone, Tag } from 'lucide-react-native';
 import { endpoints } from '@/lib/api';
@@ -64,13 +64,15 @@ export default function NotificationSettingsScreen() {
   return (
     <ScreenScroll>
       <SettingsGroup footer="Reminders cover unread messages, projects waiting on you and new campaigns.">
-        <SettingsRow
-          icon={Bell}
-          tint={SETTING_TINT.red}
-          title="Push notifications"
-          value={push === null ? null : push === 'granted' ? 'On' : push === 'denied' ? 'Off' : 'Turn on'}
-          onPress={() => void onPush()}
-        />
+        {Platform.OS !== 'web' ? (
+          <SettingsRow
+            icon={Bell}
+            tint={SETTING_TINT.red}
+            title="Push notifications"
+            value={push === null ? null : push === 'granted' ? 'On' : push === 'denied' ? 'Off' : 'Turn on'}
+            onPress={() => void onPush()}
+          />
+        ) : null}
         <SettingsToggle icon={Clock} tint={SETTING_TINT.orange} title="Reminders" hint="When you’re away" value={!profile?.nudges_opt_out} onSave={saveReminders} />
       </SettingsGroup>
 

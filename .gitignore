@@ -44,3 +44,6 @@ docs/operations/play-store/mockups/out-v2/
 
 # Screenshots from tests/e2e/ui-sweep.mjs
 tests/e2e/results/ui-sweep/
+
+# The mobile app exported for phone browsers, made by scripts/build-web-app.mjs
+apps/web/public/m/

@@ -24,4 +24,21 @@ config.resolver.nodeModulesPaths = [
 // both load — React and Reanimated in particular break badly when duplicated.
 config.resolver.disableHierarchicalLookup = true;
 
+// The website's phone view runs these screens in a browser (web/README.md).
+// These packages are phone-only there; each gets a stand-in or nothing.
+const WEB_STAND_INS = {
+  '@react-native-async-storage/async-storage': 'web/async-storage.ts',
+  'expo-web-browser': 'web/web-browser.ts',
+  'react-native-webview': 'web/webview.tsx',
+  'expo-iap': 'web/empty.js',
+  'expo-tracking-transparency': 'web/empty.js',
+  'react-native-fbsdk-next': 'web/empty.js',
+};
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web' && WEB_STAND_INS[name]) {
+    return { type: 'sourceFile', filePath: path.join(projectRoot, WEB_STAND_INS[name]) };
+  }
+  return context.resolveRequest(context, name, platform);
+};
+
 module.exports = config;

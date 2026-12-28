@@ -54,6 +54,11 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The phone app's files are named after their contents, so a phone keeps them.
+      ...["/m/_expo/:path*", "/m/assets/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      })),
     ];
   },
   async redirects() {
@@ -66,6 +71,10 @@ const nextConfig: NextConfig = {
       // why this has to be a rewrite to a route outside app/dashboard/,
       // rather than a page living directly at this path).
       { source: "/dashboard/discover", destination: "/dashboard-discover-disabled" },
+      // Every screen of the phone app is one page (lib/phone-app.ts). A missing
+      // file under /m stays a 404.
+      { source: "/m", destination: "/m/index.html" },
+      { source: "/m/:path((?!_expo/|assets/).*)", destination: "/m/index.html" },
     ];
   },
 };
