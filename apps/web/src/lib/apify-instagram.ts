@@ -11,6 +11,7 @@
 
 import { logger } from './logger';
 import { vendorEnabled } from './feature-flags';
+import { isApifyConfigured, withApifyKey } from './apify-keys';
 import { isCircuitOpen, withBreaker } from './circuit-breaker';
 import {
   HikerApiError,
@@ -24,9 +25,7 @@ const APIFY_BASE = 'https://api.apify.com/v2';
 // Actor runs take ~15s; allow generous headroom for cold starts.
 const REQUEST_TIMEOUT_MS = 90_000;
 
-export function isApifyConfigured(): boolean {
-  return Boolean(process.env.APIFY_TOKEN?.trim());
-}
+export { isApifyConfigured };
 
 function toNum(v: unknown): number | null {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
@@ -69,8 +68,7 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
   const handle = normalizeHandle(username);
   if (!handle) return null;
 
-  const token = process.env.APIFY_TOKEN?.trim();
-  if (!token) throw new HikerApiError('unauthorized', 'APIFY_TOKEN is not configured');
+  if (!isApifyConfigured()) throw new HikerApiError('unauthorized', 'APIFY_TOKEN is not configured');
 
   if (!vendorEnabled('vendor_apify')) {
     // 'network' — see the note in social/apify.ts for why not a new kind.
@@ -78,7 +76,9 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
   }
 
   try {
-    return await withBreaker('apify', () => getInstagramUserRequest(handle, token));
+    return await withBreaker('apify', () =>
+      withApifyKey((token) => getInstagramUserRequest(handle, token)),
+    );
   } catch (err) {
     // Callers only know HikerApiError. An open breaker escaping as its own class
     // was treated as a crash and answered with a 500.

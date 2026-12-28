@@ -100,6 +100,7 @@
       "typedRoutes": true
     },
     "extra": {
+      "importantUpdateFrom": "",
       "router": {},
       "eas": {
         "projectId": "edd0c6bd-e125-4fe4-956b-8c074ec576fb"

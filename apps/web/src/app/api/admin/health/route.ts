@@ -85,6 +85,7 @@ export async function GET(req: Request) {
       { name: 'Razorpay webhook', configured: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET), required: true },
       { name: 'Cloudinary', configured: Boolean(process.env.CLOUDINARY_API_SECRET), required: true },
       { name: 'Instagram (Apify)', configured: Boolean(process.env.APIFY_TOKEN), required: false },
+      { name: 'Instagram backup key (Apify)', configured: Boolean(process.env.APIFY_TOKEN_BACKUP), required: false },
       { name: 'Email (Resend)', configured: Boolean(process.env.RESEND_API_KEY), required: false },
       { name: 'Email sending ON', configured: process.env.NOTIFY_EMAILS_ENABLED === 'true', required: false },
       { name: 'Sentry', configured: isObservabilityEnabled(), required: false },

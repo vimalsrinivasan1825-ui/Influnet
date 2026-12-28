@@ -141,6 +141,8 @@ const envSchema = z.object({
   // Provider is chosen by VERIFICATION_PROVIDER, else auto (prefers Apify).
   VERIFICATION_PROVIDER: z.enum(['apify', 'hikerapi']).optional(),
   APIFY_TOKEN: z.string().optional(),
+  // Second account, used when the first one refuses (lib/apify-keys.ts).
+  APIFY_TOKEN_BACKUP: z.string().optional(),
   HIKERAPI_ACCESS_KEY: z.string().optional(),
   HIKERAPI_BASE_URL: z.string().url().optional(),
 });

@@ -152,6 +152,21 @@ the dashboard. So a dashboard change is not seen on phones: change the app scree
   `?view=desktop` does it for one phone.
 - Check with `tests/e2e/phone-app-flow.mjs` and `phone-app-sweep.mjs`.
 
+## App updates are quiet in the live app
+
+On the `production` channel an update downloads without a word and is used the next
+time the app is opened; every other build shows the blocking card
+(`apps/mobile/lib/update-policy.ts`, asked for by the owner 2026-12-28). For a fix
+people must take now, set `extra.importantUpdateFrom` in `apps/mobile/app.json` to the
+same time as `LAST_COMMIT_TIME`: phones on older code get a slim "Update ready" bar on
+the tab bar. Leave it set; moving it forward asks people again.
+
+## Two Apify keys
+
+`APIFY_TOKEN` is used first; when that account refuses, `APIFY_TOKEN_BACKUP` takes over
+inside the same lookup (`apps/web/src/lib/apify-keys.ts`). Call Apify only through
+`withApifyKey()`, or a call will stop when the first account runs out.
+
 ## The stage machine has three exits and one way back
 
 Leaving a stage is not always `advance`:
