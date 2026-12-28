@@ -91,7 +91,7 @@ if (process.argv.includes('--print')) { console.log(`BEGIN;\n${body}\nROLLBACK;`
 let out;
 try { await sql(`BEGIN;\n${body}\nROLLBACK;`); out = { error: 'did not abort' }; }
 catch (e) {
-  const m = String(e.message).match(/PROOF:(\{.*?\})(?:\\n|\n|\s)*CONTEXT/s);
+  const m = String(e.message).match(/PROOF:(\{.*?\})(?:\\n|\s)*CONTEXT/s);
   out = m ? JSON.parse(m[1].replace(/\\"/g, '"')) : { error: String(e.message).slice(0, 900) };
 }
 console.log(`project ${PROJECT_REF}\n`);
