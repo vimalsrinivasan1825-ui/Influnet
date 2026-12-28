@@ -14,8 +14,8 @@ import { splitRequest } from '@/lib/request-text';
 import { PROJECT_ART } from '@/lib/topic-art';
 import { ArtBanner, FactList } from '@/components/detail-screen';
 import { ReportLink, ReportSheet } from '@/components/report-sheet';
+import { PersonAvatar } from '@/components/person-avatar';
 import {
-  Avatar,
   Badge,
   Button,
   Card,
@@ -169,7 +169,7 @@ export default function RequestDetail() {
                 accessibilityLabel={openProfile ? `See ${otherName ?? 'their'} profile` : undefined}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
               >
-                <Avatar name={otherName ?? undefined} seed={otherId} size={40} />
+                <PersonAvatar id={otherId} role={other?.role} username={page} name={otherName} size={40} />
                 <View style={{ flexShrink: 1 }}>
                   <Txt variant="bodyStrong" numberOfLines={1}>{otherName ?? 'Someone'}</Txt>
                   {openProfile ? <Txt variant="footnote" style={{ fontWeight: '600', color: t.color.brand }}>View profile</Txt> : null}

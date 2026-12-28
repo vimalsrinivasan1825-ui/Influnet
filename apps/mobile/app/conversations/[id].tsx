@@ -16,7 +16,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import {
   BellOff,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -43,7 +42,9 @@ import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { useNotificationToast } from '@/lib/notification-toast';
-import { DateField } from '@/components/date-field';
+import { useDealBrief } from '@/lib/use-deal-brief';
+import { PersonAvatar } from '@/components/person-avatar';
+import { TermsSheet, type DealTerms } from '@/components/chat/terms-sheet';
 import { formatCurrency, formatDayLabel } from '@/lib/format';
 import {
   TEXT_SCALE as TEXT_SCALE_PREVIEW,
@@ -79,13 +80,10 @@ function stageLine(stage: string | null, flowKey: string | null): string {
 }
 
 import {
-  Avatar,
   Badge,
   Button,
   Card,
-  Field,
   KeyboardAvoider,
-  SegmentedControl,
   Sheet,
   Txt,
   VerifiedBadge,
@@ -122,6 +120,7 @@ interface DealPayload {
     description?: string | null;
     advance_amount?: number | null;
     due_date?: string | null;
+    created_at?: string | null;
   }[];
   proposal?: {
     id: string;
@@ -252,18 +251,6 @@ interface DealSummary {
   terms: DealTerms | null;
   /** True when the project is finished or cancelled — shown as a settled record. */
   settled: boolean;
-}
-
-interface DealTerms {
-  title: string;
-  description: string | null;
-  budget: number | null;
-  advance: number | null;
-  dueDate: string | null;
-  flowKey: string;
-  deliverables: string | null;
-  isBarter: boolean;
-  barterDetails: string | null;
 }
 
 /**
@@ -485,31 +472,11 @@ function ConversationScreen() {
   const [respondBusy, setRespondBusy] = useState(false);
   const [respondError, setRespondError] = useState<string | null>(null);
 
-  // Proposing terms — the step that turns an agreed chat into a real project.
-  // Mobile could only ever respond to the other side's proposal; a business
-  // working from their phone had to move to the web app to start the project.
-  const proposeSheet = useRef<SheetRef>(null);
-  const [pTitle, setPTitle] = useState('');
-  const [pDescription, setPDescription] = useState('');
-  const [pBudget, setPBudget] = useState('');
-  const [pAdvance, setPAdvance] = useState('');
-  // Flow choice. The web propose form already had this; this screen had no
-  // way to reach short_pay_after or short_pay_before at all — every mobile
-  // proposal silently landed on 'full' regardless of what the business
-  // actually wanted, forcing a one-off deal through the 12-stage pipeline.
-  // Found and fixed 2026-09-16.
-  const [pFlowKey, setPFlowKey] = useState<'full' | 'short_pay_after' | 'short_pay_before'>('short_pay_after');
-  const [pDueDate, setPDueDate] = useState('');
-  const [pDeliverables, setPDeliverables] = useState('');
-  const [pIsBarter, setPIsBarter] = useState(false);
-  const [pBarterDetails, setPBarterDetails] = useState('');
-  // The 12-stage pipeline is for few people, so it hides behind an Advanced toggle.
-  const [pAdvanced, setPAdvanced] = useState(false);
-  // Set while a creator edits the brand's terms: the old proposal is closed first.
-  const [counterOf, setCounterOf] = useState<string | null>(null);
-  const pIsShort = pFlowKey !== 'full';
-  const [proposeBusy, setProposeBusy] = useState(false);
-  const [proposeError, setProposeError] = useState<string | null>(null);
+  // Sending terms: the step that turns an agreed chat into a real project.
+  const termsSheet = useRef<SheetRef>(null);
+  // Set while someone edits the other side's terms.
+  const [counter, setCounter] = useState<{ proposalId: string; terms: DealTerms } | null>(null);
+  const brief = useDealBrief(chat.deal, me);
 
   // Reply-to and reaction-picker state — both open from a long-press on a
   // bubble, via the same action sheet.
@@ -542,24 +509,10 @@ function ConversationScreen() {
 
   const toEnd = useCallback((animated: boolean) => listRef.current?.scrollToOffset({ offset: 0, animated }), []);
 
-  /** Fill the propose form from terms already on the table, so nobody retypes them. */
-  function prefillFrom(terms: DealTerms | null) {
-    if (!terms) return;
-    setPTitle(terms.title);
-    setPDescription(terms.description ?? '');
-    setPBudget(terms.budget ? String(terms.budget) : '');
-    setPAdvance(terms.advance ? String(terms.advance) : '');
-    setPFlowKey(
-      terms.flowKey === 'short_pay_after' || terms.flowKey === 'short_pay_before'
-        ? terms.flowKey
-        : 'full',
-    );
-    setPDueDate(terms.dueDate ?? '');
-    setPDeliverables(terms.deliverables ?? '');
-    setPIsBarter(terms.isBarter);
-    setPBarterDetails(terms.barterDetails ?? '');
-    setPAdvanced(terms.flowKey === 'full');
-    setProposeError(null);
+  function openTerms(editing: typeof counter = null) {
+    setCounter(editing);
+    dealSheet.current?.close();
+    termsSheet.current?.expand();
   }
 
   /**
@@ -604,108 +557,6 @@ function ConversationScreen() {
       });
     }
 
-    void load();
-  }
-
-  /**
-   * Put fresh terms on the table. The other side then accepts (which creates
-   * the project) or declines — nothing is committed by sending alone.
-   *
-   * Budget/advance are optional here exactly as on web: the pair may have
-   * already settled the number in chat and just want the project opened.
-   */
-  async function submitProposal() {
-    if (!deal?.collabRequestId) return;
-    const title = pTitle.trim();
-    if (!title) {
-      setProposeError('Give the project a title.');
-      return;
-    }
-
-    // Keep the sign so "-500" is rejected rather than silently becoming 500 —
-    // the same bug that was fixed on the web request form.
-    const budget = pBudget.trim() ? Number(pBudget.replace(/[^0-9.-]/g, '')) : undefined;
-    const advance = pAdvance.trim() ? Number(pAdvance.replace(/[^0-9.-]/g, '')) : undefined;
-    if (budget !== undefined && (!Number.isFinite(budget) || budget < 0)) {
-      setProposeError('Budget must be a positive number.');
-      return;
-    }
-    if (advance !== undefined && (!Number.isFinite(advance) || advance < 0)) {
-      setProposeError('Advance must be a positive number.');
-      return;
-    }
-    if (budget !== undefined && advance !== undefined && advance > budget) {
-      setProposeError('The advance can’t be more than the total budget.');
-      return;
-    }
-    // Same three rules the server enforces (propose_project(), migration 121)
-    // — checked here too so the error reads as a form problem, not a failed
-    // request, and matching web's copy exactly.
-    if (pIsShort && !pDueDate.trim()) {
-      setProposeError('A short-term project needs a delivery date.');
-      return;
-    }
-    if (pIsShort && (!budget || budget <= 0) && !pIsBarter) {
-      setProposeError('A short-term project needs a budget or must be marked as barter.');
-      return;
-    }
-    if (pIsBarter && !pBarterDetails.trim()) {
-      setProposeError('Barter projects need a description of what is being exchanged.');
-      return;
-    }
-
-    setProposeBusy(true);
-    setProposeError(null);
-
-    // Countering: close the proposal being edited, then send the revised one.
-    if (counterOf) {
-      const closed = await endpoints.respondToDeal(id, {
-        proposal_id: counterOf,
-        action: 'decline',
-        note: 'Counter-proposal sent',
-      });
-      if (!closed.ok) {
-        setProposeBusy(false);
-        setProposeError(closed.error);
-        return;
-      }
-      setCounterOf(null);
-    }
-
-    const res = await endpoints.updateDeal(id, {
-      collab_request_id: deal.collabRequestId,
-      title,
-      description: pDescription.trim() || undefined,
-      flow_key: pFlowKey,
-      budget: pIsBarter ? 0 : budget,
-      // short_flow_no_advance: an advance only means something in the full
-      // flow's separate advance/final split. Short flows pay the whole
-      // budget at their one payment stage.
-      advance_amount: pIsShort ? undefined : advance,
-      due_date: pDueDate.trim() ? pDueDate.trim() : undefined,
-      deliverables: pIsShort && pDeliverables.trim() ? pDeliverables.trim() : undefined,
-      is_barter: pIsShort && pIsBarter ? true : undefined,
-      barter_details: pIsShort && pIsBarter ? pBarterDetails.trim() : undefined,
-    });
-    setProposeBusy(false);
-
-    if (!res.ok) {
-      setProposeError(res.error);
-      return;
-    }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    proposeSheet.current?.close();
-    setPTitle('');
-    setPDescription('');
-    setPBudget('');
-    setPAdvance('');
-    setPFlowKey('short_pay_after');
-    setPAdvanced(false);
-    setCounterOf(null);
-    setPDueDate('');
-    setPDeliverables('');
-    setPIsBarter(false);
-    setPBarterDetails('');
     void load();
   }
 
@@ -849,6 +700,81 @@ function ConversationScreen() {
     );
   }, [t, theirs, me, scale, otherRead, partnerName, openActions, onReact, resend, startReply]);
 
+  // Nothing agreed yet, so the strip opens the terms themselves, already filled in.
+  const fresh = !!deal?.canPropose && !deal.terms;
+  const stripTitle = deal?.projectTitle ?? (fresh ? brief?.title || null : null);
+  const stripStatus = fresh && brief !== undefined ? 'Review and send' : deal?.status;
+  const stripBudget = deal?.budget ?? (fresh ? brief?.budget : null);
+
+  const dealFooter = (
+    <>
+        {respondError ? (
+          <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>
+            <Txt variant="footnote" tone="danger">
+              {respondError}
+            </Txt>
+          </Card>
+        ) : null}
+
+        {deal?.canRespond ? (
+          <View style={{ gap: t.spacing.sm }}>
+            <Button
+              label="Accept these terms"
+              onPress={() => respondToProposal('accept')}
+              loading={respondBusy}
+            />
+            <Button
+              label="Edit terms & send back"
+              variant="secondary"
+              onPress={() => {
+                if (deal.proposalId && deal.terms) openTerms({ proposalId: deal.proposalId, terms: deal.terms });
+              }}
+            />
+            <Button
+              label="Decline"
+              variant="ghost"
+              onPress={() => respondToProposal('decline')}
+              loading={respondBusy}
+            />
+          </View>
+        ) : deal?.canWithdraw ? (
+          <Button
+            label="Withdraw these terms"
+            variant="secondary"
+            onPress={() => respondToProposal('withdraw')}
+            loading={respondBusy}
+          />
+        ) : deal?.canPropose ? (
+          <View style={{ gap: t.spacing.sm }}>
+            <Txt variant="footnote" tone="muted">
+              Agreed the scope in chat? Put it in writing — they accept, and the project opens.
+            </Txt>
+            <Button
+              label="Propose project terms"
+              icon={<Handshake size={16} color={t.color.white} />}
+              onPress={() => openTerms()}
+            />
+          </View>
+        ) : (
+          <Txt variant="footnote" tone="muted">
+            {deal?.awaitingMe
+              ? 'Terms are waiting on you.'
+              : 'Nothing is committed until you both approve a project. Agree the scope here first.'}
+          </Txt>
+        )}
+
+        {deal?.projectId ? (
+          <Button
+            label="Open the project"
+            onPress={() => {
+              dealSheet.current?.close();
+              router.push({ pathname: '/projects/[id]', params: { id: deal.projectId! } });
+            }}
+          />
+        ) : null}
+    </>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.color.surfaceCard }}>
       {/* Drawn here, not in the phone's own bar: that one does not pass taps on to
@@ -862,7 +788,7 @@ function ConversationScreen() {
           accessibilityLabel={openProfile ? `${title}. View profile` : title}
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
         >
-          <Avatar name={title} seed={partner?.id} size={40} />
+          <PersonAvatar id={partner?.id} role={role} username={slug} name={title} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt variant="title3" numberOfLines={1}>{title}</Txt>
             {openProfile || chat.typing || chat.online ? (
@@ -893,9 +819,9 @@ function ConversationScreen() {
       */}
       {deal ? (
         <Pressable
-          onPress={() => dealSheet.current?.expand()}
+          onPress={() => (fresh ? openTerms() : dealSheet.current?.expand())}
           accessibilityRole="button"
-          accessibilityLabel={`${deal.projectTitle ?? 'Deal'}. ${deal.status}. Open deal terms`}
+          accessibilityLabel={`${stripTitle ?? 'Deal'}. ${stripStatus}. Open deal terms`}
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
@@ -911,22 +837,22 @@ function ConversationScreen() {
           })}
         >
           <Image
-            source={deal.projectTitle ? PROJECT_ART[lookForProject(deal.projectTitle, deal.projectId).glyph] : ART.briefcase}
+            source={stripTitle ? PROJECT_ART[lookForProject(stripTitle, deal.projectId ?? deal.collabRequestId ?? id).glyph] : ART.briefcase}
             resizeMode="contain"
             accessible={false}
             style={{ width: 42, height: 42 }}
           />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            {deal.projectTitle ? (
+            {stripTitle ? (
               <Txt variant="callout" style={{ fontWeight: '700' }} numberOfLines={1}>
-                {deal.projectTitle}
+                {stripTitle}
               </Txt>
             ) : null}
             {/* Pink only when it is waiting on you. */}
             <Txt variant="footnote" numberOfLines={1} style={{ fontWeight: '600', color: deal.awaitingMe ? t.color.brand : t.color.contentSoft }}>
-              {deal.status}
+              {stripStatus}
               {deal.projectTitle ? stageLine(deal.currentStage, deal.flowKey) : ''}
-              {deal.budget ? ` · ${formatCurrency(deal.budget)}` : ''}
+              {stripBudget ? ` · ${formatCurrency(stripBudget)}` : ''}
             </Txt>
           </View>
           <ChevronRight size={17} color={t.color.contentMuted} />
@@ -1053,7 +979,7 @@ function ConversationScreen() {
 
       {/* Outside the avoider: a sheet lifts itself, and inside it would be
           lifted twice. */}
-      <Sheet ref={dealSheet} title="Deal terms">
+      <Sheet ref={dealSheet} title="Deal terms" maxHeight={0.75} footer={dealFooter}>
         {/* Ownership trust signal — only meaningful when the other side is a
             creator, i.e. only a business viewer ever sees this. */}
         {partner?.role === 'influencer' ? (
@@ -1104,78 +1030,6 @@ function ConversationScreen() {
             <TermRow label="Budget" value={formatCurrency(deal?.budget)} />
           )}
         </Card>
-
-        {respondError ? (
-          <Card style={{ backgroundColor: t.color.dangerSoft, borderColor: t.color.danger }}>
-            <Txt variant="footnote" tone="danger">
-              {respondError}
-            </Txt>
-          </Card>
-        ) : null}
-
-        {deal?.canRespond ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Button
-              label="Accept these terms"
-              onPress={() => respondToProposal('accept')}
-              loading={respondBusy}
-            />
-            <Button
-              label="Edit terms & send back"
-              variant="secondary"
-              onPress={() => {
-                prefillFrom(deal.terms);
-                setCounterOf(deal.proposalId);
-                dealSheet.current?.close();
-                proposeSheet.current?.expand();
-              }}
-            />
-            <Button
-              label="Decline"
-              variant="ghost"
-              onPress={() => respondToProposal('decline')}
-              loading={respondBusy}
-            />
-          </View>
-        ) : deal?.canWithdraw ? (
-          <Button
-            label="Withdraw these terms"
-            variant="secondary"
-            onPress={() => respondToProposal('withdraw')}
-            loading={respondBusy}
-          />
-        ) : deal?.canPropose ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted">
-              Agreed the scope in chat? Put it in writing — they accept, and the project opens.
-            </Txt>
-            <Button
-              label="Propose project terms"
-              icon={<Handshake size={16} color={t.color.white} />}
-              onPress={() => {
-                setCounterOf(null);
-                dealSheet.current?.close();
-                proposeSheet.current?.expand();
-              }}
-            />
-          </View>
-        ) : (
-          <Txt variant="footnote" tone="muted">
-            {deal?.awaitingMe
-              ? 'Terms are waiting on you.'
-              : 'Nothing is committed until you both approve a project. Agree the scope here first.'}
-          </Txt>
-        )}
-
-        {deal?.projectId ? (
-          <Button
-            label="Open the project"
-            onPress={() => {
-              dealSheet.current?.close();
-              router.push({ pathname: '/projects/[id]', params: { id: deal.projectId! } });
-            }}
-          />
-        ) : null}
       </Sheet>
 
       {/*
@@ -1347,162 +1201,18 @@ function ConversationScreen() {
         />
       ) : null}
 
-      <Sheet ref={proposeSheet} title="Propose project terms">
-        <Txt variant="footnote" tone="muted">
-          {partner?.name ?? 'They'} reviews this and accepts or declines. Accepting is what
-          actually creates the project — sending it commits nothing.
-        </Txt>
-
-        <Field
-          label="Project title"
-          placeholder="Diwali reel series"
-          value={pTitle}
-          onChangeText={(v) => {
-            setPTitle(v);
-            if (proposeError) setProposeError(null);
-          }}
-        />
-
-        <Field
-          label="What's involved (optional)"
-          placeholder="Two 30-second reels featuring the new range, shot at home, delivered by the 20th."
-          value={pDescription}
-          onChangeText={setPDescription}
-          multiline
-          hint="Scope, deliverables and timing — the clearer this is, the fewer change requests later."
-        />
-
-        <Txt variant="footnote" tone="muted" style={{ marginTop: 4, marginBottom: 6 }}>
-          How should payment work?
-        </Txt>
-        <SegmentedControl
-          segments={[
-            { value: 'short_pay_after', label: 'Deliver first' },
-            { value: 'short_pay_before', label: 'Pay first' },
-          ]}
-          value={pFlowKey === 'full' ? ('' as 'short_pay_after') : pFlowKey}
-          onChange={(v) => {
-            setPFlowKey(v);
-            setPAdvanced(false);
-            setPAdvance('');
-            if (proposeError) setProposeError(null);
-          }}
-        />
-        <Txt variant="caption" tone="muted" style={{ marginTop: 4 }}>
-          {pFlowKey === 'short_pay_before'
-            ? 'Advance payment: they are paid first, then deliver.'
-            : pFlowKey === 'short_pay_after'
-              ? 'They deliver first, then you pay.'
-              : 'Using the advanced 12-stage pipeline.'}
-        </Txt>
-        <Pressable
-          onPress={() => {
-            const next = !pAdvanced;
-            setPAdvanced(next);
-            setPFlowKey(next ? 'full' : 'short_pay_after');
-            setPIsBarter(false);
-          }}
-          style={{ paddingVertical: 8 }}
-          accessibilityRole="button"
-        >
-          <Txt variant="footnote" style={{ color: t.color.brand, fontWeight: '700' }}>
-            {pAdvanced ? '← Back to quick project' : 'Advanced: full 12-stage pipeline'}
-          </Txt>
-        </Pressable>
-
-        <Field
-          label={pFlowKey === 'short_pay_before' ? 'Amount paid up front (₹) *' : pIsShort ? 'Budget (₹) *' : 'Total budget (optional)'}
-          placeholder={pIsBarter ? '0 (barter)' : '50000'}
-          value={pIsBarter ? '0' : pBudget}
-          editable={!pIsBarter}
-          onChangeText={(v) => {
-            setPBudget(v);
-            if (proposeError) setProposeError(null);
-          }}
-          keyboardType="number-pad"
-          hint={pIsShort ? undefined : "Leave blank if you've already settled it in chat."}
-        />
-
-        {pIsShort ? (
-          <>
-            <DateField
-              label="Delivery date *"
-              value={pDueDate}
-              onChange={(v) => {
-                setPDueDate(v);
-                if (proposeError) setProposeError(null);
-              }}
-            />
-            <Field
-              label="Deliverables (optional)"
-              placeholder="Specific deliverables for this short project…"
-              value={pDeliverables}
-              onChangeText={setPDeliverables}
-              multiline
-            />
-            <Pressable
-              onPress={() => {
-                setPIsBarter((b) => !b);
-                if (!pIsBarter) setPBudget('0');
-              }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}
-            >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 4,
-                  borderWidth: 1.5,
-                  borderColor: pIsBarter ? t.color.brand : t.color.hairlineStrong,
-                  backgroundColor: pIsBarter ? t.color.brand : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {pIsBarter ? <Check size={14} color={t.color.white} /> : null}
-              </View>
-              <Txt variant="footnote">This is a barter (no cash payment)</Txt>
-            </Pressable>
-            {pIsBarter ? (
-              <Field
-                label="What's being exchanged? *"
-                placeholder="e.g. product for content"
-                value={pBarterDetails}
-                onChangeText={setPBarterDetails}
-                multiline
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-          <DateField label="Delivery date (optional)" value={pDueDate} onChange={setPDueDate} />
-          <Field
-            label="Advance payment (optional)"
-            placeholder="15000"
-            value={pAdvance}
-            onChangeText={(v) => {
-              setPAdvance(v);
-              if (proposeError) setProposeError(null);
-            }}
-            keyboardType="number-pad"
-            hint="Paid up front at the deposit stage. Must not exceed the total."
-          />
-          </>
-        )}
-
-        {proposeError ? (
-          <Txt variant="footnote" tone="danger" style={{ marginTop: 2 }}>
-            {proposeError}
-          </Txt>
-        ) : null}
-
-        <Button
-          label="Send these terms"
-          onPress={submitProposal}
-          disabled={proposeBusy || !pTitle.trim()}
-          loading={proposeBusy}
-        />
-      </Sheet>
+      <TermsSheet
+        sheetRef={termsSheet}
+        conversationId={id}
+        requestId={deal?.collabRequestId ?? null}
+        brief={brief}
+        counter={counter}
+        partner={partner}
+        onSent={() => {
+          setCounter(null);
+          void load();
+        }}
+      />
 
       {/* Long-press on a bubble: react, or reply to it. */}
       <Sheet ref={actionSheet} title={actionTarget?.sender_user_id === me ? 'Your message' : `From ${partnerName}`} onClose={() => setActionTarget(null)}>

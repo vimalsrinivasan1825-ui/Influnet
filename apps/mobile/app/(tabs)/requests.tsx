@@ -54,6 +54,8 @@ interface CollabRow {
   created_at: string;
   sender?: { name: string | null; role: string | null } | null;
   receiver?: { name: string | null; role: string | null } | null;
+  /** Their page. Absent on an older server. */
+  other_username?: string | null;
   deal_state?: string;
   /**
    * `current_stage` and `flow_key` are absent on an older backend, and both
@@ -178,6 +180,7 @@ export default function RequestsScreen() {
         created_at: c.created_at,
         partnerId: isCreator ? c.from_user_id : c.to_user_id,
         partnerName: other?.name ?? null,
+        partnerUsername: c.other_username,
         ask: splitRequest(c.message).title ?? splitRequest(c.message).body,
         state,
         stateLabel: STATE_LABEL[state] ?? state,

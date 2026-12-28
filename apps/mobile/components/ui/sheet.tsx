@@ -14,12 +14,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Keyboard, TextInput, View, type ScrollView } from 'react-native';
+import { Keyboard, TextInput, View, useWindowDimensions, type ScrollView } from 'react-native';
 import BottomSheet, {
   BottomSheetBackdrop,
+  BottomSheetFooter,
   BottomSheetScrollView,
   type BottomSheetScrollViewMethods,
   type BottomSheetBackdropProps,
+  type BottomSheetFooterProps,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
@@ -66,7 +68,7 @@ function afterKeyboard(open: () => void) {
  * `top` is an empty view at the start of the content: how far it has moved above
  * the scroll area is how far the sheet is scrolled.
  */
-function useRevealInSheet() {
+function useRevealInSheet(footerHeight: { current: number }) {
   const scroller = useRef<BottomSheetScrollViewMethods>(null);
   const top = useRef<View>(null);
   const kb = useKeyboard();
@@ -80,7 +82,7 @@ function useRevealInSheet() {
         frame.measureInWindow((_fx: number, fy: number, _fw: number, fh: number) => {
           input.measureInWindow((_ix, iy, _iw, ih) => {
             const margin = 24;
-            const below = iy + ih + margin - (fy + fh);
+            const below = iy + ih + margin - (fy + fh - footerHeight.current);
             const above = iy - margin - fy;
             const delta = below > 0 ? below : above < 0 ? above : 0;
             if (delta) scroller.current?.scrollTo({ y: Math.max(0, fy - start + delta), animated: true });
@@ -88,7 +90,7 @@ function useRevealInSheet() {
         });
       });
     }, delayMs);
-  }, []);
+  }, [footerHeight]);
   useEffect(() => {
     if (!kb.shown) return;
     // Once the sheet has risen, and again for a slow phone still moving it.
@@ -103,6 +105,39 @@ function Backdrop(props: BottomSheetBackdropProps) {
   return <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.4} />;
 }
 
+/**
+ * The buttons of a tall sheet. They stay put at its bottom, above the keyboard
+ * when it is up, while the content scrolls behind them. Read from a context
+ * because the library remounts its footer whenever it is handed a new function.
+ */
+const FooterContext = createContext<{ node: ReactNode; height: { current: number } } | null>(null);
+
+function Footer(props: BottomSheetFooterProps) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const kb = useKeyboard();
+  const footer = useContext(FooterContext);
+  if (!footer?.node) return null;
+  return (
+    <BottomSheetFooter {...props}>
+      <View
+        onLayout={(e) => { footer.height.current = e.nativeEvent.layout.height; }}
+        style={{
+          gap: t.spacing.sm,
+          paddingHorizontal: t.spacing.xl,
+          paddingTop: t.spacing.md,
+          paddingBottom: (kb.shown ? 0 : insets.bottom) + t.spacing.md,
+          borderTopWidth: 1,
+          borderTopColor: t.color.hairline,
+          backgroundColor: t.color.surfaceCard,
+        }}
+      >
+        {footer.node}
+      </View>
+    </BottomSheetFooter>
+  );
+}
+
 export const Sheet = forwardRef<
   SheetRef,
   {
@@ -110,13 +145,20 @@ export const Sheet = forwardRef<
     children: ReactNode;
     /** Fractions or points, e.g. ['50%'] — omit for content-height sizing. */
     snapPoints?: (string | number)[];
+    /** Fixed at the bottom while the content scrolls. */
+    footer?: ReactNode;
+    /** The tallest a content-height sheet may grow, as a share of the screen. */
+    maxHeight?: number;
     onClose?: () => void;
   }
->(function Sheet({ title, children, snapPoints, onClose }, ref) {
+>(function Sheet({ title, children, snapPoints, footer, maxHeight, onClose }, ref) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const inner = useRef<BottomSheet>(null);
-  const { scroller, top, reveal } = useRevealInSheet();
+  const footerHeight = useRef(0);
+  const { scroller, top, reveal } = useRevealInSheet(footerHeight);
+  const { height: screen } = useWindowDimensions();
+  if (!footer) footerHeight.current = 0;
 
   /**
    * The sheet is mounted only while it is open, and opens at index 0 rather
@@ -157,6 +199,7 @@ export const Sheet = forwardRef<
   if (!open) return null;
 
   return (
+    <FooterContext.Provider value={{ node: footer, height: footerHeight }}>
     <BottomSheet
       ref={inner}
       index={0}
@@ -169,6 +212,8 @@ export const Sheet = forwardRef<
       // come and its fields stay under the keyboard.
       android_keyboardInputMode="adjustPan"
       enableDynamicSizing={!snapPoints}
+      maxDynamicContentSize={maxHeight ? screen * maxHeight : undefined}
+      footerComponent={footer ? Footer : undefined}
       onClose={handleClose}
       backdropComponent={Backdrop}
       handleIndicatorStyle={{ backgroundColor: t.color.hairlineStrong, width: 40 }}
@@ -180,10 +225,12 @@ export const Sheet = forwardRef<
     >
       <BottomSheetScrollView
         ref={scroller}
+        enableFooterMarginAdjustment={!!footer}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: t.spacing.xl,
-          paddingBottom: insets.bottom + t.spacing.xl,
+          // With a footer, the library adds its height to this.
+          paddingBottom: (footer ? 0 : insets.bottom) + t.spacing.xl,
           gap: t.spacing.md,
         }}
       >
@@ -198,6 +245,7 @@ export const Sheet = forwardRef<
         </RevealFocusedInputProvider>
       </BottomSheetScrollView>
     </BottomSheet>
+    </FooterContext.Provider>
   );
 });
 

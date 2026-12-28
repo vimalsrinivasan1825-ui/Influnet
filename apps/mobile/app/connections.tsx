@@ -4,6 +4,7 @@ import { Users } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { PersonAvatar } from '@/components/person-avatar';
 import { useFetch } from '@/lib/use-fetch';
 import {
   profileRoute,
@@ -12,7 +13,6 @@ import {
   type RawConversationProject,
 } from '@/lib/conversations';
 import {
-  Avatar,
   EmptyState,
   ErrorState,
   ListGroup,
@@ -66,7 +66,7 @@ export default function ConnectionsScreen() {
               key={row.id}
               title={row.name!}
               subtitle={row.projectTitle ? `Working on ${row.projectTitle}` : 'Connected'}
-              left={<Avatar name={row.name ?? undefined} />}
+              left={<PersonAvatar id={row.otherUserId} role={row.role} username={row.username} name={row.name} />}
               index={i}
               showChevron={!page}
               right={page ? (

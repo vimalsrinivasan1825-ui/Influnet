@@ -62,10 +62,10 @@ import {
 } from '@/lib/conversations';
 import { useFirstCollab } from '@/lib/first-collab';
 import { CollabChatRow } from '@/components/first-collab/card';
+import { PersonAvatar } from '@/components/person-avatar';
 import { AppHeader } from '@/components/app-header';
 import {
   Appear,
-  Avatar,
   Button,
   Card,
   EmptyState,
@@ -491,7 +491,7 @@ function ConversationCard({
       >
         <View>
           {/* Seeded on the user id so this person is this colour everywhere. */}
-          <Avatar name={row.name} seed={row.otherUserId} size={56} />
+          <PersonAvatar id={row.otherUserId} role={row.role} username={row.username} name={row.name} size={56} />
           {state?.online ? (
             <View
               style={{
