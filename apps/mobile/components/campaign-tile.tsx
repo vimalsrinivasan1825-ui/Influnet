@@ -49,6 +49,7 @@ export function CampaignTile({
   c,
   width,
   showBrand = true,
+  work,
   onPress,
 }: {
   c: TileCampaign;
@@ -56,6 +57,8 @@ export function CampaignTile({
   width?: number;
   /** Off on a brand's own list, where every card would repeat its own name. */
   showBrand?: boolean;
+  /** Where this creator stands with it: "Applied", "Project started". Said instead of the days left. */
+  work?: string | null;
   onPress: () => void;
 }) {
   const t = useTheme();
@@ -66,7 +69,7 @@ export function CampaignTile({
   const brand = showBrand ? c.business_user?.name : null;
   const platform = c.platforms?.[0];
   // Only when it is close: a badge on every card stops meaning anything.
-  const note = draft ?? (days != null && days <= 7 ? (days === 1 ? 'Last day' : `${days} days left`) : null);
+  const note = draft ?? work ?? (days != null && days <= 7 ? (days === 1 ? 'Last day' : `${days} days left`) : null);
 
   return (
     <PressableScale
@@ -78,8 +81,8 @@ export function CampaignTile({
       <View style={[{ aspectRatio: 0.94, borderRadius: 26, backgroundColor: t.color.surfaceCard, alignItems: 'center', justifyContent: 'center' }, tileShadow()]}>
         <Image source={art} contentFit="contain" accessible={false} style={{ width: '58%', height: '58%' }} />
         {note ? (
-          <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: TILE_BG, justifyContent: 'center' }}>
-            <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '600', textTransform: draft ? 'capitalize' : 'none' }}>{note}</Txt>
+          <View style={{ position: 'absolute', top: 10, left: 10, height: 25, paddingHorizontal: 9, borderRadius: 13, backgroundColor: work && !draft ? t.color.brand : TILE_BG, justifyContent: 'center' }}>
+            <Txt style={{ fontSize: 11.5, lineHeight: 15, fontWeight: '600', textTransform: draft ? 'capitalize' : 'none', ...(work && !draft ? { color: t.color.white } : null) }}>{note}</Txt>
           </View>
         ) : null}
         {platform ? (

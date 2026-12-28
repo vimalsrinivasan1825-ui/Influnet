@@ -29,23 +29,25 @@ export async function campaignForApplicant(supabase: SupabaseClient, userId: str
     .eq('creator_user_id', userId)
     .maybeSingle();
   if (!mine) return null;
-  const [row] = await readCampaigns(userId, [campaignId]);
+  const [row] = (await readCampaigns(userId, [campaignId])).rows;
   return row ?? null;
 }
 
-async function readCampaigns(userId: string, ids: string[]): Promise<Row[]> {
+async function readCampaigns(userId: string, ids: string[]): Promise<{ rows: Row[]; error?: unknown }> {
   const serviceClient = serviceRoleClient();
-  if (!serviceClient || ids.length === 0) return [];
-  const { data } = await serviceClient.from('campaigns').select(LIST_COLUMNS).in('id', ids).in('status', SEEN_BY_APPLICANT);
+  if (ids.length === 0) return { rows: [] };
+  if (!serviceClient) return { rows: [], error: new Error('no service client') };
+  const { data, error } = await serviceClient.from('campaigns').select(LIST_COLUMNS).in('id', ids).in('status', SEEN_BY_APPLICANT);
+  if (error) return { rows: [], error };
   const rows = (data ?? []) as unknown as Row[];
   const owners = [...new Set(rows.map((r) => r.business_user_id))];
   const [{ data: blocks, error: unknown }, hidden] = await Promise.all([
     serviceClient.from('user_blocks').select('blocker_id, blocked_id').or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`),
     hiddenFromViewer(userId, owners),
   ]);
-  if (unknown) return []; // cannot tell who blocked whom, so show nothing
+  if (unknown) return { rows: [], error: unknown }; // cannot tell who blocked whom, so show nothing
   const apart = new Set((blocks ?? []).flatMap((b) => [String(b.blocker_id), String(b.blocked_id)]));
-  return rows.filter((r) => !apart.has(r.business_user_id) && !hidden.has(r.business_user_id));
+  return { rows: rows.filter((r) => !apart.has(r.business_user_id) && !hidden.has(r.business_user_id)) };
 }
 
 /** Every campaign this creator applied to, newest application first, with where it stands. */
@@ -58,7 +60,9 @@ export async function appliedCampaigns(supabase: SupabaseClient, userId: string,
     .range(from, to);
   if (error) return { error };
   const mine = data ?? [];
-  const rows = await readCampaigns(userId, mine.map((a) => a.campaign_id as string));
+  // A read that failed must not reach them as "you applied to nothing".
+  const { rows, error: unread } = await readCampaigns(userId, mine.map((a) => a.campaign_id as string));
+  if (unread) return { error: unread };
   const byId = new Map(rows.map((r) => [r.id, r]));
   return {
     total: count ?? 0,

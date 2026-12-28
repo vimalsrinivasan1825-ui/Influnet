@@ -29,7 +29,7 @@
  * "Whose move is it" comes from the API (`turn` / `next_action` per project) —
  * see projectTurn() in @influnet/core.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
@@ -132,9 +132,10 @@ export default function HomeScreen() {
    * are visible to nobody else, so surfacing them in a discovery rail teaches
    * the wrong thing about what the section is.
    */
-  const railCampaigns = (data?.campaigns ?? [])
-    .filter((c) => !c.status || c.status === 'live')
-    .slice(0, 8);
+  const railCampaigns = useMemo(
+    () => (data?.campaigns ?? []).filter((c) => !c.status || c.status === 'live').slice(0, 8),
+    [data?.campaigns],
+  );
   const counts = home?.counts;
   const isCreator = (home?.role ?? profile?.role) === 'influencer';
 
