@@ -31,7 +31,9 @@ export type NotificationType =
   | 'reminder'
   // Someone viewed a creator's profile — written by record_profile_view()
   // (migration 194), in-app only, never named.
-  | 'profile_view';
+  | 'profile_view'
+  // The support chat: the team replied, or (to the team) someone wrote.
+  | 'support';
 
 /**
  * Which opt-out category each notification type falls under, so a user who
@@ -54,6 +56,7 @@ const CATEGORY_BY_TYPE: Record<NotificationType, EmailCategory> = {
   announcement: 'marketing',
   reminder: 'payment',
   profile_view: 'account',
+  support: 'account',
 };
 
 export interface NotifyEmailOptions {

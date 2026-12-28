@@ -27,6 +27,8 @@ import { BadgeCheck, Check, Sparkles } from 'lucide-react-native';
 import { formatPrice, planFeatures, planMeters, type Entitlements } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useEntitlements } from '@/lib/use-entitlements';
+import { loadProRequest, useProRequest } from '@/lib/pro-request';
+import { ProPaymentBody } from '@/components/pro-payment-card';
 import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
 import { usePlayBilling } from '@/lib/use-play-billing';
 import { endpoints } from '@/lib/api';
@@ -252,6 +254,7 @@ export default function BillingScreen() {
   const t = useTheme();
   const { entitlements, loading, isPro, enabled, refresh } = useEntitlements();
   const { upgrade, busy } = useUpgrade();
+  const proRequest = useProRequest((st) => st.request);
   // Android: Pro through Google Play's own purchase sheet (migration 212).
   const play = usePlayBilling(entitlements?.playProductId ?? null);
 
@@ -348,6 +351,9 @@ export default function BillingScreen() {
 
   const features = planFeatures(entitlements.freeLimits);
   const meters = planMeters(entitlements);
+  // A payment card from the team replaces the other ways to buy, so nobody pays twice.
+  const hasCard = !isPro && !!proRequest?.payment && (proRequest.status === 'pending' || proRequest.status === 'contacted');
+  const canBuy = !isPro && !hasCard;
 
   return (
     <ScreenScroll
@@ -389,7 +395,9 @@ export default function BillingScreen() {
         </Card>
       )}
 
-      {!isPro && play.available && play.ready && (
+      {hasCard && <RequestSubscriptionCard />}
+
+      {canBuy && play.available && play.ready && (
         <Button
           label={play.busy ? 'Opening Google Play…' : `Subscribe with Google Play${play.price ? ` — ${play.price}/mo` : ''}`}
           onPress={onPlaySubscribe}
@@ -397,13 +405,13 @@ export default function BillingScreen() {
           icon={<Sparkles size={18} color={t.color.white} />}
         />
       )}
-      {!isPro && play.available && play.ready && (
+      {canBuy && play.available && play.ready && (
         <Txt variant="caption" tone="muted" center>
           Pay with UPI, card or anything else on your Google Play account. Renews monthly; cancel any time in Play Store → Subscriptions.
         </Txt>
       )}
 
-      {!isPro && !HIDE_PRO_PURCHASE && !play.available && (
+      {canBuy && !HIDE_PRO_PURCHASE && !play.available && (
         <Button
           label={busy ? 'Opening checkout…' : `Upgrade to Pro — ${formatPrice(entitlements.price.paise, entitlements.price.currency)}/mo`}
           onPress={onUpgrade}
@@ -412,7 +420,7 @@ export default function BillingScreen() {
         />
       )}
 
-      {!isPro && !play.available && (
+      {canBuy && !play.available && (
         <Button
           label="Subscribe on the website"
           variant={HIDE_PRO_PURCHASE ? 'primary' : 'secondary'}
@@ -420,13 +428,13 @@ export default function BillingScreen() {
           icon={<Sparkles size={18} color={HIDE_PRO_PURCHASE ? t.color.white : t.color.brand} />}
         />
       )}
-      {!isPro && !play.available && (
+      {canBuy && !play.available && (
         <Txt variant="caption" tone="muted" center>
           Opens influnet.io. Sign in, pay there, then come back — your plan updates by itself.
         </Txt>
       )}
 
-      {!isPro && <RequestSubscriptionCard />}
+      {canBuy && <RequestSubscriptionCard />}
 
       {play.available && (
         <Button label="Restore Google Play purchase" variant="ghost" onPress={onPlayRestore} disabled={play.busy} />
@@ -467,13 +475,6 @@ export default function BillingScreen() {
   );
 }
 
-interface SubRequest {
-  id: string;
-  months: number;
-  status: 'pending' | 'contacted' | 'approved' | 'declined' | 'cancelled';
-  created_at: string;
-}
-
 type MonthsKey = '1' | '3' | '6' | '12';
 
 /**
@@ -482,19 +483,14 @@ type MonthsKey = '1' | '3' | '6' | '12';
  */
 function RequestSubscriptionCard() {
   const t = useTheme();
-  const [request, setRequest] = useState<SubRequest | null | undefined>(undefined);
+  const request = useProRequest((st) => st.request);
   const [months, setMonths] = useState<MonthsKey>('1');
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const res = await endpoints.getSubscriptionRequest<{ request: SubRequest | null }>();
-    setRequest(res.ok && res.data ? res.data.request : null);
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Also on every return to this screen: they come back here from paying.
+  useFocusEffect(useCallback(() => { void loadProRequest(); }, []));
 
   async function send() {
     setBusy(true);
@@ -508,8 +504,8 @@ function RequestSubscriptionCard() {
       Alert.alert('Request not sent', res.error || 'Please try again.');
       return;
     }
-    Alert.alert('Request sent', 'The team will call or message you to arrange payment.');
-    void load();
+    Alert.alert('Request sent', 'The team will send your payment details here in the app.');
+    void loadProRequest();
   }
 
   async function withdraw() {
@@ -517,11 +513,18 @@ function RequestSubscriptionCard() {
     const res = await endpoints.cancelSubscriptionRequest();
     setBusy(false);
     if (!res.ok) Alert.alert('Could not withdraw', res.error || 'Please try again.');
-    void load();
+    void loadProRequest();
   }
 
   if (request === undefined) return null;
   const open = !!request && (request.status === 'pending' || request.status === 'contacted');
+  if (open && request.payment) {
+    return (
+      <Card style={{ gap: t.spacing.md }}>
+        <ProPaymentBody request={request} />
+      </Card>
+    );
+  }
 
   return (
     <Card style={{ gap: t.spacing.md }}>
@@ -531,14 +534,14 @@ function RequestSubscriptionCard() {
           <Txt tone="soft" variant="footnote">
             {request!.status === 'contacted'
               ? 'The team has been in touch. Pro switches on as soon as your payment is confirmed.'
-              : `Request sent for ${request!.months} month${request!.months === 1 ? '' : 's'}. The team will call or message you to arrange payment.`}
+              : `Request sent for ${request!.months} month${request!.months === 1 ? '' : 's'}. The team will send your payment details here.`}
           </Txt>
           <Button label="Withdraw request" variant="secondary" onPress={withdraw} loading={busy} />
         </>
       ) : (
         <>
           <Txt tone="soft" variant="footnote">
-            Ask for Pro and the team will reach out to arrange payment by UPI or bank transfer.
+            Ask for Pro and the team will send you a payment card. Pay by UPI or bank transfer, then add your receipt.
           </Txt>
           <SegmentedControl<MonthsKey>
             segments={[

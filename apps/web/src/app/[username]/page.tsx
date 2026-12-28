@@ -36,6 +36,7 @@ const RESERVED_ROUTES = new Set([
   'delete-account',
   'influnet',
   'checkout',
+  'pay',
   'vf',
   'b',
   'c',

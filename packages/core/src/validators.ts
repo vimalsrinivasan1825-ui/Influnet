@@ -16,7 +16,7 @@ const RESERVED_USERNAMES = new Set([
   'messages', 'official', 'profile', 'projects', 'requests', 'reset-password',
   'root', 'settings', 'setup', 'signup', 'support', 'system', 'team', 'www',
   // Pages on influnet.io, where profiles are shared.
-  'checkout', 'creators', 'join', 'legal', 'privacy', 'refunds', 'terms',
+  'checkout', 'pay', 'creators', 'join', 'legal', 'privacy', 'refunds', 'terms',
 ]);
 
 export const UsernameSchema = z
