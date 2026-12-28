@@ -120,14 +120,17 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     // Idempotency: if a document of this kind already exists for this payment set, return it
     const { data: existing } = await supabase
       .from('project_documents')
-      .select('id, kind, number, file_url, issued_at')
+      .select('id, kind, number, file_url, issued_at, total_paise')
       .eq('project_id', projectId)
       .eq('kind', kind)
       .order('issued_at', { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (existing) {
+    // A receipt made after the advance does not know about the final payment, so
+    // more money in means a new receipt. Bills with a tax number are never re-issued here.
+    const outdated = kind === 'receipt' && Number(existing?.total_paise ?? 0) < totalPaidPaise;
+    if (existing && !outdated) {
       return NextResponse.json({ document: existing });
     }
 

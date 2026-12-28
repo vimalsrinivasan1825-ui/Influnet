@@ -137,7 +137,7 @@ live update, marks everything out of date at once.
   call `markFetchStale(key)` itself, or the screen shows old data.
 - Two screens may share a `cacheKey` only if they ask the same question.
 
-## The stage machine has three exits, not one
+## The stage machine has three exits and one way back
 
 Leaving a stage is not always `advance`:
 
@@ -151,6 +151,12 @@ Leaving a stage is not always `advance`:
   for by the owner 2026-12-27). An old app's `signoff` there from the creator is
   treated as `advance`; from the brand it is a 409.
 - **`confirm_completion`** — `final_payment` only. `advance` is refused there.
+
+One way back, `reopen_work` (migration 235, asked for by real customers
+2026-12-28): a brand that approved by mistake sends the work back with a note,
+only while the payment that follows is unpaid and no payment is waiting for an
+answer. `reopen_for_rework()` is the only door; it takes back the approvals, so
+the new version is approved again. `reworkStage()` in core says where it lands.
 
 `ALLOWED_TRANSITIONS` in `packages/core` is the single source of truth, and it
 is **not** the array order: `revisions` is followed in `STAGES` by

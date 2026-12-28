@@ -220,6 +220,16 @@ export function flowOf(project: { flow_key?: string | null }): StageFlow {
   return STAGE_FLOWS[key] ?? STAGE_FLOWS.full;
 }
 
+/**
+ * Where the work goes when the brand takes back its approval, or null when there
+ * is nothing to take back. Not a transition: only reopen_for_rework() (migration
+ * 235) walks it, and only while nothing is paid.
+ */
+export function reworkStage(stage: string, flow: StageFlow): 'revisions' | 'quick_delivery' | null {
+  if (flow.stages.includes('revisions')) return stage === 'final_approval' || stage === 'final_payment' ? 'revisions' : null;
+  return stage === 'quick_payment' && flow.transitions.quick_delivery?.includes('quick_payment') ? 'quick_delivery' : null;
+}
+
 // ─── Derived helpers (flow-aware) ──────────────────────────────────────
 
 export const stageProgressPercent = (s: string, flow?: StageFlow) => {

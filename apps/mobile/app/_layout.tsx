@@ -24,6 +24,7 @@ import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
 import { SCREEN_SLIDE } from '@/lib/screen-motion';
+import { UndoHost } from '@/components/undo-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
 import { initMeta, requestTrackingConsent } from '@/lib/meta';
 
@@ -244,8 +245,10 @@ export default function RootLayout() {
               {/* Draws its own bar, so the name and the menu in it take taps. Swipe-back
                   starts at the edge only: a drag on a message is a reply. */}
               <Stack.Screen name="conversations/[id]" options={{ headerShown: false, fullScreenGestureEnabled: false, ...whiteScreen }} />
-              <Stack.Screen name="projects/[id]/index" options={{ headerShown: false }} />
-              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: '', ...whiteScreen }} />
+              {/* Swipe-back starts at the edge only: a drag to the right is "slide to approve". */}
+              <Stack.Screen name="projects/[id]/index" options={{ headerShown: false, fullScreenGestureEnabled: false }} />
+              <Stack.Screen name="projects/[id]/stage/[stage]" options={{ title: '', fullScreenGestureEnabled: false, ...whiteScreen }} />
+              <Stack.Screen name="projects/[id]/agreement" options={{ title: 'Agreement', fullScreenGestureEnabled: false, ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/change-requests" options={{ title: 'Change the deal', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/activity" options={{ title: 'Everything that happened', ...whiteScreen }} />
               <Stack.Screen name="projects/[id]/files" options={{ title: 'Files and receipts', ...whiteScreen }} />
@@ -306,6 +309,9 @@ export default function RootLayout() {
 
           {/* What is waiting on them, each time the app is opened. After the star. */}
           <TodayHost enabled={introDone} />
+
+          {/* "Are you sure?", then five seconds to take it back (lib/pending-act.ts). */}
+          <UndoHost />
 
           {/* Incoming notifications slide in over everything. Last child so it
               sits on top; harmless while signed out — the queue only fills from

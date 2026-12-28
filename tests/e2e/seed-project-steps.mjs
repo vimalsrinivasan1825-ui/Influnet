@@ -51,6 +51,7 @@ const PLAN = 'Open on the kolam at sunrise, then the saree being draped. The col
 const DRAFT = 'First cut, 38 seconds. The product comes in at 0:07 and again at the end.';
 /** title, stage, and what has already happened in it. */
 const STEPS = [
+  { title: 'Terrace garden mini series', stage: 'collaboration_started', budget: 24000, advance: 8000 },
   { title: 'Pongal saree reel', stage: 'project_discussion', budget: 40000, advance: 12000 },
   { title: 'Rose serum launch reel', stage: 'advance_payment', budget: 40000, advance: 12000 },
   { title: 'Filter coffee stories', stage: 'advance_payment', budget: 18000, advance: 6000, claim: true },
@@ -60,6 +61,7 @@ const STEPS = [
   { title: 'Millet snacks taste test', stage: 'editing_in_progress', budget: 22000, advance: 7000 },
   { title: 'Night cream routine', stage: 'sent_for_review', budget: 26000, advance: 8000, sent: true, says: [['sent_for_review', 'creator', DRAFT, 'submission']] },
   { title: 'Kitchen makeover video', stage: 'revisions', budget: 48000, advance: 15000, says: [['sent_for_review', 'creator', DRAFT, 'submission'], ['revisions', 'business', 'Lovely start. Please show the shelf earlier, and make the music softer.', 'change']] },
+  { title: 'Monsoon backpack review', stage: 'final_approval', budget: 30000, advance: 9000, says: [['sent_for_review', 'creator', DRAFT, 'submission']] },
   { title: 'Wedding guest makeup reel', stage: 'final_payment', budget: 36000, advance: 11000 },
   { title: 'Handloom day carousel', stage: 'project_completed', budget: 15000, advance: 5000 },
 ];
@@ -91,6 +93,26 @@ async function clean() {
   await ok(db.from('campaign_projects').delete().in('id', ids), 'campaign_projects');
   await ok(db.from('collab_requests').delete().in('id', rows.map((r) => r.collab_request_id).filter(Boolean)), 'collab_requests');
   console.log(`Removed ${ids.length} sample projects.`);
+}
+
+// Cloudinary's own public sample files, so a draft on a sample project can be opened and played.
+const SAMPLE = 'https://res.cloudinary.com/demo';
+const CLIPS = ['samples/sea-turtle', 'samples/elephants', 'docs/walking_talking', 'dog'];
+function media(stage_key, kind, project_id) {
+  if (kind !== 'submission') return {};
+  if (stage_key.startsWith('content_')) return { file_path: `${SAMPLE}/image/upload/samples/ecommerce/accessories-bag.jpg`, file_name: 'Mood board.jpg' };
+  return { file_path: `${SAMPLE}/video/upload/${CLIPS[project_id % CLIPS.length]}.mp4`, file_name: 'Draft.mp4' };
+}
+
+/** Gives the drafts of projects seeded before the samples had files something to open. */
+async function addMedia() {
+  const rows = await ok(db.from('campaign_projects').select('id, title').eq('proposal_note', MARK), 'campaign_projects');
+  const says = await ok(db.from('project_stage_entries').select('id, project_id, stage_key, kind').in('project_id', rows.map((r) => r.id)).eq('kind', 'submission').is('file_path', null), 'project_stage_entries');
+  for (const e of says) {
+    await ok(db.from('project_stage_entries').update(media(e.stage_key, e.kind, e.project_id)).eq('id', e.id), 'project_stage_entries');
+    console.log(e.project_id, e.stage_key, rows.find((r) => r.id === e.project_id)?.title);
+  }
+  console.log(`${says.length} entries now have a file.`);
 }
 
 async function seed() {
@@ -130,10 +152,10 @@ async function seed() {
     }))), 'project_payments');
     if (s.claim) await ok(db.from('project_payment_claims').insert({ project_id, stage_key: s.stage, amount: s.advance * 100, method: 'upi', reference: 'SAMPLE-UPI-1', claimed_by: brand, created_at: ago(2 * H) }), 'project_payment_claims');
     if (s.says) await ok(db.from('project_stage_entries').insert(s.says.map(([stage_key, by, body, kind], n) => ({
-      project_id, stage_key, author_user_id: by === 'business' ? brand : creator, body, kind, created_at: ago((10 - n) * H),
+      project_id, stage_key, author_user_id: by === 'business' ? brand : creator, body, kind, created_at: ago((10 - n) * H), ...media(stage_key, kind, project_id),
     }))), 'project_stage_entries');
     console.log(String(project_id).padStart(5), s.stage.padEnd(22), s.title);
   }
 }
 
-await (args.includes('--clean') ? clean() : seed()).catch((e) => { console.error(`${e.message}\nRun with --clean to undo what was written.`); process.exit(1); });
+await (args.includes('--clean') ? clean() : args.includes('--media') ? addMedia() : seed()).catch((e) => { console.error(`${e.message}\nRun with --clean to undo what was written.`); process.exit(1); });

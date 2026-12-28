@@ -7,7 +7,7 @@
  * (apps/mobile/components/project-now.tsx).
  */
 import type { ReactNode } from 'react';
-import { Check, ChevronDown, ExternalLink, FileText, Loader2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ExternalLink, FileText, Loader2, Undo2 } from 'lucide-react';
 import type { ProjectAct, ProjectMoment, ProjectPath } from '@influnet/core';
 import { cn } from '@/lib/utils';
 
@@ -18,11 +18,13 @@ export function MomentArtImage({ art, className }: { art: ProjectMoment['art']; 
 
 export const isLoud = (m: Pick<ProjectMoment, 'turn' | 'art'>) => m.turn === 'you' || (m.turn === 'none' && m.art === 'trophy');
 
-export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, busy, error, onAct, action, children }: {
+export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, next, busy, error, onAct, action, children }: {
   moment: ProjectMoment<A>;
   label: string;
   title?: string;
   line?: string;
+  /** What follows the button, from afterAct(). */
+  next?: string | null;
   busy?: A | null;
   error?: string | null;
   onAct?: (act: A) => void;
@@ -39,7 +41,7 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
       onClick={() => onAct?.(b.act)}
       className={cn(
         'inline-flex min-h-12 flex-auto items-center justify-center gap-2 rounded-full px-5 text-base font-bold! transition-opacity hover:opacity-90 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:opacity-60 sm:flex-none sm:px-6',
-        loud ? (second ? 'bg-white/20 text-white outline-white' : 'bg-white text-content outline-white') : 'bg-surface-card text-content outline-content',
+        loud ? (second ? 'border-[1.5px] border-white/75 text-white outline-white' : 'bg-white text-content outline-white') : 'bg-surface-card text-content outline-content',
       )}
     >
       {busy === b.act && <Loader2 className="size-4 animate-spin" />} {b.label}
@@ -49,7 +51,7 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
     <section
       aria-label={label}
       className={cn('relative flex flex-col gap-4 overflow-hidden rounded-[30px] p-6 sm:p-8', loud ? 'text-white shadow-[var(--shadow-raised)]' : 'bg-surface-subtle text-content')}
-      style={loud ? { backgroundImage: 'linear-gradient(120deg, color-mix(in oklab, var(--brand) 62%, black), var(--brand))' } : undefined}
+      style={loud ? { backgroundImage: 'linear-gradient(120deg, #d90b7c, #ec0b85)' } : undefined}
     >
       <MomentArtImage art={moment.art} className="absolute right-4 top-4 size-24 sm:right-7 sm:top-6 sm:size-36 drop-shadow-[0_10px_12px_rgba(0,0,0,0.3)]" />
       <div className="flex min-h-20 flex-col gap-1.5 pr-24 sm:min-h-28 sm:pr-44">
@@ -58,7 +60,7 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
         <p className={cn('text-base font-medium', loud ? 'text-white' : 'text-content-soft')}>{line ?? moment.line}</p>
       </div>
       {moment.note && !title && (
-        <blockquote className={cn('rounded-2xl p-4', loud ? 'bg-black/25' : 'bg-surface-card')}>
+        <blockquote className={cn('rounded-2xl p-4', loud ? 'bg-black/15' : 'bg-surface-card')}>
           <p className="text-sm font-bold">{moment.note.by}</p>
           <p className="whitespace-pre-wrap text-base">{moment.note.body}</p>
         </blockquote>
@@ -71,6 +73,12 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
           {moment.secondary && button(moment.secondary, true)}
         </div>
       ))}
+      {next && <p className="flex items-center gap-2 text-sm"><ArrowRight className="size-4 shrink-0" /><span><b className="font-bold">Next:</b> {next}</span></p>}
+      {moment.undo && onAct && (
+        <button type="button" disabled={!!busy} onClick={() => onAct(moment.undo!.act)} className="flex min-h-11 w-fit items-center gap-2 text-left text-base font-semibold underline underline-offset-4 hover:opacity-85 focus-visible:outline-3 focus-visible:outline-current disabled:opacity-60">
+          <Undo2 className="size-4 shrink-0" /> {moment.undo.label}
+        </button>
+      )}
     </section>
   );
 }
@@ -166,7 +174,7 @@ export function EntryContent({ entry, onCard }: { entry: ProjectEntry; onCard?: 
           <img src={entry.file_url} alt="Open the picture" className="max-h-72 max-w-full rounded-2xl object-contain" />
         </a>
       )}
-      {entry.body && <p className={cn('whitespace-pre-wrap break-words text-base', onCard && 'rounded-2xl bg-black/25 p-4')}>{entry.body}</p>}
+      {entry.body && <p className={cn('whitespace-pre-wrap break-words text-base', onCard && 'rounded-2xl bg-black/15 p-4')}>{entry.body}</p>}
       {links.map(({ url, label, Icon }) => (
         <a key={url} href={url} target="_blank" rel="noreferrer" className={cn('flex min-h-12 min-w-0 items-center gap-2.5 rounded-2xl px-4 text-base font-bold hover:opacity-85', onCard ? 'bg-white/20' : 'bg-surface-subtle text-content')}>
           <Icon className="size-4.5 shrink-0" /> <span className="truncate">{label}</span>

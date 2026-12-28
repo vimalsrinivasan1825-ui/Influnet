@@ -43,15 +43,15 @@ export const HOME_SCENE = {
 /** Chart colour per subject, taken from its object. Buttons and counts stay pink. */
 export const SUBJECT = {
   money: '#F2A900',
-  projects: '#1F6FE5',
-  profile: '#1F6FE5',
+  projects: '#D90B7C',
+  profile: '#D90B7C',
   visitors: '#E8352B',
 } as const;
 
 /** The ground behind each scene, for TintGround. */
 export const SCENE_TINT: Record<keyof typeof HOME_SCENE, [string, string]> = {
   money: ['#FFF7DF', '#F0B429'],
-  profile: ['#E8F1FF', '#5C9DF5'],
+  profile: ['#FDEBF4', '#F07DB6'],
   visitors: ['#FFEFEA', '#EE8573'],
   today: ['#E8F1FF', '#5C9DF5'],
 };

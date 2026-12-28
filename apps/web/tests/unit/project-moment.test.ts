@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
-  STAGE_FLOWS, postStage, projectMoment, projectPath, projectSteps, runProjectAct, sortByTurn,
+  STAGE_FLOWS, approvalCheck, dueIn, flowOf, postStage, reworkStage, projectMoment, projectPath, projectSteps, runProjectAct, sortByTurn,
   type ActItem, type MomentProject, type ProjectNow,
 } from '@influnet/core';
 
@@ -84,6 +84,45 @@ describe('projectMoment', () => {
     const m = both(project({ current_stage: 'shooting_in_progress', cancel_requested_by: 'brand', cancel_reason_category: 'other' }));
     expect([m.maker.primary?.act, m.maker.secondary?.act]).toEqual(['decline_cancel', 'agree_cancel']);
     expect(m.brand.secondary?.act).toBe('decline_cancel');
+  });
+
+  it('lets the brand take back an approval until it has paid, and only the brand', () => {
+    for (const p of [project({ current_stage: 'final_payment' }), project({ flow_key: 'short_pay_after', current_stage: 'quick_payment' })]) {
+      const m = both(p);
+      expect(m.brand.undo?.act).toBe('reopen_work');
+      expect(m.maker.undo).toBeUndefined();
+      const claim = { id: 'c', status: 'pending' as const, method: 'upi', amount: 5000, reason: null };
+      expect(both({ ...p, now: { ...NOW, paid: true } }).brand.undo).toBeUndefined();
+      expect(both({ ...p, now: { ...NOW, claim } }).brand.undo).toBeUndefined();
+    }
+    expect(both(project({ current_stage: 'final_approval' })).brand.secondary?.act).toBe('reopen_work');
+    expect(both(project({ current_stage: 'advance_payment' })).brand.undo).toBeUndefined();
+    // Paid first: nothing was approved yet at the payment step.
+    expect(both(project({ flow_key: 'short_pay_before', current_stage: 'quick_payment' })).brand.undo).toBeUndefined();
+  });
+
+  it('sends the work back to a step of the same flow', () => {
+    for (const [flow_key, flow] of Object.entries(STAGE_FLOWS)) {
+      for (const s of flow.stages) {
+        const to = reworkStage(s, flowOf({ flow_key }));
+        if (to) expect(flow.stages.indexOf(to), `${flow_key}/${s}`).toBeLessThan(flow.stages.indexOf(s));
+      }
+    }
+  });
+
+  it('asks before an approval, naming what has to be paid next', () => {
+    const quick = project({ flow_key: 'short_pay_after', current_stage: 'quick_delivery' });
+    expect(approvalCheck(quick, 'approve_work', 'Asha')?.body).toContain('you pay Asha ₹20,000');
+    expect(approvalCheck({ ...quick, flow_key: 'short_pay_before' }, 'approve_work', 'Asha')?.body).toContain('finishes the project');
+    expect(approvalCheck(project({ current_stage: 'final_approval' }), 'approve_final', 'Asha')?.body).toContain('₹15,000');
+    expect(approvalCheck(project({ current_stage: 'sent_for_review' }), 'approve_draft', 'Asha')).toBeTruthy();
+    expect(approvalCheck(project(), 'agree', 'Asha')).toBeNull();
+  });
+
+  it('counts the days to the date in whole days', () => {
+    const now = new Date(2026, 11, 28, 23, 30);
+    expect(['2026-12-28', '2026-12-29', '2027-01-03', '2026-12-27', '2026-12-20', null].map((d) => dueIn(d, now)))
+      .toEqual(['today', 'tomorrow', 'in 6 days', '1 day late', '8 days late', null]);
   });
 
   it('copes with an older server that sends no `now`', () => {

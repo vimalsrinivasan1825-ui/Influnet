@@ -91,6 +91,18 @@ fail-silently switches** (Sentry DSN, Upstash, `RESEND_WEBHOOK_SECRET`,
 
 ---
 
+## G. Build later
+
+- [ ] **Phone alerts for every account signed in on one phone** *(added 2026-12-28)*.
+  Today a phone is linked only to the account that is open, so after switching
+  accounts the other one gets no phone alerts, and missed ones are not sent again.
+  Wanted: alerts for all signed-in accounts, with the account name shown
+  ("Vimal: New message from Kamalesh"); signing out stops them for that account.
+  Needs a migration (`push_devices` allows one owner per phone, migration 156),
+  a server change (`lib/notify.ts`) and an app update (`lib/push.ts`).
+
+---
+
 ## Found today, worth knowing
 
 - The **old activity timeline prints payments 100× too large** (paise shown as

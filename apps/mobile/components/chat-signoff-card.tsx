@@ -33,8 +33,8 @@ export function ChatSignoffCard({ projectId, me, onSigned }: {
   const partner = project ? partnerOf(project, me).short : 'them';
   const job = useProjectJob({ project, me, partner, claim: null, onRate: () => undefined, onChanged: () => { revalidate(); onSigned?.(); } });
 
-  if (!project || !me || project.status !== 'active') return null;
-  const moment = projectMoment(project, me, partner);
+  if (!project || !me || !job.shown || job.shown.status !== 'active' || job.waiting) return null;
+  const moment = projectMoment(job.shown, me, partner);
   if (moment.turn !== 'you') return null;
   const act = moment.primary;
   const here = act && HERE.has(act.act) ? act : null;

@@ -55,7 +55,7 @@ export function InsightHero({ scene, top, label, value, format, title, note, chi
     <View style={{ paddingTop: top, paddingBottom: 46, paddingHorizontal: t.spacing.xl, alignItems: 'center' }}>
       <TintGround tint={SCENE_TINT[scene]} curve={30} glow={{ x: 0.5, y: 0.42 }} />
       <FloatingScene scene={scene} size={224} />
-      <Txt variant="callout" tone="soft" center style={{ marginTop: 10, fontWeight: '700' }}>{label}</Txt>
+      <Txt variant="callout" tone="soft" center style={{ marginTop: 10, fontWeight: '500' }}>{label}</Txt>
       {title ? (
         <Txt variant="display" center accessibilityRole="header">{title}</Txt>
       ) : (
@@ -66,7 +66,7 @@ export function InsightHero({ scene, top, label, value, format, title, note, chi
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.55}
-          style={{ fontSize: 54, lineHeight: 62, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] }}
+          style={{ fontSize: 48, lineHeight: 56, fontWeight: '600', letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}
         >
           {format(shown)}
         </Txt>

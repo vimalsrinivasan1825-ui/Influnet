@@ -6,32 +6,51 @@
 import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Check, ChevronRight } from 'lucide-react-native';
-import { projectPath, type MomentProject, type ProjectAct, type ProjectMoment, type ProjectPath } from '@influnet/core';
-import { useTheme } from '@/lib/theme';
+import { ArrowRight, CalendarDays, Camera, Check, ChevronRight, Clapperboard, Eye, FolderOpen, IndianRupee, PencilLine, Send, ThumbsUp, Undo2, type LucideIcon } from 'lucide-react-native';
+import { afterAct, dueIn, projectPath, slideLabel, type MomentProject, type ProjectAct, type ProjectMoment, type ProjectPath } from '@influnet/core';
+import { tileShadow, useTheme } from '@/lib/theme';
+import { formatCurrency } from '@/lib/format';
 import { MOMENT_ART } from '@/lib/project-view';
 import { lookForProject } from '@/lib/project-icon';
 import { ProjectIcon } from '@/components/project-cover';
-import { Button, Card, GradientCard, PressableScale, Txt } from '@/components/ui';
+import { PayMarks } from '@/components/payment-marks';
+import { Button, Card, GradientCard, PressableScale, SlideToConfirm, Txt } from '@/components/ui';
 
-/** The dark end of the job card's pink. */
-const DEEP = '#8d0650';
+/**
+ * The card is the logo's pink, a touch brighter towards one corner. No lighter
+ * than this: the white words on it have to stay readable.
+ */
+const BRIGHT = '#ec0b85';
+
+/** What each button is about, at a glance. */
+const ACT_ICON: Partial<Record<string, LucideIcon>> = {
+  agree: ThumbsUp, write_plan: PencilLine, shoot_done: Camera, send_draft: Send, send_work: Send,
+  approve_plan: Check, approve_draft: Check, approve_final: Check, approve_work: Check, confirm_payment: Check,
+  pay: IndianRupee, sent_by_hand: IndianRupee,
+};
 
 /**
  * The one coloured card on the page: what to do now. Coloured when it is your
  * turn or the work is finished, quiet while the other side has it.
  */
-export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, busy, error, onAct, action, children }: {
+export function NowCard<A extends string = ProjectAct>({ moment, label, title, line, next, busy, error, onAct, action, look, children }: {
   moment: ProjectMoment<A>;
   label: string;
   /** The list shows the job as `line` under the project's own name. */
   title?: string;
   line?: string;
+  /** What follows the button, from afterAct(). */
+  next?: string | null;
   busy?: A | null;
   error?: string | null;
   onAct?: (act: A) => void;
   /** One button of the list's own, in place of the job's. */
   action?: { label: string; onPress: () => void };
+  /**
+   * Opens the step with what was sent in it. `main` when the job is to approve that:
+   * the yes and the change are then given there, under the work, not here unseen.
+   */
+  look?: { label: string; onPress: () => void; main?: boolean };
   children?: ReactNode;
 }) {
   const t = useTheme();
@@ -42,21 +61,27 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
   const art = narrow ? 88 : 112;
   const frame = (art * 136) / 112;
 
-  const button = (b: { label: string; act: A }, second: boolean) => (
+  const button = (b: { label: string; act: A }, second: boolean) => {
+    const slide = second ? null : slideLabel(b.act as ProjectAct);
+    if (slide) return <SlideToConfirm key={b.act} label={slide} tone={loud ? 'light' : 'brand'} busy={busy === b.act} disabled={!!busy && busy !== b.act} onConfirm={() => onAct?.(b.act)} />;
+    const Icon = second ? undefined : ACT_ICON[b.act];
+    return (
     <Button
       key={b.act}
       label={b.label}
+      icon={Icon ? <Icon size={19} strokeWidth={2.3} color={t.color.content} /> : undefined}
       size={second ? 'md' : 'lg'}
       variant={loud ? 'brand' : 'secondary'}
       loading={busy === b.act}
       disabled={!!busy}
       onPress={() => onAct?.(b.act)}
       style={loud
-        ? { backgroundColor: second ? 'rgba(255,255,255,0.18)' : t.color.white, minHeight: second ? 48 : 54 }
+        ? { backgroundColor: second ? 'transparent' : t.color.white, borderWidth: second ? 1.5 : 0, borderColor: 'rgba(255,255,255,0.75)', minHeight: second ? 48 : 54 }
         : { borderWidth: 0, minHeight: 48 }}
       labelColor={loud && !second ? t.color.content : undefined}
     />
-  );
+    );
+  };
 
   const inside = (
     <>
@@ -69,7 +94,7 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
       </View>
       <Txt variant="callout" style={{ fontWeight: '500', color: soft }}>{line ?? moment.line}</Txt>
       {moment.note && !title ? (
-        <View style={{ borderRadius: 18, padding: 14, gap: 2, backgroundColor: loud ? 'rgba(0,0,0,0.24)' : t.color.surfaceCard }}>
+        <View style={{ borderRadius: 18, padding: 14, gap: 2, backgroundColor: loud ? 'rgba(0,0,0,0.14)' : t.color.surfaceCard }}>
           <Txt variant="footnote" style={{ fontWeight: '600', color: ink }}>{moment.note.by}</Txt>
           <Txt variant="callout" style={{ color: ink }}>{moment.note.body}</Txt>
         </View>
@@ -82,19 +107,91 @@ export function NowCard<A extends string = ProjectAct>({ moment, label, title, l
       ) : null}
       {action ? (
         <Button label={action.label} variant="brand" onPress={action.onPress} labelColor={t.color.content} style={{ backgroundColor: t.color.white, minHeight: 52 }} />
-      ) : onAct && (moment.primary || moment.secondary) ? (
+      ) : (onAct && (moment.primary || moment.secondary || moment.undo)) || look ? (
         <View style={{ gap: 8 }}>
-          {moment.primary ? button(moment.primary, false) : null}
-          {moment.secondary ? button(moment.secondary, true) : null}
+          {onAct && moment.primary?.act === 'pay' ? <PayMarks /> : null}
+          {look?.main ? (
+            <Button label={look.label} icon={<Eye size={20} strokeWidth={2.2} color={t.color.content} />} variant="brand" onPress={look.onPress} labelColor={t.color.content} style={{ backgroundColor: t.color.white, minHeight: 54 }} />
+          ) : onAct ? (
+            <>
+              {moment.primary ? button(moment.primary, false) : null}
+              {moment.secondary ? button(moment.secondary, true) : null}
+            </>
+          ) : null}
+          {next ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6 }}>
+              <ArrowRight size={16} strokeWidth={2.4} color={ink} />
+              <Txt variant="footnote" style={{ flex: 1, color: ink }}><Txt variant="footnote" style={{ fontWeight: '600', color: ink }}>Next: </Txt>{next}</Txt>
+            </View>
+          ) : null}
+          {look && !look.main ? (
+            <Pressable
+              onPress={look.onPress}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 44, borderRadius: 22, backgroundColor: loud ? 'rgba(255,255,255,0.16)' : t.color.surfaceCard, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Eye size={18} strokeWidth={2.2} color={ink} />
+              <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '600', color: ink }}>{look.label}</Txt>
+            </Pressable>
+          ) : null}
+          {onAct && moment.undo ? (
+            <Pressable
+              onPress={() => onAct(moment.undo!.act)}
+              disabled={!!busy}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 44, opacity: pressed || busy ? 0.6 : 1 })}
+            >
+              <Undo2 size={17} strokeWidth={2.3} color={ink} />
+              <Txt variant="callout" style={{ flexShrink: 1, fontWeight: '600', color: ink, textDecorationLine: 'underline' }}>{moment.undo.label}</Txt>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </>
   );
 
   return loud
-    ? <GradientCard radius={30} colors={[DEEP, t.color.brand]}>{inside}</GradientCard>
+    ? <GradientCard radius={30} colors={[t.color.brand, BRIGHT]}>{inside}</GradientCard>
     : <View style={{ borderRadius: 30, padding: t.spacing.xl, gap: t.spacing.lg, overflow: 'hidden', backgroundColor: t.color.surface }}>{inside}</View>;
 }
+
+/** The deal in three facts: the money and the date side by side, the work below them. */
+export function DealFacts({ project, brand }: { project: MomentProject; brand: boolean }) {
+  const t = useTheme();
+  const narrow = useWindowDimensions().width < 360;
+  const icon = narrow ? 30 : 38;
+  const due = project.due_date ? new Date(`${project.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : null;
+  const left = project.status === 'active' ? dueIn(project.due_date) : null;
+  const work = project.deliverables?.trim();
+  const fact = (Icon: LucideIcon, label: string, value: string, note?: string | null, long?: boolean) => (
+    <View key={label} accessible accessibilityLabel={[label, value, note].filter(Boolean).join(', ')} style={[{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: narrow ? 8 : 11, borderRadius: 22, padding: narrow ? 11 : 13, backgroundColor: t.color.surfaceCard }, tileShadow()]}>
+      <View style={{ width: icon, height: icon, borderRadius: icon / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brandSoft }}>
+        <Icon size={icon / 2} strokeWidth={2.2} color={t.color.brand} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>{label}</Txt>
+        {/* An amount or a date never breaks in the middle; it gets smaller. */}
+        <Txt variant="bodyStrong" numberOfLines={long ? 4 : 1} adjustsFontSizeToFit={!long} minimumFontScale={0.7} style={{ fontWeight: '600' }}>{value}</Txt>
+        {note ? <Txt variant="footnote" tone="muted" numberOfLines={1}>{note}</Txt> : null}
+      </View>
+    </View>
+  );
+  const top = [
+    project.is_barter ? null : fact(IndianRupee, brand ? 'You pay' : 'You get', project.budget ? formatCurrency(Number(project.budget)) : 'Not set', project.budget ? 'in total' : null),
+    due ? fact(CalendarDays, 'Due', due, left) : null,
+  ].filter((f) => f !== null);
+  if (top.length === 0 && !work) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      {top.length > 0 ? <View style={{ flexDirection: 'row', gap: 10 }}>{top}</View> : null}
+      {work ? <View style={{ flexDirection: 'row' }}>{fact(Clapperboard, brand ? 'You get' : 'You make', work, null, true)}</View> : null}
+    </View>
+  );
+}
+
+/** What follows this card's button, for whoever is looking. */
+export const nextOf = (project: MomentProject, moment: ProjectMoment, partner: string) =>
+  (moment.turn === 'you' ? afterAct(project, moment.primary?.act, partner) : null);
 
 /** Agree, Create, Review, Pay. */
 export function StepRail({ path }: { path: ProjectPath }) {
@@ -187,6 +284,25 @@ export function PathList({ path, onOpen }: { path: ProjectPath; onOpen: (stages:
         );
       })}
     </View>
+  );
+}
+
+/** Everything a project has kept: one clear card, right under the deal. */
+export function FilesButton({ onPress }: { onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Files and receipts. Agreement, work and bills, step by step">
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, padding: 13, backgroundColor: t.color.surfaceCard }, tileShadow()]}>
+        <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand }}>
+          <FolderOpen size={21} strokeWidth={2.2} color={t.color.white} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="bodyStrong" style={{ fontWeight: '600' }}>Files and receipts</Txt>
+          <Txt variant="footnote" tone="muted">Agreement, work and bills</Txt>
+        </View>
+        <ChevronRight size={18} color={t.color.contentMuted} />
+      </View>
+    </PressableScale>
   );
 }
 
