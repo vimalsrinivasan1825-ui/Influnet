@@ -736,6 +736,10 @@ export default function CreatorSignup() {
       nextDisabled={!current.valid || busy}
       busy={busy}
       error={error}
+      onSignIn={() => {
+        allowLeave();
+        router.replace('/login');
+      }}
       art={artFor(current.title)}
     >
       {current.body}

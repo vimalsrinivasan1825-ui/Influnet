@@ -117,6 +117,7 @@ export function V3Screen({
   cta,
   below,
   error,
+  notice,
   hideBack,
   stepKey = 'one',
   dir = 1,
@@ -135,6 +136,8 @@ export function V3Screen({
   /** Under the button, hidden while the keyboard is up (e.g. "New here? Create account"). */
   below?: ReactNode;
   error?: string | null;
+  /** Pinned above the button, so it is seen however far the form is scrolled. */
+  notice?: ReactNode;
   hideBack?: boolean;
   /** Changes when the step changes: the content slides, the header and button stay. */
   stepKey?: string | number;
@@ -360,6 +363,7 @@ export function V3Screen({
             }}
             style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: kb.shown ? 12 : insets.bottom + 14, gap: 12 }}
           >
+            {notice}
             <Button
               label={cta.label}
               onPress={cta.onPress}

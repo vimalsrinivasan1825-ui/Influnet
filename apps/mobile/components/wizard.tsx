@@ -5,13 +5,14 @@
  * signup, so the same fields become one question per screen with a progress
  * rail, a sticky primary action, and no way to advance until the step is valid.
  */
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Button, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
 import { V3Screen } from '@/components/onboarding/v3-step';
+import { SignupProblem } from '@/components/signup-problem';
 
 /** Segmented progress rail — filled segments, not a percentage. */
 export function WizardProgress({ step, total }: { step: number; total: number }) {
@@ -64,6 +65,7 @@ export function WizardStep({
   isLastStep,
   busy,
   error,
+  onSignIn,
   footer,
   art,
 }: {
@@ -89,6 +91,8 @@ export function WizardStep({
   isLastStep?: boolean;
   busy?: boolean;
   error?: string | null;
+  /** Offered on the problem card when signing in is the way forward. */
+  onSignIn?: () => void;
   footer?: ReactNode;
   /** Mobile v3 layout (docs/design/mobile-v3). Omit for the older layout. */
   art?: { src: number; aspect: number; height?: number };
@@ -167,6 +171,15 @@ export function WizardStep({
   }
   const dir = dirRef.current;
 
+  // Closed by hand. Forgotten once the error clears (every new try clears it),
+  // so the same failure a second time is shown again.
+  const [closed, setClosed] = useState<string | null>(null);
+  if (!error && closed) setClosed(null);
+  const problem =
+    error && error !== closed ? (
+      <SignupProblem message={error} creating={!!isLastStep} onSignIn={onSignIn} onClose={() => setClosed(error)} />
+    ) : null;
+
   if (art) {
     return (
       <V3Screen
@@ -177,7 +190,7 @@ export function WizardStep({
         sub={subtitle}
         progress={{ step, total }}
         onBack={onBack}
-        error={error}
+        notice={problem}
         cta={{ label: nextLabel, onPress: onNext, disabled: nextDisabled, loading: busy }}
         below={footer}
         stepKey={step}
@@ -215,23 +228,10 @@ export function WizardStep({
             {preview}
           </View>
         ) : null}
-
-        {error ? (
-          <View
-            style={{
-              backgroundColor: t.color.dangerSoft,
-              borderRadius: t.radii.md,
-              padding: t.spacing.md,
-            }}
-          >
-            <Txt variant="footnote" tone="danger">
-              {error}
-            </Txt>
-          </View>
-        ) : null}
       </ScreenScroll>
 
       <StickyFooter>
+        {problem}
         <Button label={nextLabel} onPress={onNext} disabled={nextDisabled} loading={busy} />
         {footer}
       </StickyFooter>

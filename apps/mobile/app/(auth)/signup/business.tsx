@@ -455,6 +455,10 @@ export default function BusinessSignup() {
       nextDisabled={!current.valid || busy}
       busy={busy}
       error={error}
+      onSignIn={() => {
+        allowLeave();
+        router.replace('/login');
+      }}
     >
       {current.body}
     </WizardStep>
