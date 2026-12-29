@@ -61,6 +61,8 @@ export async function POST(req: Request) {
         starts_on: b.starts_on ?? null,
         ends_on: b.ends_on ?? null,
         respect_quiet_hours: b.respect_quiet_hours ?? true,
+        group_size: b.group_size ?? null,
+        group_minutes: b.group_minutes ?? 30,
         status: 'draft',
         created_by: user.id,
       })

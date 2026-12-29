@@ -16,7 +16,8 @@ import {
  * outcome on the same row.
  *
  * One cycle = due runs → enqueue → push → in-app → email → receipts → stats.
- * Invoked by POST /api/cron/broadcasts every few minutes, and inline after an
+ * Invoked by the database's own timer (broadcast_tick, migration 243) through
+ * POST /api/cron/broadcasts when something is ready, and inline after an
  * admin's "send now" / "test send" so they do not wait for the next tick.
  *
  * Safety properties:
@@ -160,17 +161,14 @@ async function sendPush(admin: SupabaseClient, dryRun: boolean, limit: number) {
           .eq('id', row.device_id);
       }
     }
-    // Ticket ids differ per row, so these are individual updates — batched in
-    // parallel groups to keep a 500-row cycle quick.
-    for (let k = 0; k < okIds.length; k += 25) {
-      await Promise.all(
-        okIds.slice(k, k + 25).map(({ id, ticket }) =>
-          admin
-            .from('broadcast_deliveries')
-            .update({ status: 'sent', sent_at: now, expo_ticket_id: ticket, error_code: null, error_message: null })
-            .eq('id', id),
-        ),
-      );
+    // One statement for the whole batch: a write per phone is what made a big
+    // send heavy on the database.
+    if (okIds.length) {
+      const { error } = await (admin.rpc as any)('record_push_tickets', {
+        p_ids: okIds.map((o) => o.id),
+        p_tickets: okIds.map((o) => o.ticket),
+      });
+      if (error) logger.error('[broadcasts] could not record push tickets', { err: error, count: okIds.length });
     }
     out.sent += okIds.length;
   }

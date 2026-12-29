@@ -8,7 +8,8 @@
  * Rendered once from the root layout. No-ops while signed out.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Megaphone, X } from 'lucide-react-native';
@@ -36,6 +37,9 @@ export function AnnouncementHost() {
   const insets = useSafeAreaInsets();
   const session = useSession((s) => s.session);
   const [items, setItems] = useState<Announcement[]>([]);
+  const screen = useWindowDimensions();
+  // Width divided by height, known once the picture loads. 4:5 is the poster shape.
+  const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
 
   useEffect(() => {
     if (!session) {
@@ -70,6 +74,10 @@ export function AnnouncementHost() {
   );
 
   const modal = items.find((a) => a.style === 'modal');
+  // The card narrows on short phones so a poster is always shown whole: it
+  // carries its own words, so nothing may be cut off.
+  const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 0.8;
+  const cardWidth = Math.min(screen.width - 40, 420, modal?.image_url ? Math.max(260, screen.height * 0.56 * ratio) : 420);
   const banner = items.find((a) => a.style === 'banner');
 
   return (
@@ -121,10 +129,20 @@ export function AnnouncementHost() {
 
       <Modal visible={!!modal} transparent animationType="fade" onRequestClose={() => modal && close(modal, 'dismissed')}>
         {modal ? (
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }}>
-            <Card padded={false} style={{ overflow: 'hidden' }}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+            <Card padded={false} style={{ overflow: 'hidden', width: cardWidth, maxHeight: '100%' }}>
+              <ScrollView bounces={false}>
               {modal.image_url ? (
-                <Image source={{ uri: modal.image_url }} style={{ width: '100%', height: 150 }} resizeMode="cover" />
+                // People tap the poster itself, so it does what the button does.
+                <Pressable accessible={false} disabled={!modal.deep_link} onPress={() => close(modal, 'clicked')}>
+                <Image
+                  source={{ uri: modal.image_url }}
+                  style={{ width: cardWidth, height: cardWidth / ratio }}
+                  contentFit="cover"
+                  cachePolicy="disk"
+                  onLoad={(e) => setShape({ url: modal.image_url!, ratio: e.source.width / e.source.height })}
+                />
+                </Pressable>
               ) : null}
               <View style={{ padding: 20 }}>
                 <Txt variant="title2">{modal.title}</Txt>
@@ -138,6 +156,7 @@ export function AnnouncementHost() {
                   <Button label="Not now" variant="ghost" onPress={() => close(modal, 'dismissed')} />
                 </View>
               </View>
+              </ScrollView>
             </Card>
           </View>
         ) : null}

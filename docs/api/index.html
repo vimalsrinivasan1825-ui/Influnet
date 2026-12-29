@@ -688,6 +688,68 @@ const spec = {
         }
       }
     },
+    "/api/admin/broadcasts/image": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_broadcasts_image",
+        "summary": "POST /api/admin/broadcasts/image (body: the JPEG itself) → { url } The composer shrinks the picture in the browser first (lib/broadcast-image.ts), because every phone downloads this file.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/image/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/broadcasts/people": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_broadcasts_people",
+        "summary": "GET /api/admin/broadcasts/people?q= → { people } Finds one person to send a broadcast to, by name, username, company or email.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/people/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/broadcasts/preview": {
       "post": {
         "tags": [

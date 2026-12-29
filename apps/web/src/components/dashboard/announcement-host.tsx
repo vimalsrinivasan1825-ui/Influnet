@@ -12,7 +12,6 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Megaphone, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -107,9 +106,19 @@ export function AnnouncementHost() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-content/35 p-4">
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-hairline bg-surface-card shadow-[var(--shadow-pop)]">
             {modal.image_url && (
-              <div className="relative h-40 w-full bg-surface-muted">
-                <Image src={modal.image_url} alt="" fill sizes="28rem" className="object-cover" unoptimized />
-              </div>
+              // Shown whole: a poster carries its own words, so nothing may be cut off.
+              // People tap the poster itself, so it does what the button does.
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                disabled={!modal.deep_link}
+                onClick={() => close(modal, "clicked")}
+                className="block w-full enabled:cursor-pointer"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={modal.image_url} alt="" className="mx-auto max-h-[58vh] w-auto max-w-full" />
+              </button>
             )}
             <div className="p-6">
               <p className="text-lg font-semibold tracking-tight text-content">{modal.title}</p>

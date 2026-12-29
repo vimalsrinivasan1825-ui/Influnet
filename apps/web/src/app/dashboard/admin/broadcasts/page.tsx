@@ -14,8 +14,10 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Megaphone, Plus, Send, Users } from "lucide-react";
+import { ImagePlus, Megaphone, Plus, Send, Users, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { shrinkForBroadcast } from "@/lib/broadcast-image";
+import { BROADCAST_LINKS } from "@/lib/broadcast-links";
 import {
   AdminPage, Badge, Button, DataTable, ErrorBanner, Input, KpiRow, SectionCard,
   dateTime, nf, useInsight,
@@ -137,6 +139,12 @@ function BroadcastsView() {
 // ── Composer ────────────────────────────────────────────────────────────────
 
 const AUDIENCE_PRESETS: { key: string; label: string; audience: Record<string, unknown> }[] = [
+  // The person is filled in once picked. Until then the list is empty: nobody.
+  { key: "person", label: "One person", audience: { role: "both", user_ids: [] } },
+  { key: "test", label: "Test accounts only", audience: { role: "both", test_users: true } },
+  { key: "test_creators", label: "Test creators only", audience: { role: "influencer", test_users: true } },
+  { key: "creators_few_works", label: "Creators with fewer than 3 works", audience: { role: "influencer", works_below: 3 } },
+  { key: "creators_unverified", label: "Creators not verified yet", audience: { role: "influencer", creator_verification: ["unverified", "needs_more_info"] } },
   { key: "everyone", label: "Everyone", audience: { role: "both" } },
   { key: "creators", label: "All creators", audience: { role: "influencer" } },
   { key: "businesses", label: "All businesses", audience: { role: "business_owner" } },
@@ -166,7 +174,11 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
     cta_label: "",
     channels: (popup ? ["in_app"] : ["push", "in_app"]) as string[],
     in_app_style: popup ? "modal" : "banner",
-    preset: "creators",
+    // The safest audience is the one already picked.
+    preset: "test",
+    grouped: true,
+    group_size: 50,
+    group_minutes: 30,
     frequency: "once",
     send_at: "",
     time_ist: "10:00",
@@ -177,9 +189,15 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const audience = AUDIENCE_PRESETS.find((p) => p.key === form.preset)?.audience ?? { role: "both" };
+  const [person, setPerson] = useState<Person | null>(null);
+  const toOne = form.preset === "person";
+
+  const audience = toOne
+    ? { role: "both", user_ids: person ? [person.id] : [] }
+    : AUDIENCE_PRESETS.find((p) => p.key === form.preset)?.audience ?? { role: "both" };
 
   useEffect(() => {
+    if (toOne) return; // The person's own card says what they will get.
     let cancelled = false;
     (async () => {
       const res = await apiFetch<{ data: any }>("/api/admin/broadcasts/preview", {
@@ -192,6 +210,7 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
   }, [form.preset, form.kind]);
 
   const save = async (schedule: boolean) => {
+    if (toOne && !person) return setErr("Choose who this goes to.");
     setBusy(true);
     setErr("");
     const payload: Record<string, unknown> = {
@@ -205,6 +224,8 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
       channels: form.channels,
       in_app_style: form.in_app_style,
       audience,
+      group_size: form.grouped && !toOne ? form.group_size : null,
+      group_minutes: form.group_minutes,
       frequency: form.frequency,
       send_at: form.frequency === "once" && form.send_at ? new Date(form.send_at).toISOString() : null,
       time_ist: form.frequency === "once" ? null : form.time_ist,
@@ -234,6 +255,13 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
     setBusy(false);
     onSaved();
   };
+
+  // The button's words follow the screen, unless someone wrote their own.
+  const pickLink = (path: string) =>
+    setForm((f) => {
+      const words = (p: string) => BROADCAST_LINKS.find((l) => l.path === p)?.button ?? "";
+      return { ...f, deep_link: path, cta_label: !f.cta_label || f.cta_label === words(f.deep_link) ? words(path) : f.cta_label };
+    });
 
   const toggleChannel = (c: string) =>
     setForm((f) => ({ ...f, channels: f.channels.includes(c) ? f.channels.filter((x) => x !== c) : [...f.channels, c] }));
@@ -282,17 +310,22 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Opens (in-app path)">
-              <Input value={form.deep_link} onChange={(e) => setForm({ ...form, deep_link: e.target.value })} placeholder="/dashboard/campaigns" />
+            <Field label="Tapping it opens">
+              <select
+                value={form.deep_link}
+                onChange={(e) => pickLink(e.target.value)}
+                className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
+              >
+                <option value="">Nothing (no button)</option>
+                {BROADCAST_LINKS.map((l) => <option key={l.path} value={l.path}>{l.label}</option>)}
+              </select>
             </Field>
             <Field label="Button label">
               <Input value={form.cta_label} maxLength={30} onChange={(e) => setForm({ ...form, cta_label: e.target.value })} placeholder="See campaigns" />
             </Field>
           </div>
 
-          <Field label="Image URL" hint="Shows on Android and in-app. iOS needs a new app build.">
-            <Input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" />
-          </Field>
+          <PicturePicker url={form.image_url} onChange={(image_url) => setForm((f) => ({ ...f, image_url }))} />
         </div>
 
         <div className="flex flex-col gap-3">
@@ -339,6 +372,7 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
             </select>
           </Field>
 
+          {toOne ? <PersonPicker person={person} onPick={setPerson} /> : (<>
           <div className="rounded-xl border border-hairline bg-surface-muted px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-bold text-content">
               <Users className="size-4 text-brand" />
@@ -352,6 +386,33 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
               </ul>
             )}
           </div>
+
+          <Field label="How it goes out" hint={form.grouped ? "Test accounts first, then the most recently active people. You can pause between groups." : "Everyone at the same moment. Best for small lists."}>
+            <select
+              value={form.grouped ? "groups" : "all"}
+              onChange={(e) => setForm({ ...form, grouped: e.target.value === "groups" })}
+              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
+            >
+              <option value="groups">In groups, a few at a time</option>
+              <option value="all">Everyone at once</option>
+            </select>
+          </Field>
+          {form.grouped && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="People per group">
+                  <Input type="number" min={1} max={5000} value={form.group_size} onChange={(e) => setForm({ ...form, group_size: Number(e.target.value) })} />
+                </Field>
+                <Field label="Minutes between groups">
+                  <Input type="number" min={5} max={1440} value={form.group_minutes} onChange={(e) => setForm({ ...form, group_minutes: Number(e.target.value) })} />
+                </Field>
+              </div>
+              {preview?.total > 0 && form.group_size > 0 && (
+                <p className="text-xs font-semibold text-content-soft">{groupSummary(preview.total, form.group_size, form.group_minutes)}</p>
+              )}
+            </>
+          )}
+          </>)}
 
           <Field label="When">
             <select
@@ -396,10 +457,10 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
             </div>
           )}
 
-          <p className="text-xs text-content-muted">
+          {!toOne && <p className="text-xs text-content-muted">
             Announcements, promotions and tutorials are held between 9pm and 9am IST, and capped at one push per
             person per day. System messages and reminders are not.
-          </p>
+          </p>}
         </div>
       </div>
 
@@ -415,6 +476,141 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
         Open the broadcast afterwards to send yourself a test before it reaches anyone else.
       </p>
     </SectionCard>
+  );
+}
+
+/** "4 groups. The last one goes out about 1.5 hours after the first." */
+function groupSummary(people: number, size: number, minutes: number): string {
+  const groups = Math.ceil(people / size);
+  if (groups < 2) return "Everyone fits in one group.";
+  const total = (groups - 1) * minutes;
+  const hours = Math.round(total / 6) / 10;
+  return `${nf.format(groups)} groups. The last one goes out about ${total < 60 ? `${total} minutes` : `${nf.format(hours)} ${hours === 1 ? "hour" : "hours"}`} after the first, not counting nights.`;
+}
+
+function PicturePicker({ url, onChange }: { url: string; onChange: (url: string) => void }) {
+  const [state, setState] = useState<"idle" | "working">("idle");
+  const [err, setErr] = useState("");
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setState("working");
+    setErr("");
+    try {
+      const picture = await shrinkForBroadcast(file);
+      const res = await apiFetch<{ url: string }>("/api/admin/broadcasts/image", {
+        method: "POST", headers: { "Content-Type": "image/jpeg" }, body: picture,
+      });
+      if (!res.ok || !res.data) throw new Error(res.error || "Could not upload this picture.");
+      onChange(res.data.url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not upload this picture.");
+    }
+    setState("idle");
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">Picture</span>
+      {url ? (
+        <div className="relative w-40">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="The picture people will see" className="w-full rounded-xl border border-hairline" />
+          <button type="button" aria-label="Remove the picture" onClick={() => onChange("")} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80">
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : (
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]); }}
+          className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-hairline-strong bg-surface-card px-4 py-6 text-center text-sm text-content-soft hover:border-brand focus-within:border-brand"
+        >
+          <ImagePlus className="size-5 text-brand" />
+          <span className="font-semibold">{state === "working" ? "Uploading…" : "Choose a picture or drop it here"}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={state === "working"} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      )}
+      {err && <p role="alert" className="text-xs font-semibold text-danger">{err}</p>}
+      <span className="text-xs text-content-muted">A tall 4:5 poster works best. It shows in full in the pop-up and in Android notifications, not in iPhone notifications.</span>
+    </div>
+  );
+}
+
+interface Person {
+  id: string; name: string; username: string | null; email: string | null;
+  role: string; is_test: boolean; gets_push: boolean;
+}
+
+/** Search for one person and pick them. */
+function PersonPicker({ person, onPick }: { person: Person | null; onPick: (p: Person | null) => void }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Person[] | null>(null);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    setFound(null);
+    setProblem("");
+    if (q.trim().length < 2) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const res = await apiFetch<{ people: Person[] }>(`/api/admin/broadcasts/people?q=${encodeURIComponent(q.trim())}`);
+      if (cancelled) return;
+      if (res.ok) setFound(res.data?.people ?? []);
+      else setProblem(res.error || "Could not search. Try again.");
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [q]);
+
+  const about = (p: Person) =>
+    [p.username && `@${p.username}`, p.role === "influencer" ? "Creator" : "Business", p.is_test && "Test account"].filter(Boolean).join(" · ");
+
+  if (person) {
+    return (
+      <div className="rounded-xl border border-brand/30 bg-brand-soft px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-content">Only to {person.name}</p>
+            <p className="truncate text-xs text-content-soft">{about(person)}</p>
+            {person.email && <p className="truncate text-xs text-content-muted">{person.email}</p>}
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => onPick(null)}>Change</Button>
+        </div>
+        <p className="mt-2 text-xs text-content-soft">
+          {person.gets_push
+            ? "They have notifications on. It goes at any hour, and the one-a-day limit does not apply."
+            : "They have no phone with notifications on, so a push will not reach them. A pop-up shows when they next open Influnet."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, username or email" aria-label="Search for a person" autoComplete="off" />
+      {problem && <p role="alert" className="text-xs font-semibold text-danger">{problem}</p>}
+      {q.trim().length >= 2 && !problem && (
+        <div className="overflow-hidden rounded-xl border border-hairline bg-surface-card">
+          {found === null ? (
+            <p className="px-3.5 py-2.5 text-sm text-content-muted">Searching…</p>
+          ) : found.length === 0 ? (
+            <p className="px-3.5 py-2.5 text-sm text-content-muted">Nobody found for that search.</p>
+          ) : (
+            found.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPick(p)}
+                className="block w-full border-b border-hairline px-3.5 py-2.5 text-left last:border-b-0 hover:bg-surface-muted"
+              >
+                <span className="block truncate text-sm font-semibold text-content">{p.name}</span>
+                <span className="block truncate text-xs text-content-muted">{about(p)}{p.email ? ` · ${p.email}` : ""}</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

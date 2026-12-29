@@ -152,6 +152,20 @@ is applied. The screens say so rather than showing a misleading empty chart.
 - `BROADCAST_DRY_RUN=true` records everything and calls nothing. **Use it on
   dev, which holds real people's push tokens.**
 
+**One person** (migration 243): choose "One person", search by name, username or
+email, and pick them. It goes at once, at any hour, and the daily limit does not
+apply. An opt-out still does, and admin accounts are never found.
+
+**Groups** (migration 243): a send goes out in groups, 50 people every 30 minutes
+unless changed. Test accounts go first, then the most recently active. Pause stops
+the groups still waiting; Resume keeps the gaps. The database's own timer
+(`broadcast_tick()`, every 5 minutes) sends each group, so it does not depend on the
+GitHub schedule. A "Test accounts only" send skips the daily limit.
+
+**Pictures:** choose or drop one; it is shrunk in the browser and kept in the
+`broadcast-images` bucket. **Screens:** pick from the list in
+`apps/web/src/lib/broadcast-links.ts`; a test checks each exists on web and app.
+
 **Images:** shown on Android and in-app today. iOS needs a Notification Service
 Extension, which is native code and therefore a new store build.
 

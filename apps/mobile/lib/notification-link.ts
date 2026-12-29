@@ -70,6 +70,8 @@ export function toMobileHref(link: string | null | undefined): Href | null {
     case 'connections':
       return '/connections';
     case 'settings':
+      // "Add my work": the web keeps that form in settings, the app has its own screen.
+      if (query.get('add') === 'work') return '/portfolio/add';
       // The bio-line reminder: the text to copy is on the verification screen here.
       return query.get('show') === 'bio' ? '/verification' : '/settings';
     case 'verification':

@@ -29,6 +29,8 @@ export const AudienceSchema = z
     app_version_below: z.string().max(20).optional(),
     has_push_device: z.boolean().optional(),
     user_ids: z.array(z.string().uuid()).max(5000).optional(),
+    test_users: z.boolean().optional(),
+    works_below: z.number().int().min(1).max(50).optional(),
   })
   .strict();
 
@@ -53,6 +55,9 @@ const base = {
   starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   respect_quiet_hours: z.boolean().optional(),
+  // Null sends to everyone at once; a number sends that many people at a time.
+  group_size: z.number().int().min(1).max(5000).nullable().optional(),
+  group_minutes: z.number().int().min(5).max(1440).optional(),
 };
 
 export const BroadcastCreateSchema = z.object(base).superRefine(check);

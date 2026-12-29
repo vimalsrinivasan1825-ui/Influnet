@@ -70,6 +70,8 @@ export function appPath(pathname: string, params: URLSearchParams): string | nul
       if (id === 'new') return `/campaigns/new${query(['id'])}`;
       return id ? `/campaigns/${seg(id)}` : '/campaigns';
     case 'settings':
+      // "Add my work" in a broadcast: the app has its own screen for it.
+      if (params.get('add') === 'work') return '/portfolio/add';
       // The bio-line reminder: the text to copy is on the verification screen.
       return params.get('show') === 'bio' ? '/verification' : '/settings';
     case 'profile':

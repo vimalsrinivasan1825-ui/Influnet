@@ -56,13 +56,13 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
 
   const status = data?.status ?? "unverified";
 
-  const showBio = !!bioLink && status === "verified";
+  // Messages link here with ?show=bio, whether or not the account is verified yet.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => setAsked(new URLSearchParams(window.location.search).get("show") === "bio"), []);
+  const showBio = !!bioLink && !loading && (asked || status === "verified");
   useEffect(() => {
-    // The bio-line reminder links here with ?show=bio.
-    if (showBio && new URLSearchParams(window.location.search).get("show") === "bio") {
-      bioRef.current?.scrollIntoView({ block: "center" });
-    }
-  }, [showBio]);
+    if (asked && !loading) bioRef.current?.scrollIntoView({ block: "center" });
+  }, [asked, loading]);
 
   const runVerification = async () => {
     setRunning(true);
@@ -164,12 +164,15 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
 
         {error && <p className="text-xs font-semibold text-danger">{error}</p>}
 
+        <div ref={bioRef} />
         {showBio && bioLink && (
-          <div ref={bioRef} className="flex flex-col gap-3 border-t border-hairline pt-4">
+          <div className="flex flex-col gap-3 border-t border-hairline pt-4">
             <div>
               <p className="text-sm font-bold text-content">Tell brands to reach you here</p>
               <p className="text-xs text-content-soft">
-                Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it.
+                {status === "verified"
+                  ? "Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it."
+                  : "Add this to your Instagram bio, so brands can find all your work on one page."}
               </p>
             </div>
             <CopyForBio link={bioLink} />
