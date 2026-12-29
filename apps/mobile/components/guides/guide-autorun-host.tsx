@@ -15,6 +15,7 @@ import { guidesForRoute } from '@influnet/core';
 import { isGuideVisible } from '@/lib/guide-visibility';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
+import { useKeyboard } from '@/lib/use-keyboard';
 import { Txt } from '@/components/ui';
 import { useGuides } from './use-guides';
 
@@ -24,6 +25,7 @@ export function GuideAutoRunHost() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const typing = useKeyboard().shown;
   const role = useSession((s) => s.profile?.role ?? null);
   const { openId, loaded, hasSeen, markSeen, open } = useGuides();
 
@@ -60,7 +62,8 @@ export function GuideAutoRunHost() {
     if (openId) setCandidate(null);
   }, [openId]);
 
-  if (!candidate) return null;
+  // With the keyboard up there is no room: it landed on the field being typed in.
+  if (!candidate || typing) return null;
 
   return (
     <Animated.View

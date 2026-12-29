@@ -1,0 +1,16 @@
+# Release log
+
+One entry per release to staging, newest first. How to release and go back:
+[RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
+
+## 2026-12-29: `de39148b` (PR 125)
+
+- **Fixed:** iPhone (HEIC) payment screenshots upload. On the phone website, the field
+  being typed in stays in sight and Sign in works while the keyboard is open. Nobody is
+  left with a login and no account.
+- **New:** the `phone_website` switch. The #NoDMOnlyInflunet landing changes.
+- **Migrations:** 239, 240, 241.
+- **Way back:** tag `before-2026-12-29` (website `dca577c0`), or `phone_website` off for
+  the phone website only. For the app, roll back group
+  `dd4404c6-e379-4f70-9587-3a663c49df62`; the one before was
+  `b1f5a3aa-d4be-4498-87bb-515d2e5136a0`.

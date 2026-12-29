@@ -79,8 +79,8 @@ migration, that is a deliberate, hand-written down-migration, not a rollback.
 
 Staging is what customers use, and merging also updates the live app for everyone.
 
-1. **Before:** dev is green, `tests/e2e/phone-app-flow.mjs` passes, and the live dev
-   site has been opened. Write down what staging runs now and tag it:
+1. **Before:** dev is green, `tests/e2e/phone-app-flow.mjs` and `tests/e2e/phone-app-keyboard.mjs`
+   pass, and the live dev site has been opened. Write down what staging runs now and tag it:
    `git tag -a before-YYYY-MM-DD <sha of origin/staging>`, the container's image, and
    the newest production update group (`eas update:list --branch production`).
 2. **Release:** merge the dev → staging pull request. It needs an approval from
@@ -97,6 +97,9 @@ If something is badly wrong, use the smallest of these that stops it:
 | The app | in `apps/mobile`: `npx eas-cli update:rollback <newest group id> --non-interactive -m "why"` | next time the app opens |
 
 Then revert the commit on `dev`, or the next release brings the problem back.
+
+Add every release to [RELEASES.md](RELEASES.md). A risky change ships behind a switch in
+`feature_flags`; a small fix ships without one, because the tag and the old image are enough.
 
 ---
 
