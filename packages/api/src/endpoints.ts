@@ -138,7 +138,12 @@ export function createEndpoints(api: ApiClient) {
       phone: string;
       otp: string;
       providerSessionId: string;
+      /** Kept until the account exists, so a drop-off can be written to. */
+      signup?: { email?: string; name?: string; role?: string };
     }) => api.post<T>('/api/phone-otp/verify', body),
+    /** Is this confirmation still good? Asked before the login is created. */
+    checkPhoneOtp: <T = unknown>(phone: string, token: string) =>
+      api.post<T>('/api/phone-otp/check', { phone, token }),
 
     // ── Campaigns ──────────────────────────────────────────────────
     /** `mine: true` lists every campaign the caller owns, any status — the

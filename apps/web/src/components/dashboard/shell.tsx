@@ -109,11 +109,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           token = session.access_token;
           setToken(token);
 
-          const { data: profile } = await sb
+          const { data: profile, error: profileError } = await sb
             .from("profiles")
             .select("role, name")
             .eq("id", session.user.id)
             .single();
+
+          // Signed in, and there is no profile at all: the signup never finished.
+          if (profileError?.code === "PGRST116") {
+            router.replace("/signup/finish");
+            return;
+          }
 
           if (profile) {
             const p = profile as { role: UserRole; name: string | null };

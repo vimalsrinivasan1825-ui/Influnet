@@ -30,6 +30,9 @@ function toggle(list: string[], value: string) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
+/** Where the phone is confirmed; an expired code comes back here. */
+const PHONE_STEP = 2;
+
 export default function BusinessSignup() {
   const t = useTheme();
   const router = useRouter();
@@ -54,7 +57,7 @@ export default function BusinessSignup() {
   const [registeredAddress, setRegisteredAddress] = useState('');
   const [gstNumber, setGstNumber] = useState('');
 
-  const otp = usePhoneOtp();
+  const otp = usePhoneOtp({ email, name, role: 'business_owner' });
   const otpRequired = useOtpRequirement();
 
   const usernameAvailability = useUsernameAvailability(username);
@@ -85,11 +88,28 @@ export default function BusinessSignup() {
         (emailAvailability.status === 'available' ? emailAvailability.message : null))
       : null;
 
+  function askForNewCode() {
+    otp.expire();
+    setStep(PHONE_STEP);
+  }
+
   async function submit() {
+    // Nothing may be created from a wizard with a hole in it: the server would
+    // refuse the profile after the login exists.
+    const missing = steps.findIndex((s) => !s.valid);
+    if (missing !== -1) {
+      setStep(missing);
+      setError('Please finish this step first.');
+      return;
+    }
     setBusy(true);
     setError(null);
 
     try {
+      if (otpRequired && !(await otp.stillGood())) {
+        askForNewCode();
+        return;
+      }
       const result = await completeSignup(email, password, {
         role: 'business_owner',
         name: name.trim(),
@@ -122,6 +142,10 @@ export default function BusinessSignup() {
         ...consentPayload(consent),
       });
 
+      if (result.phoneExpired) {
+        askForNewCode();
+        return;
+      }
       if (!result.ok) {
         setError(result.error ?? 'Could not create your account.');
         return;
@@ -148,7 +172,8 @@ export default function BusinessSignup() {
     }
   }
 
-  const next = () => (step === steps.length - 1 ? void submit() : setStep((s) => s + 1));
+  // Only from the step on screen, so a double tap cannot skip one.
+  const next = () => (step === steps.length - 1 ? void submit() : setStep((s) => (s === step ? s + 1 : s)));
   const back = () => setStep((s) => Math.max(0, s - 1));
 
   // See the creator wizard: keeps back inside the wizard so nothing is lost,
@@ -282,7 +307,7 @@ export default function BusinessSignup() {
             : 'So creators can reach you about collaborations.',
       // `null` means the requirement is still loading — see the creator wizard.
       valid: otpRequired === null ? false : otpRequired ? !!otp.token : true,
-      body: <PhoneOtpStep otp={otp} required={otpRequired === true} />,
+      body: <PhoneOtpStep otp={otp} required={otpRequired === true} note="If you stop halfway, we may email you to help you finish." />,
     },
     {
       title: 'What does',

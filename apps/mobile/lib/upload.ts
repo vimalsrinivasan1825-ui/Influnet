@@ -47,6 +47,7 @@
  */
 import { endpoints } from './api';
 import { appendFile } from './file-part';
+import { proofProblem } from './proof-problem';
 
 export interface PickedImage {
   uri: string;
@@ -150,9 +151,7 @@ export async function uploadPaymentProof(projectId: string, image: PickedImage):
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', upload_url);
     xhr.timeout = 60_000;
-    xhr.onload = () => (xhr.status < 300
-      ? resolve()
-      : reject(new Error(xhr.status === 413 ? 'That screenshot is too large.' : 'The screenshot did not upload. Please try again.')));
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(proofProblem(xhr.status, xhr.responseText))));
     xhr.onerror = () => reject(new Error('Network error during upload. Check your connection.'));
     xhr.ontimeout = () => reject(new Error('The upload timed out. Please try again.'));
     xhr.send(form);

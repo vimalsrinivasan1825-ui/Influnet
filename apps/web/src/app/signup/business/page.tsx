@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { CityInput } from "@/components/ui/city-input";
 import { BusinessEmailPanel } from "@/components/dashboard/business-email-panel";
+import { canFinishSignup, phoneStillGood, PHONE_EXPIRED } from "@/lib/finish-signup";
 import { PhoneOtpField, usePhoneOtpEnabled } from "@/components/signup/phone-otp-field";
 import { ConsentFields, NO_CONSENT, consentComplete, consentPayload, type ConsentState } from "@/components/signup/consent-fields";
 import { cn } from "@/lib/utils";
@@ -192,6 +193,22 @@ function BusinessSignupContent() {
     }
     setIsLoading(true);
     try {
+      if (phoneOtpEnabled && !(await phoneStillGood(phone, phoneToken))) {
+        setPhoneToken(null);
+        setStep(1);
+        setError(PHONE_EXPIRED);
+        return;
+      }
+
+      // Before the login exists: afterwards a taken username leaves it stranded.
+      const check = await fetch(`/api/auth/check-username?username=${encodeURIComponent(username)}`)
+        .then((r) => r.json())
+        .catch(() => null);
+      if (check?.available === false) {
+        await recoverFromTakenUsername("That username was just taken by someone else. Pick another.");
+        return;
+      }
+
       const sb = createClient();
       const payload = {
         name: fullName,
@@ -241,8 +258,10 @@ function BusinessSignupContent() {
         });
         if (!res.ok) {
           const resData = await res.json();
-          if (resData.reason === "username_taken") {
-            recoverFromTakenUsername(resData.error || "That username is already taken");
+          // The login exists now, so signing up again would only say "already
+          // registered". The finish page asks for whatever was refused.
+          if (canFinishSignup(resData.reason)) {
+            router.push("/signup/finish");
             return;
           }
           setError(resData.error || "Failed to create profile record");
@@ -509,6 +528,7 @@ function BusinessSignupContent() {
                 onPhoneChange={setPhone}
                 verifiedToken={phoneToken}
                 onVerifiedChange={setPhoneToken}
+                signup={{ email, name: fullName, role: "business_owner" }}
               />
               <div>
                 <Label>Password</Label>

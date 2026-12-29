@@ -17,9 +17,9 @@ export default function ReadingShell({ children }: { children: React.ReactNode }
               <span className="font-display text-[22px] font-bold tracking-[-0.02em]">influnet</span>
             </Link>
             <div className="flex items-center gap-3 sm:gap-6">
-              <Link href="/creators" className={`hidden md:block ${link}`}>For creators</Link>
-              <Link href="/business" className={`hidden md:block ${link}`}>For brands</Link>
-              <Link href="/nodm" className={`hidden sm:block ${link}`}>#NoDM</Link>
+              <Link href="/creators" className={`hidden lg:block ${link}`}>For creators</Link>
+              <Link href="/business" className={`hidden lg:block ${link}`}>For brands</Link>
+              <Link href="/nodm" className={`hidden md:block ${link}`}>#NoDMOnlyInflunet</Link>
               <Link href="/blog" className={link}>Blog</Link>
               <ThemeButtons />
               <a

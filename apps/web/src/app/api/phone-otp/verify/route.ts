@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { callPhoneOtpFunction, phoneOtpEnabled } from '@/lib/phone-otp';
+import { rememberSignupStart } from '@/lib/signup-starts';
 
 /**
  * Verifies a 6-digit OTP. On success the Edge Function returns a
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   });
   if (limited) return limited;
 
-  let body: { phone?: unknown; otp?: unknown; providerSessionId?: unknown };
+  let body: { phone?: unknown; otp?: unknown; providerSessionId?: unknown; signup?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -48,6 +49,9 @@ export async function POST(req: Request) {
     otp,
     providerSessionId: String(body.providerSessionId ?? ''),
   });
+
+  // Only after a real match, so nobody can file an email under someone else's number.
+  if (data.verified === true && body.signup) await rememberSignupStart(body.phone, body.signup);
 
   return NextResponse.json(data, { status });
 }

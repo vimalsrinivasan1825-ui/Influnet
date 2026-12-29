@@ -22,12 +22,12 @@ export type Post = {
 export const POSTS: Post[] = [
   {
     slug: 'nodm-only-influnet',
-    title: '#NoDM, only Influnet: why collabs don’t belong in your DMs',
-    description: 'What #NoDM means, why paid work gets lost in an inbox, and how to move your brand collabs to one link.',
+    title: '#NoDMOnlyInflunet: why collabs don’t belong in your DMs',
+    description: 'What #NoDMOnlyInflunet means, why paid work gets lost in an inbox, and how to move your brand collabs to one link.',
     date: '2026-12-28',
     minutes: 3,
     body: [
-      { p: '“DM for collabs” sits in a lot of creator bios. It feels like the easy option. But an inbox was made for friends, and a paid collaboration is work. #NoDM is a simple way to keep the two apart: friends in your DMs, brands on Influnet.' },
+      { p: '“DM for collabs” sits in a lot of creator bios. It feels like the easy option. But an inbox was made for friends, and a paid collaboration is work. #NoDMOnlyInflunet is a simple way to keep the two apart: friends in your DMs, brands on Influnet.' },
       { h: 'What goes wrong in the DMs' },
       { list: [
         'Real offers sit between greetings, spam and accounts selling followers. You find them days late, or never.',
@@ -36,18 +36,18 @@ export const POSTS: Post[] = [
         'When something goes wrong, there is nothing clear to point to.',
       ] },
       { p: 'None of this is your fault. You are trying to run a business inside a chat app.' },
-      { h: 'What #NoDM means' },
-      { p: '#NoDM does not mean you stop talking to people. Your DMs stay open for friends and followers. It means one thing: if a brand wants to work with you, it sends a request on Influnet.' },
+      { h: 'What #NoDMOnlyInflunet means' },
+      { p: '#NoDMOnlyInflunet does not mean you stop talking to people. Your DMs stay open for friends and followers. It means one thing: if a brand wants to work with you, it sends a request on Influnet.' },
       { p: 'A request shows you who the business is and what it wants. Our team reviews businesses, and one that has not been approved yet is marked “unverified”, so you always know. If you both want to go ahead, you agree the terms in writing, and the project waits until the advance is confirmed before you start.' },
       { h: 'How to join' },
       { list: [
         'Create your free Influnet profile and connect your socials.',
         'Take “DM for collabs” out of your bio and add your link, influnet.io/yourname.',
-        'Post a story or a reel with #NoDM so brands know where to go.',
+        'Post a story or a reel with #NoDMOnlyInflunet so brands know where to go.',
         'When a brand still sends a DM, reply with your link.',
       ] },
       { p: 'Here is a line you can use for your bio today:' },
-      { quote: '#NoDM, only Influnet\ninflunet.io/yourname' },
+      { quote: '#NoDMOnlyInflunet\ninflunet.io/yourname' },
       { h: 'If you are a brand' },
       { p: 'It helps you too. A creator with a full inbox may never see your message. A request with your name, your brief and your budget is easier to say yes to than “Hi, collab?”. You can also post an open campaign and let creators apply to you.' },
     ],
@@ -76,7 +76,7 @@ export const POSTS: Post[] = [
       { p: 'Stay polite and be exact. Give the date, the amount and one clear question.' },
       { quote: 'Hi! The reel went live on [date] and the payment of ₹[amount] was due on [date]. I haven’t received it yet. Could you tell me which day it will be sent?' },
       { h: 'Or answer once, and be done' },
-      { p: 'All five replies exist because a DM starts with nothing: no name you can check, no brief, no budget. That’s the idea behind #NoDM. Put your Influnet link in your bio, and brands start with a request instead of a “hi”. When you agree on a project there, the terms are in writing and it waits for the advance to be confirmed.' },
+      { p: 'All five replies exist because a DM starts with nothing: no name you can check, no brief, no budget. That’s the idea behind #NoDMOnlyInflunet. Put your Influnet link in your bio, and brands start with a request instead of a “hi”. When you agree on a project there, the terms are in writing and it waits for the advance to be confirmed.' },
     ],
   },
   {
@@ -115,7 +115,7 @@ export const POSTS: Post[] = [
       { h: 'Tell your audience' },
       { p: 'Label paid work clearly, for example with the platform’s paid partnership label. India’s advertising standards body, ASCI, asks for this, and your followers will trust you more for it.' },
       { h: 'Keep it all in one place' },
-      { p: 'If you agree on the phone, send a message after it that says what you agreed. Better still, don’t do deals in the DMs at all. On Influnet, you and the brand accept the same written terms, and the project waits at each payment stage until that payment is confirmed. That’s what we mean by #NoDM, only Influnet.' },
+      { p: 'If you agree on the phone, send a message after it that says what you agreed. Better still, don’t do deals in the DMs at all. On Influnet, you and the brand accept the same written terms, and the project waits at each payment stage until that payment is confirmed. That’s what we mean by #NoDMOnlyInflunet.' },
     ],
   },
 ];

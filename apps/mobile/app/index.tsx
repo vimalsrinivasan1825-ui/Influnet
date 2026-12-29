@@ -12,8 +12,9 @@ import { useSession, useSignOutAction } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { Button, Screen, Txt } from '@/components/ui';
 import { BootScreen } from '@/components/brand/splash';
+import { FinishSignup } from '@/components/finish-signup';
 
-type Recovery = 'idle' | 'running' | 'failed';
+type Recovery = 'idle' | 'running' | 'failed' | 'finish';
 
 export default function Index() {
   const {
@@ -32,6 +33,7 @@ export default function Index() {
 
   const [recovery, setRecovery] = useState<Recovery>('idle');
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [usernameTaken, setUsernameTaken] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
   /**
@@ -133,11 +135,17 @@ export default function Index() {
         return;
       }
 
+      // Refused for something they can put right here: an expired phone code
+      // (403), no social account (400), a username taken since (409). Signing up
+      // again was never possible, because the email already has a login.
+      if (res.status === 403 || res.status === 400 || res.status === 409) {
+        setUsernameTaken(res.status === 409);
+        setRecovery('finish');
+        return;
+      }
+
       setRecoveryError(
-        res.status === 403
-          ? 'Your mobile verification expired before you confirmed your email. Please sign up again to re-verify your number.'
-          : (res.error ??
-            "We couldn't finish setting up your account. Please sign up again."),
+        res.error ?? "We couldn't finish setting up your account. Please try again in a moment.",
       );
       setRecovery('failed');
     })();
@@ -189,6 +197,25 @@ export default function Index() {
           />
         </View>
       </Screen>
+    );
+  }
+
+  if (recovery === 'finish' && session && !profile) {
+    return (
+      <FinishSignup
+        answers={session.user.user_metadata ?? {}}
+        usernameTaken={usernameTaken}
+        onDone={async () => {
+          void endpoints.startVerification({}).catch(() => {});
+          await loadProfile();
+          if (!useSession.getState().profile) {
+            setRecoveryError('Your account is ready, but we could not load it. Close the app and open it again.');
+            setRecovery('failed');
+          }
+        }}
+        onSignOut={signOut}
+        signingOut={signingOut}
+      />
     );
   }
 

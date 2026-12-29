@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { movedProfileRedirect } from '@/lib/moved-profiles';
 import { safeNextPath } from '@/lib/safe-next';
 import { profileSiteRedirect } from '@/lib/profile-redirect';
-import { PHONE_APP, VIEW_COOKIE, asView, phoneAppRedirect } from '@/lib/phone-app';
+import { vendorEnabled } from '@/lib/feature-flags';
+import { PHONE_APP, VIEW_COOKIE, asView, isAppFile, phoneAppRedirect } from '@/lib/phone-app';
 import { SIGNED_OUT_PREFIX, signedOutProfilePath } from '@/lib/public-profile/signed-out-route';
 
 // Next.js 16: the `middleware` file convention was renamed to `proxy`,
@@ -73,8 +74,10 @@ export async function proxy(request: NextRequest) {
   // Phones get the mobile app itself, at /m (see lib/phone-app).
   const cookieNames = request.cookies.getAll().map((c) => c.name);
   const chosenView = asView(request.nextUrl.searchParams.get('view'));
+  // Two ways off: the container's variable, and the admin switch (no deploy, ~45s).
+  const phoneSite = vendorEnabled('phone_website');
   const toApp = phoneAppRedirect({
-    on: process.env.WEB_PHONE_APP === '1',
+    on: process.env.WEB_PHONE_APP === '1' && phoneSite,
     url: new URL(request.url),
     method: request.method,
     userAgent: request.headers.get('user-agent'),
@@ -83,6 +86,16 @@ export async function proxy(request: NextRequest) {
     signedIn: cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n)),
   });
   const inPhoneApp = request.nextUrl.pathname === PHONE_APP || request.nextUrl.pathname.startsWith(`${PHONE_APP}/`);
+  if (inPhoneApp && !phoneSite && !isAppFile(request.nextUrl.pathname)) {
+    // Switched off: someone already in it goes to the website's own pages.
+    const url = request.nextUrl.clone();
+    url.pathname = '/dashboard';
+    url.search = '';
+    const res = NextResponse.redirect(url, 307);
+    res.headers.set('cache-control', 'private, no-store');
+    res.headers.set('x-request-id', requestId);
+    return res;
+  }
   if (toApp || inPhoneApp) {
     // The app reads and refreshes the session itself, so there is none to do here.
     const target = toApp ? new URL(toApp, 'http://placeholder') : null;

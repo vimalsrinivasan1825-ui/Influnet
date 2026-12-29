@@ -52,9 +52,15 @@ export interface PhoneOtpState {
   setCode: (v: string) => void;
   sendOtp: () => Promise<void>;
   verifyOtp: (code?: string) => Promise<void>;
+  /** False only when the server says the confirmation ran out (30 minutes). */
+  stillGood: () => Promise<boolean>;
+  /** Back to "send a code", keeping the number. */
+  expire: () => void;
 }
 
-export function usePhoneOtp(): PhoneOtpState {
+export const PHONE_EXPIRED = 'Your phone code ran out while you were signing up. Send a new one to finish.';
+
+export function usePhoneOtp(about?: { email?: string; name?: string; role?: string }): PhoneOtpState {
   const [phone, setPhoneRaw] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -117,7 +123,7 @@ export function usePhoneOtp(): PhoneOtpState {
     const res = await endpoints.verifyPhoneOtp<{
       verified?: boolean;
       verificationToken?: string;
-    }>({ phone, otp, providerSessionId: sessionId });
+    }>({ phone, otp, providerSessionId: sessionId, signup: about?.email ? about : undefined });
     setVerifying(false);
 
     if (!res.ok || !res.data?.verified) {
@@ -138,7 +144,24 @@ export function usePhoneOtp(): PhoneOtpState {
     setToken(res.data.verificationToken ?? null);
   }
 
+  async function stillGood() {
+    if (!token) return true;
+    const res = await endpoints.checkPhoneOtp<{ valid?: boolean }>(phone, token);
+    return !(res.ok && res.data?.valid === false);
+  }
+
+  function expire() {
+    setToken(null);
+    setSessionId(null);
+    setCode('');
+    setResendIn(0);
+    setNotice(null);
+    setError(PHONE_EXPIRED);
+  }
+
   return {
+    stillGood,
+    expire,
     phone,
     setPhone,
     token,

@@ -5,25 +5,27 @@ import ReadingShell from '@/components/site/reading-shell';
 import StoreBadges from '@/components/site/store-badges';
 import BioCard from '@/components/nodm/bio-card';
 import Captions from '@/components/nodm/captions';
+import HashtagSearch from '@/components/nodm/hashtag-search';
 import { SIGNUP_URL } from '@/components/site/links';
 import { POSTS } from '@/lib/blog-data';
+import { HASHTAG } from '@/lib/campaign';
 
-const TITLE = '#NoDM only Influnet: take brand collabs out of your DMs';
+const TITLE = '#NoDMOnlyInflunet: take brand collabs out of your DMs';
 const DESCRIPTION =
-  'Put one link in your bio and let brands send you a proper request with their name, brief and budget. Get the #NoDM captions and images.';
+  'Put one link in your bio and let brands send you a proper request with their name, brief and budget. Get the #NoDMOnlyInflunet captions and images.';
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: '/nodm' },
-  openGraph: { title: '#NoDM. Only Influnet.', description: DESCRIPTION, type: 'website', url: '/nodm', images: ['/nodm/share.png'] },
-  twitter: { card: 'summary_large_image', title: '#NoDM. Only Influnet.', description: DESCRIPTION, images: ['/nodm/share.png'] },
+  openGraph: { title: '#NoDMOnlyInflunet', description: DESCRIPTION, type: 'website', url: '/nodm', images: ['/nodm/share.png'] },
+  twitter: { card: 'summary_large_image', title: '#NoDMOnlyInflunet', description: DESCRIPTION, images: ['/nodm/share.png'] },
 };
 
 const STEPS = [
   { t: 'Make your profile', b: 'Create a free Influnet profile and connect your socials. You get one link: influnet.io/yourname.' },
   { t: 'Change your bio', b: 'Take out "DM for collabs" and add your Influnet link. The same link proves the account is yours, without sharing a password.' },
-  { t: 'Post it with #NoDM', b: 'Tell brands once, in a story or a reel. After that, send every collab DM to your link.' },
+  { t: 'Post it with #NoDMOnlyInflunet', b: 'Tell brands once, in a story or a reel. After that, send every collab DM to your link.' },
 ];
 
 const DIFFERENCE = [
@@ -35,10 +37,10 @@ const DIFFERENCE = [
 
 // Checked against the product, like lib/faq-data.ts.
 const QUESTIONS = [
-  { q: 'Does #NoDM switch off my DMs?', a: 'No. Your Instagram stays exactly as it is, and friends and followers can still message you. #NoDM only tells brands where to send paid work.' },
+  { q: 'Does #NoDMOnlyInflunet switch off my DMs?', a: 'No. Your Instagram stays exactly as it is, and friends and followers can still message you. #NoDMOnlyInflunet only tells brands where to send paid work.' },
   { q: 'Is it free for creators?', a: 'Yes. Creating your profile and sharing your link is free.' },
   { q: 'What if a brand still sends me a DM?', a: 'Send the ready reply from this page with your link. The brand can then send you a request with all the details.' },
-  { q: 'I run a brand. Can I use #NoDM?', a: 'Yes. Post an open campaign and ask creators to apply on Influnet, so every applicant comes with a profile and past work.' },
+  { q: 'I run a brand. Can I use #NoDMOnlyInflunet?', a: 'Yes. Post an open campaign and ask creators to apply on Influnet, so every applicant comes with a profile and past work.' },
 ];
 
 const h2 = 'font-display text-4xl font-bold leading-[1.02] tracking-[-0.035em] sm:text-5xl';
@@ -49,9 +51,9 @@ export default function NoDmPage() {
     <ReadingShell>
       <section className={`${wrap} grid items-center gap-6 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14`}>
         <div>
-          <h1 className="font-display font-extrabold leading-[0.9] tracking-[-0.05em]">
-            <span className="block text-[clamp(76px,13vw,168px)] text-brand">#NoDM</span>{' '}
-            <span className="block text-[clamp(44px,7.4vw,96px)]">Only Influnet.</span>
+          <h1 aria-label={HASHTAG} className="font-display font-extrabold leading-[0.9] tracking-[-0.05em] text-brand">
+            <span className="block text-[clamp(76px,13vw,168px)]">#NoDM</span>
+            <span className="block text-[clamp(49px,8.4vw,108px)]">OnlyInflunet</span>
           </h1>
           <p className="mt-7 max-w-[520px] text-lg leading-relaxed text-ink-soft sm:text-xl">
             Paid collabs get lost between &quot;hi&quot; and spam. Give brands one link instead, and get a proper request
@@ -64,6 +66,10 @@ export default function NoDmPage() {
             <a href="#post" className="flex h-14 items-center rounded-full border-[1.5px] border-line-strong px-7 text-[17px] font-semibold transition-colors hover:bg-paper-deep">
               Get the captions
             </a>
+          </div>
+          <div className="mt-8 max-w-[400px]">
+            <p className="mb-2.5 text-[15px] font-semibold">See who’s posting it</p>
+            <HashtagSearch from="page" />
           </div>
         </div>
         <BioCard />
@@ -88,7 +94,7 @@ export default function NoDmPage() {
         <div className={wrap}>
           <h2 className={h2}>Copy, paste, post</h2>
           <p className="mb-10 mt-4 max-w-[560px] text-lg leading-relaxed text-ink-soft">
-            Use these as they are or change them to sound like you. Just keep the #NoDM.
+            Use these as they are or change them to sound like you. Just keep #NoDMOnlyInflunet as one word.
           </p>
           <Captions />
         </div>

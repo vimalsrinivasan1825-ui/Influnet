@@ -148,7 +148,8 @@ the dashboard. So a dashboard change is not seen on phones: change the app scree
   as the original or Metro takes the original. More in `apps/mobile/web/README.md`.
 - A new dashboard page that people get links to needs a line in `appPath()`
   (`apps/web/src/lib/phone-app.ts`), or phones open the desktop page.
-- `WEB_PHONE_APP=0` on the container turns it off without a build;
+- The `phone_website` switch (Admin → Vendors, migration 241) turns it off in about
+  45 seconds with no deploy; `WEB_PHONE_APP=0` on the container does the same;
   `?view=desktop` does it for one phone.
 - Check with `tests/e2e/phone-app-flow.mjs` and `phone-app-sweep.mjs`.
 
@@ -160,6 +161,21 @@ time the app is opened; every other build shows the blocking card
 people must take now, set `extra.importantUpdateFrom` in `apps/mobile/app.json` to the
 same time as `LAST_COMMIT_TIME`: phones on older code get a slim "Update ready" bar on
 the tab bar. Leave it set; moving it forward asks people again.
+
+## A login can exist without a profile
+
+Signup makes the login first (`auth.signUp`), then the profile
+(`/api/auth/register`). Anything refused in between strands a person: their email
+counts as taken and signing up again is impossible. So:
+
+- Check whatever `register` can refuse **before** `signUp`: the 30-minute phone
+  code (`/api/phone-otp/check`), a hole in the wizard, the username.
+- A new refusal needs a `reason`, and a way out on both finish screens
+  (`apps/mobile/components/finish-signup.tsx`, `apps/web/src/app/signup/finish`).
+- Wizard steps move with `setStep((s) => (s === step ? s + 1 : s))`. A plain
+  `s + 1` lets a double tap skip a step.
+- `signup_starts` (239) holds the email of people who confirmed a phone and have
+  no account yet. Deleted at signup, or after 60 days.
 
 ## Two Apify keys
 

@@ -1,4 +1,4 @@
-// Draws the #NoDM images people download (public/nodm/story.png, post.png) and
+// Draws the #NoDMOnlyInflunet images people download (public/nodm/story.png, post.png) and
 // the link preview (share.png). Run from apps/landing after changing the words:
 //   node scripts/render-nodm-images.mjs   (uses the installed Google Chrome)
 import { chromium } from 'playwright';
@@ -23,17 +23,17 @@ display:flex;flex-direction:column;justify-content:space-between}
 .brand svg{width:${sub * 1.5}px}
 .copy{position:relative}
 .tag{font-size:${tag}px;font-weight:800;line-height:.9;letter-spacing:-.055em;color:#fff;margin-left:-.03em}
-.line{font-size:${line}px;font-weight:800;line-height:1;letter-spacing:-.045em;margin-top:.12em}
+.line{font-size:${line}px;font-weight:800;line-height:1;letter-spacing:-.03em;margin-top:.04em;color:#fff;margin-left:-.02em}
 .sub{font-size:${sub}px;font-weight:600;line-height:1.35;margin-top:1em;white-space:pre-line}
 </style><div class="big">${mark}</div>
 <div class="brand">${mark}influnet</div>
-<div class="copy"><div class="tag">#NoDM</div><div class="line">Only Influnet.</div><div class="sub">${subText}</div></div>`;
+<div class="copy"><div class="tag">#NoDM</div><div class="line">OnlyInflunet</div><div class="sub">${subText}</div></div>`;
 
 const IMAGES = [
   // The bottom of a story is left clear for a link sticker and the reply bar.
-  { file: 'story', w: 1080, h: 1920, tag: 276, line: 142, sub: 48, pad: 84, bottom: 520, subText: 'Brands, send me a request.\nThe link is in my bio.' },
-  { file: 'post', w: 1080, h: 1350, tag: 276, line: 142, sub: 46, pad: 80, bottom: 90, subText: 'Brands, send me a request.\nThe link is in my bio.' },
-  { file: 'share', w: 1200, h: 630, tag: 250, line: 124, sub: 34, pad: 60, bottom: 56, subText: 'Take brand collabs out of your DMs. influnet.io/nodm' },
+  { file: 'story', w: 1080, h: 1920, tag: 276, line: 164, sub: 48, pad: 84, bottom: 520, subText: 'Brands, send me a request.\nThe link is in my bio.' },
+  { file: 'post', w: 1080, h: 1350, tag: 276, line: 164, sub: 46, pad: 80, bottom: 90, subText: 'Brands, send me a request.\nThe link is in my bio.' },
+  { file: 'share', w: 1200, h: 630, tag: 226, line: 134, sub: 34, pad: 60, bottom: 56, subText: 'Take brand collabs out of your DMs. influnet.io/nodm' },
 ];
 
 const browser = await chromium.launch({ channel: 'chrome' });

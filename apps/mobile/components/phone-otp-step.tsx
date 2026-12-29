@@ -115,9 +115,12 @@ export function PhoneOtpStep({
    * input (apps/web/src/components/signup/phone-otp-field.tsx).
    */
   required = true,
+  note,
 }: {
   otp: PhoneOtpState;
   required?: boolean;
+  /** Small print under the code box. */
+  note?: string;
 }) {
   const t = useTheme();
   const verified = !!otp.token;
@@ -226,6 +229,9 @@ export function PhoneOtpStep({
           ) : null}
         </>
       )}
+      {note && !verified ? (
+        <Txt variant="footnote" tone="muted">{note}</Txt>
+      ) : null}
     </View>
   );
 }
