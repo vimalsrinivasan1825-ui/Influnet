@@ -185,7 +185,7 @@ function AdminEmailsContent() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-7xl flex-col gap-5 p-4 sm:p-6">
+      <div className="admin-page">
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-96 w-full" />
       </div>
@@ -206,7 +206,7 @@ function AdminEmailsContent() {
   const grouped = groupByTier(templates);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="Email"
         title="Email console"

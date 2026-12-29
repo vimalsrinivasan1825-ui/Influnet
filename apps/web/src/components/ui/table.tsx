@@ -9,6 +9,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div className="w-full overflow-x-auto">
       <table
+        data-slot="table"
         className={cn("w-full border-collapse text-sm", className)}
         {...props}
       />

@@ -1,0 +1,159 @@
+/*
+ * The admin console's look: white pages, near-black text, hairline borders,
+ * cards that lift off the page, 14px text. Everything here is scoped to
+ * html[data-console], which only the admin shell sets.
+ *
+ * Unlayered on purpose, so it wins over Tailwind's utilities where it restyles
+ * a shared primitive.
+ */
+
+html[data-console] {
+  --surface: #ffffff;
+  --surface-card: #ffffff;
+  --surface-muted: #fafafa;
+  --surface-subtle: #f4f4f5;
+  --hairline: #e4e4e7;
+  --hairline-strong: #d4d4d8;
+  --content: #09090b;
+  --content-soft: #3f3f46;
+  --content-muted: #6b6b74;
+  --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.05), 0 4px 10px -2px rgba(9, 9, 11, 0.06), 0 12px 28px -8px rgba(9, 9, 11, 0.08);
+  --shadow-raised: 0 2px 4px rgba(9, 9, 11, 0.06), 0 10px 20px -4px rgba(9, 9, 11, 0.1), 0 22px 44px -12px rgba(9, 9, 11, 0.14);
+  /* "Where you are" wears Influnet's own gradient, deep enough for white text. */
+  --console-gradient: linear-gradient(135deg, #b8226a 0%, #c2452f 100%);
+  color-scheme: light;
+}
+
+html[data-console="dark"] {
+  --surface: #09090b;
+  --surface-card: #111113;
+  --surface-muted: #18181b;
+  --surface-subtle: #232327;
+  --hairline: #27272a;
+  --hairline-strong: #3f3f46;
+  --content: #fafafa;
+  --content-soft: #d4d4d8;
+  --content-muted: #a1a1aa;
+  --ok: #4ade80;
+  --ok-soft: #10261a;
+  --warn: #fbbf24;
+  --warn-soft: #2a200b;
+  --info: #7aa7ff;
+  --info-soft: #131f38;
+  --danger: #f87171;
+  --danger-soft: #2c1414;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-raised: 0 8px 24px -8px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 18px 44px -14px rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+}
+
+html[data-console="dark"] .theme-admin {
+  --brand: #5b7ff0;
+  --brand-2: #7d9cf5;
+  --brand-strong: #a5bbfa;
+  --brand-soft: #1a2342;
+}
+
+html[data-console] body { background: var(--surface); color: var(--content); font-size: 14px; }
+
+/* ------------------------------------------------------------ sidebar */
+.console-side,
+.console-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 12px;
+  background: var(--surface-card);
+  border-right: 1px solid var(--hairline);
+}
+.console-side { display: none; position: sticky; top: 0; height: 100vh; width: 264px; flex: 0 0 264px; transition: width 0.2s ease, flex-basis 0.2s ease; }
+@media (min-width: 768px) { .console-side { display: flex; } }
+.console-side--narrow { width: 68px; flex-basis: 68px; padding: 14px 10px; }
+.console-drawer { position: absolute; inset: 0 auto 0 0; width: 280px; max-width: 84vw; transform: translateX(-100%); transition: transform 0.2s ease; }
+.console-drawer--open { transform: none; }
+
+.console-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.console-brand__link { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 6px; }
+.console-brand__link b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.console-brand__link small { display: block; font-size: 12px; color: var(--content-muted); line-height: 1.3; }
+.console-side--narrow .console-brand { justify-content: center; }
+.console-side--narrow .console-brand__link { padding: 4px 0; }
+
+.console-search { display: flex; flex: none; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 8px; color: var(--content-muted); }
+.console-search:focus-within { border-color: var(--brand); }
+/* !important: globals.css gives every input its own border and ring. */
+.console-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; outline: 0; font-size: 14px; color: var(--content); }
+.console-search input::placeholder { color: var(--content-muted); }
+.console-search kbd { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; }
+.console-search--icon { justify-content: center; padding: 0; cursor: pointer; }
+
+.console-nav { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 8px; margin: 0 -4px; padding: 4px; }
+.console-nav__group { display: flex; flex: none; flex-direction: column; gap: 1px; }
+.console-nav__group + .console-nav__group { border-top: 1px solid var(--hairline); padding-top: 8px; }
+.console-nav__title { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 4px; font-size: 12px; font-weight: 600; color: var(--content-muted); cursor: pointer; }
+.console-nav__title:hover { color: var(--content); }
+.console-nav__row { position: relative; }
+.console-nav__item { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px; border-radius: 8px; font-size: 14px; line-height: 1.25; color: var(--content-soft); transition: background 0.15s, color 0.15s; }
+.console-nav__item > svg { flex: none; width: 17px; height: 17px; color: var(--content-muted); }
+.console-nav__item:hover:not([aria-current="page"]) { background: var(--surface-subtle); color: var(--content); }
+.console-nav__item[aria-current="page"] { color: #fff; font-weight: 600; }
+.console-nav__item[aria-current="page"] > svg { color: #fff; }
+.console-nav__glide { position: absolute; top: 0; z-index: 0; border-radius: 8px; background: var(--console-gradient); box-shadow: 0 6px 14px -6px rgba(184, 34, 106, 0.6); pointer-events: none; transition: transform 0.34s cubic-bezier(0.3, 0.8, 0.25, 1), height 0.34s, width 0.34s, opacity 0.2s; }
+.console-nav__badge { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #c8372d; color: #fff; font-size: 12px; font-weight: 600; }
+.console-nav__item[aria-current="page"] .console-nav__badge { background: #fff; color: #b3261e; }
+.console-nav__pin { position: absolute; z-index: 2; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; color: var(--content-muted); opacity: 0; cursor: pointer; }
+.console-nav__row:hover .console-nav__pin, .console-nav__pin:focus-visible { opacity: 1; }
+.console-nav__row:hover .console-nav__item { padding-right: 32px; }
+.console-nav__row:hover .console-nav__badge { visibility: hidden; }
+.console-nav__row:has([aria-current="page"]) .console-nav__pin { color: #fff; }
+
+.console-side--narrow .console-nav__item { justify-content: center; height: 36px; padding: 0; }
+.console-side--narrow .console-nav__badge { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+
+.console-foot { flex: none; border-top: 1px solid var(--hairline); padding-top: 8px; }
+
+/* ------------------------------------------------------------ top bar */
+.console-icon-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--hairline-strong); border-radius: 8px; color: var(--content-soft); cursor: pointer; }
+.console-icon-btn:hover { background: var(--surface-subtle); color: var(--content); }
+/* The sidebar is a drawer on a phone, so there is nothing to shrink. */
+@media (max-width: 767px) { .console-icon-btn.console-toggle { display: none; } }
+.console-crumb { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: 13.5px; color: var(--content-muted); }
+.console-crumb b { color: var(--content); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.console-theme { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-subtle); }
+.console-theme button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; color: var(--content-soft); cursor: pointer; }
+.console-theme button[aria-pressed="true"] { background: var(--surface-card); color: var(--content); font-weight: 500; box-shadow: 0 1px 2px rgba(9, 9, 11, 0.12); }
+@media (max-width: 640px) { .console-theme button { padding: 0 8px; } .console-theme span { display: none; } }
+
+/* ------------------------------------------------------------ page */
+.admin-page { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1480px; min-width: 0; margin: 0 auto; padding: 22px 24px 40px; }
+@media (max-width: 720px) { .admin-page { padding: 16px 16px 32px; } }
+html[data-console] .admin-page h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+
+/* A short fade and lift as each page arrives. */
+.admin-page > * { animation: console-rise 0.4s cubic-bezier(0.22, 0.7, 0.3, 1) backwards; }
+.admin-page > :nth-child(2) { animation-delay: 40ms; }
+.admin-page > :nth-child(3) { animation-delay: 80ms; }
+.admin-page > :nth-child(4) { animation-delay: 120ms; }
+.admin-page > :nth-child(n + 5) { animation-delay: 160ms; }
+@keyframes console-rise { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .admin-page > * { animation: none; }
+  .console-side, .console-drawer, .console-nav__glide { transition: none; }
+}
+
+/* ------------------------------------------------------------ shared primitives */
+html[data-console] [data-slot="card"],
+html[data-console] [data-slot="stat"] { border-radius: 10px; box-shadow: var(--shadow-card); }
+html[data-console] [data-slot="card-head"] { padding: 14px 18px; }
+html[data-console] [data-slot="card-body"] { padding-left: 18px; padding-right: 18px; }
+
+html[data-console] [data-slot="stat"] { padding: 14px 16px; }
+html[data-console] [data-slot="stat-label"] { font-size: 13px; color: var(--content-muted); }
+html[data-console] [data-slot="stat-value"] { font-size: 26px; font-variant-numeric: tabular-nums; }
+
+html[data-console] [data-slot="table"] { font-size: 13.5px; }
+html[data-console] [data-slot="table"] thead th { height: 38px; padding-top: 0; padding-bottom: 0; background: var(--surface-muted); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+html[data-console] [data-slot="table"] tbody td { height: 46px; padding-top: 6px; padding-bottom: 6px; }
+html[data-console] [data-slot="table"] tbody tr:hover td { background: var(--surface-muted); }

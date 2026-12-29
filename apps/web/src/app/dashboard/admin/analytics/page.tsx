@@ -86,7 +86,7 @@ export default function AdminAnalyticsPage() {
   const top = funnel?.signed_up ?? 0;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="Insights"
         title="Platform analytics"

@@ -74,7 +74,7 @@ export default function AdminHealthPage() {
 
   return (
     <DeveloperGate>
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
+      <div className="admin-page">
       <PageHeader
         eyebrow="Operations"
         title="System health"

@@ -178,7 +178,7 @@ export default function AdminUsersPage() {
   const filtering = JSON.stringify({ ...filters, role: "all" }) !== JSON.stringify(NO_FILTERS);
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="User management"
         title="All users"

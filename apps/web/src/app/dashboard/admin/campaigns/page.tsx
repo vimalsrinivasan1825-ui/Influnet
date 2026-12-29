@@ -61,7 +61,7 @@ export default function AdminCampaignsPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
+      <div className="admin-page">
         <Skeleton className="h-7 w-48" />
         {[1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-2xl" />)}
       </div>
@@ -69,7 +69,7 @@ export default function AdminCampaignsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         title="Campaign moderation"
         subtitle="Review campaigns before they go live."

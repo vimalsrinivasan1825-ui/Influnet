@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Bell, ChevronRight, Menu, MessageSquare, Search, Send } from "lucide-react";
+import { Bell, ChevronRight, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Send } from "lucide-react";
 import { countsAsUpdate, inboxBucket, inboxTotal, type InboxBucket } from "@influnet/core";
 import { useNotificationStore } from "@/store/notification-store";
 import { AccountMenu } from "@/components/dashboard/account-menu";
 import { CommandPalette } from "@/components/dashboard/command-palette";
+import { ThemeButtons } from "@/components/dashboard/admin/console/theme";
+import { AdminCrumb } from "@/components/dashboard/admin/console/crumb";
 import { GuideLauncher } from "@/components/guides/guide-launcher";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
@@ -18,6 +20,9 @@ interface DashboardHeaderProps {
   avatarUrl?: string | null;
   role?: UserRole | null;
   onOpenMobile: () => void;
+  /** The admin sidebar shrunk to icons; its open/close button lives in this bar. */
+  narrow?: boolean;
+  onToggleNarrow?: () => void;
 }
 
 export default function DashboardHeader({
@@ -25,6 +30,8 @@ export default function DashboardHeader({
   avatarUrl,
   role = null,
   onOpenMobile,
+  narrow = false,
+  onToggleNarrow,
 }: DashboardHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const {
@@ -134,7 +141,7 @@ export default function DashboardHeader({
   ];
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-hairline bg-surface-card px-3 sm:px-5">
+    <header className={cn("sticky top-0 z-40 flex items-center gap-3 border-b border-hairline bg-surface-card px-3 sm:px-5", isAdmin ? "h-14" : "h-16")}>
       <button
         onClick={onOpenMobile}
         aria-label="Open menu"
@@ -143,10 +150,26 @@ export default function DashboardHeader({
         <Menu className="size-5" />
       </button>
 
-      <p className="hidden text-sm text-content-soft sm:block">
-        Welcome back,{" "}
-        <span className="font-bold text-content">{userName}</span>
-      </p>
+      {isAdmin ? (
+        <>
+          <button
+            type="button"
+            onClick={onToggleNarrow}
+            aria-label={narrow ? "Open sidebar" : "Shrink sidebar"}
+            title={narrow ? "Open sidebar" : "Shrink sidebar"}
+            aria-expanded={!narrow}
+            className="console-icon-btn console-toggle"
+          >
+            {narrow ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </button>
+          <AdminCrumb />
+        </>
+      ) : (
+        <p className="hidden text-sm text-content-soft sm:block">
+          Welcome back,{" "}
+          <span className="font-bold text-content">{userName}</span>
+        </p>
+      )}
 
       {hasSearch && (
       <div className="relative ml-auto" ref={searchRef}>
@@ -180,6 +203,7 @@ export default function DashboardHeader({
       )}
 
       <div className={cn("ml-auto flex items-center gap-1", hasSearch && "lg:ml-3")}>
+        {isAdmin && <ThemeButtons />}
         <GuideLauncher role={role} />
 
         {/* Notifications */}

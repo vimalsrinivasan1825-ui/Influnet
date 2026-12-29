@@ -152,7 +152,7 @@ function AuditView() {
   const targetName = targetIdFilter ? people[targetIdFilter] : null;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
         <PageHeader
           eyebrow="Accountability"
           title="Audit log"

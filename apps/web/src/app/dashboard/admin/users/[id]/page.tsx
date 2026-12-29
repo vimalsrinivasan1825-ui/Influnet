@@ -417,7 +417,7 @@ export default function AdminUserDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
+      <div className="admin-page">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-28 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -449,7 +449,7 @@ export default function AdminUserDetailPage() {
   ];
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <Link
         href={back.href}
         className="flex w-fit items-center gap-1.5 text-sm font-semibold text-content-soft hover:text-content"

@@ -234,7 +234,7 @@ export function AdminPage({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader eyebrow={eyebrow} title={title} subtitle={subtitle} icon={icon} actions={actions} />
       {error && <ErrorBanner message={error} />}
       {children}
@@ -354,7 +354,6 @@ export function KpiRow({ items, loading, columns = 4 }: { items: Kpi[]; loading?
     <div className={cn("grid grid-cols-2 gap-3", columns === 5 ? "lg:grid-cols-5" : columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
       {items.map((k) => {
         const d = k.current != null ? deltaOf(k.current, k.previous) : undefined;
-        const direction = d && k.inverse ? (d.direction === "up" ? "down" : "up") : d?.direction;
         return (
           <StatCard
             key={k.label}
@@ -363,7 +362,7 @@ export function KpiRow({ items, loading, columns = 4 }: { items: Kpi[]; loading?
             hint={k.hint}
             tone={k.tone ?? "brand"}
             icon={k.icon}
-            delta={d ? { value: d.value, direction: direction as "up" | "down" } : undefined}
+            delta={d ? { ...d, bad: (d.direction === "up") === !!k.inverse } : undefined}
           />
         );
       })}

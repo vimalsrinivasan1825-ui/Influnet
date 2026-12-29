@@ -149,7 +149,7 @@ function ObservabilityContent() {
   const signups = p?.funnel.find((f) => f.event === "signup_completed")?.users ?? 0;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="Operations"
         title="Observability"

@@ -71,7 +71,7 @@ export default function AdminApprovalsPage() {
   const reviewed = businesses.filter((b) => b.approval_status !== "pending_review");
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="Trust & approvals"
         title="Account approvals"
