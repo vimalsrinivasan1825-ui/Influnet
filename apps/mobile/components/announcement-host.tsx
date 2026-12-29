@@ -58,7 +58,7 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
   const closed = useRef(new Set<string>());
   const [items, setItems] = useState<Announcement[]>([]);
   const screen = useWindowDimensions();
-  // Width divided by height, known once the picture loads. 2:1 is the poster shape.
+  // Width divided by height, known once the picture loads. 4:5 is the poster shape.
   const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
 
   const check = useCallback(async () => {
@@ -111,8 +111,8 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
   const modal = items.find((a) => a.style === 'modal' || a.image_url);
   // The card narrows on short phones so a poster is always shown whole: it
   // carries its own words, so nothing may be cut off.
-  const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 2;
-  const cardWidth = Math.min(screen.width - 40, 420, modal?.image_url ? Math.max(260, screen.height * 0.56 * ratio) : 420);
+  const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 0.8;
+  const cardWidth = Math.min(screen.width - 40, 420, modal?.image_url ? Math.max(260, screen.height * 0.6 * ratio) : 420);
   const banner = items.find((a) => a.style === 'banner' && !a.image_url);
 
   return (
@@ -166,7 +166,7 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
         {modal ? (
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
             <Card padded={false} style={{ overflow: 'hidden', width: cardWidth, maxHeight: '100%' }}>
-              <ScrollView bounces={false}>
+              <ScrollView bounces={false} style={{ flexShrink: 1 }}>
               {modal.image_url ? (
                 // People tap the poster itself, so it does what the button does.
                 <Pressable accessible={false} disabled={!modal.deep_link} onPress={() => close(modal, 'clicked')}>
@@ -184,14 +184,15 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
                 <Txt variant="body" tone="soft" style={{ marginTop: 8 }}>
                   {modal.body}
                 </Txt>
-                <View style={{ marginTop: 18, gap: 8 }}>
-                  {modal.deep_link ? (
-                    <Button label={modal.cta_label || 'Take a look'} onPress={() => close(modal, 'clicked')} />
-                  ) : null}
-                  <Button label="Not now" variant="ghost" onPress={() => close(modal, 'dismissed')} />
-                </View>
               </View>
               </ScrollView>
+              {/* Outside the scroll, so a tall poster never pushes them off a short phone. */}
+              <View style={{ paddingHorizontal: 20, paddingBottom: 14, gap: 4 }}>
+                {modal.deep_link ? (
+                  <Button label={modal.cta_label || 'Take a look'} onPress={() => close(modal, 'clicked')} />
+                ) : null}
+                <Button label="Not now" variant="ghost" onPress={() => close(modal, 'dismissed')} />
+              </View>
             </Card>
           </View>
         ) : null}

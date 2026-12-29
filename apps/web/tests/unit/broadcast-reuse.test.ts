@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { shownPictures } from '@/lib/broadcast-pictures';
 import { formFromBroadcast, onlyPerson, sameAudience } from '@/lib/broadcast-reuse';
 
 const presets = [
@@ -33,5 +34,17 @@ describe('using a broadcast again', () => {
     expect(formFromBroadcast({ ...sent, audience: { cities: ['Chennai'] } }, presets).preset).toBe('same');
     expect(formFromBroadcast({ ...sent, audience: { user_ids: [] } }, presets).preset).toBe('same');
     expect(sameAudience({ role: 'both' }, { role: 'influencer' })).toBe(false);
+  });
+});
+
+describe('three pictures', () => {
+  const all = { icon_url: 'i', image_url: 'w', in_app_image_url: 'a' };
+  it('sends the wide one, or the small one when the wide one is off', () => {
+    expect(shownPictures(all)).toEqual({ push: 'w', pushIsWide: true, smallUnused: true, inApp: 'a' });
+    expect(shownPictures({ ...all, show_banner: false })).toMatchObject({ push: 'i', pushIsWide: false });
+    expect(shownPictures({ ...all, show_banner: false, show_icon: false, show_in_app_image: false })).toMatchObject({ push: null, inApp: null });
+  });
+  it('keeps every picture and switch when a broadcast is used again', () => {
+    expect(formFromBroadcast({ ...sent, ...all, show_banner: false }, presets)).toMatchObject({ ...all, show_banner: false, show_icon: true, in_app_style: 'modal' });
   });
 });

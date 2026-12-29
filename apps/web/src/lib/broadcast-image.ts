@@ -8,11 +8,11 @@ export function fitWidth(width: number, height: number, max = MAX_WIDTH) {
 }
 
 /** Shrinks a picked picture to a JPEG in the browser, before it is uploaded. */
-export async function shrinkForBroadcast(file: Blob): Promise<Blob> {
+export async function shrinkForBroadcast(file: Blob, maxWidth = MAX_WIDTH): Promise<Blob> {
   const picture = await createImageBitmap(file).catch(() => {
     throw new Error('Could not read this picture. Choose a JPG, PNG or WebP.');
   });
-  const { width, height } = fitWidth(picture.width, picture.height);
+  const { width, height } = fitWidth(picture.width, picture.height, maxWidth);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

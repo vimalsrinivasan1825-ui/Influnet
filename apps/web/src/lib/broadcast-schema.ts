@@ -34,13 +34,21 @@ export const AudienceSchema = z
   })
   .strict();
 
+const picture = z.string().url().startsWith('https://').max(500).nullable().optional();
+
 const base = {
   name: z.string().min(1).max(120),
   kind: z.enum(['announcement', 'promo', 'tutorial', 'system', 'reminder']),
   // Expo truncates long push titles; 65/240 match the DB CHECKs.
   title: z.string().min(1).max(65),
   body: z.string().min(1).max(240),
-  image_url: z.string().url().startsWith('https://').max(500).nullable().optional(),
+  // Migration 244: square and wide for the notification, tall for the card in the app.
+  icon_url: picture,
+  image_url: picture,
+  in_app_image_url: picture,
+  show_icon: z.boolean().optional(),
+  show_banner: z.boolean().optional(),
+  show_in_app_image: z.boolean().optional(),
   deep_link: z.string().regex(/^\/[A-Za-z0-9/_\-?=&.%]*$/, 'Must be an in-app path like /dashboard/projects').max(300).nullable().optional(),
   cta_label: z.string().max(30).nullable().optional(),
   guide_id: z.string().max(60).nullable().optional(),

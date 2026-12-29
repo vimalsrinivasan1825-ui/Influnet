@@ -3,6 +3,8 @@
  * anything already sent is copied, because its results belong to that send and
  * the app never shows someone a card they have already closed.
  */
+import { shownPictures } from '@/lib/broadcast-pictures';
+
 type Audience = Record<string, unknown>;
 
 /** Key order and empty lists do not matter: the database returns its own order. */
@@ -25,11 +27,16 @@ export function formFromBroadcast(b: Record<string, any>, presets: { key: string
     kind: b.kind,
     title: b.title ?? '',
     body: b.body ?? '',
+    icon_url: b.icon_url ?? '',
     image_url: b.image_url ?? '',
+    in_app_image_url: b.in_app_image_url ?? '',
+    show_icon: b.show_icon !== false,
+    show_banner: b.show_banner !== false,
+    show_in_app_image: b.show_in_app_image !== false,
     deep_link: b.deep_link ?? '',
     cta_label: b.cta_label ?? '',
     channels: (b.channels ?? []) as string[],
-    in_app_style: b.image_url ? 'modal' : b.in_app_style ?? 'modal',
+    in_app_style: shownPictures(b).inApp ? 'modal' : b.in_app_style ?? 'modal',
     preset: onlyPerson(audience)
       ? 'person'
       : presets.find((p) => p.key !== 'person' && sameAudience(p.audience, audience))?.key ?? 'same',

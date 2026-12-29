@@ -10,6 +10,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Ban, Copy, Megaphone, Pause, Pencil, Play, Send, Smartphone } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { BroadcastPreview } from "@/components/dashboard/admin/broadcast-preview";
 import {
   AdminPage, Badge, Button, DataTable, KpiRow, SectionCard, StatRows,
   dateTime, nf, pct,
@@ -141,12 +142,7 @@ export default function BroadcastDetailPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard eyebrow="Message" title="What people see" className="lg:col-span-2">
           <div className="rounded-2xl border border-hairline bg-surface-muted p-4">
-            <p className="text-sm font-bold text-content">{b.title}</p>
-            <p className="mt-1 text-sm text-content-soft">{b.body}</p>
-            {b.image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.image_url} alt="" className="mt-3 max-h-80 rounded-xl" />
-            )}
+            {b.id && <BroadcastPreview message={b} />}
             {b.deep_link && (
               <p className="mt-3 text-xs text-content-muted">
                 Opens <code className="rounded bg-surface-card px-1 py-0.5">{b.deep_link}</code>

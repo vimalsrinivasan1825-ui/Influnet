@@ -18,7 +18,10 @@ import { Copy, ImagePlus, Megaphone, Pencil, Plus, Send, Users, X } from "lucide
 import { apiFetch } from "@/lib/api-client";
 import { shrinkForBroadcast } from "@/lib/broadcast-image";
 import { BROADCAST_LINKS } from "@/lib/broadcast-links";
+import { PICTURES, shownPictures, type PictureKind } from "@/lib/broadcast-pictures";
 import { formFromBroadcast, onlyPerson } from "@/lib/broadcast-reuse";
+import { BroadcastPreview } from "@/components/dashboard/admin/broadcast-preview";
+import { Switch } from "@/components/ui/switch";
 import {
   AdminPage, Badge, Button, DataTable, ErrorBanner, Input, KpiRow, SectionCard,
   dateTime, nf, useInsight,
@@ -207,7 +210,12 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
     kind: "announcement",
     title: "",
     body: "",
+    icon_url: "",
     image_url: "",
+    in_app_image_url: "",
+    show_icon: true,
+    show_banner: true,
+    show_in_app_image: true,
     deep_link: "",
     cta_label: "",
     channels: (popup ? ["in_app"] : ["push", "in_app"]) as string[],
@@ -258,7 +266,12 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
       kind: form.kind,
       title: form.title,
       body: form.body,
+      icon_url: form.icon_url || null,
       image_url: form.image_url || null,
+      in_app_image_url: form.in_app_image_url || null,
+      show_icon: form.show_icon,
+      show_banner: form.show_banner,
+      show_in_app_image: form.show_in_app_image,
       deep_link: form.deep_link || null,
       cta_label: form.cta_label || null,
       channels: form.channels,
@@ -305,42 +318,34 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
       return { ...f, deep_link: path, cta_label: !f.cta_label || f.cta_label === words(f.deep_link) ? words(path) : f.cta_label };
     });
 
+  // Only the card has room for a poster.
+  const keepCard = (f: typeof form) => (shownPictures(f).inApp ? { ...f, in_app_style: "modal" } : f);
+
   const toggleChannel = (c: string) =>
     setForm((f) => ({ ...f, channels: f.channels.includes(c) ? f.channels.filter((x) => x !== c) : [...f.channels, c] }));
 
+  const posterOn = shownPictures(form).inApp;
+  const isDraft = source?.broadcast.status === "draft";
+
   return (
     <SectionCard
-      eyebrow={source ? (source.broadcast.status === "draft" ? "Draft" : "A new copy") : "New"}
-      title={source ? (source.broadcast.status === "draft" ? "Edit this draft" : "Use this broadcast again") : popup ? "Compose an in-app pop-up" : "Compose a broadcast"}
+      eyebrow={source ? (isDraft ? "Draft" : "A new copy") : "New"}
+      title={source ? (isDraft ? "Edit this draft" : "Use this broadcast again") : popup ? "Compose an in-app pop-up" : "Compose a broadcast"}
       action={<Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>}
+      bodyClassName="p-0 sm:px-0"
     >
-      {err && <div className="mb-3"><ErrorBanner message={err} /></div>}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <Field label="Internal name" hint="Only you see this">
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="September creator update" />
-          </Field>
-
-          <Field label="Kind">
-            <select
-              value={form.kind}
-              onChange={(e) => setForm({ ...form, kind: e.target.value })}
-              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
-            >
-              <option value="announcement">Announcement</option>
-              <option value="promo">Promotion</option>
-              <option value="tutorial">Tutorial</option>
-              <option value="reminder">Reminder</option>
-              <option value="system">System message</option>
-            </select>
-          </Field>
-
-          <Field label="Title" hint={`${form.title.length}/65 — what shows on the lock screen`}>
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 divide-y divide-hairline px-5 sm:px-6">
+          <Step title="Message" about="The words people read.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Title" hint={`${form.title.length}/65 — what shows on the lock screen`}>
             <Input value={form.title} maxLength={65} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="New campaigns in your niche" />
           </Field>
-
-          <Field label="Message" hint={`${form.body.length}/240`}>
+              <Field label="Internal name" hint="Only you see this">
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="September creator update" />
+          </Field>
+            </div>
+            <Field label="Message" hint={`${form.body.length}/240`}>
             <textarea
               value={form.body}
               maxLength={240}
@@ -350,9 +355,8 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
               placeholder="Three brands are looking for creators like you this week."
             />
           </Field>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Tapping it opens">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Tapping it opens">
               <select
                 value={form.deep_link}
                 onChange={(e) => pickLink(e.target.value)}
@@ -362,16 +366,15 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
                 {BROADCAST_LINKS.map((l) => <option key={l.path} value={l.path}>{l.label}</option>)}
               </select>
             </Field>
-            <Field label="Button label">
+              <Field label="Button label">
               <Input value={form.cta_label} maxLength={30} onChange={(e) => setForm({ ...form, cta_label: e.target.value })} placeholder="See campaigns" />
             </Field>
-          </div>
+            </div>
+          </Step>
 
-          <PicturePicker url={form.image_url} onChange={(image_url) => setForm((f) => ({ ...f, image_url, in_app_style: image_url ? "modal" : f.in_app_style }))} />
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <Field label="Channels">
+          <Step title="Where it shows" about="Choose one or more.">
+            <div role="group" aria-label="Channels" className="flex flex-col gap-1.5">
+              <span className="text-[0.8125rem] font-semibold text-content">Channels</span>
             <div className="flex flex-wrap gap-2">
               {[["push", "Push notification"], ["in_app", "In-app"], ["email", "Email"]].map(([c, label]) => (
                 <button
@@ -386,23 +389,59 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
                 </button>
               ))}
             </div>
-          </Field>
-
-          {form.channels.includes("in_app") && (
-            <Field label="In-app style">
+          </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {form.channels.includes("in_app") && (
+                <Field label="In-app style">
               <select
                 value={form.in_app_style}
                 onChange={(e) => setForm({ ...form, in_app_style: e.target.value })}
                 className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
               >
                 <option value="modal">Card in the middle of the screen</option>
-                <option value="banner" disabled={!!form.image_url}>Text strip at the top, no picture</option>
-                <option value="toast" disabled={!!form.image_url}>Small note that slides in, no picture</option>
+                <option value="banner" disabled={!!posterOn}>Text strip at the top, no poster</option>
+                <option value="toast" disabled={!!posterOn}>Small note that slides in, no poster</option>
               </select>
             </Field>
-          )}
+              )}
+              <Field label="Kind">
+            <select
+              value={form.kind}
+              onChange={(e) => setForm({ ...form, kind: e.target.value })}
+              className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
+            >
+              <option value="announcement">Announcement</option>
+              <option value="promo">Promotion</option>
+              <option value="tutorial">Tutorial</option>
+              <option value="reminder">Reminder</option>
+              <option value="system">System message</option>
+            </select>
+          </Field>
+            </div>
+          </Step>
 
-          <Field label="Who gets it">
+          <Step title="Pictures" about="Each one has its own switch. Turning one off keeps it here for later.">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {PICTURES.map((p) => (
+                <PicturePicker
+                  key={p.key}
+                  kind={p}
+                  url={form[p.key]}
+                  on={form[p.show]}
+                  unused={p.key === "icon_url" && shownPictures(form).smallUnused}
+                  onSwitch={(v) => setForm((f) => keepCard({ ...f, [p.show]: v }))}
+                  onChange={(url) => setForm((f) => keepCard({ ...f, [p.key]: url, ...(url ? { [p.show]: true } : {}) }))}
+                />
+              ))}
+            </div>
+            <p className="rounded-xl bg-surface-muted px-4 py-3 text-[0.8125rem] leading-relaxed text-content-soft">
+              A notification carries one picture. While the wide one is on, Android uses its middle square as the small
+              picture, so keep the important part in the middle. Turn the wide one off to send your own small picture.
+            </p>
+          </Step>
+
+          <Step title="Who and when" about="Try it on yourself first.">
+            <Field label="Who gets it">
             <select
               value={form.preset}
               onChange={(e) => setForm({ ...form, preset: e.target.value })}
@@ -457,6 +496,8 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
           )}
           </>)}
 
+
+            <div className="grid gap-4 sm:grid-cols-2">
           <Field label="When">
             <select
               value={form.frequency}
@@ -500,25 +541,48 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
             </div>
           )}
 
+            </div>
+
           {!toOne && <p className="text-xs text-content-muted">
             Announcements, promotions and tutorials are held between 9pm and 9am IST, and capped at one push per
             person per day. System messages and reminders are not.
           </p>}
+          </Step>
         </div>
+
+        <aside className="border-t border-hairline bg-surface-muted/50 px-5 py-6 xl:border-l xl:border-t-0">
+          <div className="xl:sticky xl:top-20">
+            <h4 className="mb-3 text-[0.9375rem] font-semibold text-content">Preview</h4>
+            <BroadcastPreview message={form} />
+          </div>
+        </aside>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
-        <Button variant="surface" size="lg" disabled={busy || !form.title.trim() || !form.body.trim()} onClick={() => save(false)}>
-          Save as draft
-        </Button>
-        <Button variant="brand" size="lg" disabled={busy || !form.title.trim() || !form.body.trim() || form.channels.length === 0} onClick={() => save(true)}>
-          <Send /> {busy ? "Working…" : form.send_at || form.frequency !== "once" ? "Schedule" : "Send now"}
-        </Button>
+      <div className="border-t border-hairline px-5 py-4 sm:px-6">
+        {err && <div className="mb-3"><ErrorBanner message={err} /></div>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[0.8125rem] text-content-muted">Save it as a draft to send yourself a test first.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="surface" size="xl" disabled={busy || !form.title.trim() || !form.body.trim()} onClick={() => save(false)}>
+              Save as draft
+            </Button>
+            <Button variant="brand" size="xl" disabled={busy || !form.title.trim() || !form.body.trim() || form.channels.length === 0} onClick={() => save(true)}>
+              <Send /> {busy ? "Working…" : form.send_at || form.frequency !== "once" ? "Schedule" : "Send now"}
+            </Button>
+          </div>
+        </div>
       </div>
-      <p className="mt-2 text-right text-xs text-content-muted">
-        Open the broadcast afterwards to send yourself a test before it reaches anyone else.
-      </p>
     </SectionCard>
+  );
+}
+
+function Step({ title, about, children }: { title: string; about: string; children: React.ReactNode }) {
+  return (
+    <section className="py-6">
+      <h4 className="text-[0.9375rem] font-semibold text-content">{title}</h4>
+      <p className="mt-0.5 text-[0.8125rem] text-content-muted">{about}</p>
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
+    </section>
   );
 }
 
@@ -531,17 +595,21 @@ function groupSummary(people: number, size: number, minutes: number): string {
   return `${nf.format(groups)} groups. The last one goes out about ${total < 60 ? `${total} minutes` : `${nf.format(hours)} ${hours === 1 ? "hour" : "hours"}`} after the first, not counting nights.`;
 }
 
-function PicturePicker({ url, onChange }: { url: string; onChange: (url: string) => void }) {
-  const [state, setState] = useState<"idle" | "working">("idle");
+function PicturePicker({ kind, url, on, unused, onSwitch, onChange }: {
+  kind: PictureKind; url: string; on: boolean; unused: boolean; onSwitch: (on: boolean) => void; onChange: (url: string) => void;
+}) {
+  const [working, setWorking] = useState(false);
   const [err, setErr] = useState("");
-  const [tall, setTall] = useState(false);
+  const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
+  // A little off is fine; past that the phone cuts or stretches the layout.
+  const wrong = shape?.url === url && Math.abs(shape.ratio / kind.shape - 1) > 0.15;
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    setState("working");
+    setWorking(true);
     setErr("");
     try {
-      const picture = await shrinkForBroadcast(file);
+      const picture = await shrinkForBroadcast(file, kind.maxWidth);
       const res = await apiFetch<{ url: string }>("/api/admin/broadcasts/image", {
         method: "POST", headers: { "Content-Type": "image/jpeg" }, body: picture,
       });
@@ -550,34 +618,40 @@ function PicturePicker({ url, onChange }: { url: string; onChange: (url: string)
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not upload this picture.");
     }
-    setState("idle");
+    setWorking(false);
   };
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">Picture</span>
-      {url ? (
-        <div className="relative w-64">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="The picture people will see" onLoad={(e) => setTall(e.currentTarget.naturalWidth < e.currentTarget.naturalHeight * 1.5)} className="w-full rounded-xl border border-hairline" />
-          <button type="button" aria-label="Remove the picture" onClick={() => onChange("")} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80">
-            <X className="size-3.5" />
-          </button>
-        </div>
-      ) : (
-        <label
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]); }}
-          className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-hairline-strong bg-surface-card px-4 py-6 text-center text-sm text-content-soft hover:border-brand focus-within:border-brand"
-        >
-          <ImagePlus className="size-5 text-brand" />
-          <span className="font-semibold">{state === "working" ? "Uploading…" : "Choose a picture or drop it here"}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={state === "working"} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
-        </label>
-      )}
-      {err && <p role="alert" className="text-xs font-semibold text-danger">{err}</p>}
-      {url && tall && <p role="alert" className="text-xs font-semibold text-danger">This picture is too tall. It will fill the screen on Android notifications. Use a wide one, twice as wide as it is tall.</p>}
-      <span className="text-xs text-content-muted">Use a wide picture, twice as wide as it is tall. It shows in the card inside the app and in Android notifications, not in iPhone notifications.</span>
+    <div className="flex min-w-0 flex-col rounded-2xl border border-hairline bg-surface-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-content">{kind.name}</p>
+        <Switch checked={on} onCheckedChange={onSwitch} label={`Show the ${kind.name.toLowerCase()}`} />
+      </div>
+      <p className="mt-0.5 min-h-9 text-xs leading-snug text-content-muted">{unused ? "Not used while the wide picture is on." : kind.where}</p>
+      <div className={`mt-2 h-40 ${on && !unused ? "" : "opacity-40"}`}>
+        {url ? (
+          <div className="relative flex h-full items-center justify-center overflow-hidden rounded-xl bg-surface-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={kind.name} onLoad={(e) => setShape({ url, ratio: e.currentTarget.naturalWidth / e.currentTarget.naturalHeight })} className="max-h-full max-w-full" />
+            <button type="button" aria-label={`Remove the ${kind.name.toLowerCase()}`} onClick={() => onChange("")} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80">
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : (
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]); }}
+            className="flex h-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline-strong px-3 text-center text-[0.8125rem] text-content-soft hover:border-brand focus-within:border-brand"
+          >
+            <ImagePlus className="size-5 text-brand" />
+            <span className="font-semibold">{working ? "Uploading…" : "Choose or drop"}</span>
+            <span className="text-xs text-content-muted">{kind.size}</span>
+            <input type="file" aria-label={`Choose the ${kind.name.toLowerCase()}`} accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={working} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+        )}
+      </div>
+      {err && <p role="alert" className="mt-2 text-xs font-semibold text-danger">{err}</p>}
+      {url && wrong && <p role="alert" className="mt-2 text-xs font-semibold text-danger">This picture is a different shape, so it may be cut. Best size: {kind.size}.</p>}
     </div>
   );
 }
@@ -662,7 +736,7 @@ function PersonPicker({ person, onPick }: { person: Person | null; onPick: (p: P
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">{label}</span>
+      <span className="text-[0.8125rem] font-semibold text-content">{label}</span>
       {children}
       {hint && <span className="text-xs text-content-muted">{hint}</span>}
     </label>
