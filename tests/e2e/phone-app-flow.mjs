@@ -85,6 +85,37 @@ const parts = {
       await page.shot(`typing-${who}`);
     }
   },
+  /** The keyboard takes half the screen: the fields stay in sight and the button still works. */
+  async keyboard() {
+    const page = await phone();
+    const { width, height } = page.viewportSize();
+    await page.goto(`${BASE}/m/login`);
+    const email = page.getByPlaceholder('you@email.com');
+    const password = page.getByPlaceholder('Password');
+    const button = page.getByText('Sign in', { exact: true }).last();
+    await email.waitFor();
+    await page.waitForTimeout(1500);
+    await email.tap();
+    await page.setViewportSize({ width, height: 380 });
+    await page.waitForTimeout(800);
+    await page.keyboard.type(CREATORS[0].email);
+    /** What a finger would touch at the middle of it. */
+    const onTop = (l) => l.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return r.top >= 0 && r.bottom <= innerHeight && !!hit && (el.contains(hit) || hit.contains(el));
+    });
+    check('keyboard up: the email is in sight', await onTop(email));
+    await password.tap();
+    await page.waitForTimeout(500);
+    await page.keyboard.type(AUDIT_PASSWORD);
+    check('keyboard up: the password is in sight', await onTop(password));
+    await page.shot('keyboard');
+    await button.tap();
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width, height });
+    check('keyboard up: the button signs in', await page.waitForURL(/\/m\/home/, { timeout: 20_000 }).then(() => true, () => false), page.url());
+  },
   async pay() {
     const page = await phone();
     await page.goto(`${BASE}/dashboard/projects/${PROJECT}`);

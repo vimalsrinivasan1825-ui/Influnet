@@ -75,6 +75,31 @@ migration, that is a deliberate, hand-written down-migration, not a rollback.
 
 ---
 
+## Releasing to staging, with a way back
+
+Staging is what customers use, and merging also updates the live app for everyone.
+
+1. **Before:** dev is green, `tests/e2e/phone-app-flow.mjs` passes, and the live dev
+   site has been opened. Write down what staging runs now and tag it:
+   `git tag -a before-YYYY-MM-DD <sha of origin/staging>`, the container's image, and
+   the newest production update group (`eas update:list --branch production`).
+2. **Release:** merge the dev → staging pull request. It needs an approval from
+   someone other than its author.
+3. **After:** the staging smoke test, the phone sign-in, `/api/health`, and the
+   container's errors, for at least 30 minutes.
+
+If something is badly wrong, use the smallest of these that stops it:
+
+| What broke | Way back | Takes |
+|---|---|---|
+| The website on phones only | `phone_website` off (Admin → Vendors has the SQL) | 45 s |
+| The website | `az containerapp update -n influnet-staging -g influnet-rg --image influnetregistry.azurecr.io/influnet-web:<old sha>` | 2 min |
+| The app | in `apps/mobile`: `npx eas-cli update:rollback <newest group id> --non-interactive -m "why"` | next time the app opens |
+
+Then revert the commit on `dev`, or the next release brings the problem back.
+
+---
+
 ## Which database am I even looking at?
 
 `dev` and `staging` have **separate Supabase projects**. A row missing in one

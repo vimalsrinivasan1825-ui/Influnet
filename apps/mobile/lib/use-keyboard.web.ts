@@ -39,7 +39,10 @@ function read() {
   const h = visible();
   tallest = Math.max(tallest, h, window.innerHeight);
   const height = tallest - h;
-  const shown = height > LEAST && typing();
+  // Focus only says that it opened. It is closed when the page grows back: a tap on a
+  // button takes focus from the field before the tap is over, and a layout that moved
+  // then would slide the button out from under the finger.
+  const shown = height > LEAST && (metrics.shown || typing());
   if (shown === metrics.shown && (!shown || height === metrics.height)) return;
   // The page itself is already cut to what can be seen (platform-setup.web.ts), so
   // nothing has to be lifted: `top` stays out of reach and adds no padding.
@@ -51,8 +54,6 @@ read();
 view?.addEventListener('resize', read);
 window.addEventListener('resize', read);
 document.addEventListener('focusin', read);
-// Moving between two fields leaves neither focused for a moment.
-document.addEventListener('focusout', () => setTimeout(read, 60));
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
