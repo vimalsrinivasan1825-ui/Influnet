@@ -3,6 +3,18 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-29: `cfd59747` (PR 127)
+
+- **Fixed:** a failed signup now shows above the button, with what to try next.
+- **Way back:** website `f3249e48`; app update group before this one is the `f3249e48` build.
+
+## 2026-12-29: `f3249e48` (PR 126)
+
+- **Fixed:** the "New here?" tip no longer covers the field being typed in.
+- **Checked:** 30-minute watch, 249 checks, none failed.
+- **Way back:** tag `before-2026-12-29-2` (website `de39148b`, app group
+  `dd4404c6-e379-4f70-9587-3a663c49df62`).
+
 ## 2026-12-29: `de39148b` (PR 125)
 
 - **Fixed:** iPhone (HEIC) payment screenshots upload. On the phone website, the field
