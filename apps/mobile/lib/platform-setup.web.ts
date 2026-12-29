@@ -83,15 +83,22 @@ router.back = () => {
  */
 const view = window.visualViewport;
 const fit = () => {
-  document.documentElement.style.setProperty('--app-h', `${view ? view.height : window.innerHeight}px`);
+  // Pinched to look closer: that is not a smaller page.
+  if (view && view.scale > 1.01) return;
   window.scrollTo(0, 0);
+  const page = document.documentElement.style;
+  page.setProperty('--app-h', `${view ? view.height : window.innerHeight}px`);
+  // An iPhone slides the page up to show a field. Whatever scrollTo could not undo
+  // is followed, or the top of the screen is out of sight and the bottom is blank.
+  page.setProperty('--app-top', `${view ? Math.max(0, view.offsetTop) : 0}px`);
 };
 fit();
 view?.addEventListener('resize', fit);
+view?.addEventListener('scroll', fit);
 
 const style = document.createElement('style');
 style.textContent = `
-html, body { height: var(--app-h, 100%); overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0 0 auto 0; -webkit-text-size-adjust: 100%; }
+html, body { height: var(--app-h, 100%); overflow: hidden; overscroll-behavior: none; position: fixed; inset: var(--app-top, 0px) 0 auto 0; -webkit-text-size-adjust: 100%; }
 #root { height: 100%; display: flex; }
 * { -webkit-tap-highlight-color: transparent; }
 a, button, [role=button], [role=tab], [role=link] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }

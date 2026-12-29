@@ -125,13 +125,15 @@ export function BrandSplash({
   const reduced = useReducedMotion();
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const k = Math.min(1.15, W / 390);
+  // Also by height: a phone browser with its bars and a password prompt leaves little of it.
+  const k = Math.min(1.15, W / 390, H / 690);
   const seam = Math.round(H * 0.57);
   const panelH = seam + 60;
   const MARK = 84 * k;
   const TILE = 112 * k;
   const illW = 330 * k;
   const illH = illW * (676 / 900);
+  const roomForCredit = H - Math.max(insets.bottom, 16) - 60 > seam + 150 * k + 24;
   const wordSize = (52 * k) / WORDMARK_EM.height;
   const wordW = wordSize * WORDMARK_EM.width;
 
@@ -331,7 +333,7 @@ export function BrandSplash({
               <Txt style={{ fontSize: 15, fontWeight: '500', color: '#5A5A6E', letterSpacing: -0.1 }}>Where brands and creators work together</Txt>
             </Animated.View>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, credit]}>
-              <TecstellarCredit />
+              {roomForCredit ? <TecstellarCredit /> : null}
             </Animated.View>
             {late && !canExit ? (
               <View style={{ position: 'absolute', left: 0, right: 0, top: Math.max(seam + 150 * k + 24, H - Math.max(insets.bottom, 16) - 125), alignItems: 'center', gap: 6 }}>

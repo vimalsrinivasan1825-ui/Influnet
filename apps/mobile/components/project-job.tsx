@@ -189,8 +189,14 @@ export function useProjectJob({ project, me, partner, claim, onChanged, onRate }
   async function pick(kind: 'proof' | 'file') {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return setError('Allow photo access in your phone settings to add one.');
-    // Below 1 so an iPhone photo is turned into a JPEG the server accepts.
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: kind === 'proof' ? ['images'] : ['images', 'videos'], quality: 0.8 });
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: kind === 'proof' ? ['images'] : ['images', 'videos'],
+      quality: 0.8,
+      // An iPhone can keep screenshots as HEIC, and `quality` does not change that: the
+      // upload was refused. This asks iOS for a JPEG. Not for videos, which it would
+      // convert one by one while the person waits.
+      ...(kind === 'proof' ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible } : null),
+    });
     const a = res.canceled ? null : res.assets[0];
     if (!a) return;
     if (a.fileSize && a.fileSize > MAX_FILE_BYTES) return setError('That file is over 100 MB. Put it on Drive and paste the link.');

@@ -23,7 +23,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Heart, Sparkles, Star } from 'lucide-react-native';
-import { Animated, Easing, Keyboard, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Keyboard, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import RAnimated, { Easing as REasing, makeMutable, runOnUI, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -146,7 +146,9 @@ export function V3Screen({
   const insets = useSafeAreaInsets();
   const { height: windowH } = useWindowDimensions();
   // The real box, not the window: on Android the two can differ by the system bars.
-  // The largest seen, so a keyboard that resizes the window does not count.
+  // The largest seen, so a keyboard that resizes the window does not count. A browser
+  // also changes size when its own bars come and go, and there the keyboard is known
+  // before the size changes, so the size it has now is the right one.
   const [frameH, setFrameH] = useState(0);
   const H = frameH || windowH;
   // Both measured with the keyboard down, which is the only time the picture shows.
@@ -209,7 +211,8 @@ export function V3Screen({
   }, [rest, formH, stepKey, restAnim]);
   const gap = Animated.add(
     Animated.multiply(restAnim, lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
-    lift.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }),
+    // With no back button and no progress bar, their row goes to the form.
+    lift.interpolate({ inputRange: [0, 1], outputRange: [0, hideBack && !progress ? -14 : 22] }),
   );
   // Keyboard up: the picture goes, but a pink band stays so the top is never bare white.
   // Covers a quarter of the screen, fading softly into the page.
@@ -261,7 +264,7 @@ export function V3Screen({
         style={{ flex: 1, backgroundColor: v.bg }}
         onLayout={(e) => {
           const h = Math.round(e.nativeEvent.layout.height);
-          setFrameH((p) => Math.max(p, h));
+          setFrameH((p) => (Platform.OS === 'web' && !kb.shown ? h : Math.max(p, h)));
         }}
       >
         <StatusBar style={v.dark ? 'light' : 'dark'} />

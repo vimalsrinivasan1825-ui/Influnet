@@ -132,6 +132,13 @@ export async function uploadImage(
   return { url: data.secure_url, publicId: data.public_id as string };
 }
 
+/** Storage answers 400 to every refusal and puts the real reason in the body. */
+export function proofProblem(status: number, body: string): string {
+  if (status === 413 || /"statusCode":\s*"413"/.test(body)) return 'That screenshot is too large.';
+  if (/"statusCode":\s*"415"|mime type/i.test(body)) return 'That kind of picture does not work here. Add a JPG or PNG.';
+  return 'The screenshot did not upload. Please try again.';
+}
+
 /**
  * A payment screenshot. Not Cloudinary: it goes to the project's own private
  * storage, where only the two people on the project can open it. Returns the
@@ -150,9 +157,7 @@ export async function uploadPaymentProof(projectId: string, image: PickedImage):
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', upload_url);
     xhr.timeout = 60_000;
-    xhr.onload = () => (xhr.status < 300
-      ? resolve()
-      : reject(new Error(xhr.status === 413 ? 'That screenshot is too large.' : 'The screenshot did not upload. Please try again.')));
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(proofProblem(xhr.status, xhr.responseText))));
     xhr.onerror = () => reject(new Error('Network error during upload. Check your connection.'));
     xhr.ontimeout = () => reject(new Error('The upload timed out. Please try again.'));
     xhr.send(form);
