@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('../../../mobile/lib/api', () => ({ endpoints: {} }));
-vi.mock('../../../mobile/lib/file-part', () => ({ appendFile: async () => {} }));
-
-import { proofProblem } from '../../../mobile/lib/upload';
+import { proofProblem } from '../../../mobile/lib/proof-problem';
 
 const root = join(__dirname, '../../../..');
 
