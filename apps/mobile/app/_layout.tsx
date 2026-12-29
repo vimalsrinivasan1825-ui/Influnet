@@ -336,7 +336,7 @@ export default function RootLayout() {
 
           {/* Admin broadcasts shown in-app: a banner under the header or a
               one-time pop-up (migration 157). */}
-          <AnnouncementHost />
+          <AnnouncementHost ready={introDone} />
 
           {/* The explanation shown before the OS notification prompt, only after a
               meaningful action (lib/push-prompt.ts). Nothing asks on app open. */}

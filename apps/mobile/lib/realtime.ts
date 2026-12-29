@@ -39,6 +39,7 @@ import { create } from 'zustand';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { setLiveBadges, useNotificationSummary } from './notification-summary';
+import { checkAnnouncements } from './announcement-check';
 import { useNotificationToast } from './notification-toast';
 import { missedCards, type NotificationRow } from './missed-cards';
 import { readSnapshot, writeSnapshot } from './boot-cache';
@@ -272,6 +273,7 @@ function openChannels(userId: string): void {
         // for the same reason it is: Stream, the OS banner and the unread badge
         // already cover a message, and a card per message is the noise we just
         // took out of email.
+        if (type === 'announcement') checkAnnouncements();
         if (row?.id != null) {
           showCard(userId, { ...row, id: row.id, created_at: row.created_at ?? new Date().toISOString() });
         }

@@ -3,8 +3,8 @@
 /**
  * In-app announcements from the admin's broadcasts (migration 157).
  *
- * `banner` shows above the page and stays until dismissed; `modal` takes the
- * screen once. `toast` is not handled here — those arrive as ordinary
+ * `modal`, and anything with a picture, is a card over the page, shown once.
+ * `banner` shows above the page and stays until dismissed. `toast` is not handled here — those arrive as ordinary
  * notifications through the existing bell and Realtime feed.
  *
  * Seen / dismissed / clicked are recorded so the admin's broadcast page can
@@ -65,8 +65,8 @@ export function AnnouncementHost() {
 
   if (items.length === 0) return null;
 
-  const modal = items.find((a) => a.style === "modal");
-  const banners = items.filter((a) => a.style === "banner");
+  const modal = items.find((a) => a.style === "modal" || a.image_url);
+  const banners = items.filter((a) => a.style === "banner" && !a.image_url);
 
   return (
     <>

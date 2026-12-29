@@ -173,7 +173,7 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
     deep_link: "",
     cta_label: "",
     channels: (popup ? ["in_app"] : ["push", "in_app"]) as string[],
-    in_app_style: popup ? "modal" : "banner",
+    in_app_style: "modal",
     // The safest audience is the one already picked.
     preset: "test",
     grouped: true,
@@ -325,7 +325,7 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
             </Field>
           </div>
 
-          <PicturePicker url={form.image_url} onChange={(image_url) => setForm((f) => ({ ...f, image_url }))} />
+          <PicturePicker url={form.image_url} onChange={(image_url) => setForm((f) => ({ ...f, image_url, in_app_style: image_url ? "modal" : f.in_app_style }))} />
         </div>
 
         <div className="flex flex-col gap-3">
@@ -353,9 +353,9 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
                 onChange={(e) => setForm({ ...form, in_app_style: e.target.value })}
                 className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
               >
-                <option value="toast">Small card (slides in)</option>
-                <option value="banner">Banner (stays until dismissed)</option>
-                <option value="modal">Pop-up (full attention)</option>
+                <option value="modal">Card in the middle of the screen</option>
+                <option value="banner" disabled={!!form.image_url}>Text strip at the top, no picture</option>
+                <option value="toast" disabled={!!form.image_url}>Small note that slides in, no picture</option>
               </select>
             </Field>
           )}
@@ -491,6 +491,7 @@ function groupSummary(people: number, size: number, minutes: number): string {
 function PicturePicker({ url, onChange }: { url: string; onChange: (url: string) => void }) {
   const [state, setState] = useState<"idle" | "working">("idle");
   const [err, setErr] = useState("");
+  const [tall, setTall] = useState(false);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -513,9 +514,9 @@ function PicturePicker({ url, onChange }: { url: string; onChange: (url: string)
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-bold uppercase tracking-[0.06em] text-content-muted">Picture</span>
       {url ? (
-        <div className="relative w-40">
+        <div className="relative w-64">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="The picture people will see" className="w-full rounded-xl border border-hairline" />
+          <img src={url} alt="The picture people will see" onLoad={(e) => setTall(e.currentTarget.naturalWidth < e.currentTarget.naturalHeight * 1.5)} className="w-full rounded-xl border border-hairline" />
           <button type="button" aria-label="Remove the picture" onClick={() => onChange("")} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80">
             <X className="size-3.5" />
           </button>
@@ -532,7 +533,8 @@ function PicturePicker({ url, onChange }: { url: string; onChange: (url: string)
         </label>
       )}
       {err && <p role="alert" className="text-xs font-semibold text-danger">{err}</p>}
-      <span className="text-xs text-content-muted">A tall 4:5 poster works best. It shows in full in the pop-up and in Android notifications, not in iPhone notifications.</span>
+      {url && tall && <p role="alert" className="text-xs font-semibold text-danger">This picture is too tall. It will fill the screen on Android notifications. Use a wide one, twice as wide as it is tall.</p>}
+      <span className="text-xs text-content-muted">Use a wide picture, twice as wide as it is tall. It shows in the card inside the app and in Android notifications, not in iPhone notifications.</span>
     </div>
   );
 }

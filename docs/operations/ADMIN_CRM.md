@@ -126,8 +126,12 @@ is applied. The screens say so rather than showing a misleading empty chart.
 1. **Broadcasts → New broadcast.** Pick the kind (announcement / promotion /
    tutorial / reminder / system), write a title (≤65 chars — what fits on a
    lock screen) and a message (≤240).
-2. **Pick channels.** Push, in-app, email. In-app has three styles: a small card
-   that slides in, a banner that stays until dismissed, or a pop-up.
+2. **Pick channels.** Push, in-app, email. In-app has three styles: a card in
+   the middle of the screen (the default), a text strip at the top, or a small
+   note that slides in. Only the card has room for a picture, so a broadcast
+   with a picture is always the card. Use a wide 2:1 picture: Android cuts or
+   enlarges a tall one. The app shows it on opening, on returning to it, and
+   when it arrives while the app is open.
 3. **Pick the audience.** The composer shows live counts as you choose: total,
    creators vs businesses, how many have the app installed, how many opted out.
 4. **Save as draft**, then open it and **Test on my phone** — it goes only to

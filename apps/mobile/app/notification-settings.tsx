@@ -5,9 +5,9 @@
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Bell, Clock, Lightbulb, Megaphone, Tag } from 'lucide-react-native';
+import { Bell, Clock, Lightbulb, Megaphone, Tag, VolumeX } from 'lucide-react-native';
 import { endpoints } from '@/lib/api';
-import { getPushOsStatus, syncPushToken } from '@/lib/push';
+import { getPushOsStatus, pushSoundOn, syncPushToken } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import { useFetch } from '@/lib/use-fetch';
 import { ScreenScroll, SETTING_TINT, SettingsGroup, SettingsRow, SettingsToggle } from '@/components/ui';
@@ -35,9 +35,11 @@ export default function NotificationSettingsScreen() {
 
   /** This phone's own permission. Read again on return, as it is changed in the phone's Settings. */
   const [push, setPush] = useState<'undetermined' | 'granted' | 'denied' | null>(null);
+  const [silent, setSilent] = useState(false);
   useFocusEffect(
     useCallback(() => {
       void getPushOsStatus().then(setPush);
+      void pushSoundOn().then((on) => setSilent(!on));
     }, []),
   );
   async function onPush() {
@@ -71,6 +73,16 @@ export default function NotificationSettingsScreen() {
             title="Push notifications"
             value={push === null ? null : push === 'granted' ? 'On' : push === 'denied' ? 'Off' : 'Turn on'}
             onPress={() => void onPush()}
+          />
+        ) : null}
+        {push === 'granted' && silent ? (
+          <SettingsRow
+            icon={VolumeX}
+            tint={SETTING_TINT.red}
+            title="Notification sound"
+            hint="Turned off in your phone’s settings"
+            value="Off"
+            onPress={() => void Linking.openSettings()}
           />
         ) : null}
         <SettingsToggle icon={Clock} tint={SETTING_TINT.orange} title="Reminders" hint="When you’re away" value={!profile?.nudges_opt_out} onSave={saveReminders} />

@@ -19,6 +19,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import type { ImperativeRouter } from 'expo-router';
+import { checkAnnouncements } from './announcement-check';
 import { endpoints } from './api';
 import { toMobileHref } from './notification-link';
 import { useNotificationToast } from './notification-toast';
@@ -174,6 +175,8 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
       const deliveryId = Number(data?.delivery_id);
       if (Number.isFinite(deliveryId) && deliveryId > 0) {
         void endpoints.markNotificationOpened(deliveryId).catch(() => {});
+        // Its card opens inside the app too, over the screen it leads to.
+        checkAnnouncements();
       }
       // The same for a daily reminder (migration 224).
       const nudgeId = Number(data?.nudge_id);
@@ -191,6 +194,23 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
     return () => subscription.remove();
   }, [ready]);
+}
+
+/**
+ * False when this phone's own settings keep our notifications silent. Android
+ * lets each channel be muted, and an app cannot turn that back on; only the
+ * person can. Silent mode and Do not disturb are not visible here.
+ */
+export async function pushSoundOn(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'android') {
+      const channel = await Notifications.getNotificationChannelAsync('default');
+      return !channel || (!!channel.sound && channel.importance >= Notifications.AndroidImportance.DEFAULT);
+    }
+    return (await Notifications.getPermissionsAsync()).ios?.allowsSound !== false;
+  } catch {
+    return true;
+  }
 }
 
 /** The OS-level state, reduced to what the app's rules and Settings row need. */

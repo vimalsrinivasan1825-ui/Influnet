@@ -1,14 +1,18 @@
 /**
  * In-app announcements the admin broadcast (migration 157).
  *
- * `banner` sits under the header until dismissed; `modal` takes the screen
- * once. `toast` is not handled here — those already arrive as notification
+ * `modal`, and anything with a picture, is a card over the screen, shown once.
+ * `banner` is a strip under the header until dismissed; it has no room for a
+ * picture. `toast` is not handled here — those already arrive as notification
  * rows over Realtime and slide in through <NotificationToastHost />.
+ *
+ * Asked for on opening, on returning to the app, and when one arrives while the
+ * app is open.
  *
  * Rendered once from the root layout. No-ops while signed out.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +20,8 @@ import { Megaphone, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Button, Card, Txt } from '@/components/ui';
 import { endpoints } from '@/lib/api';
+import { useAnnouncementCheck } from '@/lib/announcement-check';
+import { useNotificationToast } from '@/lib/notification-toast';
 import { useSession } from '@/lib/session';
 import { toMobileHref } from '@/lib/notification-link';
 import { ProPaymentHost } from '@/components/pro-payment-card';
@@ -31,54 +37,83 @@ interface Announcement {
   cta_label: string | null;
 }
 
-export function AnnouncementHost() {
+/** Someone switching apps back and forth does not need a request each time. */
+const RECHECK_MS = 30_000;
+/**
+ * The live row lands a moment before the server marks the broadcast delivered,
+ * and only a delivered one is returned, so it is asked for twice.
+ */
+const ARRIVAL_WAITS = [1500, 6000];
+
+/** `ready` is false while the opening logo is up: a card must not land on top of it. */
+export function AnnouncementHost({ ready }: { ready: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const session = useSession((s) => s.session);
+  // The id, not the session: that object is replaced at every token refresh.
+  const userId = useSession((s) => s.session?.user.id ?? null);
+  const arrived = useAnnouncementCheck((s) => s.count);
+  const checkedAt = useRef(0);
+  const seen = useRef(new Set<string>());
+  const closed = useRef(new Set<string>());
   const [items, setItems] = useState<Announcement[]>([]);
   const screen = useWindowDimensions();
-  // Width divided by height, known once the picture loads. 4:5 is the poster shape.
+  // Width divided by height, known once the picture loads. 2:1 is the poster shape.
   const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
 
-  useEffect(() => {
-    if (!session) {
-      setItems([]);
-      return;
+  const check = useCallback(async () => {
+    if (!userId || !ready) return;
+    checkedAt.current = Date.now();
+    const res = await endpoints.announcements<{ announcements: Announcement[] }>();
+    if (!res.ok || useSession.getState().session?.user.id !== userId) return;
+    const list = (res.data?.announcements ?? []).filter(
+      (a) => a.style !== 'toast' && !closed.current.has(a.broadcast_id),
+    );
+    setItems(list);
+    for (const a of list) {
+      useNotificationToast.getState().covered(a.title);
+      if (seen.current.has(a.broadcast_id)) continue;
+      seen.current.add(a.broadcast_id);
+      void endpoints.markAnnouncement(a.broadcast_id, 'seen');
     }
-    let cancelled = false;
-    (async () => {
-      const res = await endpoints.announcements<{ announcements: Announcement[] }>();
-      if (cancelled || !res.ok) return;
-      const list = (res.data?.announcements ?? []).filter((a) => a.style !== 'toast');
-      setItems(list);
-      for (const a of list) {
-        void endpoints.markAnnouncement(a.broadcast_id, 'seen');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
+  }, [userId, ready]);
+
+  useEffect(() => {
+    setItems([]);
+    seen.current.clear();
+    closed.current.clear();
+    void check();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - checkedAt.current > RECHECK_MS) void check();
+    });
+    return () => sub.remove();
+  }, [check]);
+
+  useEffect(() => {
+    if (!arrived) return;
+    const timers = ARRIVAL_WAITS.map((ms) => setTimeout(() => void check(), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [arrived, check]);
 
   const close = useCallback(
     (a: Announcement, action: 'dismissed' | 'clicked') => {
+      closed.current.add(a.broadcast_id);
       setItems((prev) => prev.filter((x) => x.broadcast_id !== a.broadcast_id));
       void endpoints.markAnnouncement(a.broadcast_id, action);
       if (action === 'clicked' && a.deep_link) {
         const href = toMobileHref(a.deep_link);
-        if (href) router.push(href);
+        if (href) router.navigate(href);
       }
     },
     [router],
   );
 
-  const modal = items.find((a) => a.style === 'modal');
+  const modal = items.find((a) => a.style === 'modal' || a.image_url);
   // The card narrows on short phones so a poster is always shown whole: it
   // carries its own words, so nothing may be cut off.
-  const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 0.8;
+  const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 2;
   const cardWidth = Math.min(screen.width - 40, 420, modal?.image_url ? Math.max(260, screen.height * 0.56 * ratio) : 420);
-  const banner = items.find((a) => a.style === 'banner');
+  const banner = items.find((a) => a.style === 'banner' && !a.image_url);
 
   return (
     <>
