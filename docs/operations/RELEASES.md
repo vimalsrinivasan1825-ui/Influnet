@@ -3,6 +3,17 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-29: `c124bd7e` (PR 130)
+
+- **Changed:** activity email waits 10 minutes and is dropped if seen; sign-in, welcome and
+  payment mail go at once. Per-person and app-wide limits, and an Activity tab in Admin → Emails.
+- **Migrations:** `242_email_fallback_caps.sql`.
+- **Checked:** smoke tests, 30-minute watch (health, login, admin emails), 90 checks, none failed.
+  The sender was run end to end locally against a fake database. Not checked: the new admin page
+  signed in, a real delayed email, and the phone website tests (no working local database key).
+- **Way back:** tag `before-2026-12-29-6` (website `5e57783b`). Setting the wait to 0 in Admin →
+  Emails sends activity mail at once again without a rollback.
+
 ## 2026-12-29: `5e57783b` (PR 129)
 
 - **New:** in the admin console, a person opens in a floating card; Approvals is card based with bulk
