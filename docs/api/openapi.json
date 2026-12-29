@@ -711,7 +711,7 @@
           "admin"
         ],
         "operationId": "get_admin_broadcasts_people",
-        "summary": "GET /api/admin/broadcasts/people?q= → { people } Finds one person to send a broadcast to, by name, username, company or email.",
+        "summary": "GET /api/admin/broadcasts/people?q= → { people } GET /api/admin/broadcasts/people?id= → { people } that one person, for using a broadcast again Finds one person",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/people/route.ts`",
         "security": [
           {

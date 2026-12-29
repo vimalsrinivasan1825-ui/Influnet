@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Ban, Megaphone, Pause, Play, Send, Smartphone } from "lucide-react";
+import { ArrowLeft, Ban, Copy, Megaphone, Pause, Pencil, Play, Send, Smartphone } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import {
   AdminPage, Badge, Button, DataTable, KpiRow, SectionCard, StatRows,
@@ -96,6 +96,11 @@ export default function BroadcastDetailPage() {
           <Button variant="surface" size="sm" disabled={!!busy} onClick={() => act("test")}>
             <Smartphone /> Test on my phone
           </Button>
+          {b.id && !b.system_owned && (
+            <Button variant={b.status === "draft" ? "surface" : "brand"} size="sm" onClick={() => router.push(`/dashboard/admin/broadcasts?from=${b.id}`)}>
+              {b.status === "draft" ? <><Pencil /> Edit</> : <><Copy /> Use again</>}
+            </Button>
+          )}
           {(b.status === "draft" || (b.status === "paused" && !started)) && (
             <Button variant="brand" size="sm" disabled={!!busy} onClick={() => act("send_now", data?.person ? `Send this to ${data.person.name} now?` : "Send this to everyone in the audience now?")}>
               <Send /> Send now

@@ -13,11 +13,12 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ImagePlus, Megaphone, Plus, Send, Users, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Copy, ImagePlus, Megaphone, Pencil, Plus, Send, Users, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { shrinkForBroadcast } from "@/lib/broadcast-image";
 import { BROADCAST_LINKS } from "@/lib/broadcast-links";
+import { formFromBroadcast, onlyPerson } from "@/lib/broadcast-reuse";
 import {
   AdminPage, Badge, Button, DataTable, ErrorBanner, Input, KpiRow, SectionCard,
   dateTime, nf, useInsight,
@@ -42,7 +43,12 @@ export default function BroadcastsPage() {
 
 function BroadcastsView() {
   // The sidebar's "In-app pop-up" link lands here with the composer set up for one.
-  const popup = useSearchParams().get("compose") === "popup";
+  const router = useRouter();
+  const params = useSearchParams();
+  const popup = params.get("compose") === "popup";
+  // "Use again" and "Edit" land here with the broadcast to fill the form from.
+  const from = params.get("from");
+  const [source, setSource] = useState<Source | null>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({});
   const [loading, setLoading] = useState(true);
@@ -52,7 +58,7 @@ function BroadcastsView() {
   const closeComposer = () => {
     setComposing(false);
     // Drop the parameter, so the same link opens the composer again.
-    if (popup) window.history.replaceState(null, "", "/dashboard/admin/broadcasts");
+    if (popup || from) window.history.replaceState(null, "", "/dashboard/admin/broadcasts");
   };
 
   const load = useCallback(async () => {
@@ -69,6 +75,22 @@ function BroadcastsView() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    setSource(null);
+    if (!from) return;
+    let cancelled = false;
+    (async () => {
+      const res = await apiFetch<{ data: any }>(`/api/admin/broadcasts/${encodeURIComponent(from)}?limit=1`);
+      const broadcast = res.data?.data?.broadcast;
+      if (cancelled) return;
+      if (!res.ok || !broadcast) return setError(res.error || "Could not open that broadcast");
+      const id = onlyPerson(broadcast.audience);
+      const found = id ? await apiFetch<{ people: Person[] }>(`/api/admin/broadcasts/people?id=${id}`) : null;
+      if (!cancelled) setSource({ broadcast, person: found?.data?.people?.[0] ?? null });
+    })();
+    return () => { cancelled = true; };
+  }, [from]);
+
   return (
     <AdminPage
       eyebrow="Engagement"
@@ -77,7 +99,7 @@ function BroadcastsView() {
       icon={<Megaphone />}
       error={error}
       actions={
-        <Button variant="brand" size="xl" onClick={() => setComposing(true)}>
+        <Button variant="brand" size="xl" onClick={() => { closeComposer(); setComposing(true); }}>
           <Plus /> New broadcast
         </Button>
       }
@@ -92,7 +114,9 @@ function BroadcastsView() {
         ]}
       />
 
-      {(composing || popup) && (
+      {from ? source && (
+        <Composer key={source.broadcast.id} popup={false} source={source} onClose={closeComposer} onSaved={() => { closeComposer(); void load(); }} />
+      ) : (composing || popup) && (
         <Composer key={popup ? "popup" : "new"} popup={popup} onClose={closeComposer} onSaved={() => { closeComposer(); void load(); }} />
       )}
 
@@ -123,6 +147,15 @@ function BroadcastsView() {
             { key: "status", label: "Status", render: (r: any) => <Badge size="sm" variant={STATUS_VARIANT[r.status] ?? "neutral"}>{r.status}</Badge> },
             { key: "stats", label: "Sent", align: "right", render: (r: any) => nf.format(r.stats?.sent ?? 0) },
             { key: "opened", label: "Opened", align: "right", render: (r: any) => nf.format(r.stats?.opened ?? 0) },
+            { key: "again", label: "", align: "right", render: (r: any) => (r.system_owned ? null : (
+              <Button
+                variant="surface"
+                size="sm"
+                onClick={(e: React.MouseEvent) => { e.stopPropagation(); router.push(`/dashboard/admin/broadcasts?from=${r.id}`); }}
+              >
+                {r.status === "draft" ? <><Pencil /> Edit</> : <><Copy /> Use again</>}
+              </Button>
+            )) },
           ]}
           empty={
             <div className="px-6 py-12 text-center">
@@ -163,8 +196,13 @@ const AUDIENCE_PRESETS: { key: string; label: string; audience: Record<string, u
   { key: "android", label: "Android users", audience: { role: "both", platforms: ["android"] } },
 ];
 
-function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({
+/** The saved broadcast the form starts from, and who it was for if one person. */
+interface Source { broadcast: Record<string, any>; person: Person | null }
+
+function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?: Source; onClose: () => void; onSaved: () => void }) {
+  // Only a draft is changed in place. Anything sent is copied.
+  const [draftId, setDraftId] = useState<string | null>(source?.broadcast.status === "draft" ? source.broadcast.id : null);
+  const [form, setForm] = useState(() => source ? formFromBroadcast(source.broadcast, AUDIENCE_PRESETS) : {
     name: "",
     kind: "announcement",
     title: "",
@@ -189,12 +227,14 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const [person, setPerson] = useState<Person | null>(null);
+  const [person, setPerson] = useState<Person | null>(source?.person ?? null);
   const toOne = form.preset === "person";
 
   const audience = toOne
     ? { role: "both", user_ids: person ? [person.id] : [] }
-    : AUDIENCE_PRESETS.find((p) => p.key === form.preset)?.audience ?? { role: "both" };
+    : form.preset === "same" && source
+      ? source.broadcast.audience
+      : AUDIENCE_PRESETS.find((p) => p.key === form.preset)?.audience ?? { role: "both" };
 
   useEffect(() => {
     if (toOne) return; // The person's own card says what they will get.
@@ -232,8 +272,8 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
       by_weekday: form.frequency === "weekly" ? form.by_weekday : null,
       by_monthday: form.frequency === "monthly" ? form.by_monthday : null,
     };
-    const created = await apiFetch<{ broadcast: { id: string } }>("/api/admin/broadcasts", {
-      method: "POST",
+    const created = await apiFetch<{ broadcast: { id: string } }>(draftId ? `/api/admin/broadcasts/${draftId}` : "/api/admin/broadcasts", {
+      method: draftId ? "PATCH" : "POST",
       body: JSON.stringify(payload),
     });
     if (!created.ok || !created.data) {
@@ -241,6 +281,8 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
       setBusy(false);
       return;
     }
+    // Saved now, so a second try after an error changes this one.
+    setDraftId(created.data.broadcast.id);
     if (schedule) {
       const res = await apiFetch(`/api/admin/broadcasts/${created.data.broadcast.id}`, {
         method: "PATCH",
@@ -268,8 +310,8 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
 
   return (
     <SectionCard
-      eyebrow="New"
-      title={popup ? "Compose an in-app pop-up" : "Compose a broadcast"}
+      eyebrow={source ? (source.broadcast.status === "draft" ? "Draft" : "A new copy") : "New"}
+      title={source ? (source.broadcast.status === "draft" ? "Edit this draft" : "Use this broadcast again") : popup ? "Compose an in-app pop-up" : "Compose a broadcast"}
       action={<Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>}
     >
       {err && <div className="mb-3"><ErrorBanner message={err} /></div>}
@@ -366,6 +408,7 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
               onChange={(e) => setForm({ ...form, preset: e.target.value })}
               className="h-10 w-full rounded-xl border border-hairline-strong bg-surface-card py-0 pl-3 pr-8 text-sm"
             >
+              {source && formFromBroadcast(source.broadcast, AUDIENCE_PRESETS).preset === "same" && <option value="same">Same people as last time</option>}
               {AUDIENCE_PRESETS.map((p) => (
                 <option key={p.key} value={p.key}>{p.label}</option>
               ))}
@@ -465,10 +508,10 @@ function Composer({ popup, onClose, onSaved }: { popup: boolean; onClose: () => 
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
-        <Button variant="surface" size="lg" disabled={busy || !form.title || !form.body} onClick={() => save(false)}>
+        <Button variant="surface" size="lg" disabled={busy || !form.title.trim() || !form.body.trim()} onClick={() => save(false)}>
           Save as draft
         </Button>
-        <Button variant="brand" size="lg" disabled={busy || !form.title || !form.body || form.channels.length === 0} onClick={() => save(true)}>
+        <Button variant="brand" size="lg" disabled={busy || !form.title.trim() || !form.body.trim() || form.channels.length === 0} onClick={() => save(true)}>
           <Send /> {busy ? "Working…" : form.send_at || form.frequency !== "once" ? "Schedule" : "Send now"}
         </Button>
       </div>

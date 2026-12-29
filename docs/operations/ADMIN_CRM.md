@@ -140,6 +140,11 @@ is applied. The screens say so rather than showing a misleading empty chart.
 6. Watch the **delivery log**: sent, delivered (Expo receipt), opened, skipped
    with a reason, failed with the provider's error code.
 
+**Use again** on any sent broadcast opens the form already filled in. Change what
+you like and send: it goes out as a new broadcast, so the first one keeps its
+results. A repeating one is copied as a single send. **Edit** does the same for a
+draft, but changes the draft itself.
+
 **The safety rules, all enforced server-side:**
 
 - Quiet hours **21:00–09:00 IST** for announcements, promotions and tutorials.
