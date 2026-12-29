@@ -9,6 +9,7 @@ import { useNotificationStore } from "@/store/notification-store";
 import { AccountMenu } from "@/components/dashboard/account-menu";
 import { CommandPalette } from "@/components/dashboard/command-palette";
 import { ThemeButtons } from "@/components/dashboard/admin/console/theme";
+import { TodoMenu } from "@/components/dashboard/admin/todo-menu";
 import { AdminCrumb } from "@/components/dashboard/admin/console/crumb";
 import { GuideLauncher } from "@/components/guides/guide-launcher";
 import { cn } from "@/lib/utils";
@@ -203,6 +204,7 @@ export default function DashboardHeader({
       )}
 
       <div className={cn("ml-auto flex items-center gap-1", hasSearch && "lg:ml-3")}>
+        {isAdmin && <TodoMenu />}
         {isAdmin && <ThemeButtons />}
         <GuideLauncher role={role} />
 

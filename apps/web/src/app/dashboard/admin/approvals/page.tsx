@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BadgeCheck, Building2, CheckCircle2, HelpCircle, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
 import { allows } from "@/lib/admin-access";
@@ -108,9 +109,10 @@ export default function AdminApprovalsPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
 
+  const asked = useSearchParams().get("tab");
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "creators") setTab("creators");
-  }, []);
+    setTab(asked === "creators" ? "creators" : "businesses");
+  }, [asked]);
 
   const businesses = (biz.data?.businesses ?? []).map(business);
   const queue = (ver.data?.queue ?? []).filter((q) => q.role === "influencer").map((q) => creator(q, q.ai_reason));
