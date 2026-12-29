@@ -5,8 +5,12 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## 2026-12-29: `cfd59747` (PR 127)
 
-- **Fixed:** a failed signup now shows above the button, with what to try next.
-- **Way back:** website `f3249e48`; app update group before this one is the `f3249e48` build.
+- **Fixed:** a failed signup now shows why, in a card above "Create account", with what to try and a
+  Sign in link. Before, the message was hidden inside the scrolled form. App only.
+- **Migrations:** none.
+- **Way back:** tag `before-2026-12-29-3` (website `f3249e48`). For the app, roll back group
+  `3f389d7d-6824-4707-841e-eca269bdfc81`; the one before was
+  `7d5f5bfe-3f0c-41b3-b342-54fa3cb58867`.
 
 ## 2026-12-29: `f3249e48` (PR 126)
 
