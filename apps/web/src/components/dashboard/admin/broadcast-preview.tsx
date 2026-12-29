@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { useId, useState } from "react";
+import { Camera, ChevronDown, ChevronUp, Flashlight } from "lucide-react";
+import { PhoneMock, type Phone } from "@/components/dashboard/admin/phone-mock";
 import { shownPictures, type Pictures } from "@/lib/broadcast-pictures";
 
 interface Message extends Pictures {
@@ -21,7 +22,9 @@ export function BroadcastPreview({ message: m }: { message: Message }) {
   const push = m.channels.includes("push");
   const app = m.channels.includes("in_app");
   const [view, setView] = useState<View>(push || !app ? "closed" : "app");
-  const [iphone, setIphone] = useState(false);
+  const [phone, setPhone] = useState<Phone>("android");
+  const iphone = phone === "iphone";
+  const group = useId();
   const { push: picture, pushIsWide, inApp } = shownPictures(m);
   const on = view === "app" ? app : push;
   const card = !!inApp || (m.in_app_style ?? "modal") === "modal";
@@ -51,69 +54,118 @@ export function BroadcastPreview({ message: m }: { message: Message }) {
         ))}
       </div>
 
-      <div className="mx-auto mt-4 h-[540px] w-full max-w-[290px] overflow-hidden rounded-[2.25rem] border-[6px] border-[#17171b] bg-[#17171b]" aria-hidden="true">
-        <div className={`relative flex h-full flex-col rounded-[1.8rem] ${view === "app" ? "bg-[#f4f1f3]" : "bg-gradient-to-b from-[#4b3a5e] to-[#241d33]"}`}>
-          <p className={`pt-3 text-center text-xs font-semibold ${view === "app" ? "text-[#17171b]" : "text-white"}`}>10:00</p>
-          {view !== "app" && <p className="mt-6 text-center text-5xl font-light text-white">10:00</p>}
-          <div className={`${on ? "" : "opacity-30"} ${view === "app" ? "absolute inset-0 flex items-center justify-center rounded-[1.8rem] bg-black/45 p-3" : "mt-7 px-2.5"}`}>
-            {view === "app" ? <InApp m={m} image={inApp} card={card} /> : <Notification m={m} image={iphone ? null : picture} open={view === "open"} iphone={iphone} />}
-          </div>
-        </div>
+      <div role="group" aria-label="Which phone" className="mt-3 mb-4 flex justify-center gap-5 text-[0.8125rem]">
+        {([["android", "Android"], ["iphone", "iPhone"]] as const).map(([key, label]) => (
+          <label key={key} className="flex cursor-pointer items-center gap-1.5 text-content-soft">
+            <input type="radio" name={group} checked={phone === key} onChange={() => setPhone(key)} className="accent-[var(--brand)]" />
+            {label}
+          </label>
+        ))}
       </div>
 
+      <PhoneMock phone={phone} dark>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/phone-preview/${view === "app" ? "app-home" : `wallpaper-${phone}`}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+        {view === "app" ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/45 p-5">
+            {app && <InApp m={m} image={inApp} card={card} />}
+          </div>
+        ) : (
+          <LockScreen phone={phone}>
+            {push && <Notification m={m} image={iphone ? null : picture} open={view === "open"} iphone={iphone} />}
+          </LockScreen>
+        )}
+      </PhoneMock>
+
       <p className="mt-3 text-center text-[0.8125rem] leading-snug text-content-soft" aria-live="polite">{note}</p>
-      {view !== "app" && (
-        <div className="mt-2 flex justify-center gap-4 text-[0.8125rem]">
-          {[["Android", false], ["iPhone", true]].map(([label, value]) => (
-            <label key={String(label)} className="flex cursor-pointer items-center gap-1.5 text-content-soft">
-              <input type="radio" name="preview-phone" checked={iphone === value} onChange={() => setIphone(value as boolean)} className="accent-[var(--brand)]" />
-              {label}
-            </label>
-          ))}
-        </div>
+    </div>
+  );
+}
+
+/** The date moves with the calendar; the time matches the phone's own status bar. */
+function LockScreen({ phone, children }: { phone: Phone; children: React.ReactNode }) {
+  const today = new Date().toLocaleDateString("en-IN", { weekday: phone === "iphone" ? "long" : "short", day: "numeric", month: phone === "iphone" ? "long" : "short" });
+  return (
+    <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/30 text-white">
+      {phone === "iphone" ? (
+        <>
+          <p className="mt-[84px] text-center text-[21px] font-semibold">{today}</p>
+          <p className="text-center text-[96px] font-semibold leading-[1.02] tracking-[-0.03em]">9:41</p>
+          <div className="absolute inset-x-3 bottom-[118px]">{children}</div>
+          <LockButton side="left-[46px]"><Flashlight className="size-6" /></LockButton>
+          <LockButton side="right-[46px]"><Camera className="size-6" /></LockButton>
+        </>
+      ) : (
+        <>
+          <p className="mt-[88px] text-center text-[92px] font-normal leading-none tracking-[-0.03em]">10:00</p>
+          <p className="mb-9 mt-2 text-center text-[17px] font-medium">{today}</p>
+          <div className="px-3">{children}</div>
+        </>
       )}
     </div>
   );
 }
 
+function LockButton({ side, children }: { side: string; children: React.ReactNode }) {
+  return <span className={`absolute bottom-[46px] ${side} flex size-[50px] items-center justify-center rounded-full bg-black/35 backdrop-blur-md`}>{children}</span>;
+}
+
+/* eslint-disable @next/next/no-img-element */
 function Notification({ m, image, open, iphone }: { m: Message; image: string | null; open: boolean; iphone: boolean }) {
+  const title = m.title || "Your title";
+  const body = m.body || "Your message";
+  if (iphone) {
+    return (
+      <div className="flex items-center gap-3 rounded-[26px] bg-white/75 px-3.5 py-3 text-[#111114] shadow-lg backdrop-blur-2xl">
+        <img src="/phone-preview/app-icon.webp" alt="" className="size-[42px] shrink-0 rounded-[10px]" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="truncate text-[16px] font-semibold leading-tight">{title}</p>
+            <span className="shrink-0 text-[13px] text-black/50">now</span>
+          </div>
+          <p className={`mt-0.5 text-[15.5px] leading-[1.28] ${open ? "" : "line-clamp-4"}`}>{body}</p>
+        </div>
+      </div>
+    );
+  }
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <div className="rounded-3xl bg-white p-3 text-[#17171b]">
-      <div className="flex items-start gap-2.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.png" alt="" className={`size-8 shrink-0 object-cover ${iphone ? "rounded-lg" : "rounded-full"}`} />
+    <div className="rounded-[28px] bg-[#f6f3f7] p-4 text-[#1c1b1f] shadow-lg">
+      <div className="flex items-start gap-3.5">
+        <img src="/phone-preview/app-icon.webp" alt="" className="mt-0.5 size-9 shrink-0 rounded-full" />
         <div className="min-w-0 flex-1">
-          <p className="text-[0.6875rem] text-[#6b6b74]">Influnet · now</p>
-          <p className={`text-[0.8125rem] font-semibold leading-tight ${open ? "" : "truncate"}`}>{m.title || "Your title"}</p>
-          <p className={`mt-0.5 text-xs leading-snug text-[#4b4b53] ${open && !image ? "" : iphone ? "line-clamp-3" : "truncate"}`}>{m.body || "Your message"}</p>
+          <p className="text-[12.5px] text-[#5f5d66]">Influnet · now</p>
+          <p className={`mt-0.5 text-[15px] font-semibold leading-tight ${open ? "" : "truncate"}`}>{title}</p>
+          <p className={`mt-0.5 text-[14.5px] leading-snug text-[#49464f] ${open && !image ? "" : "truncate"}`}>{body}</p>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {image && !open && <img src={image} alt="" className="size-11 shrink-0 rounded-lg object-cover" />}
-        {!iphone && <Chevron className="mt-0.5 size-3.5 shrink-0 text-[#6b6b74]" />}
+        {image && !open && <img src={image} alt="" className="mt-0.5 size-12 shrink-0 rounded-xl object-cover" />}
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-black/[0.07]"><Chevron className="size-4" /></span>
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {image && open && <img src={image} alt="" className="mt-2.5 max-h-56 w-full rounded-2xl object-cover" />}
+      {image && open && <img src={image} alt="" className="mt-3.5 max-h-[320px] w-full rounded-2xl object-cover" />}
     </div>
   );
 }
 
 function InApp({ m, image, card }: { m: Message; image: string | null; card: boolean }) {
-  const words = (
-    <>
-      <p className={card ? "text-base font-semibold leading-tight" : "text-[0.8125rem] font-semibold"}>{m.title || "Your title"}</p>
-      <p className="mt-1 text-xs leading-snug text-[#4b4b53]">{m.body || "Your message"}</p>
-    </>
-  );
-  if (!card) return <div className="mb-auto mt-8 w-full rounded-2xl bg-white p-3 text-[#17171b]">{words}</div>;
+  const title = m.title || "Your title";
+  const body = m.body || "Your message";
+  const font = { fontFamily: "var(--font-plus-jakarta), 'Plus Jakarta Sans', sans-serif" };
+  if (!card) {
+    return (
+      <div style={font} className="mb-auto mt-12 w-full rounded-3xl bg-white p-4 text-[#111114]">
+        <p className="text-[15px] font-bold">{title}</p>
+        <p className="mt-1 text-[13px] leading-snug text-[#5b5b63]">{body}</p>
+      </div>
+    );
+  }
   return (
-    <div className="max-h-full w-full overflow-hidden rounded-2xl bg-white text-[#17171b]">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {image && <img src={image} alt="" className="block w-full" />}
-      <div className="p-3.5">
-        {words}
-        {m.deep_link && <p className="mt-3 rounded-full bg-brand py-2 text-center text-xs font-semibold text-white">{m.cta_label || "Take a look"}</p>}
-        <p className="mt-2 text-center text-xs font-semibold text-[#6b6b74]">Not now</p>
+    <div style={font} className="flex max-h-[760px] w-full flex-col overflow-hidden rounded-3xl bg-white text-[#111114]">
+      {image && <img src={image} alt="" className="block min-h-0 w-full object-cover object-top" />}
+      <div className="shrink-0 p-5">
+        <p className="text-[21px] font-bold leading-tight tracking-[-0.01em]">{title}</p>
+        <p className="mt-2 text-[15px] leading-snug text-[#5b5b63]">{body}</p>
+        {m.deep_link && <p className="mt-4 rounded-full bg-[#d92d7f] py-3.5 text-center text-[15px] font-bold text-white">{m.cta_label || "Take a look"}</p>}
+        <p className="mt-3.5 text-center text-[15px] font-bold text-[#5b5b63]">Not now</p>
       </div>
     </div>
   );
