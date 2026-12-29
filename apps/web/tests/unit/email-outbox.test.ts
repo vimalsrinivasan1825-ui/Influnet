@@ -8,7 +8,8 @@ vi.mock('@/lib/email/policy', () => ({
   emailSettings: async () => ({ fallbackDelayMinutes: 60 }),
 }));
 let enabled = true;
-vi.mock('@/lib/email/client', () => ({ emailsEnabled: () => enabled }));
+let resendOn = true;
+vi.mock('@/lib/feature-flags', () => ({ flagFresh: async () => enabled, vendorEnabled: () => resendOn }));
 
 import { canWait, flushEmailOutbox, type OutboxRow } from '@/lib/email/outbox';
 
@@ -38,6 +39,7 @@ describe('email outbox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     enabled = true;
+    resendOn = true;
   });
 
   it('never delays account mail or money mail', () => {
@@ -48,6 +50,13 @@ describe('email outbox', () => {
 
   it('claims nothing while sending is off', async () => {
     enabled = false;
+    const d = db([row(1)]);
+    await flushEmailOutbox(d.sb);
+    expect(d.rpc).not.toHaveBeenCalled();
+  });
+
+  it('holds the queue while Resend is paused', async () => {
+    resendOn = false;
     const d = db([row(1)]);
     await flushEmailOutbox(d.sb);
     expect(d.rpc).not.toHaveBeenCalled();

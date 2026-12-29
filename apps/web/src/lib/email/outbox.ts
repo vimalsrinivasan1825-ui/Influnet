@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emailsEnabled } from './client';
+import { flagFresh, vendorEnabled } from '../feature-flags';
 import { deliverEmail, emailSettings, recordSkip } from './policy';
 import type { EmailCategory, TemplateId } from './templates';
 
@@ -81,8 +81,9 @@ export function bundle(rows: OutboxRow[]) {
 
 export async function flushEmailOutbox(sb: SupabaseClient): Promise<FlushResult> {
   const out: FlushResult = { sent: 0, seen: 0, bundled: 0, held: 0 };
-  // Claiming with sending off would throw the queue away.
-  if (!emailsEnabled()) return out;
+  // Claiming while email is off or Resend is paused would throw the queue away.
+  // Read fresh: just after a restart the cached value is only the env fallback.
+  if (!(await flagFresh('notify_emails')) || !vendorEnabled('vendor_resend')) return out;
 
   const { data, error } = await sb.rpc('claim_email_outbox', { p_users: 25 });
   if (error) {
