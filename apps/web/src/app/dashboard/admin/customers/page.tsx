@@ -6,6 +6,8 @@
  * Source: /api/admin/insights/customers.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
+import { usePeek } from "@/components/dashboard/admin/person-peek";
 import { useEffect, useState } from "react";
 import { ExternalLink, Search, Users } from "lucide-react";
 import { publicProfileUrl } from "@/lib/site";
@@ -64,12 +66,13 @@ function NameCell({ r }: { r: any }) {
           </a>
         )}
       </div>
-      <p className="truncate text-xs text-content-muted">{r.email}</p>
+      <p className="truncate text-xs text-content-muted"><Linked field="email" value={r.email} /></p>
     </div>
   );
 }
 
 export default function CustomerTrackingPage() {
+  const peek = usePeek();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role>("");
@@ -183,7 +186,7 @@ export default function CustomerTrackingPage() {
           total={data?.total}
           page={page}
           onPage={(p) => { setPage(p); reload(); }}
-          onRowClick={(r: any) => { window.location.href = `/dashboard/admin/users/${r.id}?from=${view === "stats" ? "customers-stats" : "customers"}`; }}
+          onRowClick={(r: any) => peek?.(r.id)}
           columns={view === "overview" ? [
             { key: "name", label: "Name", render: (r: any) => <NameCell r={r} /> },
             ...(role ? [] : [{ key: "role", label: "Role", render: (r: any) => <Badge variant={r.role === "influencer" ? "brand" : "info"} size="sm">{r.role === "influencer" ? "Creator" : "Business"}</Badge> }]),

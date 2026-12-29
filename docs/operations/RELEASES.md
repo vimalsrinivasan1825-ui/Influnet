@@ -3,6 +3,17 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-29: `59015686` (PR 128)
+
+- **New:** the admin console has a new sidebar and top bar, Light and Dark, one card and table
+  style, and a fuller Overview. Website only.
+- **Migrations:** none.
+- **Deploy:** the first run failed in `npm ci` (an npm cache error on the builder); a rerun passed.
+- **Checked:** 30-minute watch (health, login, admin, phone login), 30 checks, none failed. The
+  server log shows chat unread counts failing for one account that does not exist in Stream; this
+  release does not touch that code. The signed-in admin pages were not opened on staging.
+- **Way back:** tag `before-2026-12-29-4` (website `cfd59747`).
+
 ## 2026-12-29: `cfd59747` (PR 127)
 
 - **Fixed:** a failed signup now shows why, in a card above "Create account", with what to try and a

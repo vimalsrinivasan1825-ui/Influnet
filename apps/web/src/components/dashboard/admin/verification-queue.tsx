@@ -1,12 +1,12 @@
 "use client";
 import { toast } from "sonner";
 
-// Admin cockpit for the verification escalation queue. Everything the AI scorer
+// One person's verification request or business approval. Everything the AI scorer
 // could not auto-approve (medium confidence, suspicious flags, or a provider
 // outage) lands here for a human decision. Consumes /api/admin/verifications.
 
 import { useCallback, useEffect, useState } from "react";
-import { AtSign, BadgeCheck, CheckCircle2, Clock, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { AtSign, BadgeCheck, Clock, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { allows } from "@/lib/admin-access";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
@@ -15,7 +15,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 
 interface LiveIg {
   handle: string;
@@ -82,73 +81,6 @@ interface QueueItem {
 }
 
 type Decision = "verified" | "rejected" | "needs_more_info";
-
-export function VerificationQueue() {
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [actingId, setActingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-
-  const load = async () => {
-    const res = await apiFetch<{ queue: QueueItem[] }>("/api/admin/verifications");
-    if (res.ok && res.data) setQueue(res.data.queue || []);
-    else setError(res.error || "Failed to load verification queue");
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const decide = async (userId: string, status: Decision) => {
-    setActingId(userId);
-    try {
-      const res = await apiFetch("/api/admin/verifications", {
-        method: "PATCH",
-        body: JSON.stringify({ user_id: userId, status }),
-      });
-      if (!res.ok) throw new Error(res.error || "Failed to update");
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setActingId(null);
-    }
-  };
-
-  return (
-    <section>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-brand">
-          <ShieldCheck className="size-3.5" /> Verification queue
-        </span>
-        <Badge variant="brand" size="sm">
-          {queue.length}
-        </Badge>
-      </div>
-
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
-
-      {loading ? (
-        <Card className="h-24 animate-pulse" />
-      ) : queue.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<CheckCircle2 />}
-            title="Nothing to review"
-            description="No verification requests are awaiting a decision."
-          />
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {queue.map((item) => (
-            <QueueRow key={item.id} item={item} acting={actingId === item.user_id} onDecide={decide} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
 
 const DECIDED = {
   verified: "Verified. They have been told.",

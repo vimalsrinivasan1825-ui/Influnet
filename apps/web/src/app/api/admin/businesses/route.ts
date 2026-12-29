@@ -1,4 +1,5 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { cached } from '@/lib/admin-cache';
 import { auditAdmin } from '@/lib/admin-audit';
 import { deliverEmail } from '@/lib/email/policy';
 
@@ -10,14 +11,19 @@ export async function GET(req: Request) {
     const { supabase } = auth;
 
     // Fetch all business profiles with their user profiles
-    const { data: businesses, error } = await supabase
+    const { data: businesses, error } = await cached<{ data: unknown; error: unknown }>('businesses', async () => await supabase
       .from('business_profiles')
       .select(`
         user_id, company_name, industry, business_type, approval_status,
         created_at, gst_number, website, city, state, marketing_budget,
         profile:profiles!inner(id, name, email, phone, location, created_at)
       `)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .then((res: { data: unknown; error: unknown }) => {
+        // A failed read must not be kept as the answer for the next half minute.
+        if (res.error) throw res.error;
+        return res;
+      }));
 
     if (error) throw error;
 

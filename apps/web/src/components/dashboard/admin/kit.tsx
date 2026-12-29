@@ -14,6 +14,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Download, Loader2, RefreshCw } from "lucide-react";
 import { apiFetch, getAuthToken } from "@/lib/api-client";
+import { usePeek } from "@/components/dashboard/admin/person-peek";
+import { Linked } from "@/components/dashboard/admin/linked";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -406,6 +408,7 @@ export function DataTable<T extends Record<string, any>>({
   historyStarts?: string | null;
 }) {
   const router = useRouter();
+  const peek = usePeek();
   // A row that names a person opens their page (who they are + full journey)
   // unless the page wired its own click. Every report table gets this for free.
   const rowClick =
@@ -413,7 +416,8 @@ export function DataTable<T extends Record<string, any>>({
     (rows.some((r) => typeof r.user_id === "string" && UUID_RE.test(r.user_id))
       ? (row: T) => {
           if (typeof row.user_id === "string" && UUID_RE.test(row.user_id)) {
-            router.push(`/dashboard/admin/users/${row.user_id}`);
+            if (peek) peek(row.user_id);
+            else router.push(`/dashboard/admin/users/${row.user_id}`);
           }
         }
       : undefined);
@@ -451,7 +455,7 @@ export function DataTable<T extends Record<string, any>>({
             <TRow key={row.id ?? i} interactive={!!rowClick} onClick={() => rowClick?.(row)}>
               {columns.map((c) => (
                 <td key={c.key} className={cn(c.align === "right" && "text-right tabular-nums", c.className)}>
-                  {c.render ? c.render(row) : (row[c.key] ?? "—")}
+                  {c.render ? c.render(row) : <Linked field={c.key} value={row[c.key]} />}
                 </td>
               ))}
             </TRow>

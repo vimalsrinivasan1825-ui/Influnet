@@ -16,6 +16,7 @@
  * there truly are none.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -509,8 +510,8 @@ export default function AdminUserDetailPage() {
 
         {/* Sized by content, not equal columns: a long email used to run over the phone number. */}
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-hairline pt-4 text-sm">
-          <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><Mail className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span></div>
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Phone className="size-3.5 shrink-0" /> {user.phone || "—"}</div>
+          <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><Mail className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]"><Linked field="email" value={user.email} /></span></div>
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Phone className="size-3.5 shrink-0" /> <Linked field="phone" value={user.phone} /></div>
           <div className="flex min-w-0 items-center gap-1.5 text-content-soft"><MapPin className="size-3.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{user.location || "—"}</span></div>
           <div className="flex items-center gap-1.5 whitespace-nowrap text-content-soft"><Calendar className="size-3.5 shrink-0" /> Joined {dateOnly(user.created_at)}, {timeOnly(user.created_at)}</div>
         </div>

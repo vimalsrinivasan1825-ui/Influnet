@@ -125,7 +125,7 @@ export const DEVELOPER_PAGES = [
 export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues'];
 
 /** Routes every active team member needs regardless of sections. */
-const OPEN_API = ['tier'];
+const OPEN_API = ['tier', 'todo'];
 
 // ── Field groups ─────────────────────────────────────────────────────────────
 

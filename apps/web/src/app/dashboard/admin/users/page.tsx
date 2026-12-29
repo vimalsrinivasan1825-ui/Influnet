@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, FlaskConical, Loader2, Search, Trash2, UserCheck, Users } from "lucide-react";
+import { AlertTriangle, FlaskConical, Loader2, RefreshCw, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { adminDataChanged, useAdminData } from "@/lib/admin-store";
+import { usePeek } from "@/components/dashboard/admin/person-peek";
+import { Linked } from "@/components/dashboard/admin/linked";
 import { HIDDEN_VALUE } from "@/lib/admin-access";
 import { NO_FILTERS, matchesFilters, stateOf, statusOf, type RoleFilter, type UserFilters } from "@/lib/admin-user-filter";
 import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, InputGroup, Select } from "@/components/ui/input";
@@ -96,11 +99,10 @@ const roleMeta = (role: string) => {
 };
 
 export default function AdminUsersPage() {
-  const router = useRouter();
-  const [users, setUsers] = useState<PlatformUser[]>([]);
-  const [orphans, setOrphans] = useState<PlatformUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const peek = usePeek();
+  const { data, error, loading, reload } = useAdminData<{ users: PlatformUser[]; orphans?: PlatformUser[] }>("/api/admin/users");
+  const users = useMemo(() => data?.users ?? [], [data]);
+  const orphans = data?.orphans ?? [];
   const [filters, setFilters] = useState<UserFilters>(NO_FILTERS);
   const setFilter = (part: Partial<UserFilters>) => setFilters((f) => ({ ...f, ...part }));
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -123,26 +125,9 @@ export default function AdminUsersPage() {
       toast.error(res.error || "Could not change this account.");
       return;
     }
-    setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, is_test_user: value } : x)));
+    adminDataChanged();
     toast.success(value ? `${u.name || u.email} is now a test account` : `${u.name || u.email} is a real user again`);
   }
-
-  async function load() {
-    try {
-      const res = await apiFetch<{ users: PlatformUser[]; orphans?: PlatformUser[] }>("/api/admin/users");
-      if (!res.ok || !res.data) throw new Error(res.error || "Failed to fetch users");
-      setUsers(res.data.users || []);
-      setOrphans(res.data.orphans || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch users");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, []);
 
   async function deleteUser(u: PlatformUser) {
     const label = u.email || u.name || u.id;
@@ -161,8 +146,7 @@ export default function AdminUsersPage() {
       return;
     }
     toast.success(`Deleted ${label}`);
-    setUsers((prev) => prev.filter((x) => x.id !== u.id));
-    setOrphans((prev) => prev.filter((x) => x.id !== u.id));
+    adminDataChanged();
   }
 
   const realCount = users.filter((u) => !u.is_test_user && u.role !== "admin").length;
@@ -185,6 +169,8 @@ export default function AdminUsersPage() {
         subtitle={`${realCount} real users · ${testCount} test${orphans.length ? ` · ${orphans.length} incomplete signup${orphans.length === 1 ? "" : "s"}` : ""}`}
         icon={<Users />}
         actions={
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button variant="surface" size="sm" onClick={() => void reload()}><RefreshCw /> Refresh</Button>
           <InputGroup icon={<Search />} className="w-full sm:w-64">
             <Input
               aria-label="Search users"
@@ -193,6 +179,7 @@ export default function AdminUsersPage() {
               onChange={(e) => setFilter({ search: e.target.value })}
             />
           </InputGroup>
+          </div>
         }
       />
 
@@ -298,7 +285,7 @@ export default function AdminUsersPage() {
                   <TRow
                     key={u.id}
                     interactive
-                    onClick={() => router.push(`/dashboard/admin/users/${u.id}`)}
+                    onClick={() => peek?.(u.id)}
                   >
                     <td>
                       <div className="flex items-center gap-3">
@@ -321,7 +308,7 @@ export default function AdminUsersPage() {
                       </div>
                     </td>
                     <td>
-                      <div className="text-sm text-content">{u.email}</div>
+                      <div className="text-sm text-content"><Linked field="email" value={u.email} /></div>
                       <div className="text-xs text-content-muted">
                         {u.company_name
                           ? u.company_name

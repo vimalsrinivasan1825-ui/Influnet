@@ -6,6 +6,7 @@
  * someone can type INF-XXXXXX, find the person and check them in.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from 'react';
 import {
   Camera,
@@ -324,7 +325,7 @@ export default function EventRegistrationsAdminPage() {
                     </a>
                   </div>
                   {r.email ? (
-                    <span className="font-mono text-content-soft">{r.email}</span>
+                    <span className="font-mono text-content-soft"><Linked field="email" value={r.email} /></span>
                   ) : (
                     <span className="italic text-content-muted">No email</span>
                   )}

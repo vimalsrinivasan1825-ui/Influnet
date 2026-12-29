@@ -8,6 +8,7 @@
  * the expiring list and its reminders matter to revenue.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from "react";
 import { BellRing, Crown } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -234,7 +235,7 @@ export default function SubscribersPage() {
             { key: "name", label: "Subscriber", render: (r: any) => (
               <div className="min-w-0">
                 <p className="truncate font-semibold text-content">{r.name}</p>
-                <p className="truncate text-xs text-content-muted">{r.email}</p>
+                <p className="truncate text-xs text-content-muted"><Linked field="email" value={r.email} /></p>
               </div>
             ) },
             { key: "state", label: "State", render: (r: any) => <Badge size="sm" variant={STATE_VARIANT[r.state] ?? "neutral"}>{STATE_LABEL[r.state] ?? r.state}</Badge> },

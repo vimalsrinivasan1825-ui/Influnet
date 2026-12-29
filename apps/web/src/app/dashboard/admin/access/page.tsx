@@ -5,6 +5,7 @@
  * special limits for one account. Given here by a super admin; the account's
  * owner manages the devices themselves in Settings.
  */
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -117,7 +118,7 @@ export default function AccessPage() {
             { key: "name", label: "Account", render: (r: any) => (
               <div className="min-w-0">
                 <p className="truncate font-semibold text-content">{r.name || "—"}</p>
-                <p className="truncate text-xs text-content-muted">{r.email}</p>
+                <p className="truncate text-xs text-content-muted"><Linked field="email" value={r.email} /></p>
               </div>
             ) },
             { key: "role", label: "Type", render: (r: any) => (r.role === "influencer" ? "Creator" : "Brand") },

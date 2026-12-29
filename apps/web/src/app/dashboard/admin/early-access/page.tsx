@@ -6,6 +6,7 @@
  * with search, role filters, and 1-click CSV export.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useState } from 'react';
 import { Sparkles, Search, UserCheck, Building2, Download, Trash2, Globe, Phone } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
@@ -166,11 +167,11 @@ export default function EarlyAccessAdminPage() {
                   )}
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-content text-xs sm:text-sm">{r.name}</p>
-                    <p className="truncate text-xs text-content-muted">{r.email}</p>
+                    <p className="truncate text-xs text-content-muted"><Linked field="email" value={r.email} /></p>
                     {r.phone && (
                       <p className="truncate text-[11px] font-mono text-content-soft flex items-center gap-1 mt-0.5">
                         <Phone className="size-2.5 text-content-muted" />
-                        <span>{r.phone}</span>
+                        <span><Linked field="phone" value={r.phone} /></span>
                       </p>
                     )}
                   </div>

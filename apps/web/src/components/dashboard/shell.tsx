@@ -18,6 +18,7 @@ import { AnnouncementHost } from "@/components/dashboard/announcement-host";
 import { ProPaymentPopup } from "@/components/dashboard/pro-payment-popup";
 import { useNotificationStore, NotificationItem } from "@/store/notification-store";
 import { useAuthStore } from "@/store/auth-store";
+import { PeekProvider } from "@/components/dashboard/admin/person-peek";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import type { UserRole } from "@/types";
 
@@ -438,7 +439,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               </div>
             </div>
           )}
-          {children}
+          {role === "admin" ? <PeekProvider>{children}</PeekProvider> : children}
         </main>
       </div>
       {role !== "admin" && <GuideRoot role={role} />}

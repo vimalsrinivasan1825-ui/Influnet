@@ -2,6 +2,7 @@
 
 /** The people behind one number on Daily metrics. Source: /api/admin/insights/daily_people. */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Badge, Button, DataTable, ErrorBanner, dateOnly, dateTime, nf, useInsight } from "@/components/dashboard/admin/kit";
@@ -72,7 +73,7 @@ export function DailyPeopleDialog({ cell, onClose }: { cell: DailyCell; onClose:
                       {r.user_id ? r.company_name || r.name || "No name" : "Deleted account"}
                       {r.is_test && <Badge variant="warning" size="sm">Test</Badge>}
                     </p>
-                    {r.email && <p className="text-xs text-content-muted">{r.email}</p>}
+                    {r.email && <p className="text-xs text-content-muted"><Linked field="email" value={r.email} /></p>}
                   </div>
                 ) },
                 { key: "role", label: "Role", render: (r) => ROLE[r.role] ?? "—" },

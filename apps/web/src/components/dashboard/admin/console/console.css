@@ -157,3 +157,14 @@ html[data-console] [data-slot="table"] { font-size: 13.5px; }
 html[data-console] [data-slot="table"] thead th { height: 38px; padding-top: 0; padding-bottom: 0; background: var(--surface-muted); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 html[data-console] [data-slot="table"] tbody td { height: 46px; padding-top: 6px; padding-bottom: 6px; }
 html[data-console] [data-slot="table"] tbody tr:hover td { background: var(--surface-muted); }
+
+/* ------------------------------------------------------------ readable text
+   One step up from the app's smallest sizes, on every console screen. */
+.admin-page .text-xs { font-size: 0.8125rem; line-height: 1.45; }
+.admin-page [data-slot="table"] { font-size: 14px; }
+.admin-page [data-slot="table"] thead th { font-size: 12px; }
+
+/* Labels set below 12px are hard to read on a laptop. */
+.admin-page .text-\[0\.5625rem\] { font-size: 0.6875rem; }
+.admin-page .text-\[0\.625rem\],
+.admin-page .text-\[0\.6875rem\] { font-size: 0.75rem; }
