@@ -3,6 +3,16 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-29: `5e57783b` (PR 129)
+
+- **New:** in the admin console, a person opens in a floating card; Approvals is card based with bulk
+  approve and verify; what is waiting shows on Overview and in the top bar; heavy lists are shared
+  for 30 seconds and not resent when unchanged. Website only.
+- **Migrations:** none.
+- **Checked:** 30-minute watch, 30 checks, none failed; no admin or crash lines in the server log.
+  The signed-in screens were not opened on staging.
+- **Way back:** tag `before-2026-12-29-5` (website `59015686`).
+
 ## 2026-12-29: `59015686` (PR 128)
 
 - **New:** the admin console has a new sidebar and top bar, Light and Dark, one card and table

@@ -26,6 +26,7 @@ export type AdminAction =
   | 'saved_report_created'
   | 'saved_report_deleted'
   | 'email_test_sent'
+  | 'email_settings_changed'
   | 'issue_created'
   | 'issue_updated'
   | 'issue_deleted'

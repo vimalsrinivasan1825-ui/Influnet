@@ -58,6 +58,44 @@ function service() {
   return createSupabaseClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/**
+ * Sign-in mail (password reset, confirm address) is sent by Supabase through the
+ * same Resend account, so this event is the only way it reaches our ledger.
+ * Only for addresses that belong to an account here: environments can share one
+ * Resend account.
+ */
+async function recordOutsideMail(
+  sb: NonNullable<ReturnType<typeof service>>,
+  email: string,
+  resendId: string,
+  status: string,
+  subject?: string,
+) {
+  const known = await sb.from('email_deliveries').select('id').eq('resend_id', resendId).limit(1);
+  if (known.error || known.data.length > 0) return;
+  // Our own send whose id is not written yet.
+  const inFlight = await sb
+    .from('email_deliveries')
+    .select('id')
+    .eq('to_email', email)
+    .eq('status', 'pending')
+    .gte('created_at', new Date(Date.now() - 10 * 60_000).toISOString())
+    .limit(1);
+  if (inFlight.error || inFlight.data.length > 0) return;
+  const { data: profile } = await sb.from('profiles').select('id').eq('email', email).limit(1).maybeSingle();
+  if (!profile) return;
+  const { error } = await sb.from('email_deliveries').insert({
+    user_id: (profile as { id: string }).id,
+    to_email: email,
+    template: 'sign_in_mail',
+    category: 'account',
+    resend_id: resendId,
+    subject: subject ?? null,
+    status,
+  });
+  if (error) console.error('[resend-webhook] outside mail not recorded:', error.message);
+}
+
 export async function POST(req: Request) {
   const rawBody = await req.text();
 
@@ -65,7 +103,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
   }
 
-  let event: { type?: string; data?: { email_id?: string; to?: string[] | string; bounce?: { message?: string } } };
+  let event: { type?: string; data?: { email_id?: string; to?: string[] | string; subject?: string; bounce?: { message?: string } } };
   try {
     event = JSON.parse(rawBody);
   } catch {
@@ -90,8 +128,12 @@ export async function POST(req: Request) {
   // Mirror the outcome onto the ledger row so "did they get it?" is answerable
   // from our own database rather than the Resend dashboard.
   if (status && emailId) {
-    const { error } = await sb.from('email_deliveries').update({ status }).eq('resend_id', emailId);
+    let update = sb.from('email_deliveries').update({ status }).eq('resend_id', emailId);
+    // Events arrive in any order: a late "delivered" must not hide a complaint.
+    if (status === 'delivered') update = update.not('status', 'in', '(bounced,complained)');
+    const { error } = await update;
     if (error) console.error('[resend-webhook] ledger update failed:', error.message);
+    for (const email of recipients) await recordOutsideMail(sb, email, emailId, status, event.data?.subject);
   }
 
   if (type === 'email.bounced' || type === 'email.complained') {
