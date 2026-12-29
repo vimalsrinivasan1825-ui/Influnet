@@ -60,7 +60,9 @@ export type VendorKey =
   | 'vendor_razorpay'
   | 'vendor_stream'
   | 'vendor_resend'
-  | 'vendor_expo_push';
+  | 'vendor_expo_push'
+  /** Not a vendor: phones get the app at /m (migration 241). Same default, ON. */
+  | 'phone_website';
 
 export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_apify',
@@ -69,6 +71,7 @@ export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_stream',
   'vendor_resend',
   'vendor_expo_push',
+  'phone_website',
 ] as const;
 
 /**

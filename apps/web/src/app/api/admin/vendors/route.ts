@@ -33,6 +33,7 @@ const CREDENTIAL: Record<VendorKey, string> = {
   vendor_stream: 'STREAM_API_SECRET',
   vendor_resend: 'RESEND_API_KEY',
   vendor_expo_push: '',
+  phone_website: '',
 };
 
 /** What actually degrades when this one is off — so the operator can weigh it. */
@@ -44,6 +45,7 @@ const IMPACT: Record<VendorKey, string> = {
   vendor_stream: 'Chat stops working. Nothing else uses it.',
   vendor_resend: 'Notification emails are skipped. Separate from the notify_emails product flag.',
   vendor_expo_push: 'Push notifications are skipped. In-app notifications still appear.',
+  phone_website: 'Phones get the older website pages instead of the app screens. Nothing else changes.',
 };
 
 const BREAKER_OF: Record<VendorKey, string> = {
@@ -53,6 +55,7 @@ const BREAKER_OF: Record<VendorKey, string> = {
   vendor_stream: 'stream',
   vendor_resend: 'resend',
   vendor_expo_push: 'expo_push',
+  phone_website: '',
 };
 
 export async function GET(req: Request) {

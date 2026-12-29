@@ -148,7 +148,8 @@ the dashboard. So a dashboard change is not seen on phones: change the app scree
   as the original or Metro takes the original. More in `apps/mobile/web/README.md`.
 - A new dashboard page that people get links to needs a line in `appPath()`
   (`apps/web/src/lib/phone-app.ts`), or phones open the desktop page.
-- `WEB_PHONE_APP=0` on the container turns it off without a build;
+- The `phone_website` switch (Admin → Vendors, migration 241) turns it off in about
+  45 seconds with no deploy; `WEB_PHONE_APP=0` on the container does the same;
   `?view=desktop` does it for one phone.
 - Check with `tests/e2e/phone-app-flow.mjs` and `phone-app-sweep.mjs`.
 
