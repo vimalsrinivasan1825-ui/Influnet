@@ -1,15 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import {
   BadgeCheck,
   Building2,
   Clock,
   FolderKanban,
   Send,
-  Shield,
   Star,
   Users,
-  Terminal,
   HeartPulse,
   PlugZap,
   ClipboardList,
@@ -18,12 +17,76 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AreaChart } from "@/components/ui/chart";
+import { DateRangeBar, ErrorBanner, KpiRow, defaultRange, nf, rupees, useInsight } from "@/components/dashboard/admin/kit";
+import { canOpenPage } from "@/lib/admin-access";
 import { StatCard } from "@/components/ui/stat-card";
 import { SectionCard } from "@/components/ui/section-card";
 import { Reveal, Stagger } from "@/components/ui/motion";
 import { CHART_COLORS, DonutChart } from "@/components/ui/chart";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import type { AdminHomeData } from "./types";
+
+/** The founder report for the chosen period: tiles against the period before, and the daily trend. */
+function PeriodNumbers() {
+  const [range, setRange] = useState(defaultRange(30));
+  const { data, loading, error, reload } = useInsight<any>("founder", range);
+  const cur = data?.current ?? {};
+  const prev = data?.previous ?? {};
+  const series = (data?.series ?? []).map((r: any) => ({
+    name: new Date(r.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+    Signups: r.signups,
+    Active: r.active,
+    Requests: r.requests,
+    Projects: r.projects,
+  }));
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[0.9375rem] font-semibold text-content">This period, against the one before</h2>
+        <DateRangeBar range={range} onChange={setRange} onRefresh={reload} />
+      </div>
+      {error ? (
+        <ErrorBanner message={error} />
+      ) : (
+        <>
+          <KpiRow
+            loading={loading}
+            items={[
+              { label: "Signups", value: nf.format(cur.signups ?? 0), current: cur.signups, previous: prev.signups, hint: `${cur.signups_creators ?? 0} creators · ${cur.signups_businesses ?? 0} businesses` },
+              { label: "Active users", value: nf.format(cur.active_users ?? 0), current: cur.active_users, previous: prev.active_users },
+              { label: "Requests sent", value: nf.format(cur.requests_sent ?? 0), current: cur.requests_sent, previous: prev.requests_sent, hint: `${cur.requests_accepted ?? 0} accepted` },
+              { label: "Projects started", value: nf.format(cur.projects_created ?? 0), current: cur.projects_created, previous: prev.projects_created, hint: `${cur.projects_completed ?? 0} completed` },
+              { label: "Payments volume", value: rupees(cur.gmv_paise, { compact: true }), current: cur.gmv_paise, previous: prev.gmv_paise, hint: `${cur.payments_paid ?? 0} payments` },
+              { label: "Pro revenue", value: rupees(cur.pro_revenue_paise, { compact: true }), current: cur.pro_revenue_paise, previous: prev.pro_revenue_paise },
+              { label: "Accounts closed", value: nf.format(cur.deletions ?? 0), current: cur.deletions, previous: prev.deletions, inverse: true },
+              { label: "Monthly recurring", value: rupees(data?.totals?.mrr_paise, { compact: true }), hint: `${data?.totals?.active_pro ?? 0} Pro subscribers` },
+            ]}
+          />
+          <SectionCard title="Signups, activity and deals, day by day">
+            {loading ? (
+              <Skeleton className="h-[260px] w-full" />
+            ) : series.length === 0 ? (
+              <p className="py-12 text-center text-sm text-content-muted">Nothing recorded in this period.</p>
+            ) : (
+              <AreaChart
+                data={series}
+                config={Object.fromEntries(TREND.map((k, i) => [k, { label: k, color: CHART_COLORS[i] }]))}
+                areas={TREND.map((k, i) => ({ dataKey: k, color: CHART_COLORS[i] }))}
+                height={260}
+              />
+            )}
+          </SectionCard>
+        </>
+      )}
+    </>
+  );
+}
+
+const TREND = ["Signups", "Active", "Requests", "Projects"];
 
 function Row({
   color,
@@ -48,6 +111,7 @@ function Row({
 export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
   const { access } = useAdminAccess();
   const isSuperAdmin = access?.tier === "super";
+  const may = (page: string) => !!access && canOpenPage(access, page);
 
   const audience = [
     { name: "Businesses", value: s.total_businesses, fill: CHART_COLORS[0] },
@@ -55,48 +119,43 @@ export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
   ];
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-5 p-4 sm:p-6">
-      {/* Header */}
-      <Reveal className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-content-muted">
-              {isSuperAdmin ? <Terminal className="size-3.5" /> : <Shield className="size-3.5" />}
-              {isSuperAdmin ? "Developer Super Admin" : access?.tier === "staff" ? "Staff" : "Platform Admin"}
-            </p>
-            <h1 className="text-xl font-semibold tracking-tight text-content sm:text-2xl">
-              {isSuperAdmin ? "Control Center & Systems" : "Control Center"}
-            </h1>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ButtonLink href="/dashboard/admin/approvals" variant="brand" size="xl">
-            <BadgeCheck /> Approvals
-            {s.pending_approvals > 0 && (
-              <span className="ml-1 rounded-full bg-white/25 px-1.5 text-[0.6875rem] font-bold">
-                {s.pending_approvals}
-              </span>
+    <div className="admin-page">
+      <PageHeader
+        title="Overview"
+        subtitle="What is waiting for you, how the period is going, and where the platform stands."
+        actions={
+          <>
+            {may("/dashboard/admin/approvals") && (
+              <ButtonLink href="/dashboard/admin/approvals" variant="brand" size="sm">
+                <BadgeCheck /> Approvals
+                {s.pending_approvals > 0 && (
+                  <span className="ml-1 rounded-full bg-white/25 px-1.5 text-[0.6875rem] font-bold">{s.pending_approvals}</span>
+                )}
+              </ButtonLink>
             )}
-          </ButtonLink>
-          <ButtonLink href="/dashboard/admin/users" variant="surface" size="xl">
-            <Users /> All users
-          </ButtonLink>
-        </div>
-      </Reveal>
+            {may("/dashboard/admin/users") && (
+              <ButtonLink href="/dashboard/admin/users" variant="surface" size="sm">
+                <Users /> All users
+              </ButtonLink>
+            )}
+          </>
+        }
+      />
 
-      {/* KPIs */}
+      {/* Standing totals */}
       <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4" start={0.05}>
-        <StatCard label="Total users" value={s.total_users} tone="info" icon={<Users />} hint="On the platform" />
-        <StatCard label="Businesses" value={s.total_businesses} tone="brand" icon={<Building2 />} hint="Registered brands" />
-        <StatCard label="Influencers" value={s.total_influencers} tone="warning" icon={<Star />} hint="Verified creators" />
+        <StatCard label="Total users" value={nf.format(s.total_users)} icon={<Users />} hint="On the platform" />
+        <StatCard label="Businesses" value={nf.format(s.total_businesses)} icon={<Building2 />} hint="Registered brands" />
+        <StatCard label="Influencers" value={nf.format(s.total_influencers)} icon={<Star />} hint="Registered creators" />
         <StatCard
           label="Pending approvals"
-          value={s.pending_approvals}
-          tone={s.pending_approvals > 0 ? "warning" : "success"}
+          value={nf.format(s.pending_approvals)}
           icon={<Clock />}
           hint={s.pending_approvals > 0 ? "Need review" : "All clear"}
         />
       </Stagger>
+
+      {may("/dashboard/admin/founder") && <PeriodNumbers />}
 
       {/* Breakdown */}
       <div className="grid gap-4 lg:grid-cols-3">

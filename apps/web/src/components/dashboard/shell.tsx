@@ -10,6 +10,8 @@ import type { StreamChat } from "stream-chat";
 import { apiFetch } from "@/lib/api-client";
 import { openChat } from "@/lib/stream-client";
 import DashboardSidebar from "@/components/dashboard/sidebar";
+import { AdminSidebar } from "@/components/dashboard/admin/console/sidebar";
+import { useAdminConsole } from "@/components/dashboard/admin/console/theme";
 import DashboardHeader from "@/components/dashboard/header";
 import { GuideRoot } from "@/components/guides/guide-root";
 import { AnnouncementHost } from "@/components/dashboard/announcement-host";
@@ -342,6 +344,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const isRejected = approvalStatus === "rejected";
   const { access: adminAccess } = useAdminAccess(role === "admin");
 
+  useAdminConsole(role === "admin");
+
   if (!isLoaded) {
     return (
       <div className={`${themeClass} flex min-h-screen items-center justify-center bg-surface`}>
@@ -364,22 +368,34 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       className={`${themeClass} flex min-h-screen bg-surface text-content`}
       style={{ "--sidebar-w": collapsed ? "4.5rem" : "15rem" } as React.CSSProperties}
     >
-      <DashboardSidebar
-        role={role || "influencer"}
-        adminAccess={adminAccess}
-        unreadMessages={summary.unread_messages_count || 0}
-        pendingRequests={summary.pending_requests_count || 0}
-        collapsed={collapsed}
-        onToggleCollapse={toggleCollapse}
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-      />
+      {role === "admin" ? (
+        <AdminSidebar
+          access={adminAccess}
+          narrow={collapsed}
+          pending={summary.pending_requests_count || 0}
+          onExpand={toggleCollapse}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      ) : (
+        <DashboardSidebar
+          role={role || "influencer"}
+          unreadMessages={summary.unread_messages_count || 0}
+          pendingRequests={summary.pending_requests_count || 0}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapse}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardHeader
           userName={userName}
           avatarUrl={avatarUrl}
           role={role}
           onOpenMobile={() => setMobileOpen(true)}
+          narrow={collapsed}
+          onToggleNarrow={toggleCollapse}
         />
         <main className="flex-1">
           {/* Admin broadcasts shown in-app (migration 157). */}

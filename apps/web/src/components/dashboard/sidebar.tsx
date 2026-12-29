@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Home,
-  Send,
   FolderKanban,
   Users,
   Settings,
   Shield,
-  BadgeCheck,
   Building2,
   PanelLeftClose,
   PanelLeft,
@@ -19,71 +16,23 @@ import {
   History,
   LayoutDashboard,
   UserRound,
-  Ticket,
-  ListChecks,
-  Mail,
-  BarChart3,
-  Inbox,
-  MessageSquareHeart,
-  ShieldAlert,
   LifeBuoy,
-  Activity,
-  HeartPulse,
-  ClipboardList,
-  Gauge,
   CreditCard,
   Sparkles,
-  Rocket,
-  Trophy,
   type LucideIcon,
-  PlugZap,
-  Terminal,
-  Bug,
-  LineChart,
-  CalendarDays,
-  UserPlus,
-  UserMinus,
-  Smartphone,
-  Store,
-  Heart,
-  Radar,
-  Crown,
-  Megaphone,
-  ContactRound,
-  FileSpreadsheet,
-  MessageSquareLock,
-  ChevronDown,
   Search,
-  UsersRound,
-  Phone,
-  BadgeIndianRupee,
-  HandCoins,
-  KeyRound,
-  MessageSquareMore,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
-import { canOpenPage, type AdminAccess } from "@/lib/admin-access";
 import { useEntitlements } from "@/lib/hooks/use-entitlements";
 
-const SECTION_ROOTS = new Set(["/dashboard", "/dashboard/admin"]);
+const SECTION_ROOTS = new Set(["/dashboard"]);
 
 interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
   badge?: "unread" | "pending";
-}
-
-/**
- * The admin console outgrew a flat list at ~10 entries and now has ~30, so it
- * is grouped the way the client's other consoles are. A group with no items for
- * this admin tier simply does not render.
- */
-interface NavGroup {
-  label: string;
-  items: NavItem[];
 }
 
 const CREATOR_NAV: NavItem[] = [
@@ -109,123 +58,13 @@ const BUSINESS_NAV: NavItem[] = [
   { label: "My activity", href: "/dashboard/activity", icon: History },
 ];
 
-/** Business / Client Admin: strictly non-technical platform operations */
-const ADMIN_GROUPS: NavGroup[] = [
-  {
-    label: "Influnet dashboard",
-    items: [
-      { label: "Overview", href: "/dashboard/admin", icon: Shield },
-      { label: "Call tracking", href: "/dashboard/admin/calls", icon: Phone },
-      { label: "Spent on ads", href: "/dashboard/admin/ads", icon: BadgeIndianRupee },
-      { label: "Daily metrics", href: "/dashboard/admin/metrics", icon: CalendarDays },
-      { label: "Manual payments", href: "/dashboard/admin/manual-payments", icon: HandCoins },
-      { label: "Payment history", href: "/dashboard/admin/payments", icon: CreditCard },
-      { label: "Premium subscribers", href: "/dashboard/admin/subscribers", icon: Crown },
-      // Broadcasts (below, under Engagement) with the pop-up composer already open.
-      { label: "In-app pop-up", href: "/dashboard/admin/broadcasts?compose=popup", icon: MessageSquareMore },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
-      { label: "Founder dashboard", href: "/dashboard/admin/founder", icon: LineChart },
-      { label: "Live activity", href: "/dashboard/admin/activity", icon: Activity },
-      { label: "Analytics", href: "/dashboard/admin/analytics", icon: BarChart3 },
-      { label: "Product analytics", href: "/dashboard/admin/product", icon: Activity },
-      { label: "Customer tracking", href: "/dashboard/admin/customers", icon: Users },
-      { label: "Incomplete signups", href: "/dashboard/admin/incomplete", icon: UserPlus },
-      { label: "Deleted users", href: "/dashboard/admin/deleted", icon: UserMinus },
-      { label: "App activity", href: "/dashboard/admin/app", icon: Smartphone },
-    ],
-  },
-  {
-    label: "Marketplace",
-    items: [
-      { label: "Campaigns", href: "/dashboard/admin/campaigns", icon: Sparkles },
-      { label: "Projects", href: "/dashboard/admin/projects", icon: FolderKanban },
-      { label: "Requests", href: "/dashboard/admin/collabs", icon: Send },
-      { label: "Marketplace analytics", href: "/dashboard/admin/marketplace", icon: Store },
-      { label: "Engagement", href: "/dashboard/admin/engagement", icon: Heart },
-      { label: "Match system", href: "/dashboard/admin/search", icon: Radar },
-    ],
-  },
-  {
-    label: "Engagement",
-    items: [
-      { label: "Broadcasts", href: "/dashboard/admin/broadcasts", icon: Megaphone },
-      { label: "Leads", href: "/dashboard/admin/leads", icon: ContactRound },
-      { label: "Early access", href: "/dashboard/admin/early-access", icon: Sparkles },
-      { label: "Level Up", href: "/dashboard/admin/level-up", icon: Trophy },
-      { label: "First collab & nudges", href: "/dashboard/admin/first-collab", icon: Rocket },
-      { label: "Event registrations", href: "/dashboard/admin/event-registrations", icon: Ticket },
-      { label: "Event survey", href: "/dashboard/admin/event-survey", icon: ListChecks },
-    ],
-  },
-  {
-    label: "People & support",
-    items: [
-      { label: "Approvals", href: "/dashboard/admin/approvals", icon: BadgeCheck, badge: "pending" },
-      { label: "Users", href: "/dashboard/admin/users", icon: Users },
-      { label: "Login access", href: "/dashboard/admin/access", icon: KeyRound },
-      { label: "Support", href: "/dashboard/admin/support", icon: Inbox },
-      { label: "Reports", href: "/dashboard/admin/reports", icon: ShieldAlert },
-      { label: "Feedback", href: "/dashboard/admin/feedback", icon: MessageSquareHeart },
-    ],
-  },
-  {
-    label: "Reports & logs",
-    items: [
-      { label: "Report builder", href: "/dashboard/admin/report-builder", icon: FileSpreadsheet },
-      { label: "Error log", href: "/dashboard/admin/errors", icon: Bug },
-      { label: "OTP logs", href: "/dashboard/admin/otp", icon: MessageSquareLock },
-    ],
-  },
-];
-
-/** Who can open the console, and with what. Shown to anyone holding Team. */
-const TEAM_GROUP: NavGroup = {
-  label: "Team",
-  items: [
-    { label: "Team & roles", href: "/dashboard/admin/team", icon: UsersRound },
-    { label: "Audit log", href: "/dashboard/admin/audit", icon: History },
-  ],
-};
-
-/**
- * The groups this admin may open. A super admin sees everything; an admin or
- * staff member sees only the sections it was granted (migration 176), and a
- * group left empty is dropped. Until the access has loaded nothing is drawn,
- * so a restricted member never sees a flash of sections it cannot open.
- */
-function visibleAdminGroups(access: AdminAccess | null): NavGroup[] {
-  if (!access) return [];
-  if (access.tier === "super") return [...ADMIN_GROUPS, TEAM_GROUP, ...DEV_GROUPS];
-  return [...ADMIN_GROUPS, TEAM_GROUP]
-    .map((g) => ({ ...g, items: g.items.filter((i) => canOpenPage(access, i.href.split("?")[0])) }))
-    .filter((g) => g.items.length > 0);
-}
-
-/** Developer-only groups, appended for a super admin. */
-const DEV_GROUPS: NavGroup[] = [
-  {
-    label: "System",
-    items: [
-      { label: "System health", href: "/dashboard/admin/health", icon: HeartPulse },
-      { label: "Vendors", href: "/dashboard/admin/vendors", icon: PlugZap },
-      { label: "Observability", href: "/dashboard/admin/observability", icon: Bug },
-      { label: "Rate limits", href: "/dashboard/admin/rate-limits", icon: Gauge },
-      { label: "Email", href: "/dashboard/admin/emails", icon: Mail },
-      { label: "Issues & fixes", href: "/dashboard/admin/issues", icon: ClipboardList },
-    ],
-  },
-];
-
 const ROLE_META: Record<
   UserRole,
   { label: string; short: string; nav: NavItem[]; icon: LucideIcon }
 > = {
   influencer: { label: "Creator", short: "C", nav: CREATOR_NAV, icon: Users },
   business_owner: { label: "Business", short: "B", nav: BUSINESS_NAV, icon: Building2 },
+  // Admins never reach this rail (see admin/console/sidebar.tsx).
   admin: { label: "Admin", short: "A", nav: [], icon: Shield },
 };
 
@@ -296,206 +135,6 @@ function NavList({
   );
 }
 
-/** Section names this browser has folded. Every section starts open. */
-const FOLDED_KEY = "influnet_admin_nav_folded";
-
-function readFolded(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const stored = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
-    return Array.isArray(stored) ? stored : [];
-  } catch {
-    return []; // first visit, or storage blocked
-  }
-}
-
-/** The admin console's grouped navigation: a search box over folding sections. */
-function GroupedNavList({
-  groups: allGroups,
-  collapsed,
-  pendingRequests,
-  onNavigate,
-  onExpand,
-}: {
-  groups: NavGroup[];
-  collapsed: boolean;
-  pendingRequests: number;
-  onNavigate?: () => void;
-  /** Opens a collapsed rail, so its search icon can lead to the search box. */
-  onExpand?: () => void;
-}) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [folded, setFolded] = useState<string[]>(readFolded);
-  const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const focusOnExpand = useRef(false);
-
-  const q = query.trim().toLowerCase();
-  const searching = !collapsed && q !== "";
-  // A section's own name finds everything in it.
-  const groups = searching
-    ? allGroups
-        .map((g) => ({
-          ...g,
-          items: g.label.toLowerCase().includes(q)
-            ? g.items
-            : g.items.filter((i) => i.label.toLowerCase().includes(q)),
-        }))
-        .filter((g) => g.items.length > 0)
-    : allGroups;
-
-  // "/" jumps to the search box. The phone drawer has its own copy of this
-  // list, so only the one on screen answers (offsetParent is null when hidden).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable)) return;
-      if (!inputRef.current?.offsetParent) return;
-      e.preventDefault();
-      inputRef.current.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (collapsed || !focusOnExpand.current) return;
-    focusOnExpand.current = false;
-    inputRef.current?.focus();
-  }, [collapsed]);
-
-  const toggle = (label: string) => {
-    const next = folded.includes(label) ? folded.filter((l) => l !== label) : [...folded, label];
-    setFolded(next);
-    try {
-      localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
-    } catch {
-      /* storage blocked — folding just won't be remembered */
-    }
-  };
-
-  const onSearchKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") setQuery("");
-    const first = groups[0]?.items[0];
-    if (e.key === "Enter" && searching && first) {
-      setQuery("");
-      onNavigate?.();
-      router.push(first.href);
-    }
-  };
-
-  return (
-    <>
-    <div className="px-3 pt-3">
-      {collapsed ? (
-        <button
-          type="button"
-          title="Search the menu"
-          aria-label="Search the menu"
-          onClick={() => {
-            focusOnExpand.current = true;
-            onExpand?.();
-          }}
-          className="flex w-full justify-center rounded-lg py-2 text-content-soft transition-colors hover:bg-surface-muted hover:text-content"
-        >
-          <Search className="size-[1.15rem]" />
-        </button>
-      ) : (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-content-muted" />
-          <Input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKey}
-            placeholder="Search the menu"
-            aria-label="Search the menu"
-            className="h-9 pl-9 pr-8 text-sm"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setQuery("");
-                inputRef.current?.focus();
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded text-content-muted hover:text-content"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
-      {searching && groups.length === 0 && (
-        <p className="px-3 py-6 text-center text-sm text-content-muted">Nothing matches “{query.trim()}”.</p>
-      )}
-      {groups.map((group) => {
-        // A section containing the current page always shows, however it was left.
-        const hasActive = group.items.some(
-          (i) => pathname === i.href || (!SECTION_ROOTS.has(i.href) && pathname.startsWith(i.href + "/")),
-        );
-        const expanded = collapsed || searching || hasActive || !folded.includes(group.label);
-        return (
-          <div key={group.label} className="flex flex-col">
-            {!collapsed && (
-              <button
-                onClick={() => toggle(group.label)}
-                className="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-[0.1em] text-content-muted transition-colors hover:text-content"
-              >
-                {group.label}
-                <ChevronDown className={cn("size-3 transition-transform", expanded ? "" : "-rotate-90")} />
-              </button>
-            )}
-            {expanded &&
-              group.items.map((item) => {
-                const active =
-                  pathname === item.href ||
-                  (!SECTION_ROOTS.has(item.href) && pathname.startsWith(item.href + "/"));
-                const count = item.badge === "pending" ? pendingRequests : 0;
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => {
-                      setQuery("");
-                      onNavigate?.();
-                    }}
-                    title={collapsed ? item.label : undefined}
-                    className={cn(
-                      "group relative flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors",
-                      collapsed && "justify-center px-0",
-                      active
-                        ? "bg-surface-subtle font-semibold text-content [&>svg]:text-brand"
-                        : "text-content-soft hover:bg-surface-muted hover:text-content",
-                    )}
-                  >
-                    <Icon className="size-[1.15rem] shrink-0" />
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {count > 0 &&
-                      (collapsed ? (
-                        <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-surface-card" />
-                      ) : (
-                        <span className="min-w-5 rounded-md bg-brand px-1.5 py-px text-center text-[0.6875rem] font-medium text-white tabular-nums">
-                          {count > 99 ? "99+" : count}
-                        </span>
-                      ))}
-                  </Link>
-                );
-              })}
-          </div>
-        );
-      })}
-    </nav>
-    </>
-  );
-}
-
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5">
@@ -507,25 +146,9 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function RolePill({
-  role,
-  adminTier,
-  collapsed,
-}: {
-  role: UserRole;
-  adminTier?: AdminAccess["tier"] | null;
-  collapsed: boolean;
-}) {
+function RolePill({ role, collapsed }: { role: UserRole; collapsed: boolean }) {
   const meta = ROLE_META[role];
-  const Icon = role === "admin" && adminTier === "super" ? Terminal : meta.icon;
-  const label =
-    role === "admin"
-      ? adminTier === "super"
-        ? "Developer workspace"
-        : adminTier === "staff"
-          ? "Staff workspace"
-          : "Admin workspace"
-      : `${meta.label} workspace`;
+  const Icon = meta.icon;
 
   return (
     <div className="px-3 pt-3">
@@ -540,7 +163,7 @@ function RolePill({
         <Icon className="size-3.5 shrink-0 text-brand" />
         {!collapsed && (
           <span className="text-[0.6875rem] font-medium uppercase tracking-[0.06em]">
-            {label}
+            {meta.label} workspace
           </span>
         )}
       </div>
@@ -550,8 +173,6 @@ function RolePill({
 
 interface SidebarProps {
   role: UserRole;
-  /** The admin's team access; null until loaded, or for a non-admin. */
-  adminAccess?: AdminAccess | null;
   unreadMessages?: number;
   pendingRequests?: number;
   collapsed: boolean;
@@ -562,7 +183,6 @@ interface SidebarProps {
 
 export default function DashboardSidebar({
   role,
-  adminAccess = null,
   unreadMessages = 0,
   pendingRequests = 0,
   collapsed,
@@ -572,7 +192,6 @@ export default function DashboardSidebar({
 }: SidebarProps) {
   const meta = ROLE_META[role] ?? ROLE_META.influencer;
   const navItems = meta.nav;
-  const adminGroups = visibleAdminGroups(adminAccess);
 
   return (
     <>
@@ -604,17 +223,13 @@ export default function DashboardSidebar({
           </button>
         </div>
 
-        <RolePill role={role} adminTier={adminAccess?.tier} collapsed={collapsed} />
-        {role === "admin" ? (
-          <GroupedNavList groups={adminGroups} collapsed={collapsed} pendingRequests={pendingRequests} onExpand={onToggleCollapse} />
-        ) : (
-          <NavList
-            items={navItems}
-            collapsed={collapsed}
-            unreadMessages={unreadMessages}
-            pendingRequests={pendingRequests}
-          />
-        )}
+        <RolePill role={role} collapsed={collapsed} />
+        <NavList
+          items={navItems}
+          collapsed={collapsed}
+          unreadMessages={unreadMessages}
+          pendingRequests={pendingRequests}
+        />
 
         <div className="border-t border-hairline px-3 py-3">
           <SidebarFooter collapsed={collapsed} role={role} />
@@ -652,23 +267,14 @@ export default function DashboardSidebar({
               <X className="size-5" />
             </button>
           </div>
-          <RolePill role={role} adminTier={adminAccess?.tier} collapsed={false} />
-          {role === "admin" ? (
-            <GroupedNavList
-              groups={adminGroups}
-              collapsed={false}
-              pendingRequests={pendingRequests}
-              onNavigate={onCloseMobile}
-            />
-          ) : (
-            <NavList
-              items={navItems}
-              collapsed={false}
-              unreadMessages={unreadMessages}
-              pendingRequests={pendingRequests}
-              onNavigate={onCloseMobile}
-            />
-          )}
+          <RolePill role={role} collapsed={false} />
+          <NavList
+            items={navItems}
+            collapsed={false}
+            unreadMessages={unreadMessages}
+            pendingRequests={pendingRequests}
+            onNavigate={onCloseMobile}
+          />
           <div className="border-t border-hairline px-3 py-3">
             <SidebarFooter collapsed={false} onNavigate={onCloseMobile} role={role} />
           </div>

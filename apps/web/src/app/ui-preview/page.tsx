@@ -11,6 +11,8 @@ import { BusinessHomeView } from "@/components/dashboard/views/business-home";
 import { AdminHomeView } from "@/components/dashboard/views/admin-home";
 import DashboardSidebar from "@/components/dashboard/sidebar";
 import DashboardHeader from "@/components/dashboard/header";
+import { AdminSidebar } from "@/components/dashboard/admin/console/sidebar";
+import { useAdminConsole } from "@/components/dashboard/admin/console/theme";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { TeamMemberEditor } from "@/components/dashboard/admin/team-member-editor";
@@ -139,24 +141,38 @@ export default function UiPreviewPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(true);
+  useAdminConsole(role === "admin" || role === "team");
 
   return (
     <div className={`${THEME[role]} flex min-h-screen bg-surface text-content`}>
-      <DashboardSidebar
-        role={ROLE_TO_USERROLE[role]}
-        adminAccess={role === "team" ? limitedAdmin : role === "admin" ? fullAdmin : null}
-        unreadMessages={3}
-        pendingRequests={6}
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((c) => !c)}
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-      />
+      {role === "admin" || role === "team" ? (
+        <AdminSidebar
+          access={role === "team" ? limitedAdmin : fullAdmin}
+          narrow={collapsed}
+          pending={6}
+          onExpand={() => setCollapsed(false)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      ) : (
+        <DashboardSidebar
+          role={ROLE_TO_USERROLE[role]}
+          unreadMessages={3}
+          pendingRequests={6}
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((c) => !c)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardHeader
           userName={role === "business" ? "Rahul" : role === "admin" ? "Admin" : "Priya Sharma"}
           avatarUrl={null}
           onOpenMobile={() => setMobileOpen(true)}
+          role={ROLE_TO_USERROLE[role]}
+          narrow={collapsed}
+          onToggleNarrow={() => setCollapsed((c) => !c)}
         />
         <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-card/60 px-4 py-2 sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-content-muted">

@@ -94,7 +94,7 @@ export default function AdminProjectsPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4 sm:p-6">
+    <div className="admin-page">
       <PageHeader
         eyebrow="Admin"
         title="Campaign projects"
