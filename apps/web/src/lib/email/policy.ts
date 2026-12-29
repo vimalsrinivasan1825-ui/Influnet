@@ -22,6 +22,8 @@ export type SkipReason =
   | 'suppressed'
   | 'opted_out'
   | 'daily_cap'
+  | 'monthly_cap'
+  | 'global_cap'
   | 'duplicate'
   | 'unknown_template'
   | 'send_failed';
@@ -30,8 +32,42 @@ export type DeliveryResult =
   | { sent: true; id: string | null }
   | { sent: false; reason: SkipReason; detail?: string };
 
-/** Tier-B mails per user per day. Beyond this we stop; the in-app feed still has everything. */
-const DAILY_CAP = Number(process.env.EMAIL_DAILY_CAP || 6);
+export interface EmailSettings {
+  fallbackDelayMinutes: number;
+  userDailyCap: number;
+  userMonthlyCap: number;
+  globalDailyCap: number;
+}
+
+/** Used only when migration 242 is not applied or the row cannot be read. */
+export const DEFAULT_EMAIL_SETTINGS: EmailSettings = {
+  fallbackDelayMinutes: 10,
+  userDailyCap: Number(process.env.EMAIL_DAILY_CAP || 3),
+  userMonthlyCap: 30,
+  globalDailyCap: 80,
+};
+
+/** The limits, as set in Admin → Emails. */
+export async function emailSettings(sb: SupabaseClient): Promise<EmailSettings> {
+  const { data, error } = await sb
+    .from('email_settings')
+    .select('fallback_delay_minutes, user_daily_cap, user_monthly_cap, global_daily_cap')
+    .maybeSingle();
+  if (error || !data) {
+    if (error && !isMissingTable(error)) console.error('[email] settings read failed:', error.message);
+    return DEFAULT_EMAIL_SETTINGS;
+  }
+  const row = data as Record<string, number>;
+  return {
+    fallbackDelayMinutes: row.fallback_delay_minutes,
+    userDailyCap: row.user_daily_cap,
+    userMonthlyCap: row.user_monthly_cap,
+    globalDailyCap: row.global_daily_cap,
+  };
+}
+
+/** Every status that means the mail left us. The webhook moves `sent` onwards. */
+const WENT_OUT = ['sent', 'delivered', 'bounced', 'complained'];
 
 /**
  * Per-template kill switch, e.g. `EMAIL_DISABLED_TEMPLATES=payment_failed,unread_messages`.
@@ -119,22 +155,56 @@ async function optedOut(sb: SupabaseClient, userId: string, category: EmailCateg
   return prefs[category] === false;
 }
 
-async function overDailyCap(sb: SupabaseClient, userId: string, category: EmailCategory): Promise<boolean> {
-  if (category === 'account') return false; // security mail is never capped
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error } = await sb
-    .from('email_deliveries')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('status', 'sent')
-    .neq('category', 'account')
-    .gte('created_at', since);
-  if (error) {
-    if (isMissingTable(error)) return false;
-    console.error('[email] daily cap check failed:', error.message);
-    return false;
+/**
+ * The first limit this mail would break, if any. Account mail (sign-in,
+ * security, codes, welcome) and payment mail are never held back.
+ */
+async function overCap(
+  sb: SupabaseClient,
+  userId: string,
+  category: EmailCategory,
+): Promise<'daily_cap' | 'monthly_cap' | 'global_cap' | null> {
+  if (category === 'account' || category === 'payment') return null;
+  const limits = await emailSettings(sb);
+  const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
+  const base = (since: string) =>
+    sb.from('email_deliveries').select('id', { count: 'exact', head: true }).in('status', WENT_OUT).gte('created_at', since);
+
+  const checks = [
+    ['daily_cap', limits.userDailyCap, base(ago(24)).eq('user_id', userId).not('category', 'in', '(account,payment)')],
+    ['monthly_cap', limits.userMonthlyCap, base(ago(24 * 30)).eq('user_id', userId).not('category', 'in', '(account,payment)')],
+    ['global_cap', limits.globalDailyCap, base(ago(24))],
+  ] as const;
+
+  for (const [reason, limit, query] of checks) {
+    const { count, error } = await query;
+    if (error) {
+      if (isMissingTable(error)) return null;
+      console.error('[email] cap check failed:', error.message);
+      continue;
+    }
+    if ((count ?? 0) >= limit) return reason;
   }
-  return (count ?? 0) >= DAILY_CAP;
+  return null;
+}
+
+/**
+ * Write one row for a mail that was decided against, so Admin → Emails can show
+ * what was held back and why. No dedupe key: a skip must not block a later send.
+ */
+export async function recordSkip(
+  sb: SupabaseClient,
+  row: { userId: string; to: string; template: string; category: EmailCategory; reason: string },
+): Promise<void> {
+  const { error } = await sb.from('email_deliveries').insert({
+    user_id: row.userId,
+    to_email: row.to,
+    template: row.template,
+    category: row.category,
+    status: 'skipped',
+    error: row.reason,
+  });
+  if (error && !isMissingTable(error)) console.error('[email] skip not recorded:', error.message);
 }
 
 /**
@@ -149,20 +219,32 @@ async function overDailyCap(sb: SupabaseClient, userId: string, category: EmailC
  */
 async function claim(
   sb: SupabaseClient,
-  row: { userId: string | null; to: string; template: string; category: EmailCategory; dedupeKey?: string },
+  row: {
+    userId: string | null;
+    to: string;
+    template: string;
+    category: EmailCategory;
+    dedupeKey?: string;
+    subject?: string;
+  },
 ): Promise<string | null | 'duplicate'> {
-  const { data, error } = await sb
-    .from('email_deliveries')
-    .insert({
-      user_id: row.userId,
-      to_email: row.to,
-      template: row.template,
-      category: row.category,
-      dedupe_key: row.dedupeKey ?? null,
-      status: 'pending',
-    })
-    .select('id')
-    .single();
+  const insert = (extra: Record<string, unknown>) =>
+    sb
+      .from('email_deliveries')
+      .insert({
+        user_id: row.userId,
+        to_email: row.to,
+        template: row.template,
+        category: row.category,
+        dedupe_key: row.dedupeKey ?? null,
+        status: 'pending',
+        ...extra,
+      })
+      .select('id')
+      .single();
+  let { data, error } = await insert({ subject: row.subject ?? null });
+  // Before migration 242 there is no subject column; never lose dedupe over it.
+  if (error && (error.code === 'PGRST204' || error.code === '42703')) ({ data, error } = await insert({}));
 
   if (error) {
     if (error.code === '23505') return 'duplicate'; // unique violation on dedupe_key
@@ -218,6 +300,35 @@ function requireVerified(): boolean {
   return (process.env.EMAIL_REQUIRE_VERIFIED || 'true').trim() !== 'false';
 }
 
+function safeSubject(tpl: TemplateDef<any>, data: Record<string, unknown>): string | undefined {
+  try {
+    return tpl.subject(data);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Ledger a send that goes through renderAndSend() directly (the ops digest). */
+export async function recordSent(row: {
+  userId: string;
+  to: string;
+  template: string;
+  category: EmailCategory;
+  resendId: string | null;
+}): Promise<void> {
+  const sb = service();
+  if (!sb) return;
+  const { error } = await sb.from('email_deliveries').insert({
+    user_id: row.userId,
+    to_email: row.to,
+    template: row.template,
+    category: row.category,
+    resend_id: row.resendId,
+    status: 'sent',
+  });
+  if (error && !isMissingTable(error)) console.error('[email] send not recorded:', error.message);
+}
+
 // ── Public API ──────────────────────────────────────────────────────────────
 
 export interface DeliverInput {
@@ -252,11 +363,6 @@ export async function deliverEmail(input: DeliverInput): Promise<DeliveryResult>
     return { sent: false, reason: 'unknown_template' };
   }
 
-  if (templateDisabled(tpl.id)) {
-    console.info('[email] template switched off via EMAIL_DISABLED_TEMPLATES:', tpl.id);
-    return { sent: false, reason: 'template_disabled' };
-  }
-
   const sb = service();
   if (!sb) {
     console.warn('[email] SUPABASE_SERVICE_ROLE_KEY missing — cannot evaluate send policy');
@@ -266,25 +372,35 @@ export async function deliverEmail(input: DeliverInput): Promise<DeliveryResult>
   const category = input.categoryOverride ?? tpl.category;
 
   let to = input.toOverride ?? null;
+  let verified = true;
   if (!to) {
     const recipient = await resolveRecipient(sb, input.userId);
     if (!recipient.email) return { sent: false, reason: 'no_recipient' };
-    if (!recipient.verified && requireVerified() && category !== 'account') {
-      // Account/security mail still goes to an unconfirmed address — that IS
-      // the confirmation path. Everything else waits until ownership is proven,
-      // so a typo'd address never receives someone else's project details.
-      return { sent: false, reason: 'unverified' };
-    }
+    verified = recipient.verified;
     to = recipient.email;
   }
 
   if (!isValidEmail(to)) return { sent: false, reason: 'no_recipient' };
 
-  if (await isSuppressed(sb, to)) return { sent: false, reason: 'suppressed' };
-  if (await optedOut(sb, input.userId, category)) return { sent: false, reason: 'opted_out' };
-  if (await overDailyCap(sb, input.userId, category)) {
-    console.info('[email] daily cap reached', { userId: input.userId, template: tpl.id });
-    return { sent: false, reason: 'daily_cap' };
+  const skip = async (reason: SkipReason): Promise<DeliveryResult> => {
+    await recordSkip(sb, { userId: input.userId, to: to as string, template: tpl.id, category, reason });
+    return { sent: false, reason };
+  };
+
+  if (templateDisabled(tpl.id)) {
+    console.info('[email] template switched off via EMAIL_DISABLED_TEMPLATES:', tpl.id);
+    return skip('template_disabled');
+  }
+  // Account/security mail still goes to an unconfirmed address — that IS the
+  // confirmation path. Everything else waits until ownership is proven, so a
+  // typo'd address never receives someone else's project details.
+  if (!verified && requireVerified() && category !== 'account') return skip('unverified');
+  if (await isSuppressed(sb, to)) return skip('suppressed');
+  if (await optedOut(sb, input.userId, category)) return skip('opted_out');
+  const capped = await overCap(sb, input.userId, category);
+  if (capped) {
+    console.info('[email] limit reached', { userId: input.userId, template: tpl.id, limit: capped });
+    return skip(capped);
   }
 
   const claimed = await claim(sb, {
@@ -293,6 +409,7 @@ export async function deliverEmail(input: DeliverInput): Promise<DeliveryResult>
     template: tpl.id,
     category,
     dedupeKey: input.dedupeKey,
+    subject: safeSubject(tpl, input.data),
   });
   if (claimed === 'duplicate') return { sent: false, reason: 'duplicate' };
 

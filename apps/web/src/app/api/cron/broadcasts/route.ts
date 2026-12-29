@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cronAuthorized } from '@/lib/cron-auth';
 import { runBroadcastCycle } from '@/lib/broadcasts';
+import { flushEmailOutbox } from '@/lib/email/outbox';
 import { serviceRoleClient } from '@/lib/supabase/service';
 import { jsonError } from '@/lib/api';
 
@@ -20,7 +21,9 @@ export async function POST(req: Request) {
   if (!admin) return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   try {
     const result = await runBroadcastCycle(admin);
-    return NextResponse.json(result);
+    // A second way to send waiting mail, besides the server's own timer.
+    const emailOutbox = await flushEmailOutbox(admin);
+    return NextResponse.json({ ...result, emailOutbox });
   } catch (error) {
     return jsonError(500, 'Broadcast cycle failed', error);
   }

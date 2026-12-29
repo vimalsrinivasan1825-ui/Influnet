@@ -9,6 +9,13 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
 
+  // Sends activity mail that went unseen. Not in `next dev`, so a laptop
+  // pointed at a shared database never drains its queue.
+  if (process.env.NODE_ENV === 'production') {
+    const { startEmailOutboxTicker } = await import('./lib/email/outbox-ticker');
+    startEmailOutboxTicker();
+  }
+
   const { describeEnv } = await import('./lib/env');
   const info = describeEnv();
 

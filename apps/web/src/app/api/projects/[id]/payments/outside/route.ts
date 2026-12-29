@@ -82,6 +82,8 @@ async function tell(project: ProjectRow, to: string | null, from: string, msg: {
       userId: to, type: 'project_stage', title: msg.title, body: msg.body, link,
       email: {
         templateId: 'project_stage',
+        // About money, so it goes at once and is not limited.
+        category: 'payment',
         dedupeKey: msg.key,
         data: {
           recipientName: nameOf(names, to), projectName: project.title || 'your project',

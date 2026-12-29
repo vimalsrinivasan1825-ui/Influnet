@@ -79,3 +79,20 @@ NEXT_PUBLIC_APP_URL=https://influnet.com
 - [ ] Supabase custom SMTP configured with Resend (Part 2)
 - [ ] Supabase Site URL + Redirect URLs set
 - [ ] (Later) Tell me to wire Part 3 app-notification sends
+
+## Email is the second channel (migration 242)
+
+- Activity mail waits in `email_outbox` (10 minutes by default, changed in Admin → Emails) and is dropped if
+  the person reads the notification or opens the app. Several waiting items leave
+  as one mail. Account mail (including
+  welcome) and payment mail go at once and are never limited.
+- The server sends the queue itself every minute (`lib/email/outbox-ticker.ts`,
+  production builds only). `/api/cron/broadcasts` does the same as a backup.
+- Limits (per person per day and per 30 days, and everyone per day) are set in
+  **Admin → Emails**, not in env vars. Mail over a limit is dropped, not retried,
+  and that includes broadcast email.
+- Delivered, bounced and spam counts need the Resend webhook:
+  `https://<host>/api/webhooks/resend` with events `email.delivered`,
+  `email.bounced`, `email.complained`, and its signing secret in the
+  `RESEND_WEBHOOK_SECRET` GitHub Environment secret. The webhook also records
+  sign-in mail that Supabase sends.

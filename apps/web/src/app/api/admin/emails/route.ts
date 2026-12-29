@@ -1,18 +1,22 @@
+import { z } from 'zod';
 import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getTemplate, listTemplates } from '@/lib/email/templates';
 import { emailsEnabled, emailConfigured, fromAddress, isValidEmail } from '@/lib/email/client';
-import { renderAndSend } from '@/lib/email/policy';
+import { emailSettings, renderAndSend } from '@/lib/email/policy';
+import { serviceRoleClient } from '@/lib/supabase/service';
 import { unsubscribeUrl } from '@/lib/email/unsubscribe';
 import { supportEmail } from '@/lib/email/theme';
 
 /**
  * Admin email console.
  *
+ * GET ?view=stats&days=30 — what was sent, held back and bounced.
+ * GET ?view=search&q=…   — one person's mail.
  * GET  — every template plus the current delivery configuration and the last
  *        few sends, so "why did nothing arrive?" is answerable from one screen.
- * POST — `preview` renders a template to HTML (nothing leaves the server);
+ * POST — `settings` saves the sending limits; `preview` renders a template to HTML (nothing leaves the server);
  *        `send` mails it to any address you type.
  *
  * The test send goes through renderAndSend(), NOT deliverEmail(): the point of
@@ -22,11 +26,43 @@ import { supportEmail } from '@/lib/email/theme';
  * recipient preferences.
  */
 
+const whole = (max: number) => z.number().int().min(0).max(max);
+const SettingsSchema = z.object({
+  fallbackDelayMinutes: whole(2880),
+  userDailyCap: whole(100),
+  userMonthlyCap: whole(3000),
+  globalDailyCap: whole(1_000_000),
+});
+
 export async function GET(req: Request) {
   const auth = await withSuperAdmin(req);
   if (!auth.ok) return auth.res;
 
   const { supabase } = auth;
+  const params = new URL(req.url).searchParams;
+  const view = params.get('view');
+  if (view === 'stats' || view === 'search') {
+    const admin = serviceRoleClient() as any;
+    if (!admin) return jsonError(500, 'Server misconfigured');
+    const days = Math.min(Math.max(parseInt(params.get('days') || '30', 10) || 30, 1), 365);
+    const { data, error } =
+      view === 'stats'
+        ? await admin.rpc('admin_email_stats', { p_days: days })
+        : await admin.rpc('admin_email_search', { p_query: (params.get('q') || '').slice(0, 120) });
+    if (error) {
+      // Migration 242 not applied: say so on the page instead of showing zeros.
+      if (error.code === 'PGRST202') return jsonError(409, 'Email reporting needs migration 242 on this database.');
+      return jsonError(500, 'Could not read email reporting', error);
+    }
+    if (view === 'search') return adminJson(req, data);
+    return adminJson(req, {
+      ...data,
+      settings: await emailSettings(admin),
+      webhookConfigured: !!process.env.RESEND_WEBHOOK_SECRET,
+      enabled: emailsEnabled(),
+    });
+  }
+
   const { data: recent } = await supabase
     .from('email_deliveries')
     .select('id, to_email, template, category, status, resend_id, error, created_at')
@@ -43,7 +79,7 @@ export async function GET(req: Request) {
       appUrl: process.env.NEXT_PUBLIC_APP_URL || null,
       allowlist: process.env.EMAIL_ALLOWLIST || null,
       requireVerified: (process.env.EMAIL_REQUIRE_VERIFIED || 'true').trim() !== 'false',
-      dailyCap: Number(process.env.EMAIL_DAILY_CAP || 6),
+      dailyCap: (await emailSettings((serviceRoleClient() as any) ?? supabase)).userDailyCap,
       // Surfaced because this console exists to answer "why did nothing
       // arrive?" — a silenced template with no visible cause is the worst
       // possible version of that question.
@@ -61,11 +97,45 @@ export async function POST(req: Request) {
   const auth = await withSuperAdmin(req);
   if (!auth.ok) return auth.res;
 
-  let payload: { action?: string; templateId?: string; data?: Record<string, unknown>; to?: string };
+  let payload: {
+    action?: string;
+    templateId?: string;
+    data?: Record<string, unknown>;
+    to?: string;
+    settings?: unknown;
+  };
   try {
     payload = await req.json();
   } catch {
     return jsonError(400, 'Invalid JSON body');
+  }
+
+  if (payload.action === 'settings') {
+    const parsed = SettingsSchema.safeParse(payload.settings);
+    if (!parsed.success) return jsonError(400, 'Enter whole numbers within the limits shown.');
+    const admin = serviceRoleClient() as any;
+    if (!admin) return jsonError(500, 'Server misconfigured');
+    const s = parsed.data;
+    const { error } = await admin.from('email_settings').upsert({
+      id: true,
+      fallback_delay_minutes: s.fallbackDelayMinutes,
+      user_daily_cap: s.userDailyCap,
+      user_monthly_cap: s.userMonthlyCap,
+      global_daily_cap: s.globalDailyCap,
+      updated_at: new Date().toISOString(),
+      updated_by: auth.user.id,
+    });
+    if (error) return jsonError(500, 'Could not save the limits', error);
+    await auditAdmin({
+      actorId: auth.user.id,
+      actorEmail: auth.user.email ?? null,
+      action: 'email_settings_changed',
+      targetId: null,
+      targetType: 'email_settings',
+      metadata: s,
+      req,
+    });
+    return adminJson(req, { ok: true, settings: s });
   }
 
   const tpl = getTemplate(payload.templateId || '');

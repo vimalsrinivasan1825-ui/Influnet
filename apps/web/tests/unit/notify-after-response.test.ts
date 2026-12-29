@@ -14,6 +14,11 @@ const sendExpoBatch = vi.fn(async (..._a: unknown[]) => { order.push('push'); re
 vi.mock('@/lib/expo-push', () => ({ sendExpoBatch: (...a: unknown[]) => sendExpoBatch(...a) }));
 const deliverEmail = vi.fn(async (..._a: unknown[]) => { order.push('email'); return { sent: true }; });
 vi.mock('@/lib/email/policy', () => ({ deliverEmail: (...a: unknown[]) => deliverEmail(...a) }));
+const queueEmail = vi.fn(async (..._a: unknown[]) => false);
+vi.mock('@/lib/email/outbox', () => ({
+  canWait: (category: string) => category !== 'account',
+  queueEmail: (...a: unknown[]) => queueEmail(...a),
+}));
 vi.mock('@/lib/feature-flags', () => ({ vendorEnabled: () => true }));
 let insertError: { message: string } | null = null;
 vi.mock('@supabase/supabase-js', () => ({
@@ -69,6 +74,14 @@ describe('notifyUser', () => {
     inRequest = false;
     await notifyUser(input);
     expect(order).toHaveLength(3);
+  });
+
+  it('leaves activity mail waiting instead of sending it, tied to the notification', async () => {
+    queueEmail.mockResolvedValueOnce(true);
+    const { notifyUser } = await import('@/lib/notify');
+    await notifyUser({ ...input, inline: true });
+    expect(deliverEmail).not.toHaveBeenCalled();
+    expect((queueEmail.mock.calls[0]![1] as { notificationId: string }).notificationId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('sends nothing when the row could not be saved', async () => {

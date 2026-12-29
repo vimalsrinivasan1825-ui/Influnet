@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import { jsonError } from '@/lib/api';
 import { renewalCopy } from '@/lib/renewal-reminders';
 import { getTemplate } from '@/lib/email/templates';
-import { renderAndSend } from '@/lib/email/policy';
+import { recordSent, renderAndSend } from '@/lib/email/policy';
 import { sendVerifyLaterReminders } from '@/lib/instagram-verify-later';
 import { purgeSignupStarts } from '@/lib/signup-starts';
 import { loadObservability } from '@/lib/observability-dashboard';
@@ -160,7 +160,10 @@ async function sendAdminDigest(admin: SupabaseClient): Promise<{ recipients: num
       const result = await renderAndSend(tpl, data, to, {
         idempotencyKey: `admin-digest:${istDateStr}:${f.id}`,
       });
-      if (result.sent) sentCount += 1;
+      if (result.sent) {
+        sentCount += 1;
+        await recordSent({ userId: f.id, to, template: tpl.id, category: tpl.category, resendId: result.id });
+      }
       else logger.warn('[cron/maintenance] digest send failed', { founderId: f.id, reason: result.reason });
     }
 

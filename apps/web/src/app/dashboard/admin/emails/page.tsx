@@ -22,6 +22,8 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
 import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { EmailActivity } from "./activity";
 
 /**
  * Admin email console — preview every template with editable data and send a
@@ -88,7 +90,7 @@ const STATUS_VARIANT: Record<string, "success" | "danger" | "warning" | "neutral
   complained: "danger",
 };
 
-function AdminEmailsContent() {
+function AdminEmailsContent({ switcher }: { switcher: React.ReactNode }) {
   const [templates, setTemplates] = useState<TemplateInfo[]>([]);
   const [config, setConfig] = useState<EmailConfig | null>(null);
   const [recent, setRecent] = useState<Delivery[] | null>(null);
@@ -213,9 +215,12 @@ function AdminEmailsContent() {
         subtitle="Preview every template with real data and send a test to any address."
         icon={<Mail />}
         actions={
-          <Button variant="outline" onClick={() => void load()}>
-            <RefreshCw /> Refresh
-          </Button>
+          <>
+            {switcher}
+            <Button variant="outline" onClick={() => void load()}>
+              <RefreshCw /> Refresh
+            </Button>
+          </>
         }
       />
 
@@ -421,9 +426,33 @@ function AdminEmailsContent() {
 }
 
 export default function AdminEmailsPage() {
+  const [tab, setTab] = useState<"activity" | "templates">("activity");
+  const switcher = (
+    <SegmentedTabs
+      value={tab}
+      onValueChange={setTab}
+      tabs={[
+        { value: "activity", label: "Activity" },
+        { value: "templates", label: "Templates" },
+      ]}
+    />
+  );
   return (
     <DeveloperGate>
-      <AdminEmailsContent />
+      {tab === "activity" ? (
+        <div className="admin-page">
+          <PageHeader
+            eyebrow="Email"
+            title="Email"
+            subtitle="How much was sent, to whom, for what, and what bounced."
+            icon={<Mail />}
+            actions={switcher}
+          />
+          <EmailActivity />
+        </div>
+      ) : (
+        <AdminEmailsContent switcher={switcher} />
+      )}
     </DeveloperGate>
   );
 }
@@ -453,7 +482,7 @@ function ConfigStrip({ config }: { config: EmailConfig }) {
         <Row label="Reply-To" value={config.replyTo} />
         <Row label="App URL" value={config.appUrl || "not set"} ok={!!config.appUrl} />
         <Row label="Allowlist" value={config.allowlist || "everyone"} />
-        <Row label="Daily cap" value={`${config.dailyCap} / user`} />
+        <Row label="Daily limit" value={`${config.dailyCap} / user`} />
         <Row
           label="Bounce webhook"
           value={config.webhookConfigured ? "configured" : "not configured"}

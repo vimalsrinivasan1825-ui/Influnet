@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { vendorEnabled } from './feature-flags';
 import { sendExpoBatch } from './expo-push';
 import { deliverEmail } from './email/policy';
+import { canWait, queueEmail } from './email/outbox';
+import { getTemplate } from './email/templates';
 import type { PushAttempt } from './push-outcome';
 import type { EmailCategory, TemplateId } from './email/templates';
 
@@ -211,7 +214,11 @@ async function sendPush(
  * function only translates a notification into that call. Best-effort in the
  * same sense as push: it swallows everything.
  */
-async function maybeEmail(input: NotifyInput): Promise<void> {
+async function maybeEmail(
+  input: NotifyInput,
+  sb: NonNullable<ReturnType<typeof serviceClient>>,
+  notificationId: string | null,
+): Promise<void> {
   if (!input.email) return;
   try {
     const opts = input.email;
@@ -227,15 +234,35 @@ async function maybeEmail(input: NotifyInput): Promise<void> {
         ctaLabel: 'Open Influnet',
       };
 
+    // A real template already knows its own category; only the shapeless
+    // `generic` one needs to borrow it from the notification type.
+    const categoryOverride =
+      opts.category ?? (templateId === 'generic' ? CATEGORY_BY_TYPE[input.type] : undefined);
+    const category = categoryOverride ?? getTemplate(templateId)?.category ?? CATEGORY_BY_TYPE[input.type];
+
+    // Activity mail waits: it is only sent if the notification goes unseen.
+    if (
+      canWait(category) &&
+      (await queueEmail(sb, {
+        userId: input.userId,
+        notificationId,
+        templateId,
+        category,
+        data,
+        title: input.title,
+        link: input.link ?? null,
+        dedupeKey: opts.dedupeKey,
+      }))
+    ) {
+      return;
+    }
+
     const result = await deliverEmail({
       userId: input.userId,
       templateId,
       data,
       dedupeKey: opts.dedupeKey,
-      // A real template already knows its own category; only the shapeless
-      // `generic` one needs to borrow it from the notification type.
-      categoryOverride:
-        opts.category ?? (templateId === 'generic' ? CATEGORY_BY_TYPE[input.type] : undefined),
+      categoryOverride,
     });
 
     if (!result.sent && result.reason !== 'disabled' && result.reason !== 'duplicate') {
@@ -313,7 +340,10 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
       console.warn('[notify] SUPABASE_SERVICE_ROLE_KEY missing — skipping notification');
       return false;
     }
+    // The id ties a waiting email to this row, so reading it cancels the mail.
+    const notificationId = randomUUID();
     const { error } = await sb.from('notifications').insert({
+      id: notificationId,
       user_id: input.userId,
       type: input.type,
       title: input.title,
@@ -328,7 +358,7 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
     const deliver = async () => {
       await Promise.all([
         sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId).then((sent) => input.onPush?.(sent)),
-        maybeEmail(input),
+        maybeEmail(input, sb, notificationId),
       ]);
     };
     if (input.inline) await deliver();
