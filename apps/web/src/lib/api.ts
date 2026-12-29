@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { bustAdminCache } from '@/lib/admin-cache';
 import { NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
@@ -143,7 +145,21 @@ export function adminAccessFor(req: Request): AdminAccess | null {
  */
 export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
   const hidden = accessByRequest.get(req)?.hiddenFields ?? [];
-  return NextResponse.json(hidden.length ? redactHidden(body, hidden) : body, init);
+  const safe = hidden.length ? redactHidden(body, hidden) : body;
+  // An answer to a write: the saved admin reads are out of date.
+  if (req.method !== 'GET') bustAdminCache();
+  if (req.method !== 'GET' || init) return NextResponse.json(safe, init);
+  // A fingerprint of what would be sent. The browser hands it back next time,
+  // and if nothing changed it gets an empty 304 and reuses its own copy.
+  const text = JSON.stringify(safe);
+  const headers = {
+    ETag: `"${createHash('sha1').update(text).digest('base64url')}"`,
+    'Cache-Control': 'private, no-cache',
+  };
+  if (req.headers.get('if-none-match')?.replace(/^W\//, '') === headers.ETag) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+  return new NextResponse(text, { status: 200, headers: { ...headers, 'Content-Type': 'application/json' } });
 }
 
 export function adminRows<T>(req: Request, rows: T): T {

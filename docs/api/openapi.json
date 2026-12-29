@@ -2790,6 +2790,36 @@
         }
       }
     },
+    "/api/admin/todo": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_todo",
+        "summary": "GET /api/admin/todo → { items: [{ key, label, hint, href, count, oldestAt }] } Everything waiting on a person on our side.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Not placed in a section, so super admins only.\n\n**Source:** `apps/web/src/app/api/admin/todo/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/users/{id}/journey": {
       "parameters": [
         {

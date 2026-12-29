@@ -1,5 +1,7 @@
 import { adminJson, jsonError, withAdmin, withAuth } from '@/lib/api';
 import { VERIFICATION_NOTIFICATION } from '@/lib/verification';
+import { cached } from '@/lib/admin-cache';
+import { chunk, fetchAllRows } from '@/lib/paginate';
 import { auditAdmin } from '@/lib/admin-audit';
 import { captureServer } from '@/lib/analytics-server';
 
@@ -117,10 +119,52 @@ export async function GET(req: Request) {
       openAttempts: openAttempts.get(c.user_id) ?? 1,
     }));
 
-    return adminJson(req, { queue });
+    if (new URL(req.url).searchParams.get('include') !== 'creators') return adminJson(req, { queue });
+    const queued = new Set(queue.map((q) => q.user_id));
+    const creators = await cached('creators', () => allCreators(supabase));
+    return adminJson(req, { queue, creators: creators.filter((c) => !queued.has(c.user_id)) });
   } catch (error) {
     return jsonError(500, 'Could not load verification requests', error);
   }
+}
+
+/**
+ * Every real creator, asked for verification or not. The queue above only holds
+ * people who pressed "Run verification", so on its own it hides the rest.
+ */
+async function allCreators(supabase: any) {
+  const { rows: profiles } = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from('profiles')
+      .select('id, name, email, phone, location, created_at, verification_status')
+      .eq('role', 'influencer')
+      .eq('is_test_user', false)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  const details = new Map<string, any>();
+  const proven = new Set<string>();
+  for (const ids of chunk(profiles.map((p) => p.id as string), 150)) {
+    const [inf, claims] = await Promise.all([
+      supabase
+        .from('influencer_profiles')
+        .select('user_id, username, instagram_handle, youtube_handle, niche, instagram_followers, youtube_subscribers')
+        .in('user_id', ids),
+      supabase.from('social_account_claims').select('user_id').eq('status', 'verified').in('user_id', ids),
+    ]);
+    if (inf.error) throw inf.error;
+    if (claims.error) throw claims.error;
+    for (const r of inf.data ?? []) details.set(r.user_id, r);
+    // The same test admin_decide_verification() applies before it says yes.
+    for (const r of claims.data ?? []) proven.add(r.user_id);
+  }
+  return profiles.map((p) => ({
+    user_id: p.id as string,
+    profile: p,
+    influencer: details.get(p.id) ?? null,
+    ownershipProven: proven.has(p.id),
+  }));
 }
 
 const VALID = ['verified', 'rejected', 'needs_more_info'] as const;

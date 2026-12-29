@@ -10,6 +10,7 @@
  * sees matches what the counters say.
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -332,7 +333,7 @@ export default function AdminSupportPage() {
                     <AdminUserLink id={selected.user?.id} showIcon className="font-semibold">
                       {selected.user?.name ?? "Deleted user"}
                     </AdminUserLink>{" "}
-                    · {selected.user?.email} · opened{" "}
+                    · <Linked field="email" value={selected.user?.email} /> · opened{" "}
                     {selected.created_at ? new Date(selected.created_at).toLocaleDateString() : ""}
                   </p>
                 </div>

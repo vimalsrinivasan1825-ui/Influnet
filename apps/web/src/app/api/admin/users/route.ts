@@ -1,6 +1,7 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { chunk, fetchAllRows, mapLimit } from '@/lib/paginate';
+import { cached } from '@/lib/admin-cache';
 import { laterOf } from '@/lib/admin-user-filter';
 
 /**
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
     // is newest-first) while still looking complete. The order carries an `id`
     // tiebreaker so pages neither repeat nor skip rows. The auth.users lookup is a
     // separate round trip to a different API, so it runs alongside.
+    const [{ rows: profiles }, authUsers, bizRows, infRows] = await cached('users', async () => {
     const [{ rows: profiles }, authUsers] = await Promise.all([
       fetchAllRows<any>((from, to) =>
         supabase
@@ -85,9 +87,6 @@ export async function GET(req: Request) {
       ),
       allAuthUsers(supabase),
     ]);
-
-    const lastSignIn = new Map(authUsers.map((u) => [u.id, u.lastSignInAt]));
-    const profileIds = new Set(profiles.map((p: any) => p.id));
 
     // Role details, BATCHED. This used to issue one query per user (two lookups for
     // every business and creator): 40 users took ~2 s, and 1000 would have taken
@@ -104,6 +103,10 @@ export async function GET(req: Request) {
       readInChunks('business_profiles', 'user_id, company_name, industry, approval_status', profiles.filter((p: any) => p.role === 'business_owner').map((p: any) => p.id)),
       readInChunks('influencer_profiles', 'user_id, username, niche', profiles.filter((p: any) => p.role === 'influencer').map((p: any) => p.id)),
     ]);
+    return [{ rows: profiles }, authUsers, bizRows, infRows] as const;
+    });
+    const lastSignIn = new Map(authUsers.map((u) => [u.id, u.lastSignInAt]));
+    const profileIds = new Set(profiles.map((p: any) => p.id));
     const bizById = new Map(bizRows.map((r: any) => [r.user_id, r]));
     const infById = new Map(infRows.map((r: any) => [r.user_id, r]));
 

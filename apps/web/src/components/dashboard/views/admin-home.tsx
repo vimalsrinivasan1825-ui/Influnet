@@ -27,6 +27,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Reveal, Stagger } from "@/components/ui/motion";
 import { CHART_COLORS, DonutChart } from "@/components/ui/chart";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
+import { Attention } from "@/components/dashboard/admin/attention";
 import type { AdminHomeData } from "./types";
 
 /** The founder report for the chosen period: tiles against the period before, and the daily trend. */
@@ -141,6 +142,8 @@ export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
           </>
         }
       />
+
+      <Attention />
 
       {/* Standing totals */}
       <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4" start={0.05}>

@@ -11,6 +11,7 @@
  * to a question that was later deleted still show, under "Removed questions".
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -337,7 +338,7 @@ function ResponseDetail({ row, questions, onClose }: { row: ResponseRow; questio
                 >
                   <MessageCircle className="size-3" /> WhatsApp
                 </a>
-                {g.email && <span>{g.email}</span>}
+                {g.email && <span><Linked field="email" value={g.email} /></span>}
                 {g.location && <span>{g.location}</span>}
                 {g.instagram_handle && (
                   <a

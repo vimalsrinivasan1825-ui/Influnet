@@ -5,6 +5,7 @@
  * the marketplace, each with a Nudge action (migration 159 + broadcasts).
  */
 
+import { Linked } from "@/components/dashboard/admin/linked";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import { AdminUserLink } from "@/components/dashboard/admin/user-link";
@@ -117,7 +118,7 @@ export default function IncompleteSignupsPage() {
                 <p className="truncate font-semibold text-content">
                   {r.name ? <AdminUserLink id={r.id}>{r.name}</AdminUserLink> : "(no profile yet)"}
                 </p>
-                <p className="truncate text-xs text-content-muted">{r.email}</p>
+                <p className="truncate text-xs text-content-muted"><Linked field="email" value={r.email} /></p>
               </div>
             ) },
             { key: "role", label: "Role", render: (r: any) => r.role ? <Badge size="sm" variant={r.role === "influencer" ? "brand" : "info"}>{r.role === "influencer" ? "Creator" : "Business"}</Badge> : <Badge size="sm" variant="neutral">Unknown</Badge> },
