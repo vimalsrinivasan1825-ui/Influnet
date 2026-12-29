@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { bustAdminCache } from '@/lib/admin-cache';
 import { NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
@@ -136,6 +135,21 @@ export function adminAccessFor(req: Request): AdminAccess | null {
 }
 
 /**
+ * A short marker that changes when the text does, for ETags. It protects
+ * nothing, so it is a checksum (FNV-1a, two seeds) and not a cryptographic hash.
+ */
+function changeMarker(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${text.length.toString(36)}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+
+/**
  * NextResponse.json for /api/admin routes: masks the field groups hidden from
  * the caller (email, phone, money…) before anything leaves the server.
  *
@@ -153,7 +167,7 @@ export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
   // and if nothing changed it gets an empty 304 and reuses its own copy.
   const text = JSON.stringify(safe);
   const headers = {
-    ETag: `"${createHash('sha1').update(text).digest('base64url')}"`,
+    ETag: `"${changeMarker(text)}"`,
     'Cache-Control': 'private, no-cache',
   };
   if (req.headers.get('if-none-match')?.replace(/^W\//, '') === headers.ETag) {
