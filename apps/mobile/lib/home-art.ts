@@ -15,6 +15,23 @@ export const HOME_ART = {
   messages: require('@/assets/home3d/messages.webp'),
 } satisfies Record<string, ImageSourcePropType>;
 
+/** The pictures on a creator's own cards (home-cards.tsx) and in Home's search. */
+export const CARD_ART = {
+  views: require('@/assets/home-cards/link-views.webp'),
+  socials: require('@/assets/home-cards/socials.webp'),
+  projects: require('@/assets/home-cards/projects.webp'),
+  taps: require('@/assets/home-cards/link-taps.webp'),
+  requests: require('@/assets/home-cards/requests.webp'),
+  money: require('@/assets/home-cards/money.webp'),
+  paidSafely: require('@/assets/home-cards/paid-safely.webp'),
+  support: require('@/assets/home-cards/support.webp'),
+  campaigns: require('@/assets/home-cards/campaigns.webp'),
+  profile: require('@/assets/home-cards/profile.webp'),
+  verified: require('@/assets/home-cards/verified.webp'),
+  calendar: require('@/assets/home-cards/calendar.webp'),
+  proposal: require('@/assets/home3d/proposal.webp'),
+} satisfies Record<string, ImageSourcePropType>;
+
 /** Network logos as 3D tiles, and the grey ones for an account not connected yet. */
 export const SOCIAL_ART: Record<string, { on: ImageSourcePropType; off: ImageSourcePropType }> = {
   instagram: { on: require('@/assets/home3d/social-instagram.webp'), off: require('@/assets/home3d/social-instagram-off.webp') },

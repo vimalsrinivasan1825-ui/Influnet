@@ -43,3 +43,4 @@ export * from './project-agreement';
 export * from './deal-change';
 export * from './campaign-moment';
 export * from './campaign-project';
+export * from './app-help';

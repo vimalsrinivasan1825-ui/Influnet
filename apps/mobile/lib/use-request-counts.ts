@@ -1,5 +1,5 @@
 /**
- * The figures on Home's "Requests from brands" card.
+ * The figures on Home's requests card.
  *
  * The server sends all of them from migration 226 on. An older one sends only
  * received and accepted, so the rest are counted from the request list. That list
@@ -7,7 +7,16 @@
  */
 import { useEffect, useState } from 'react';
 import { endpoints } from '@/lib/api';
-import type { RequestCounts } from '@/components/home-requests-card';
+
+export interface RequestCounts {
+  received: number;
+  accepted: number;
+  /** No answer yet, read or not. */
+  waiting?: number | null;
+  on_hold?: number | null;
+  not_opened?: number | null;
+  declined?: number | null;
+}
 
 type Row = { to_user_id: string; status: string };
 
