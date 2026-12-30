@@ -22,6 +22,8 @@ Before handing the app to testers or users: **[operations/PRE_LAUNCH_CHECKLIST.m
 
 Before signing the project off to real users, or handing the codebase to another developer: **[operations/HANDOVER.md](operations/HANDOVER.md)** — the go-live blockers that remain, how to run it for the first month, and what "handover complete" means.
 
+**Owner's reading list:** **[READ_LATER.md](READ_LATER.md)** — what the owner asked to keep and read when there is time.
+
 ---
 
 ## 📁 Doc map

@@ -8,6 +8,12 @@ Going live, or handing this to someone else?
 what still blocks real users, how to run it month-to-month, and what a new owner
 needs before they can ship without you.
 
+## "Anything I need to look into?"
+
+When the owner asks this, open **[docs/READ_LATER.md](docs/READ_LATER.md)** and list
+its open rows in plain words. Add a row when they say to keep something for later;
+move it to Done when they say they have read it.
+
 ## Response envelopes differ per route
 
 There is no shared envelope. `/api/discover` returns `{results}`,
