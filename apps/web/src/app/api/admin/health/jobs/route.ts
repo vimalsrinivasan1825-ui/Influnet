@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 
 const Connect = z.object({ address: z.string().url() });
 const Switch = z.object({
-  job: z.enum(['cleanup', 'digest', 'reminders']),
+  job: z.enum(['cleanup', 'digest', 'reminders', 'services']),
   mode: z.enum(['off', 'dry_run', 'on']),
 });
 

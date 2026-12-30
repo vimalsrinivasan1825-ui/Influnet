@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 
 export type JobMode = 'off' | 'dry_run' | 'on';
 export type RunStatus = 'ok' | 'partial' | 'failed' | 'blocked';
-export type JobName = 'digest' | 'reminders' | 'broadcasts' | 'engage';
+export type JobName = 'digest' | 'reminders' | 'services' | 'broadcasts' | 'engage';
 /** 'timer' is the database; 'secret' is anything holding CRON_SECRET. */
 export type Source = 'timer' | 'secret';
 

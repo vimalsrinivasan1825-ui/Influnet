@@ -36,6 +36,7 @@ const WARNING: Record<string, string> = {
   cleanup: "Turn clean-up on? From tonight it deletes old rows for good. Dry run first shows how many.",
   digest: "Turn the daily summary email on? Every super admin gets one each morning.",
   reminders: "Turn reminders on? People who are due get a notification, and Pro renewals also an email.",
+  services: "Turn the service summary on? It posts to the team's Teams channel every morning.",
 };
 
 const when = (iso: string | null) =>

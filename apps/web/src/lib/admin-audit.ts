@@ -89,6 +89,7 @@ export type AdminAction =
   // Scheduled jobs on the health page (migration 251)
   | 'scheduled_job_timer_connected'
   | 'scheduled_job_mode_changed'
+  | 'service_plan_changed'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
