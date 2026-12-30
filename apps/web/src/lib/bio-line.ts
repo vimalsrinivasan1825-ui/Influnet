@@ -11,11 +11,11 @@ import { logger } from '@/lib/logger';
 import { notifyUser } from '@/lib/notify';
 
 /**
- * Remind whoever is due: one creator, or everyone. Returns how many were told.
+ * Remind this creator, if they are due. Returns how many were told (0 or 1).
  * Off unless BIO_LINE_REMINDERS_ENABLED is 'true': the Home card and the copy
  * buttons work without it, and phone notifications wait for the owner's word.
  */
-export async function sendBioLineReminders(admin: SupabaseClient, userId: string | null = null): Promise<number> {
+export async function sendBioLineReminders(admin: SupabaseClient, userId: string): Promise<number> {
   if (process.env.BIO_LINE_REMINDERS_ENABLED !== 'true') return 0;
   const { data, error } = await (admin.rpc as any)('claim_bio_line_reminders', { p_user_id: userId });
   if (error) {
@@ -30,8 +30,6 @@ export async function sendBioLineReminders(admin: SupabaseClient, userId: string
       title: 'Add one line to your Instagram bio',
       body: `"${BIO_LINE}" tells brands where to reach you. Tap to copy it with your link.`,
       link: '/dashboard/settings?show=bio',
-      // A job tells many people in a row; one person's own refresh need not wait.
-      inline: !userId,
     });
     if (ok) sent += 1;
   }
