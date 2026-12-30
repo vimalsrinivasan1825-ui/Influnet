@@ -34,7 +34,7 @@ describe('postTeamsCard', () => {
   it('never throws and never writes the address', async () => {
     vi.stubEnv('TEAMS_ALERTS_WEBHOOK_URL', SECRET);
     const written: string[] = [];
-    for (const m of ['log', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation((l) => void written.push(String(l)));
+    for (const m of ['log', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation((...line: unknown[]) => void written.push(String(line[0])));
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error(`could not reach ${SECRET}`); }));
     expect(await postTeamsCard('alerts', {})).toBe(false);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(SECRET, { status: 400 })));
