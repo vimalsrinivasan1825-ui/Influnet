@@ -112,7 +112,8 @@ const AWAY = /(?:^| )(?:born in|born and raised in|next stop|now in|currently in
  */
 export function guessPlace(bio: string | null | undefined): Place | null {
   // Handles, links and addresses carry town names that say nothing about the person.
-  const text = (bio ?? '').normalize('NFKC').replace(/https?:\/\/\S+|\S+@\S+|@[\w.]+|\b[\w-]+\.(?:com|in|co|org|net|me)\b\S*/gi, ' ; ');
+  // The {1,64} limits keep a very long bio with no spaces from being slow to read.
+  const text = (bio ?? '').normalize('NFKC').replace(/https?:\/\/\S+|[^\s@]{1,64}@\S+|@[\w.]+|\b[\w-]{1,64}\.(?:com|in|co|org|net|me)\b\S*/gi, ' ; ');
   const found: { place: Place; score: number }[] = [];
   for (const raw of text.split(/[\n|•·;,/]+|\s[-–—]\s/)) {
     const line = raw.toLowerCase();

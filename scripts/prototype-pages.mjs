@@ -184,7 +184,7 @@ ${html.replace(/<(h1|h2|h3|p|b|small|blockquote)(?=[ >])/g, '<$1 dir="auto"')}
 `;
 const dir = path.join(OUT, 'screens');
 for (const f of fs.readdirSync(dir)) if (f.startsWith('new-')) fs.rmSync(path.join(dir, f));
-for (const f of FLOWS) for (const [id, title, , html] of f.screens) fs.writeFileSync(path.join(dir, `${id}.html`), doc(id, title.replace('&', '&amp;'), html, f.role === 'brand' && id !== 'new-check-admin'));
+for (const f of FLOWS) for (const [id, title, , html] of f.screens) fs.writeFileSync(path.join(dir, `${id}.html`), doc(id, title.replaceAll('&', '&amp;'), html, f.role === 'brand' && id !== 'new-check-admin'));
 fs.writeFileSync(path.join(OUT, 'pages.js'), `// Written by scripts/prototype-pages.mjs. New ideas, not in the app yet; shown before the captured flows.\nwindow.FLOWS.unshift(...${JSON.stringify(FLOWS.map((f) => ({ id: f.id, name: f.name, role: f.role, section: f.section, idea: true, screens: f.screens.map(([id, title, where, , why, wide]) => ({ id, title, path: `/${where}`, why, ...(wide && { wide }) })) })), null, 1)});\n`);
 console.log(FLOWS.reduce((n, f) => n + f.screens.length, 0), 'screens');
 

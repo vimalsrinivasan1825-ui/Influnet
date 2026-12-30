@@ -50,7 +50,13 @@ describe('the verify guide', () => {
   });
 
   it('is a script the browser can read', () => {
-    const js = make().match(/<script>([\s\S]*)<\/script>/)![1];
+    const html = make();
+    const open = html.indexOf('<script>');
+    const close = html.lastIndexOf('</script>');
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(open);
+    const js = html.slice(open + '<script>'.length, close);
+    expect(js.trim()).not.toBe('');
     expect(() => new Function(js)).not.toThrow();
   });
 });
