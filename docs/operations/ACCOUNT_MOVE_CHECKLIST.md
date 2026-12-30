@@ -3,6 +3,14 @@
 Added 2026-12-30. Nothing has been moved. Both can be moved cleanly if the steps
 below are done. A Supabase transfer has no undo.
 
+## When to do it, and when to release
+
+**2 AM to 7 AM IST is the quiet time.** Start about **5 AM**: still quiet, and
+there are a few hours to fix a problem before people arrive around 8. Busiest is
+late morning, then about 8 PM. Checked on 2026-12-30 from 30 days of live
+activity; the app is still small and this includes the team's own testing, so
+check again as real users arrive.
+
 ## Easier first choice for Supabase
 
 If you only need the other account to be in charge, invite it as a second
