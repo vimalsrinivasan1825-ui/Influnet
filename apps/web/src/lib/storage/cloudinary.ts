@@ -48,3 +48,36 @@ export const UPLOAD_FOLDERS: Record<string, string> = {
   // out of the folders real profile content lives in.
   issue: 'influnet/issue-screenshots',
 };
+
+/**
+ * Keep our own copy of a picture that lives on another site. Cloudinary fetches
+ * it, so our server never opens that address. Null if it could not be copied.
+ */
+export async function copyImageToCloudinary(sourceUrl: string, purpose: string, userId: string): Promise<string | null> {
+  if (!isCloudinaryConfigured() || !UPLOAD_FOLDERS[purpose]) return null;
+  const params = {
+    allowed_formats: 'jpg,png,webp',
+    folder: UPLOAD_FOLDERS[purpose],
+    overwrite: 'true',
+    // The same picture chosen twice replaces itself.
+    public_id: `${userId}/${crypto.createHash('sha256').update(sourceUrl).digest('hex')}`,
+    timestamp: Math.floor(Date.now() / 1000),
+    transformation: 'c_limit,w_1000,h_1000',
+  };
+  const form = new FormData();
+  for (const [k, v] of Object.entries(params)) form.append(k, String(v));
+  form.append('file', sourceUrl);
+  form.append('api_key', cloudinaryApiKey());
+  form.append('signature', signCloudinaryParams(params));
+  try {
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudinaryCloudName()}/image/upload`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data = await res.json();
+    return res.ok && typeof data.secure_url === 'string' ? data.secure_url : null;
+  } catch {
+    return null;
+  }
+}

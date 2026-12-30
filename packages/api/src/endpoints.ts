@@ -479,6 +479,8 @@ export function createEndpoints(api: ApiClient) {
     // ── Chat & uploads ─────────────────────────────────────────────
     streamToken: <T = unknown>() => api.post<T>('/api/stream/token'),
     streamChannel: <T = unknown>(body: unknown) => api.post<T>('/api/stream/channel', body),
+    /** Reads a page's name, one line and picture for a creator's link. */
+    previewLink: <T = unknown>(url: string) => api.post<T>('/api/profile/link-preview', { url }),
     signUpload: <T = unknown>(body: unknown) => api.post<T>('/api/uploads/sign', body),
 
     health: <T = unknown>() => api.get<T>('/api/health'),

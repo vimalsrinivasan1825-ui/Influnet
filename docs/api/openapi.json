@@ -6939,6 +6939,43 @@
         }
       }
     },
+    "/api/profile/link-preview": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "post_profile_link_preview",
+        "summary": "POST: read a page's name, one line and picture, to fill in a creator's link.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:link-preview` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/link-preview/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:link-preview",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/profile/mediakit-nudge": {
       "post": {
         "tags": [

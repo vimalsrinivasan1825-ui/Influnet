@@ -33,6 +33,18 @@ describe('profile links', () => {
     expect(cleanProfileLinks(Array.from({ length: 30 }, () => ({ title: 'ok', url: 'https://ok.in' })))).toHaveLength(10);
   });
 
+  it('keeps a description and a picture we host, and drops any other picture', () => {
+    const image = 'https://res.cloudinary.com/demo/image/upload/v1/influnet/profile-photos/a.jpg';
+    const link = { title: 'My shop', url: 'https://myshop.in', description: 'Handmade bags', image };
+    expect(cleanProfileLinks([link])).toEqual([link]);
+    expect(ProfileUpdateSchema.parse({ profile_links: [link] }).profile_links).toEqual([link]);
+    for (const bad of ['https://evil.in/a.jpg', 'http://res.cloudinary.com/demo/image/upload/a.jpg', 'https://res.cloudinary.com.evil.in/demo/image/upload/a.jpg', 'https://res.cloudinary.com/demo/image/fetch/https://evil.in/a.jpg', `${image}" onerror="x`, 'javascript:1']) {
+      expect(cleanProfileLinks([{ ...link, image: bad }])[0].image, bad).toBeUndefined();
+      expect(profileLinkProblem({ ...link, image: bad }), bad).not.toBeNull();
+    }
+    expect(profileLinkProblem({ ...link, description: 'x'.repeat(121) })).toMatch(/120/);
+  });
+
   it('is checked by the profile update', () => {
     expect(ProfileUpdateSchema.safeParse({ profile_links: [{ title: 'a', url: 'javascript:1' }] }).success).toBe(false);
     expect(ProfileUpdateSchema.parse({ profile_links: [{ title: 'a', url: 'a.in' }] }).profile_links).toEqual([{ title: 'a', url: 'https://a.in' }]);

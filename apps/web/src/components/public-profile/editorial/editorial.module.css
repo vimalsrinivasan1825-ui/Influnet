@@ -1455,7 +1455,25 @@
   border-color: var(--ink);
 }
 .links span {
+  flex: 1;
   min-width: 0;
+}
+.links img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.links em {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1.35;
 }
 .links b,
 .links small {
