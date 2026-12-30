@@ -126,6 +126,14 @@ describe('getting a design with stars', () => {
     expect(await res.json()).toEqual({ ok: true, paid: 40, left: 60 });
     expect(h.get).toHaveBeenLastCalledWith('u1', 'bento', 40);
   });
+  it('takes no stars from somebody with no photo, whose page could not change', async () => {
+    h.person = { dp: '' };
+    h.get.mockClear();
+    const res = await get({ design: 'bento', stars: 40 });
+    expect(res.status).toBe(409);
+    expect((await res.json()).reason).toBe('add_photo');
+    expect(h.get).not.toHaveBeenCalled();
+  });
   it('says how many are missing, and when the price moved', async () => {
     h.get.mockResolvedValue({ ok: false, reason: 'not_enough', left: 39, stars: 40 });
     const res = await get({ design: 'bento', stars: 40 });

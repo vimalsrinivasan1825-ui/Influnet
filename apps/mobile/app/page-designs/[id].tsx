@@ -53,6 +53,14 @@ export default function PageDesignScreen() {
     if (done) router.dismissTo('/page-designs');
   };
   const buy = (stars: number) => {
+    // Without a photo the page keeps today's look, so that comes before any stars.
+    if (!page?.photo) {
+      Alert.alert('Add a profile photo first', 'A design is built around your photo. No stars were used.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Add photo', onPress: () => router.push('/edit-profile') },
+      ]);
+      return;
+    }
     if (left < stars) {
       const short = stars - left;
       Alert.alert(`You need ${short} more ${short === 1 ? 'star' : 'stars'}`, `You have ${left}. You get stars for opening the app, filling in your profile and finishing projects.`, [

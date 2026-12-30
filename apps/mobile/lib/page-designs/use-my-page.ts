@@ -46,7 +46,9 @@ export function useMyPage() {
     if (res.ok) { void refreshLevelUp(); return true; }
     const reason = (res.payload as { reason?: string } | null)?.reason;
     Alert.alert('You did not get it', `${res.error ?? 'Please try again.'}${reason ? '' : ' No stars were used.'}`,
-      reason === 'verify_instagram' ? [{ text: 'Not now', style: 'cancel' }, { text: 'Verify', onPress: () => router.push('/verification') }] : undefined);
+      reason === 'verify_instagram' ? [{ text: 'Not now', style: 'cancel' }, { text: 'Verify', onPress: () => router.push('/verification') }]
+        : reason === 'add_photo' ? [{ text: 'Not now', style: 'cancel' }, { text: 'Add photo', onPress: () => router.push('/edit-profile') }]
+        : undefined);
     return false;
   }, [refresh, router]);
 
