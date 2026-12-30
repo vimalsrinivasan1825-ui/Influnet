@@ -1,7 +1,7 @@
 import type { Alert } from './alert';
 import type { Credit } from './apify-credit';
 
-/** Counts from watchdog_signals() (migration 251). */
+/** Counts from watchdog_signals() (migration 252). */
 export interface Signals {
   /** Different numbers the SMS company refused in the last 15 minutes. */
   codes_refused: number;

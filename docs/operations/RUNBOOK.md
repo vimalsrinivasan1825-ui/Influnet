@@ -45,7 +45,7 @@ rules → tick the rule → Disable. Turn it back on afterwards.
 
 ### What the every-minute check looks for
 
-The app checks these itself (`lib/watchdog`, migration 251) and writes one line
+The app checks these itself (`lib/watchdog`, migration 252) and writes one line
 per problem. All limits are in `lib/watchdog/judge.ts`.
 
 | Name in the log | Limit | First move |

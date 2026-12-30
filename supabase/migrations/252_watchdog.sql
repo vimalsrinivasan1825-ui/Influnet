@@ -1,4 +1,4 @@
--- 251: what the every-minute check needs from the database.
+-- 252: what the every-minute check needs from the database.
 --
 -- On 28 December 2026 nobody could sign up for 11 hours and nothing told us. The
 -- app now looks for trouble once a minute (lib/watchdog); this gives it one row
