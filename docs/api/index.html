@@ -1829,6 +1829,64 @@ const spec = {
         }
       }
     },
+    "/api/admin/health/services": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_health_services",
+        "summary": "What the owner knows and no service tells us: price, renewal date and plan limits, used by the morning service summary (migration 257).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_health_services",
+        "summary": "What the owner knows and no service tells us: price, renewal date and plan limits, used by the morning service summary (migration 257).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/insights/{module}": {
       "parameters": [
         {
@@ -5645,6 +5703,33 @@ const spec = {
         "operationId": "post_cron_maintenance",
         "summary": "POST /api/cron/maintenance → { reminders?, digest?",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/maintenance/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/cron/services": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_services",
+        "summary": "POST /api/cron/services → { status, counts } The morning summary of every service the app depends on, posted to the team's Teams channel (migration 257).",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/services/route.ts`",
         "security": [
           {
             "cronSecret": []
