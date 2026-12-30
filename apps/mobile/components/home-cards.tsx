@@ -4,8 +4,8 @@
  * section, and an arrow says so. A brand's Home still uses home-tiles.tsx.
  */
 import type { ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
-import { Image } from 'expo-image';
+import { Pressable, useWindowDimensions, View, type ImageSourcePropType, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, type ImageStyle } from 'expo-image';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react-native';
 import { CARD_ART } from '@/lib/home-art';
 import { useTheme } from '@/lib/theme';
@@ -13,6 +13,11 @@ import type { RequestCounts } from '@/lib/use-request-counts';
 import { PressableScale, Txt } from '@/components/ui';
 
 type Ground = 'grey' | 'pink' | 'white' | 'brand';
+
+/** The sizes from the approved drawing. The words on a square card do not grow with
+ *  the phone's text setting: there is a picture beside them. */
+const CARD_TITLE: TextStyle = { fontSize: 16, lineHeight: 20, fontWeight: '600', letterSpacing: -0.25 };
+const BIG_TITLE: TextStyle = { fontSize: 19, lineHeight: 23, fontWeight: '600', letterSpacing: -0.45 };
 
 /** The card's colours, so nothing on Home needs a shadow to be seen. */
 export function useGround(ground: Ground = 'grey'): ViewStyle {
@@ -62,14 +67,23 @@ export interface Square {
   onPress: () => void;
 }
 
+/**
+ * Title at the top, the number low in the card with a little room under it. With
+ * two lines under the number the words need the whole width, so the picture moves
+ * up beside the number instead of sitting in the corner under them.
+ */
 function SquareCard({ card, width }: { card: Square; width: number }) {
   const t = useTheme();
   const small = width < 150;
   const pad = small ? 13 : 16;
-  // More lines, smaller picture: the words are never covered.
-  // On the smallest phones only the first line fits above it.
-  const lines = small ? card.lines.slice(0, 1) : card.lines;
-  const share = lines.length > 1 ? 0.42 : card.figure ? (small ? 0.44 : 0.52) : 0.62;
+  const lifted = card.lines.length > 1;
+  const art = Math.round(width * (lifted ? (small ? 0.38 : 0.43) : card.figure ? (small ? 0.48 : 0.56) : 0.62));
+  const place: ImageStyle = lifted
+    ? { right: 0, top: width * (small ? 0.27 : 0.23) }
+    : { right: -width * 0.07, bottom: -width * 0.06 };
+  const lines = card.lines.map((l) => (
+    <Txt key={l.text} variant="footnote" tone={l.mine ? 'brand' : 'muted'} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontWeight: l.mine ? '600' : '500' }}>{l.text}</Txt>
+  ));
   return (
     <PressableScale
       onPress={card.onPress}
@@ -77,18 +91,18 @@ function SquareCard({ card, width }: { card: Square; width: number }) {
       accessibilityLabel={`${card.title}: ${[card.figure && `${card.figure} ${card.unit ?? ''}`.trim(), ...card.lines.map((l) => l.text)].filter(Boolean).join('. ')}`}
       style={{ width, height: width }}
     >
-      <View style={[useGround(card.ground), { flex: 1, padding: pad }]}>
-        <Image source={card.art} contentFit="contain" contentPosition="bottom right" accessible={false} style={{ position: 'absolute', right: -width * 0.045, bottom: -width * 0.05, width: width * share, height: width * share }} />
-        <Txt variant="callout" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontWeight: '600', marginRight: 26 }}>{card.title}</Txt>
+      <View style={[useGround(card.ground), { flex: 1, padding: pad, paddingBottom: pad + 4 }]}>
+        <Image source={card.art} contentFit="contain" accessible={false} style={{ position: 'absolute', width: art, height: art, ...place }} />
+        <Txt maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[card.figure || small ? CARD_TITLE : BIG_TITLE, { marginRight: 28 }]}>{card.title}</Txt>
         {card.figure ? (
-          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ marginTop: small ? 4 : 8, fontSize: small ? 25 : 30, lineHeight: small ? 31 : 37, fontWeight: '600', letterSpacing: -0.9, fontVariant: ['tabular-nums'] }}>
-            {card.figure}
-            {card.unit ? <Txt style={{ fontSize: 14, fontWeight: '500', letterSpacing: 0, color: t.color.contentSoft }}>{` ${card.unit}`}</Txt> : null}
-          </Txt>
-        ) : null}
-        {lines.map((l) => (
-          <Txt key={l.text} variant="footnote" tone={l.mine ? 'brand' : 'muted'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ marginTop: 1, fontWeight: l.mine ? '600' : '500' }}>{l.text}</Txt>
-        ))}
+          <View style={{ marginTop: 'auto' }}>
+            <Txt maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: small ? 26 : 31, lineHeight: small ? 31 : 36, fontWeight: '500', letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}>
+              {card.figure}
+              {card.unit ? <Txt style={{ fontSize: small ? 13 : 15, fontWeight: '500', letterSpacing: -0.2 }}>{` ${card.unit}`}</Txt> : null}
+            </Txt>
+            {lines}
+          </View>
+        ) : <View style={{ marginTop: 4 }}>{lines}</View>}
         <OpenMark plain={card.ground === 'white'} />
       </View>
     </PressableScale>
@@ -110,10 +124,10 @@ export function SquareCards({ cards }: { cards: Square[] }) {
 export function WideCard({ title, note, art, onPress }: { title: string; note: string; art: ImageSourcePropType; onPress: () => void }) {
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${note}`}>
-      <View style={[useGround(), { height: 136, padding: 20 }]}>
-        <Image source={art} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 30, bottom: -14, width: 138, height: 138 }} />
-        <View style={{ width: '50%', gap: 3 }}>
-          <Txt variant="title3">{title}</Txt>
+      <View style={[useGround(), { height: 142, padding: 20 }]}>
+        <Image source={art} contentFit="contain" accessible={false} style={{ position: 'absolute', right: 28, bottom: -14, width: 142, height: 142 }} />
+        <View style={{ width: '52%', gap: 5 }}>
+          <Txt style={BIG_TITLE}>{title}</Txt>
           <Txt variant="footnote" tone="muted">{note}</Txt>
         </View>
         <OpenMark />
@@ -123,9 +137,10 @@ export function WideCard({ title, note, art, onPress }: { title: string; note: s
 }
 
 function Pill({ label, onPress }: { label: string; onPress: () => void }) {
+  const small = useWindowDimensions().width < 350;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} your page`} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#FFFFFF', justifyContent: 'center', opacity: pressed ? 0.75 : 1 })}>
-      <Txt variant="footnote" style={{ color: '#111114', fontWeight: '600', fontSize: 14 }}>{label}</Txt>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} your page`} style={({ pressed }) => ({ height: 48, paddingHorizontal: small ? 14 : 18, borderRadius: 24, backgroundColor: '#FFFFFF', justifyContent: 'center', opacity: pressed ? 0.75 : 1 })}>
+      <Txt maxFontSizeMultiplier={1} style={{ color: '#111114', fontWeight: '600', fontSize: small ? 14 : 15, lineHeight: 20 }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -135,13 +150,13 @@ export function PageCard({ onShare, onEdit, onDesign }: { onShare: () => void; o
   const t = useTheme();
   const small = useWindowDimensions().width < 350;
   return (
-    <View style={[useGround('brand'), { height: 172, padding: 18, justifyContent: 'space-between' }]}>
-      <Image source={CARD_ART.profile} contentFit="contain" contentPosition="bottom right" accessible={false} style={{ position: 'absolute', right: small ? -44 : -14, bottom: -34, width: 158, height: 158 }} />
-      <View style={{ gap: 4 }}>
-        <Txt variant="title3" style={{ color: t.color.white }}>{'One link for\neverything'}</Txt>
+    <View style={[useGround('brand'), { height: 188, padding: 16, justifyContent: 'space-between' }]}>
+      <Image source={CARD_ART.profile} contentFit="contain" contentPosition="bottom right" accessible={false} style={{ position: 'absolute', right: small ? -80 : -34, bottom: -30, width: 170, height: 170 }} />
+      <View style={{ gap: 5, paddingTop: 4, paddingLeft: 4 }}>
+        <Txt style={[BIG_TITLE, { color: t.color.white }]}>{'One link for\neverything'}</Txt>
         <Txt variant="footnote" style={{ color: t.color.white }}>This is what brands see</Txt>
       </View>
-      <View style={{ flexDirection: 'row', gap: 7 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pill label="Share" onPress={onShare} />
         <Pill label="Edit" onPress={onEdit} />
         <Pill label="Design" onPress={onDesign} />
@@ -154,16 +169,16 @@ export function PageCard({ onShare, onEdit, onDesign }: { onShare: () => void; o
 function AskRow({ art, title, note, button }: { art: ImageSourcePropType; title: string; note: string; button: string }) {
   const t = useTheme();
   const small = useWindowDimensions().width < 350;
-  const size = small ? 42 : 58;
+  const size = small ? 42 : 62;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 9 : 12 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 9 : 14 }}>
       <Image source={art} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
       <View style={{ flex: 1, gap: 1 }}>
-        <Txt variant="callout" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontWeight: '600' }}>{title}</Txt>
+        <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={CARD_TITLE}>{title}</Txt>
         <Txt variant="footnote" tone="soft" numberOfLines={2}>{note}</Txt>
       </View>
       <View style={{ height: 38, paddingHorizontal: small ? 13 : 18, borderRadius: 19, backgroundColor: t.color.brand, justifyContent: 'center' }}>
-        <Txt variant="footnote" style={{ color: t.color.white, fontWeight: '600' }}>{button}</Txt>
+        <Txt variant="footnote" style={{ color: t.color.white, fontSize: 14, fontWeight: '600' }}>{button}</Txt>
       </View>
     </View>
   );
@@ -225,7 +240,7 @@ export function MoneyCard({ label, figure, note, chart, onPress }: { label: stri
       <View style={[useGround('white'), { padding: 18, flexDirection: 'row', alignItems: 'center', gap: small ? 8 : 12 }]}>
         <View style={{ flex: 1 }}>
           <Txt variant="footnote" tone="muted" numberOfLines={1} style={{ fontWeight: '500' }}>{label}</Txt>
-          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ marginTop: 3, fontSize: 32, lineHeight: 40, fontWeight: '600', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{figure}</Txt>
+          <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ marginVertical: 2, fontSize: 36, lineHeight: 44, fontWeight: '600', letterSpacing: -1.4, fontVariant: ['tabular-nums'] }}>{figure}</Txt>
           <Txt variant="footnote" tone="muted" numberOfLines={1}>{note}</Txt>
           {chart ? <View style={{ marginTop: 14 }}>{chart}</View> : null}
         </View>

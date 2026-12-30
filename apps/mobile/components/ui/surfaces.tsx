@@ -12,6 +12,7 @@ import {
   type ScrollViewProps,
   type ViewStyle,
 } from 'react-native';
+import Animated, { useAnimatedRef, useScrollOffset, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useTheme } from '@/lib/theme';
@@ -93,6 +94,7 @@ export function ScreenScroll({
   header,
   scroller,
   spinner,
+  offset,
   contentContainerStyle,
   ...rest
 }: ScrollViewProps & {
@@ -103,6 +105,8 @@ export function ScreenScroll({
   refreshing?: boolean;
   /** For a page whose top is coloured and runs under the status bar. */
   spinner?: { color: string; offset: number };
+  /** Kept at the scroll position from the UI thread, for what moves with the page. */
+  offset?: SharedValue<number>;
   padded?: boolean;
   /**
    * Screen title rendered inside the scroll flow rather than pinned above it.
@@ -140,7 +144,21 @@ export function ScreenScroll({
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const bottomClearance = (tabBarHeight || insets.bottom) + t.spacing['4xl'];
 
-  const scrollRef = useRef<ScrollView>(null);
+  // Fixed for the life of the screen: swapping it would remount the page.
+  const Scroller = (offset ? Animated.ScrollView : ScrollView) as typeof ScrollView;
+  const scrollRef = useRef<ScrollView | null>(null);
+  const trackedRef = useAnimatedRef<ScrollView>();
+  useScrollOffset(offset ? trackedRef : null, offset);
+  const tracks = !!offset;
+  // One function for life: a new one each render would re-attach the tracking.
+  const attach = useCallback(
+    (node: ScrollView | null) => {
+      scrollRef.current = node;
+      if (scroller) scroller.current = node;
+      if (tracks && node) trackedRef(node);
+    },
+    [scroller, tracks, trackedRef],
+  );
   const viewportRef = useRef<View>(null);
   // Live scroll position. Kept in a ref rather than state because the reveal
   // maths reads it from inside a measure callback, where a re-render would be
@@ -191,11 +209,8 @@ export function ScreenScroll({
           flattening it away, which would leave the reveal maths with no frame
           to measure against. */}
       <View ref={viewportRef} collapsable={false} style={{ flex: 1 }}>
-    <ScrollView
-      ref={(node) => {
-        scrollRef.current = node;
-        if (scroller) scroller.current = node;
-      }}
+    <Scroller
+      ref={attach}
       // Transparent so the Screen's brand wash shows through. The opaque
       // background lives on Screen (and on the Stack's contentStyle for pushed
       // routes), never on the scroller itself.
@@ -254,7 +269,7 @@ export function ScreenScroll({
         <View style={{ marginHorizontal: padded ? -t.spacing.screen : 0 }}>{header}</View>
       ) : null}
       {children}
-        </ScrollView>
+        </Scroller>
       </View>
       </KeyboardAvoider>
     </RevealFocusedInputProvider>

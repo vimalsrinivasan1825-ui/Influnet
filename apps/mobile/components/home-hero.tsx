@@ -299,8 +299,28 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
   const turning = playing && !intro && !reader && slides.length > 1;
 
   const clock = useSharedValue(3);
+  const { y } = scroll;
+  const lastY = useSharedValue(0);
+  const rest = useSharedValue(0);
+  const owed = useSharedValue(0);
   const frame = useFrameCallback((f) => {
-    clock.value += Math.min(60, f.timeSincePreviousFrame ?? 0) / 1000;
+    const ms = Math.min(60, f.timeSincePreviousFrame ?? 0);
+    // Moving the background costs a redraw of about 25 pieces a frame, so it waits
+    // while the page is being scrolled and for a moment after.
+    if (y.value !== lastY.value) {
+      lastY.value = y.value;
+      rest.value = 140;
+      return;
+    }
+    if (rest.value > 0) {
+      rest.value -= ms;
+      return;
+    }
+    // At most 60 times a second: a 120 Hz phone would pay twice for the same look.
+    owed.value += ms;
+    if (owed.value < 15) return;
+    clock.value += owed.value / 1000;
+    owed.value = 0;
   }, false);
   useEffect(() => {
     // Still while the side menu covers it. Listened to, not read as state: a
@@ -350,7 +370,7 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
     return () => cancelAnimation(fill);
   }, [turning, showing, hold, step, fill]);
 
-  // Taken here before the tab swipe behind it (tab-swipe.tsx) reaches its 28pt.
+  // Taken here before the tab swipe behind it (tab-swipe.tsx) reaches its 20pt.
   const swipe = Gesture.Pan()
     .enabled(slides.length > 1)
     .activeOffsetX([-12, 12])
@@ -359,7 +379,6 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
       if (Math.abs(e.translationX) > 30) runOnJS(step)(e.translationX < 0 ? 1 : -1);
     });
 
-  const { y } = scroll;
   // Gone before it reaches the logo row it slides up behind.
   const leaving = useAnimatedStyle(() => ({
     opacity: interpolate(y.value, [0, 30], [1, 0], 'clamp'),

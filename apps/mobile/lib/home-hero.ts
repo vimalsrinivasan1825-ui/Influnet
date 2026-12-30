@@ -77,6 +77,7 @@ export function homeLogoSpot(width: number, top: number, screenPad: number) {
 }
 
 export interface HeroScroll {
+  /** Give this to ScreenScroll as `offset`. */
   y: SharedValue<number>;
   /** Only the logo row is left on screen. */
   folded: boolean;
@@ -88,11 +89,10 @@ export function useHeroScroll({ height, fold }: HeroSize): HeroScroll {
   const [folded, setFolded] = useState(false);
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const at = e.nativeEvent.contentOffset.y;
-      y.value = at;
-      setFolded(at > height - fold - FOLD_FOOT);
+      // `y` is not written here: this runs a moment late, and would pull the top back.
+      setFolded(e.nativeEvent.contentOffset.y > height - fold - FOLD_FOOT);
     },
-    [y, height, fold],
+    [height, fold],
   );
   return { y, folded, onScroll };
 }

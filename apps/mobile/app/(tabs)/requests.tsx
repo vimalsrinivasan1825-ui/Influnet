@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { VerifyCard } from '@/components/verify-card';
 import { useTheme } from '@/lib/theme';
@@ -157,9 +157,11 @@ export default function RequestsScreen() {
   // notifications matter, so this is the moment to ask (lib/push-prompt.ts). It
   // decides for itself and is a no-op when already granted, denied or declined.
   const incomingCount = isCreator ? rows.length : 0;
+  // Only while it is open: the tab is built before anyone looks at it.
+  const open = useIsFocused();
   useEffect(() => {
-    if (incomingCount > 0) void maybeAskForPush('request_received');
-  }, [incomingCount]);
+    if (open && incomingCount > 0) void maybeAskForPush('request_received');
+  }, [open, incomingCount]);
 
   const { actionItems, activeItems, closedItems } = useMemo(() => {
     const stateOf = (c: CollabRow) => c.deal_state ?? c.status;

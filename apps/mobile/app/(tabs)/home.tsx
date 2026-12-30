@@ -584,6 +584,7 @@ export default function HomeScreen() {
           return refresh();
         }}
         onScroll={heroScroll.onScroll}
+        offset={heroScroll.y}
         spinner={{ color: t.color.white, offset: heroSize.fold }}
         scrollIndicatorInsets={{ top: heroSize.fold }}
         header={<HomeHero slides={slides} look={look} size={heroSize} scroll={heroScroll} focused={focused} loading={loading} />}
