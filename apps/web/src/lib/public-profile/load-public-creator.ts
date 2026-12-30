@@ -12,6 +12,7 @@ import { getCreatorSocials } from './get-socials';
 import { getProfileVisibility } from './get-visibility';
 import { getProfileLayout } from './get-layout';
 import { creatorLevelUp } from '../level-up';
+import { publicDesign } from '../page-designs/server';
 
 /**
  * Everything a public creator page reads that is the same for every visitor.
@@ -112,7 +113,7 @@ export interface CollaborationStats {
 async function readExtras(userId: string) {
   // Independent reads: one being empty (or its migration unapplied) must never
   // hold up or break the others.
-  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabs, stats, pro, levelUp] = await Promise.all([
+  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabs, stats, pro, levelUp, pageDesign] = await Promise.all([
     getInstagramSnapshot(userId),
     getYouTubeSnapshot(userId),
     getPublicReviews(userId),
@@ -133,6 +134,8 @@ async function readExtras(userId: string) {
       : Promise.resolve({ data: false }),
     // Migration 216. Public facts only: level, badges, rating, usual reply time.
     creatorLevelUp(userId),
+    // Migration 255. Null shows today's page.
+    publicDesign(userId),
   ]);
   const row = !stats?.error && Array.isArray(stats?.data) ? stats.data[0] : null;
   const collaborationStats: CollaborationStats | null = row
@@ -150,6 +153,7 @@ async function readExtras(userId: string) {
     autoCollaborations: Array.isArray(collabs.data) ? (collabs.data as string[]) : [],
     ownerIsPro: Boolean(pro?.data),
     levelUp,
+    pageDesign,
   };
 }
 

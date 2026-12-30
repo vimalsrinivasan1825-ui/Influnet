@@ -1,69 +1,42 @@
 /**
- * Which designs this creator has, and which one is on their page.
- *
- * TEST VERSION: kept on this phone only. No star is taken and the real page does
- * not change. Before this reaches real people the server has to own all three:
- * the price, the balance and what the public page draws. `designsOpen()` keeps
- * the screens out of the production app until then.
+ * Whether page designs are open to the signed-in creator. The server decides
+ * everything (migration 255): which designs there are, which one is on the page
+ * and what the public page draws. This only remembers the yes or no, so a tap can
+ * choose between the designs screen and today's section editor without waiting.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { API_BASE_URL } from '@/lib/supabase';
-import { logger } from '@/lib/logger';
-import { designById, type PageDesign } from './catalog';
-import type { DesignKind } from './person';
+import type { DesignKind, DesignPerson } from '@influnet/core/page-designs';
+import { endpoints } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
-export const designsOpen = () => /\/\/(dev\.influnet\.io|localhost|127\.0\.0\.1|192\.168\.)/.test(API_BASE_URL) || API_BASE_URL === '';
-
-const keyFor = (userId: string) => `influnet.page-designs.test.${userId}`;
-
-interface Saved {
-  owned: DesignKind[];
-  /** Null: the page they have today. */
-  using: DesignKind | null;
-}
-interface DesignStore extends Saved {
-  userId: string | null;
-  load: (userId: string) => Promise<void>;
-  unlock: (id: DesignKind) => void;
-  use: (id: DesignKind | null) => void;
+/** What `GET /api/page-designs` answers. */
+export interface DesignsAnswer {
+  enabled: boolean;
+  instagram_verified?: boolean;
+  photo?: boolean;
+  active?: DesignKind | null;
+  designs?: { key: DesignKind; stars: number | null; available: boolean; owned: boolean }[];
+  person?: DesignPerson | null;
 }
 
-const EMPTY: Saved = { owned: [], using: null };
+export const useDesigns = create<{ open: boolean }>(() => ({ open: false }));
 
-export const useDesigns = create<DesignStore>((set, get) => {
-  const save = () => {
-    const { userId, owned, using } = get();
-    if (userId) void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ owned, using })).catch((e) => logger.warn('page designs not saved', e));
-  };
-  return {
-    userId: null,
-    ...EMPTY,
-    load: async (userId) => {
-      if (get().userId === userId) return;
-      set({ userId, ...EMPTY });
-      const raw = await AsyncStorage.getItem(keyFor(userId)).catch(() => null);
-      if (!raw || get().userId !== userId) return;
-      try {
-        const v = JSON.parse(raw) as Partial<Saved>;
-        const owned = (v.owned ?? []).filter((id) => designById(id));
-        set({ owned, using: v.using && designById(v.using) ? v.using : null });
-      } catch {
-        /* Not readable: start again. */
-      }
-    },
-    unlock: (id) => {
-      if (!get().owned.includes(id)) set({ owned: [...get().owned, id] });
-      save();
-    },
-    use: (id) => {
-      set({ using: id });
-      save();
-    },
-  };
-});
+/** False until the server says yes, so the section editor opens as it always has. */
+export const designsOpen = () => useDesigns.getState().open;
 
-export const isMine = (d: PageDesign, owned: DesignKind[]) => d.stars === 0 || owned.includes(d.id);
-
-/** What is left to spend. The total ever earned never goes down; only this does. */
-export const starsLeft = (total: number, owned: DesignKind[]) => Math.max(0, total - owned.reduce((n, id) => n + (designById(id)?.stars ?? 0), 0));
+let asked: string | null = null;
+async function ask() {
+  const { session, profile } = useSession.getState();
+  const id = session && profile?.role === 'influencer' ? profile.id : null;
+  if (id === asked) return;
+  asked = id;
+  useDesigns.setState({ open: false });
+  if (!id) return;
+  const res = await endpoints.pageDesigns<DesignsAnswer>();
+  if (asked !== id) return;
+  if (res.ok) useDesigns.setState({ open: !!res.data?.enabled });
+  // A server without page designs answers 404, which is a "no". Anything else is asked again.
+  else if (res.status !== 404) asked = null;
+}
+useSession.subscribe(() => void ask());
+void ask();

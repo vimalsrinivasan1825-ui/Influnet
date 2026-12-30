@@ -1,16 +1,36 @@
-/** The signed-in creator as the page designs need them, from what the app already loads. */
-import { useMemo } from 'react';
+/** The signed-in creator's designs and their own data to preview them with, from the server. */
+import { useCallback, useEffect } from 'react';
+import { Alert } from 'react-native';
+import { useRouter } from 'expo-router';
 import { endpoints } from '@/lib/api';
-import { PROFILE_CACHE_KEY } from '@/lib/home-data';
-import { useLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
-import { usePortfolio } from '@/lib/use-portfolio';
-import { personFromHome, type HomeForDesign } from './from-home';
+import type { DesignKind } from '@influnet/core/page-designs';
+import { useDesigns, type DesignsAnswer } from './store';
 
 export function useMyPage() {
-  const levelUp = useLevelUp((s) => s.levelUp);
-  const { data: home, error, refresh } = useFetch<HomeForDesign>(() => endpoints.home<HomeForDesign>(), { cacheKey: PROFILE_CACHE_KEY });
-  const work = usePortfolio();
-  const person = useMemo(() => (home && !work.loading ? personFromHome(home, levelUp, work.items) : null), [home, levelUp, work.items, work.loading]);
-  return { person, error, refresh };
+  const router = useRouter();
+  const { data: page, error, refresh } = useFetch<DesignsAnswer>(() => endpoints.pageDesigns<DesignsAnswer>(true), { cacheKey: 'page-designs' });
+  useEffect(() => { if (page) useDesigns.setState({ open: page.enabled }); }, [page]);
+
+  const offered = useCallback((id: DesignKind) => {
+    const d = page?.designs?.find((x) => x.key === id);
+    return d?.available && (d.stars === 0 || d.owned) ? d : null;
+  }, [page]);
+  /** What visitors see now. A choice counts only while the page can draw it. */
+  const on = page?.instagram_verified && page.photo && page.active && offered(page.active) ? page.active : null;
+
+  /** Puts a design on the public page, or takes it off. True when it was done. */
+  const put = useCallback(async (design: DesignKind | null) => {
+    const res = await endpoints.setPageDesign(design);
+    refresh();
+    if (res.ok) return true;
+    const reason = (res.payload as { reason?: string } | null)?.reason;
+    const fix = reason === 'verify_instagram' ? { text: 'Verify', onPress: () => router.push('/verification') }
+      : reason === 'add_photo' ? { text: 'Add photo', onPress: () => router.push('/edit-profile') }
+      : null;
+    Alert.alert('Your page did not change', res.error ?? 'Please try again.', fix ? [{ text: 'Not now', style: 'cancel' }, fix] : undefined);
+    return false;
+  }, [refresh, router]);
+
+  return { page, person: page?.person ?? null, on, offered, put, error, refresh };
 }

@@ -47,6 +47,13 @@ export function createEndpoints(api: ApiClient) {
     dismissWelcome: <T = unknown>() => api.post<T>('/api/profile/welcome'),
     /** The creator's public-profile layout → `{ layout, username }` (migration 173). */
     profileLayout: <T = unknown>() => api.get<T>('/api/profile/layout'),
+    /**
+     * Page designs (migration 255) → `{ enabled, active, designs, … }`, or only
+     * `{ enabled: false }`. `preview` adds `person`, the creator's own data.
+     */
+    pageDesigns: <T = unknown>(preview = false) => api.get<T>(`/api/page-designs${preview ? '?preview=1' : ''}`),
+    /** Puts a design on the public page, or takes it off with `null`. A refusal carries `reason`. */
+    setPageDesign: <T = unknown>(design: string | null) => api.put<T>('/api/page-designs/active', { design }),
     /** Publish a layout → `{ layout }`, as it will render. */
     publishProfileLayout: <T = unknown>(layout: unknown) => api.put<T>('/api/profile/layout', layout),
     /**

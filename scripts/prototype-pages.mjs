@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderDesign } from '../apps/mobile/lib/page-designs/render.ts';
+import { renderDesign } from '../packages/core/src/page-designs/render.ts';
 import { samplePerson } from '../apps/mobile/lib/page-designs/sample.ts';
 import { build } from 'esbuild';
 
@@ -88,7 +88,7 @@ const FLOWS = [
     ['new-page-bento', 'Bento, 40 stars', '{username}', page('bento'), 'Blocks of colour. Good for comedy, tech and food.'],
     ['new-page-night', 'Night, 80 stars', '{username}', page('night'), 'Dark and cinematic, with work you swipe through. Good for film, music and fitness.'],
     ['new-page-post', 'Postcard, 120 stars', '{username}', page('post'), 'A travel wall. The place under the photo and the stamp come from the creator city.'],
-    ['new-page-laptop', 'Studio on a laptop', '{username}', page('studio', { wide: true }), 'Many brands open this at a desk. The person stays on the left while the work scrolls.', true],
+    ['new-page-laptop', 'Studio on a laptop', '{username}', page('studio'), 'Many brands open this at a desk. The person stays on the left while the work scrolls.', true],
   ] },
   { id: 'new-build', section: 'page', name: 'New: build your page', role: 'creator', screens: [
     ['new-build-ready', 'What to do before a campaign', 'page', `${hd('My page', `<button class="ib" data-go="new-page-studio" aria-label="See my page">${I('eye', 22)}</button>`)}${pad(

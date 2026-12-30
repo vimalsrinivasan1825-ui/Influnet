@@ -75,6 +75,8 @@ export type AdminAction =
   | 'level_up_disabled'
   | 'star_removed'
   | 'star_restored'
+  // Page designs (migration 255)
+  | 'page_designs_switched'
   // First collab and daily nudges (migration 224)
   | 'app_card_saved'
   | 'app_card_deleted'

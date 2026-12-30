@@ -1,12 +1,20 @@
 /** A design as one complete HTML page, for the app's preview. */
-import { renderDesign } from './render';
+import { SOCIAL_LOGO_PATHS } from '@influnet/core';
+import { renderDesign } from '@influnet/core/page-designs';
 import { CSS, JS, PICTURES } from './runtime';
 import { samplePerson } from './sample';
-import type { DesignKind, DesignPerson } from './person';
+import type { DesignKind, DesignPerson } from '@influnet/core/page-designs';
 
 const LOGOS: Record<string, string> = { instagram: '/instagram-logo.png', youtube: '/youtube-logo.png', facebook: '/facebook-logo.png', x: '/X-logo.png' };
 const FONT: Partial<Record<DesignKind, string>> = { cover: '&family=Bodoni+Moda:opsz,wght@6..96,500', bento: '&family=Archivo:wdth,wght@62..125,400..900', post: '&family=Young+Serif' };
 const WEB: DesignKind[] = ['spotlight', 'gallery', 'story'];
+
+/** Networks we hold no picture of are drawn from their mark. */
+function mark(name: string): string {
+  const logo = SOCIAL_LOGO_PATHS[name];
+  if (!logo) return '';
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${logo.color}" d="${logo.path}"/></svg>`)}`;
+}
 
 /** Edge to edge: `--st` is the phone's status bar, so nothing important sits under the clock or our buttons. */
 const FIT = `html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}img{-webkit-user-drag:none;pointer-events:none}
@@ -31,7 +39,7 @@ export function designDocument(kind: DesignKind, person: DesignPerson, { base, t
   const site = WEB.includes(kind);
   const css = site ? CSS.folio + (kind === 'spotlight' ? '' : CSS[kind]) : CSS.page;
   const js = kind === 'spotlight' ? [JS.scroll, JS.folio] : kind === 'gallery' ? [JS.scroll, JS.gallery] : kind === 'story' ? [JS.story] : [JS.page];
-  const art = { level: (k: string) => `${base}/level-up/${k}.webp`, social: (n: string) => `${base}${LOGOS[n] ?? LOGOS.instagram}`, logo: `${base}/influet_logo.png` };
+  const art = { level: (k: string) => `${base}/level-up/${k}.webp`, social: (n: string) => (LOGOS[n] ? `${base}${LOGOS[n]}` : mark(n)), logo: `${base}/influet_logo.png` };
   const body = renderDesign(kind, person, art);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

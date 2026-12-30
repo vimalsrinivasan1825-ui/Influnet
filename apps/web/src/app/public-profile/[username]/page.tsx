@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { profileOrigin } from '@influnet/core';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
+import DesignProfile from '@/components/public-profile/design/design-profile';
+import { DESIGN_ART } from '@/components/public-profile/design/art';
+import { drawDesign } from '@/lib/page-designs/draw';
 import { ProfileVisitBeacon } from '@/components/public-profile/visit-beacon';
 import { resolveMockMode } from '@/lib/public-profile/creator-profile';
 import {
@@ -11,7 +14,8 @@ import {
 } from '@/lib/public-profile/load-public-creator';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { publicOrigin } from '@/lib/site';
-import { creatorView, metadataFor, signedOutCta } from '../../[username]/creator-profile';
+import { creatorView } from '@/lib/public-profile/creator-view';
+import { metadataFor, signedOutCta } from '../../[username]/creator-profile';
 import { SignInFirst } from './sign-in-first';
 
 /**
@@ -65,20 +69,29 @@ export default async function SignedOutProfilePage({ params }: Props) {
     useMock: resolveMockMode(),
   });
 
+  const cta = signedOutCta(profile.userId);
+  const drawn = drawDesign(extras.pageDesign, view, {
+    art: DESIGN_ART, levelUp: extras.levelUp, featured: extras.layout.featured, ...cta, embedded: false,
+  });
+
   return (
     <>
-      <EditorialProfile
-        // A signed-out visitor never sees the paid audience fields.
-        data={projectProfileForTier(view, false)}
-        layout={extras.layout}
-        isOwner={false}
-        startCustomizing={false}
-        isPro={extras.ownerIsPro}
-        {...signedOutCta(profile.userId)}
-        collaborationStats={extras.collaborationStats}
-        levelUp={extras.levelUp}
-        embedded={false}
-      />
+      {drawn ? (
+        <DesignProfile {...drawn} username={username} profileUrl={view.profileUrl} />
+      ) : (
+        <EditorialProfile
+          // A signed-out visitor never sees the paid audience fields.
+          data={projectProfileForTier(view, false)}
+          layout={extras.layout}
+          isOwner={false}
+          startCustomizing={false}
+          isPro={extras.ownerIsPro}
+          {...cta}
+          collaborationStats={extras.collaborationStats}
+          levelUp={extras.levelUp}
+          embedded={false}
+        />
+      )}
       <ProfileVisitBeacon username={username} />
     </>
   );

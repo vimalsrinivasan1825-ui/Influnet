@@ -96,6 +96,9 @@
       "name": "notifications"
     },
     {
+      "name": "page-designs"
+    },
+    {
       "name": "pay"
     },
     {
@@ -1998,6 +2001,66 @@
         ],
         "x-access": "admin",
         "x-admin-section": "leads",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/level-up/designs": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_level_up_designs",
+        "summary": "Page designs (migration 255), part of Level Up.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Level Up** (`level_up`).\n\n**Source:** `apps/web/src/app/api/admin/level-up/designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "level_up",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_level_up_designs",
+        "summary": "Page designs (migration 255), part of Level Up.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Level Up** (`level_up`).\n\n**Source:** `apps/web/src/app/api/admin/level-up/designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "level_up",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -6284,6 +6347,84 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/page-designs/active": {
+      "put": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "put_page_designs_active",
+        "summary": "PUT { design } → { ok, active }: puts a design on the creator's public page, or takes it off with `null`.",
+        "description": "**Access:** Signed-in **influencer** only.\n\n**Rate limits:** `page-designs:use` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/active/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-role": "influencer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:use",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/page-designs": {
+      "get": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "get_page_designs",
+        "summary": "GET → { enabled, instagram_verified, photo, active, designs, stars, person }: the page designs as this creator sees them, and their own data to preview them with.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `page-designs:read` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:read",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
