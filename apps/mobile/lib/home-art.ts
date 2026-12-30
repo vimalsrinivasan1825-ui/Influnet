@@ -38,6 +38,7 @@ export const SOCIAL_ART: Record<string, { on: ImageSourcePropType; off: ImageSou
   youtube: { on: require('@/assets/home3d/social-youtube.webp'), off: require('@/assets/home3d/social-youtube-off.webp') },
   facebook: { on: require('@/assets/home3d/social-facebook.webp'), off: require('@/assets/home3d/social-facebook-off.webp') },
   twitter: { on: require('@/assets/home3d/social-twitter.webp'), off: require('@/assets/home3d/social-twitter-off.webp') },
+  threads: { on: require('@/assets/home3d/social-threads.webp'), off: require('@/assets/home3d/social-threads-off.webp') },
   linkedin: { on: require('@/assets/home3d/social-linkedin.webp'), off: require('@/assets/home3d/social-linkedin-off.webp') },
 };
 

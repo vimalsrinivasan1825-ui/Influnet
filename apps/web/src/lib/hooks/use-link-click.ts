@@ -31,6 +31,7 @@ export type TrackableLink =
   | 'twitter'
   | 'snapchat'
   | 'linkedin'
+  | 'threads'
   | 'website'
   | 'profile'
   | 'other';

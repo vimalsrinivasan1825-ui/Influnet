@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Check, ChevronDown, Loader2, ShieldCheck, X } from "lucide-react";
+import { waiting } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { CopyForBio } from "@/components/verification/copy-for-bio";
@@ -19,6 +20,8 @@ interface StatusResponse {
   verified_badge: boolean;
   verified_at: string | null;
   auto_approve_threshold: number;
+  /** One run every 24 hours. Null when open. */
+  next_check_at?: string | null;
   latest_check: {
     status: string;
     ai_score: number | null;
@@ -82,7 +85,8 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
     }
   };
 
-  const canRun = !running && ["unverified", "needs_more_info", "rejected", "verified"].includes(status);
+  const wait = waiting(data?.next_check_at);
+  const canRun = !running && !wait && ["unverified", "needs_more_info", "rejected", "verified"].includes(status);
   const isBusy = status === "pending" || status === "in_review";
 
   return (
@@ -157,7 +161,7 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
         <div className="flex items-center gap-2">
           <Button variant="brand" size="sm" disabled={!canRun} onClick={runVerification}>
             {running ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-            {status === "verified" ? "Re-verify & Refresh Data" : isBusy ? "In progress…" : "Run verification"}
+            {isBusy ? "In progress…" : wait ? `Check again ${wait}` : status === "verified" ? "Check again" : "Run verification"}
           </Button>
           {isBusy && <span className="text-xs text-content-muted">Runs in the background — nothing is blocked.</span>}
         </div>

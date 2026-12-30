@@ -247,6 +247,15 @@ campaign**. Do not "tighten" the request rule to approved-only without asking. A
 new write path for either table needs no new check (the triggers cover it), but its
 route should still return a clear 403 rather than surface the trigger's error.
 
+## A paid lookup waits 24 hours
+
+Reading a social account costs money each time. Anything a person can press that does
+it must call `takeCheck()` in `apps/web/src/lib/paid-checks.ts` first (migration 262)
+and `undo()` it when the network never answered. Once per kind in 24 hours, counted
+from the last one, not from midnight; looking for their link before an account is
+proven has three tries. `enforceRateLimit` is not enough: it forgets on every deploy.
+Tell the app when the button opens again (`next_check_at` and friends) so it can say so.
+
 ## Payment gates open on a Razorpay capture, or on the creator's word
 
 When Razorpay is configured, the gate checklist items for `advance_payment`,

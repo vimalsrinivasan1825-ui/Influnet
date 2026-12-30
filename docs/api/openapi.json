@@ -7393,7 +7393,7 @@
         ],
         "operationId": "post_profile_refresh",
         "summary": "Re-fetch the caller's social stats from Apify (slow: 15–50 s).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:refresh` 1/0.005s, `profile:refresh:youtube` 4/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/refresh/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:refresh` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/refresh/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7403,13 +7403,8 @@
         "x-rate-limits": [
           {
             "bucket": "profile:refresh",
-            "limit": 1,
-            "windowSeconds": 0.005
-          },
-          {
-            "bucket": "profile:refresh:youtube",
             "limit": 4,
-            "windowSeconds": 0.06
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7549,7 +7544,7 @@
         ],
         "operationId": "get_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7561,6 +7556,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7584,7 +7584,7 @@
         ],
         "operationId": "post_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7596,6 +7596,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7619,7 +7624,7 @@
         ],
         "operationId": "put_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7631,6 +7636,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7654,7 +7664,7 @@
         ],
         "operationId": "delete_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7666,6 +7676,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {

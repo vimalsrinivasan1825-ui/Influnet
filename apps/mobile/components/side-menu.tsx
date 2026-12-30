@@ -12,7 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, type Href } from 'expo-router';
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, Eye, Images, Megaphone,
-  Search, Settings, Share2, Wallet, X, type LucideIcon,
+  Search, Settings, Share2, Star, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import type { HomeData } from '@/lib/home-model';
 import { peekFetchCache } from '@/lib/fetch-cache';
 import { levelByNumber } from '@influnet/core';
 import { useInstagramLocked } from '@/lib/app-cards';
+import { rateApp, useAppRated } from '@/lib/app-rating';
 import { useLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
@@ -179,7 +180,9 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const foot = Math.max(insets.bottom, 8);
   const plans = enabled && entitlements?.billingApplies !== false;
   const card = isCreator ? (levelUp || toVerify ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
-  const rows = isCreator || paid ? 5 : 4;
+  // Gone once they have been to the store. Settings keeps it.
+  const askRating = useAppRated((s) => s.rated) === false;
+  const rows = (isCreator || paid ? 5 : 4) + (askRating ? 1 : 0);
   const taken = top + photo + 58 + (card + 20) + 11 + (plans ? 66 : 0) + 5 + foot;
   const row = Math.max(36, Math.min(50, Math.floor((height - taken) / (rows + 2))));
 
@@ -247,6 +250,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
       </ScrollView>
 
       <View style={{ borderTopWidth: 1, borderTopColor: t.color.hairlineStrong, paddingTop: 4, paddingBottom: foot }}>
+        {askRating ? <Row height={row} icon={Star} title="Rate Influnet" onPress={() => closeSideMenu(() => void rateApp())} /> : null}
         <Row height={row} icon={Settings} title="Settings and privacy" onPress={() => go('/settings')} />
         <Row height={row} icon={ArrowLeftRight} title="Switch account" onPress={() => closeSideMenu(() => useAccountSheet.getState().open())} />
       </View>

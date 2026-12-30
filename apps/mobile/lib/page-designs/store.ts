@@ -27,12 +27,12 @@ export const useDesigns = create<{ open: boolean }>(() => ({ open: false }));
 export const designsOpen = () => useDesigns.getState().open;
 
 let asked: string | null = null;
-async function ask() {
+async function ask(again = false) {
   const { session, profile } = useSession.getState();
   const id = session && profile?.role === 'influencer' ? profile.id : null;
-  if (id === asked) return;
+  if (id === asked && !again) return;
+  if (id !== asked) useDesigns.setState({ open: false });
   asked = id;
-  useDesigns.setState({ open: false });
   if (!id) return;
   const res = await endpoints.pageDesigns<DesignsAnswer>();
   if (asked !== id) return;
@@ -40,5 +40,7 @@ async function ask() {
   // A server without page designs answers 404, which is a "no". Anything else is asked again.
   else if (res.status !== 404) asked = null;
 }
+/** Settings asks each time it opens, so switching designs on reaches an app that is already running. */
+export const checkDesigns = () => void ask(true);
 useSession.subscribe(() => void ask());
 void ask();

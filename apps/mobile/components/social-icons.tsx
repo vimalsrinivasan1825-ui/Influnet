@@ -84,6 +84,16 @@ export function SnapchatIcon({ size = 18 }: IconProps) {
   );
 }
 
+/** White on a black tile: the bare black mark would vanish on a dark button. */
+export function ThreadsIcon({ size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel="Threads">
+      <Rect width="24" height="24" rx="6" fill="#000000" />
+      <Path d={SOCIAL_LOGO_PATHS.threads.path} fill="#FFFFFF" transform="translate(4.6 4.6) scale(0.617)" />
+    </Svg>
+  );
+}
+
 /** Platform key → icon, so screens can render by name without a switch. */
 export const SOCIAL_ICONS = {
   instagram: InstagramIcon,
@@ -91,6 +101,7 @@ export const SOCIAL_ICONS = {
   twitter: XIcon,
   facebook: FacebookIcon,
   snapchat: SnapchatIcon,
+  threads: ThreadsIcon,
 } as const;
 
 export type SocialIconName = keyof typeof SOCIAL_ICONS;

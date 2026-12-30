@@ -31,6 +31,7 @@ import {
   FacebookIcon,
   InstagramIcon,
   SnapchatIcon,
+  ThreadsIcon,
   XIcon,
   YoutubeIcon,
 } from '@/components/social-icons';
@@ -40,6 +41,7 @@ export type PlatformKey =
   | 'youtube'
   | 'facebook'
   | 'twitter'
+  | 'threads'
   | 'snapchat'
   | 'linkedin'
   | 'website'
@@ -53,6 +55,7 @@ const PLATFORM_META: Record<PlatformKey, { bg: string; label: string }> = {
   youtube: { bg: '#FF0000', label: 'YouTube' },
   facebook: { bg: '#1877F2', label: 'Facebook' },
   twitter: { bg: '#000000', label: 'X' },
+  threads: { bg: '#000000', label: 'Threads' },
   snapchat: { bg: '#FFFC00', label: 'Snapchat' },
   linkedin: { bg: '#0A66C2', label: 'LinkedIn' },
   website: { bg: '#475569', label: 'Website' },
@@ -74,6 +77,7 @@ const OFFICIAL: Partial<Record<PlatformKey, (p: { size?: number }) => React.Reac
   facebook: FacebookIcon,
   twitter: XIcon,
   snapchat: SnapchatIcon,
+  threads: ThreadsIcon,
 };
 
 /** The fallback glyph, for the keys with no official mark of their own. */

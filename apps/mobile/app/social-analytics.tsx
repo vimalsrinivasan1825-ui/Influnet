@@ -10,13 +10,14 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { ExternalLink, Eye, Heart, MessageCircle, Plus } from 'lucide-react-native';
-import { shortCount, type SocialAnalyticsAccount } from '@influnet/core';
+import { ExternalLink, Eye, Heart, MessageCircle } from 'lucide-react-native';
+import { SOCIAL_NETWORKS, shortCount, socialNetwork, waiting, type SocialAnalyticsAccount } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
-import { SUBJECT } from '@/lib/home-art';
+import { SOCIAL_ART, SUBJECT } from '@/lib/home-art';
 import { formatDate, timeAgo } from '@/lib/format';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
+import { NetworkCard } from '@/components/social-accounts';
 import { NetworkIcon } from '@/components/social-icons';
 import { SocialStack } from '@/components/social-stack';
 import { Button, Card, ErrorState, ScreenScroll, SkeletonCard, Sparkline, Txt } from '@/components/ui';
@@ -85,7 +86,15 @@ export default function SocialAnalyticsScreen() {
 
       {shown.map((a) => <Account key={a.platform} account={a} onUpdated={refresh} />)}
 
-      <Button label="Add or change accounts" variant="secondary" icon={<Plus size={18} color={t.color.content} />} onPress={() => router.push('/social-accounts')} />
+      {picked === ALL || shown.length > 1 ? (
+        <>
+          <Txt variant="title2" accessibilityRole="header" style={{ marginTop: t.spacing.md }}>Your other socials</Txt>
+          {SOCIAL_NETWORKS.filter((n) => !accounts.some((a) => a.platform === n.key)).map((n) => (
+            <NetworkCard key={n.key} network={n.key} account={null} onPress={() => router.push('/social-accounts')} />
+          ))}
+        </>
+      ) : null}
+      <Button label="Change your accounts" variant="secondary" onPress={() => router.push('/social-accounts')} />
     </ScreenScroll>
   );
 }
@@ -97,10 +106,10 @@ function Pick({ label, network, on, onPress }: { label: string; network?: string
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: on ? t.color.content : t.color.hairline, backgroundColor: on ? t.color.content : t.color.surfaceCard }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 18, borderRadius: 24, borderWidth: 1, borderColor: on ? t.color.content : t.color.hairline, backgroundColor: on ? t.color.content : t.color.surfaceCard }}
     >
-      {network ? <NetworkIcon network={network} size={18} /> : null}
-      <Txt variant="footnote" style={{ fontWeight: '700', color: on ? t.color.white : t.color.content }}>{label}</Txt>
+      {network ? <NetworkIcon network={network} size={24} /> : null}
+      <Txt variant="callout" style={{ fontWeight: '700', color: on ? t.color.white : t.color.content }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -122,6 +131,7 @@ function Account({ account: a, onUpdated }: { account: SocialAnalyticsAccount; o
     onUpdated();
   }
 
+  const wait = waiting(a.next_update_at);
   const made = a.platform === 'youtube' ? 'Videos' : 'Posts';
   const stats = [
     { label: made, value: a.posts_count != null ? shortCount(a.posts_count) : null },
@@ -146,10 +156,10 @@ function Account({ account: a, onUpdated }: { account: SocialAnalyticsAccount; o
         accessibilityLabel={`Open ${a.label}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
       >
-        <NetworkIcon network={a.platform} size={40} />
+        {SOCIAL_ART[a.platform] ? <Image source={SOCIAL_ART[a.platform].on} contentFit="contain" accessible={false} style={{ width: 64, height: 64 }} /> : <NetworkIcon network={a.platform} size={52} />}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt variant="title3" numberOfLines={1}>{a.label}</Txt>
-          <Txt variant="footnote" tone="muted" numberOfLines={1}>{a.handle}</Txt>
+          <Txt numberOfLines={1} style={{ fontSize: 21, lineHeight: 27, fontWeight: '700', letterSpacing: -0.3 }}>{a.label}</Txt>
+          <Txt numberOfLines={1} tone="soft" style={{ fontSize: 16, lineHeight: 21 }}>{a.handle}</Txt>
         </View>
         {a.url ? <ExternalLink size={18} color={t.color.contentMuted} /> : null}
       </Pressable>
@@ -187,11 +197,11 @@ function Account({ account: a, onUpdated }: { account: SocialAnalyticsAccount; o
 
       {a.posts.length > 0 ? <Posts account={a} /> : null}
 
-      {!a.verified ? (
+      {!a.verified && socialNetwork(a.platform)?.soon ? null : !a.verified ? (
         <Button label={`Verify ${a.label} to update`} size="md" onPress={() => router.push('/social-accounts')} />
       ) : (
         <View style={{ gap: 6 }}>
-          <Button label={busy ? `Reading ${a.label}…` : 'Update numbers'} size="md" variant="secondary" loading={busy} disabled={busy} onPress={() => void update()} />
+          <Button label={busy ? `Reading ${a.label}…` : wait ? `Update again ${wait}` : 'Update numbers'} size="md" variant="secondary" loading={busy} disabled={busy || !!wait} onPress={() => void update()} />
           {problem ? <Txt variant="caption" tone="danger" center>{problem}</Txt> : a.fetched_at ? <Txt variant="caption" tone="muted" center>Updated {timeAgo(a.fetched_at)}</Txt> : null}
         </View>
       )}

@@ -23,6 +23,7 @@ const PLATFORM_LABEL: Record<SocialIconName, string> = {
   twitter: 'X (Twitter)',
   facebook: 'Facebook',
   snapchat: 'Snapchat',
+  threads: 'Threads',
 };
 
 export interface SocialConnectFieldProps {

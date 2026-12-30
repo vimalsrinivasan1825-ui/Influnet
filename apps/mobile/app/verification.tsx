@@ -16,7 +16,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BadgeCheck, Check, ChevronDown, ChevronRight, ExternalLink, Play, X } from 'lucide-react-native';
-import { linkMissingWords, ownershipGuide } from '@influnet/core';
+import { linkMissingWords, ownershipGuide, waiting } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
@@ -69,6 +69,9 @@ interface PipelineState {
    * precisely when this screen is being looked at. Absent on an older backend.
    */
   ownership_verified?: boolean;
+  /** One run, and one refresh, every 24 hours. Null when open. */
+  next_check_at?: string | null;
+  next_refresh_at?: string | null;
   auto_approve_threshold: number;
   latest_check: {
     status: string;
@@ -153,13 +156,16 @@ export default function VerificationScreen() {
 
   const pipelineStatus = pipeline?.status ?? 'unverified';
   // Re-running mid-flight would just queue a duplicate check.
+  const nextCheck = waiting(pipeline?.next_check_at);
+  const nextRefresh = waiting(pipeline?.next_refresh_at);
   const canRunPipeline =
     !pipelineBusy && pipelineStatus !== 'pending' && pipelineStatus !== 'in_review';
 
   async function runPipeline() {
     setPipelineBusy(true);
     try {
-      await endpoints.startVerification({});
+      const res = await endpoints.startVerification({});
+      if (!res.ok) Alert.alert('Not checked', res.error ?? 'Please try again in a moment.');
       await loadProfile();
       refreshPipeline();
     } finally {
@@ -355,7 +361,8 @@ export default function VerificationScreen() {
 
         {canRunPipeline ? (
           <Button
-            label={pipelineStatus === 'unverified' ? 'Run verification' : 'Run it again'}
+            label={nextCheck ? `Check again ${nextCheck}` : pipelineStatus === 'unverified' ? 'Run verification' : 'Run it again'}
+            disabled={!!nextCheck}
             variant="secondary"
             size="md"
             onPress={runPipeline}
@@ -391,7 +398,8 @@ export default function VerificationScreen() {
           </Txt>
           {badged ? <Button label="Play the celebration again" variant="secondary" size="md" onPress={() => setAgain(true)} /> : null}
           <Button
-            label={busy ? "Refreshing..." : "Re-verify & Refresh Data"}
+            label={busy ? 'Refreshing…' : nextRefresh ? `Refresh again ${nextRefresh}` : 'Refresh my numbers'}
+            disabled={!!nextRefresh}
             size="md"
             variant="secondary"
             loading={busy}
@@ -402,6 +410,7 @@ export default function VerificationScreen() {
                 if (!res.ok) return Alert.alert('Not refreshed', res.error ?? 'Please try again in a moment.');
                 await loadProfile();
                 refresh();
+                refreshPipeline();
               } finally {
                 setBusy(false);
               }

@@ -30,7 +30,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BadgeCheck, ChevronRight, Eye } from 'lucide-react-native';
-import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, SOCIAL_NETWORKS, socialNetwork, VERIFIABLE } from '@influnet/core';
+import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, openNetworks, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useNotificationSummary } from '@/lib/notification-summary';
@@ -76,7 +76,7 @@ import { platformLabel } from '@/components/platform-mark';
 import { SetupList } from '@/components/setup-list';
 import { useRequestCounts } from '@/lib/use-request-counts';
 import { VerifiedCelebration } from '@/components/verified-celebration';
-import { AppRatingPrompt } from '@/components/app-rating-prompt';
+import { useAppRatingPrompt } from '@/lib/app-rating';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
 import { Appear, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
 
@@ -463,7 +463,7 @@ export default function HomeScreen() {
     { key: 'views', title: 'Link views', figure: attention ? formatCount(views) : '–', lines: [{ text: viewsTile.note?.replace(/^Last /, 'In ') ?? '' }], icon: Eye, art: CARD_ART.views, onPress: insight('profile') },
     {
       key: 'socials', title: 'Socials', ground: 'pink', art: CARD_ART.socials, socials,
-      figure: String(socials.length), unit: `of ${SOCIAL_NETWORKS.length}`,
+      figure: String(socials.length), unit: `of ${openNetworks(socials).length}`,
       lines: [{ text: socials.length ? 'Added' : 'Add' }],
       onPress: () => router.push(socials.length ? '/social-analytics' : '/social-accounts'),
     },
@@ -538,6 +538,8 @@ export default function HomeScreen() {
   }
   const look = heroLook(isCreator, level?.key);
 
+  useAppRatingPrompt(nudge === 'celebrate' || greeted);
+
   // Entrance ordering. One running counter rather than hard-coded indices, so
   // a section that does not render does not leave a hole in the stagger — the
   // cards that DO appear arrive back-to-back regardless of which ones those are.
@@ -567,8 +569,6 @@ export default function HomeScreen() {
           router.push('/profile');
         }}
       />
-
-      <AppRatingPrompt blocked={nudge === 'celebrate' || greeted} />
 
       <ScreenScroll
         refreshing={refreshing}

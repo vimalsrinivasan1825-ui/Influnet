@@ -11,13 +11,14 @@
 // branch on the platform name.
 
 /** Every platform the product knows about, scrapable or not. */
-export type SocialPlatform = 'instagram' | 'youtube' | 'facebook' | 'twitter' | 'linkedin';
+export type SocialPlatform = 'instagram' | 'youtube' | 'facebook' | 'twitter' | 'threads' | 'linkedin';
 
 export const SOCIAL_PLATFORMS: SocialPlatform[] = [
   'instagram',
   'youtube',
   'facebook',
   'twitter',
+  'threads',
   'linkedin',
 ];
 
@@ -27,6 +28,7 @@ export const PLATFORM_LABEL: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
   facebook: 'Facebook',
   twitter: 'X',
+  threads: 'Threads',
   linkedin: 'LinkedIn',
 };
 

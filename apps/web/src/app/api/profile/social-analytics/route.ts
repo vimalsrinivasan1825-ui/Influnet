@@ -7,12 +7,14 @@ import { getOwnCreatorSocials } from '@/lib/public-profile/get-socials';
 import { buildSocialAnalytics, type HistoryRow, type SnapshotRow } from '@/lib/social-analytics';
 import { socialCachePublicUrl } from '@/lib/social-snapshot';
 import { refreshYouTubeSnapshot } from '@/lib/youtube';
+import { nextChecks } from '@/lib/paid-checks';
 
 /** YouTube is free to read, so its numbers are kept this fresh without asking. */
 const YOUTUBE_STALE_MS = 12 * 60 * 60_000;
 
 /**
  * All of a creator's social accounts in one place: GET → { accounts, total_followers }.
+ * An account's `next_update_at` is when its numbers can be read again, null when they can now.
  *
  * Reads what was captured earlier. Fresh numbers for one network come from
  * POST /api/profile/socials { platform }, which is the billed, rate-limited path.
@@ -30,7 +32,7 @@ export async function GET(req: Request) {
     const admin = serviceRoleClient() as any;
     if (!admin) return jsonError(500, 'Server misconfigured: missing service role key');
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
-    const [linked, snaps, history, signup] = await Promise.all([
+    const [linked, snaps, history, signup, next] = await Promise.all([
       getOwnCreatorSocials(user.id),
       admin.from('social_snapshots')
         .select('platform, handle, posts_count, avg_views, engagement_rate, recent_posts, fetched_at')
@@ -39,6 +41,7 @@ export async function GET(req: Request) {
       admin.from('influencer_profiles')
         .select('instagram_handle, instagram_followers, youtube_handle, youtube_subscribers')
         .eq('user_id', user.id).maybeSingle(),
+      nextChecks(user.id),
     ]);
     if (snaps.error) return jsonError(500, 'Could not load your social numbers', snaps.error);
 
@@ -63,7 +66,7 @@ export async function GET(req: Request) {
       after(() => refreshYouTubeSnapshot(user.id, youtube.handle).then(() => undefined));
     }
 
-    return NextResponse.json({ accounts, total_followers: linkedAudience(socials) });
+    return NextResponse.json({ accounts: accounts.map((a) => ({ ...a, next_update_at: next[`count:${a.platform}`] ?? null })), total_followers: linkedAudience(socials) });
   } catch (error) {
     return jsonError(500, 'Internal server error', error);
   }

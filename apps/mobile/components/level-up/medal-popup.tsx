@@ -19,9 +19,11 @@ const GLIDE = Easing.bezier(0.22, 1, 0.36, 1);
 /** How much of the medal rises above the card. */
 const RISE = 104;
 
-export function MedalPopup({ medal, ground, head, children, onClose }: {
-  /** About 176 points tall. */
+export function MedalPopup({ medal, short, ground, head, children, onClose }: {
+  /** About 176 points tall, or give `short`. */
   medal: ReactNode;
+  /** A picture this many points tall, under 156: it stands half on the card. */
+  short?: number;
   /** The colour behind the heading, usually a TintGround. */
   ground: ReactNode;
   head: ReactNode;
@@ -65,7 +67,7 @@ export function MedalPopup({ medal, ground, head, children, onClose }: {
         <GestureDetector gesture={pan}>
           <Animated.View style={moved}>
             {/* The medal stands on the card's edge, so it sits outside the clip. */}
-            <View pointerEvents="box-none" style={{ alignItems: 'center', height: RISE, zIndex: 2 }}>{medal}</View>
+            <View pointerEvents="box-none" style={{ alignItems: 'center', height: RISE, paddingTop: short ? RISE - short / 2 : 0, zIndex: 2 }}>{medal}</View>
             <View style={{ borderRadius: 34, overflow: 'hidden', backgroundColor: t.color.surfaceCard }}>
               <View style={{ paddingTop: 78, paddingHorizontal: t.spacing.xl, paddingBottom: t.spacing.lg, alignItems: 'center' }}>
                 {ground}

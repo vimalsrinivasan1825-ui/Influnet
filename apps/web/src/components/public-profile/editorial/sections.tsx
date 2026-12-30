@@ -115,7 +115,7 @@ function facts(ctx: ProfileContext): string[] {
   ].filter((f): f is string => !!f);
 }
 
-const PLATFORM_DOT: Record<string, string> = { instagram: '#d62976', youtube: '#ff0033', facebook: '#1877f2', twitter: '#111111', linkedin: '#0a66c2' };
+const PLATFORM_DOT: Record<string, string> = { instagram: '#d62976', youtube: '#ff0033', facebook: '#1877f2', twitter: '#111111', linkedin: '#0a66c2', threads: '#111111' };
 
 function platformChips(ctx: ProfileContext) {
   const { total, networks } = ctx.data.totalAudience;

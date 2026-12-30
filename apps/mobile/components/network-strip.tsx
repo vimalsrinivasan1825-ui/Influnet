@@ -9,12 +9,12 @@ import { Animated, Easing, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
-import { SOCIAL_NETWORKS } from '@influnet/core';
+import { openNetworks } from '@influnet/core';
 import { SOCIAL_ART } from '@/lib/home-art';
 
 /** Connected ones first. */
 export function networkOrder(connected: string[]) {
-  const all = SOCIAL_NETWORKS.map((n) => ({ key: n.key as string, label: n.label, on: connected.includes(n.key) })).filter((n) => SOCIAL_ART[n.key]);
+  const all = openNetworks(connected).map((n) => ({ key: n.key as string, label: n.label, on: connected.includes(n.key) })).filter((n) => SOCIAL_ART[n.key]);
   return [...all.filter((n) => n.on), ...all.filter((n) => !n.on)];
 }
 

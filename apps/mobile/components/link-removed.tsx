@@ -37,6 +37,7 @@ function Card({ link }: { link: LinkMissing }) {
       <MedalPopup
         onClose={closeLinkPopup}
         medal={<InstagramIcon size={size} />}
+        short={size}
         ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
         head={
           <Appear index={4} distance={10} style={{ alignItems: 'center', gap: 6 }}>

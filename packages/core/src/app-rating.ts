@@ -1,10 +1,10 @@
 /**
  * When to ask someone to rate the app, and where that happens.
  *
- * Asked only after the app has been used on three different days, at most three
- * times, two months apart, and never again once they have gone to the store.
- * We never ask "do you like it?" first: both stores forbid sending only happy
- * people to the rating page.
+ * Asked from the second day of use, then after longer and longer gaps, and never
+ * again once they have gone to the store. Something good (a new level, a badge)
+ * brings the next ask forward. We never ask "do you like it?" first, and never
+ * give anything for a rating: both stores forbid it.
  */
 export const APP_STORE_REVIEW_URL = 'https://apps.apple.com/app/id6793490788?action=write-review';
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.influnet.app';
@@ -15,23 +15,30 @@ export interface AppRatingState {
   lastDay: string | null;
   asked: number;
   lastAskedAt: number | null;
-  /** They went to the store. */
+  /** When something good last happened to them here. */
+  goodAt: number | null;
+  /** They went to the store. We cannot see whether they rated, so we take their word. */
   done: boolean;
 }
 
-export const INITIAL_APP_RATING_STATE: AppRatingState = { days: 0, lastDay: null, asked: 0, lastAskedAt: null, done: false };
+export const INITIAL_APP_RATING_STATE: AppRatingState = { days: 0, lastDay: null, asked: 0, lastAskedAt: null, goodAt: null, done: false };
 
-export const RATING_MIN_DAYS = 3;
-export const RATING_MAX_ASKS = 3;
-export const RATING_REASK_AFTER_DAYS = 60;
+export const RATING_MIN_DAYS = 2;
+/** Days to wait after each "Not now". After the last one we stop. */
+export const RATING_GAPS = [5, 10, 20, 30, 45, 60];
+/** Right after something good, this is enough. */
+export const RATING_GOOD_GAP_DAYS = 3;
+const DAY_MS = 86_400_000;
 
 export function withRatingDay(s: AppRatingState, day: string): AppRatingState {
   return s.lastDay === day ? s : { ...s, days: s.days + 1, lastDay: day };
 }
 
 export function shouldAskForRating(s: AppRatingState, now: number): boolean {
-  if (s.done || s.days < RATING_MIN_DAYS || s.asked >= RATING_MAX_ASKS) return false;
-  return s.lastAskedAt === null || now - s.lastAskedAt >= RATING_REASK_AFTER_DAYS * 86_400_000;
+  if (s.done || s.asked > RATING_GAPS.length) return false;
+  const good = s.goodAt !== null && now - s.goodAt < DAY_MS && (s.lastAskedAt === null || s.goodAt > s.lastAskedAt);
+  if (s.lastAskedAt === null) return good || s.days >= RATING_MIN_DAYS;
+  return now - s.lastAskedAt >= (good ? RATING_GOOD_GAP_DAYS : RATING_GAPS[Math.max(0, s.asked - 1)]) * DAY_MS;
 }
 
 /** Anything odd in what was stored reads as "never asked". */
@@ -44,6 +51,7 @@ export function parseAppRatingState(raw: string | null | undefined): AppRatingSt
       lastDay: typeof v?.lastDay === 'string' ? v.lastDay : null,
       asked: count(v?.asked),
       lastAskedAt: typeof v?.lastAskedAt === 'number' ? v.lastAskedAt : null,
+      goodAt: typeof v?.goodAt === 'number' ? v.goodAt : null,
       done: v?.done === true,
     };
   } catch {

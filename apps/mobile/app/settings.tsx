@@ -29,7 +29,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { designsOpen } from '@/lib/page-designs/store';
+import { checkDesigns, useDesigns } from '@/lib/page-designs/store';
 import { appVersion, LAST_COMMIT_TIME, nativeBuildLabel } from '@/lib/build-info';
 import { useSession, useSignOutAction } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
@@ -38,7 +38,7 @@ import { SUPPORT_EMAIL } from '@influnet/core';
 import { API_BASE_URL } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 import { getPushOsStatus } from '@/lib/push';
-import { rateApp } from '@/lib/app-rating';
+import { rateApp, useAppRated } from '@/lib/app-rating';
 import { ProBar } from '@/components/pro-bar';
 import { ProRing } from '@/components/pro/pro-ring';
 import {
@@ -96,11 +96,14 @@ export default function SettingsScreen() {
   const name = (isBusiness ? profile?.company_name : null) ?? profile?.name ?? 'Your profile';
   const username = profile?.username ?? null;
 
+  const rated = useAppRated((s) => s.rated);
+  const designs = useDesigns((s) => s.open);
   /** On, off or not asked yet, for the row's right-hand side. */
   const [pushOn, setPushOn] = useState<string | null>(null);
   useFocusEffect(
     useCallback(() => {
       void getPushOsStatus().then((s) => setPushOn(s === 'granted' ? 'On' : 'Off'));
+      checkDesigns();
     }, []),
   );
 
@@ -237,9 +240,9 @@ export default function SettingsScreen() {
               <SettingsRow
                 icon={Palette}
                 tint={SETTING_TINT.orange}
-                title={designsOpen() ? 'Page designs' : 'Profile design'}
-                hint={designsOpen() ? 'Try a new look for your public page' : 'Pick a look for each section'}
-                onPress={() => router.push(designsOpen() ? '/page-designs' : '/profile-design')}
+                title="Profile design"
+                hint={designs ? 'New looks you can get with your stars' : 'Pick a look for each section'}
+                onPress={() => router.push(designs ? '/page-designs' : '/profile-design')}
               />
             ) : null}
             {isCreator ? (
@@ -310,7 +313,7 @@ export default function SettingsScreen() {
           <SettingsRow icon={CirclePlay} tint={SETTING_TINT.orange} title="How things work" hint="Every short walkthrough" onPress={() => router.push('/guides' as Href)} />
           <SettingsRow icon={LifeBuoy} tint={SETTING_TINT.green} title="Influnet Support" hint="Chat with our team" onPress={() => router.push('/support')} />
           <SettingsRow icon={MessageSquareHeart} tint={SETTING_TINT.pink} title="Send feedback" hint="An idea, or something confusing" onPress={() => router.push('/feedback')} />
-          <SettingsRow icon={Star} tint={SETTING_TINT.gold} title="Rate Influnet" action hint="On Google Play" onPress={() => void rateApp()} />
+          <SettingsRow icon={Star} tint={SETTING_TINT.gold} title="Rate Influnet" action hint={rated ? 'Thank you for rating us' : Platform.OS === 'ios' ? 'On the App Store' : 'On Google Play'} onPress={() => void rateApp()} />
           <SettingsRow icon={FileText} title="Legal" hint="Terms, privacy and refunds" onPress={() => router.push('/legal')} />
         </SettingsGroup>
 

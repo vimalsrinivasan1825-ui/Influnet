@@ -7,6 +7,7 @@ import { refreshYouTubeSnapshot } from '@/lib/youtube';
 import { getSocialHandler, SocialProviderError, type SocialPlatform } from '@/lib/social';
 import { getOwnCreatorSocials } from '@/lib/public-profile/get-socials';
 import { logger } from '@/lib/logger';
+import { takeCheck, waitResponse } from '@/lib/paid-checks';
 
 /**
  * Apify actors run synchronously and can take ~15–50s each. With Facebook and X
@@ -17,8 +18,7 @@ export const maxDuration = 120;
 
 /**
  * Refresh one Apify-billed platform. Never throws: a provider outage on X must
- * not cost the creator the Instagram refresh they actually came for (and which
- * their rate-limit window has already been spent on).
+ * not cost the creator the Instagram refresh they actually came for.
  */
 async function refreshPlatform(
   userId: string,
@@ -89,62 +89,51 @@ export async function POST(req: Request) {
     // account is theirs (migration 215), so only proven ones are worth reading.
     const proven = (await getOwnCreatorSocials(user.id)).filter((s) => s.verified);
     const others = proven.filter(
-      (s): s is typeof s & { platform: 'facebook' | 'twitter' | 'linkedin' } =>
-        s.platform === 'facebook' || s.platform === 'twitter' || s.platform === 'linkedin',
+      (s): s is typeof s & { platform: 'facebook' | 'twitter' | 'threads' | 'linkedin' } =>
+        s.platform === 'facebook' || s.platform === 'twitter' || s.platform === 'threads' || s.platform === 'linkedin',
     );
 
     if (!igHandle && !ytHandle && others.length === 0) {
       return NextResponse.json({ error: 'No social handles connected' }, { status: 400 });
     }
 
-    // 3. Enforce Rate Limit, placed right before the expensive work so cheap
-    //    early rejections above don't consume the window. Two buckets, because
-    //    the two refreshes cost very different things: the Instagram scrape is
-    //    billed per call (1 per 5 hours), while YouTube is a public feed fetch
-    //    and can be refreshed as often as a creator reasonably would.
-    //    Facebook and X are billed the same way as Instagram, so any of the
-    //    three puts the request in the paid bucket; the cheap YouTube-only
-    //    bucket applies exactly when no paid platform is connected.
-    const paidRefresh = !!igHandle || others.length > 0;
-    const limited = paidRefresh
-      ? await enforceRateLimit(req, { bucket: 'profile:refresh', limit: 1, windowMs: 5 * 60 * 60 * 1000 })
-      : await enforceRateLimit(req, { bucket: 'profile:refresh:youtube', limit: 4, windowMs: 60 * 60 * 1000 });
-    if (limited) {
-      return NextResponse.json(
-        {
-          error: paidRefresh
-            ? 'You can only refresh your data once every 5 hours.'
-            : 'You can refresh your YouTube data a few times an hour. Try again shortly.',
-        },
-        { status: 429 }
-      );
-    }
+    // 3. Each account once every 24 hours (migration 262), whichever button asked.
+    //    Checked right before the expensive work, so the early answers above cost
+    //    nobody their turn. Accounts already read today are left out, not refused.
+    //    A lookup that fails is given back, so failures have a ceiling of their own.
+    const limited = await enforceRateLimit(req, { bucket: 'profile:refresh', limit: 4, windowMs: 5 * 60 * 60 * 1000, key: user.id });
+    if (limited) return NextResponse.json({ error: 'You have tried this a few times already. Try again in a few hours.' }, { status: 429 });
 
-    // 4. Instagram: scrape fresh data and capture the snapshot.
-    let instagram = false;
-    if (igHandle) {
-      const hikerUser = await getInstagramUser(igHandle);
-      if (hikerUser) {
-        instagram = await captureInstagramSnapshot(user.id, hikerUser);
+    let againAt: string | null = null;
+    let asked = 0;
+    const read = async (platform: string, run: () => Promise<boolean>): Promise<boolean> => {
+      const check = await takeCheck(user.id, `count:${platform}`);
+      if (!check.ok) {
+        if (!againAt || check.againAt < againAt) againAt = check.againAt;
+        return false;
       }
-    }
+      asked += 1;
+      const ok = await run().catch((err) => {
+        logger.warn('profile refresh: lookup failed', { userId: user.id, platform, error: String(err) });
+        return false;
+      });
+      if (!ok) await check.undo();
+      return ok;
+    };
 
-    // 5. YouTube: public Atom feed, no API key, no billing. A failure here never
-    //    fails the request — a creator with both platforms connected should not
-    //    lose their (rate-limited, paid) Instagram refresh because a channel
-    //    handle no longer resolves.
-    let youtube = false;
-    if (ytHandle) {
-      youtube = !!(await refreshYouTubeSnapshot(user.id, ytHandle));
-    }
-
-    // 6. The rest in parallel: independent actor runs, and one after another
-    //    would multiply how long the creator waits.
-    const done = await Promise.all(
-      others.map(async (o) => [o.platform, await refreshPlatform(user.id, o.platform, o.handle)] as const),
-    );
+    // 4. All at once: independent lookups, and one after another would multiply the
+    //    wait. None of them can cost the creator the others.
+    const [instagram, youtube, done] = await Promise.all([
+      igHandle ? read('instagram', async () => {
+        const live = await getInstagramUser(igHandle);
+        return live ? captureInstagramSnapshot(user.id, live) : false;
+      }) : false,
+      ytHandle ? read('youtube', async () => !!(await refreshYouTubeSnapshot(user.id, ytHandle))) : false,
+      Promise.all(others.map(async (o) => [o.platform, await read(o.platform, () => refreshPlatform(user.id, o.platform, o.handle))] as const)),
+    ]);
     const refreshed = Object.fromEntries(done);
 
+    if (asked === 0 && againAt) return waitResponse('Your numbers were updated less than 24 hours ago.', againAt);
     if (!instagram && !youtube && !done.some(([, ok]) => ok)) {
       return NextResponse.json(
         { error: 'Could not refresh your social data. Check your connected handles and try again.' },
@@ -152,7 +141,7 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ success: true, instagram, youtube, facebook: false, twitter: false, linkedin: false, ...refreshed });
+    return NextResponse.json({ success: true, instagram, youtube, facebook: false, twitter: false, threads: false, linkedin: false, ...refreshed });
   } catch (err) {
     return jsonError(500, 'Could not refresh your numbers. Please try again.', err);
   }

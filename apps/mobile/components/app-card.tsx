@@ -56,6 +56,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
     <MedalPopup
       onClose={onClose}
       medal={card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
+      short={card.need === 'verify' ? size * 0.68 : undefined}
       ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
       head={
         <Appear index={4} distance={10} style={{ alignItems: 'center', gap: 6 }}>

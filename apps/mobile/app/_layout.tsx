@@ -22,6 +22,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { AppUpdateBanner } from '@/components/app-update-banner';
 import { NotificationToastHost } from '@/components/notification-toast-host';
 import { AppCardHost } from '@/components/app-card';
+import { AppRatingHost } from '@/components/app-rating-prompt';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
@@ -351,6 +352,7 @@ export default function RootLayout() {
 
           {/* The console's own cards, last in line (migration 245). */}
           <AppCardHost enabled={introDone} />
+          <AppRatingHost />
 
           {/* The explanation shown before the OS notification prompt, only after a
               meaningful action (lib/push-prompt.ts). Nothing asks on app open. */}

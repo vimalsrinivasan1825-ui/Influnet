@@ -17,6 +17,7 @@ import { refreshYouTubeSnapshot } from '@/lib/youtube';
 import { fetchInstagramProfile } from '@/lib/instagram';
 import { linkForApp } from '@/lib/instagram-link';
 import { logger } from '@/lib/logger';
+import { nextChecks, takeCheck, waitResponse } from '@/lib/paid-checks';
 
 /**
  * A creator's social accounts and their audience counts (migration 209).
@@ -25,8 +26,9 @@ import { logger } from '@/lib/logger';
  * `verified: false` until they prove it is theirs through
  * /api/verification/ownership (migration 215); brands see proven ones only.
  *
- * GET                                  → { socials, total, link_missing }
+ * GET                                  → { socials, total, link_missing, next_count_at }
  *   `link_missing`: their Influnet link was taken off Instagram (migration 258).
+ *   `next_count_at`: { instagram: when its count can be read again }, once every 24 hours.
  * PUT    { platform, handle, followers? } → add or change one; same envelope
  * POST   { platform }                  → read the count from the network now;
  *                                        same envelope plus { counted: boolean }
@@ -64,8 +66,9 @@ async function answer(admin: any, userId: string, extra: Record<string, unknown>
   if (error) return jsonError(500, 'Could not load your social accounts', error);
   const socials = ((data ?? []) as CreatorSocial[]).filter((s) => socialNetwork(s.platform));
   // The total is what brands see, so it counts proven accounts only.
-  const link_missing = !!(await linkForApp(userId).catch(() => null));
-  return NextResponse.json({ socials, total: totalFollowers(socials.filter((s) => s.verified)), link_missing, ...extra });
+  const [link, next] = await Promise.all([linkForApp(userId).catch(() => null), nextChecks(userId)]);
+  const next_count_at = Object.fromEntries(socials.flatMap((s) => (next[`count:${s.platform}`] ? [[s.platform, next[`count:${s.platform}`]]] : [])));
+  return NextResponse.json({ socials, total: totalFollowers(socials.filter((s) => s.verified)), link_missing: !!link, next_count_at, ...extra });
 }
 
 export async function GET(req: Request) {
@@ -99,6 +102,7 @@ export async function PUT(req: Request) {
 
     const before = normalizeSocialHandle(net.key, row[net.column]);
     const changed = before?.toLowerCase() !== handle.toLowerCase();
+    if (changed && net.soon) return jsonError(409, `${net.label} is coming soon. You can't add it yet.`);
     // Typing a name takes nothing, but one its owner has proven is not on offer.
     if (changed) {
       const { data: owner } = await admin
@@ -181,14 +185,16 @@ export async function POST(req: Request) {
       .maybeSingle();
     if (!claim) return jsonError(409, `Verify that this ${net.label} account is yours first. We read the count as part of that.`);
 
-    // Every lookup but YouTube's is billed, so it is counted per account and network.
+    // A lookup that fails is given back, so failures have a ceiling of their own.
     const limited = await enforceRateLimit(req, {
-      bucket: `profile:socials:count:${net.key}`, limit: net.key === 'youtube' ? 6 : 2,
-      windowMs: 5 * 60 * 60_000, key: user.id,
+      bucket: `profile:socials:count:${net.key}`, limit: 4, windowMs: 5 * 60 * 60_000, key: user.id,
     });
-    if (limited) return jsonError(429, `You've refreshed ${net.label} a few times already. Try again in a few hours.`);
+    if (limited) return jsonError(429, `You've tried ${net.label} a few times already. Try again in a few hours.`);
+    const check = await takeCheck(user.id, `count:${net.key}`);
+    if (!check.ok) return waitResponse(`${net.label} was updated less than 24 hours ago.`, check.againAt);
 
     const counted = await measure(user.id, net.key, handle);
+    if (!counted) await check.undo();
     return await answer(admin, user.id, { counted });
   } catch (error) {
     return jsonError(500, 'Internal server error', error);

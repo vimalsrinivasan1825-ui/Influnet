@@ -63,6 +63,8 @@ export interface SocialAnalyticsAccount {
   /** Followers per day read, oldest first. */
   history: { day: string; followers: number }[];
   fetched_at: string | null;
+  /** When its numbers can be read again. Null when they can be now. */
+  next_update_at?: string | null;
   posts: {
     url: string;
     title: string | null;
