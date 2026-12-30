@@ -14,6 +14,7 @@ import {
   AdminPage, Badge, Button, DataTable, Input, KpiRow, SectionCard, ago, nf, useInsight,
 } from "@/components/dashboard/admin/kit";
 import { SearchBox, Select } from "@/components/dashboard/admin/form";
+import { PageDesignsSwitch } from "./page-designs-switch";
 
 const FILTERS = { million: "1M+ on Instagram", removed: "Had a star removed" };
 
@@ -66,6 +67,8 @@ export default function LevelUpPage() {
         </SectionCard>
       )}
       {msg && <p role="status" className="text-sm font-semibold text-content">{msg}</p>}
+
+      <PageDesignsSwitch isSuper={isSuper} />
 
       <KpiRow
         loading={loading}
