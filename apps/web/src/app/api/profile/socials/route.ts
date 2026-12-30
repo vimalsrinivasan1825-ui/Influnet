@@ -96,6 +96,14 @@ export async function PUT(req: Request) {
 
     const before = normalizeSocialHandle(net.key, row[net.column]);
     const changed = before?.toLowerCase() !== handle.toLowerCase();
+    // Typing a name takes nothing, but one its owner has proven is not on offer.
+    if (changed) {
+      const { data: owner } = await admin
+        .from('social_account_claims').select('user_id')
+        .eq('platform', net.key).eq('handle', handle.toLowerCase()).eq('status', 'verified').neq('user_id', user.id)
+        .maybeSingle();
+      if (owner) return jsonError(409, `@${handle} is already verified on another Influnet account. If that account is yours, log in to it. If not, add your own ${net.label}.`);
+    }
     const updates: Record<string, unknown> = { [net.column]: handle, updated_at: new Date().toISOString() };
     // A different account's audience must not carry over to this one.
     if (changed && net.countColumn) updates[net.countColumn] = 0;

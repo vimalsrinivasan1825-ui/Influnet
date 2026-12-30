@@ -6,6 +6,7 @@
 import type { AppCard, CreatorSetup } from '@influnet/core';
 import { create } from 'zustand';
 import { endpoints } from './api';
+import { loadInstagramFound } from './instagram-found';
 import { readSnapshot, writeSnapshot } from './boot-cache';
 import { refreshLevelUp } from './level-up';
 
@@ -35,6 +36,7 @@ export async function askAppCards(): Promise<AppCard | null> {
 export async function setAppCardsUser(userId: string | null) {
   if (useAppCards.getState().userId === userId) return;
   latest++;
+  void loadInstagramFound(userId);
   useAppCards.setState({ userId, setup: null, card: null });
   if (!userId) return;
   const saved = await readSnapshot<CreatorSetup>(userId, SNAPSHOT);
@@ -46,7 +48,7 @@ export async function refreshSetup() {
   await Promise.all([refreshLevelUp(), askAppCards()]);
 }
 
-/** True only for a creator from the short signup whose Instagram is not verified. */
+/** A creator who has to verify Instagram first: from the short signup, or their name was verified by its owner. */
 export const useInstagramLocked = () => useAppCards((s) => s.setup?.locked === true);
 /** Something is left to do from the short signup. */
-export const setupOpen = (s: CreatorSetup | null) => !!s?.short && (s.locked || s.items.some((i) => !i.done));
+export const setupOpen = (s: CreatorSetup | null) => !!s && (s.locked || (s.short && s.items.some((i) => !i.done)));

@@ -14,7 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { ExternalLink } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
-import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
+import { publicProfileUrl } from '@/lib/site';
 import { CopyForBio } from '@/components/copy-for-bio';
 import { Button, Txt } from '@/components/ui';
 import { BioVerifyGuideModal, WatchGuideButton } from '@/components/bio-verify-guide-modal';
@@ -117,7 +117,7 @@ export function BioVerifyStep({
       <BioVerifyGuideModal
         visible={guideOpen}
         onClose={() => setGuideOpen(false)}
-        displayUrl={publicProfileUrlDisplay(username)}
+        link={publicProfileUrl(username)}
         handle={handle}
         name={name}
       />

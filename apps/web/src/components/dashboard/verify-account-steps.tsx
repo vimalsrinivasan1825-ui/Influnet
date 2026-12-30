@@ -139,7 +139,6 @@ export function VerifyAccountSteps({
           open
           onClose={() => setGuideOpen(false)}
           profileUrl={link}
-          displayUrl={link.replace(/^https?:\/\//, "")}
           handle={handle.replace(/^@/, "")}
           name="Your name"
         />

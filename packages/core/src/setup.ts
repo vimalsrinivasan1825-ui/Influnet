@@ -18,6 +18,8 @@ export interface CreatorSetup {
   locked: boolean;
   verified: boolean;
   handle: string | null;
+  /** The Instagram its owner verified, so this creator no longer has it. Absent on an old server. */
+  lost_handle?: string | null;
   verify_stars: number;
   items: SetupItem[];
 }

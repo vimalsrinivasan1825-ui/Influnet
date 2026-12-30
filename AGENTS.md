@@ -314,6 +314,18 @@ later, one screen each (`app/setup/[item].tsx`), and pays stars once.
   admin chooses in the console (App cards & signup). `deploy-dev.yml` sets both on
   for dev; everywhere else they are off.
 
+**An Instagram name belongs to whoever proves it** (migration 246, asked for by the
+owner 2026-12-30). Any number of people may type the same one; only a *verified*
+claim makes it taken. When someone verifies, a trigger on `social_account_claims`
+takes the name, its numbers and its picture from every other creator who typed it and
+locks them (`creator_setup.lost_handle`) until they verify one of their own, old
+accounts included. Brands with the same name are left alone. `tellLostInstagram()`
+tells them once; call it after any new way of verifying.
+
+The "how to verify" guide is one HTML drawing, `packages/core/src/verify-guide.ts`,
+shown in a web view by the app and a frame by the website. When Instagram moves a
+button, change it there.
+
 ## The admin CRM can message real people
 
 `/dashboard/admin/broadcasts` sends real push notifications, in-app pop-ups and

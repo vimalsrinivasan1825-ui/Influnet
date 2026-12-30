@@ -15,8 +15,8 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { BadgeCheck, Check, ChevronDown, ExternalLink, PlayCircle, X } from 'lucide-react-native';
-import { WHY_VERIFY, ownershipGuide } from '@influnet/core';
+import { BadgeCheck, Check, ChevronDown, ChevronRight, ExternalLink, Play, X } from 'lucide-react-native';
+import { ownershipGuide } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
@@ -26,11 +26,14 @@ import { refreshSetup, useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { CopyForBio } from '@/components/copy-for-bio';
+import { InstagramAccount } from '@/components/instagram-account';
+import { InstagramIcon } from '@/components/social-icons';
 import {
   Badge,
   Button,
   Card,
   ErrorState,
+  PressableScale,
   ScreenScroll,
   SkeletonCard,
   Txt,
@@ -234,6 +237,8 @@ export default function VerificationScreen() {
       await loadProfile();
       refresh();
       refreshPipeline();
+      // Their photo and numbers are copied from Instagram just after the answer.
+      setTimeout(() => void loadProfile(), 8000);
     } else {
       setMessage(
         res.data?.message ??
@@ -397,46 +402,36 @@ export default function VerificationScreen() {
         </Card>
       ) : (
         <>
-          <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
-              <Txt variant="title1" style={{ flex: 1 }}>
-                Verify your Instagram
-              </Txt>
-              <Button
-                label="Watch the guide"
-                variant="ghost"
-                icon={<PlayCircle size={15} color={t.color.brand} />}
-                onPress={() => router.push('/verification-guide')}
-              />
-            </View>
-            <Txt variant="body" tone="soft">
-              Add your Influnet link to your Instagram links to show the account
-              is yours. It takes about a minute. {WHY_VERIFY.short}
+          <View style={{ gap: 6, alignItems: 'center' }}>
+            <InstagramIcon size={64} />
+            <Txt variant="title1" center style={{ marginTop: 6 }}>Verify your Instagram</Txt>
+            <Txt variant="body" tone="soft" center>
+              Add your Influnet link to your Instagram. It takes about a minute, and we never ask for your password.
             </Txt>
           </View>
 
-          {profile?.instagram_handle ? (
-            <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Txt variant="footnote" tone="muted">
-                Account
-              </Txt>
-              <Txt variant="bodyStrong">@{profile.instagram_handle}</Txt>
-            </Card>
-          ) : (
-            <Card>
-              <Txt variant="footnote" tone="warn">
-                Add your Instagram handle to your profile first — we need to know
-                which account to check.
-              </Txt>
-            </Card>
-          )}
+          <InstagramAccount handle={igHandle} onChanged={() => { setVerifyUrl(null); setMessage(null); }} />
 
-          {!verifyUrl ? (
+          {igHandle ? (
+            <PressableScale onPress={() => router.push('/verification-guide')} accessibilityRole="button" accessibilityLabel="Watch how to verify, 40 seconds">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.md, paddingRight: t.spacing.lg, borderRadius: t.radii.xl, backgroundColor: t.color.brandSoft }}>
+                <View style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand }}>
+                  <Play size={24} color={t.color.white} fill={t.color.white} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt variant="bodyStrong">Watch how to do it</Txt>
+                  <Txt variant="footnote" tone="soft">40 seconds, on a phone like yours</Txt>
+                </View>
+                <ChevronRight size={18} color={t.color.brand} />
+              </View>
+            </PressableScale>
+          ) : null}
+
+          {!igHandle ? null : !verifyUrl ? (
             <Button
               label="Get my link"
               onPress={initiate}
               loading={busy}
-              disabled={!profile?.instagram_handle}
             />
           ) : (
             <>
@@ -465,7 +460,7 @@ export default function VerificationScreen() {
 
               <Card style={{ gap: t.spacing.md }}>
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  Step 3 — come back here
+                  Step 3: come back here
                 </Txt>
                 <Button label="I've added the link" onPress={confirm} loading={busy} />
               </Card>

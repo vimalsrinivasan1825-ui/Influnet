@@ -28,6 +28,7 @@ import {
   rescoreAfterOwnership,
 } from '@/lib/verification-ownership';
 import type { Role } from '@/lib/verification';
+import { tellLostInstagram } from '@/lib/creator-setup';
 
 // The confirm step scrapes the live bio (Apify actor ~15s).
 export const maxDuration = 60;
@@ -158,7 +159,7 @@ export async function POST(req: Request) {
         const already = /already verified/i.test(error.message || '');
         return jsonError(
           already ? 409 : 500,
-          already ? `This ${net.label} account is already verified by another Influnet account.` : 'Could not start verification',
+          already ? `@${normHandle} is already verified on another Influnet account. If that account is yours, log in to it. If not, add your own ${net.label}.` : 'Could not start verification',
           error,
         );
       }
@@ -293,6 +294,7 @@ export async function POST(req: Request) {
             : `We couldn't find your Influnet link yet. ${guide.missing}`,
         });
       }
+      if (net.key === 'instagram') after(() => tellLostInstagram(normHandle));
       if (auth.role === 'influencer') {
         const keep = live.capture;
         const admin = serviceRoleClient() as any;

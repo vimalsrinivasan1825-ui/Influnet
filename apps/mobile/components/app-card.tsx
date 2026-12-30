@@ -24,6 +24,7 @@ import { useTheme } from '@/lib/theme';
 import { greets, useToday } from '@/lib/today';
 import { ART } from '@/lib/topic-art';
 import { useGuides } from '@/components/guides/use-guides';
+import { InstagramIcon } from '@/components/social-icons';
 import { MedalPopup } from '@/components/level-up/medal-popup';
 import { TintGround } from '@/components/level-up/tint-ground';
 import { Appear, Button, Txt } from '@/components/ui';
@@ -54,7 +55,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
   return (
     <MedalPopup
       onClose={onClose}
-      medal={<Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
+      medal={card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
       ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
       head={
         <Appear index={4} distance={10} style={{ alignItems: 'center', gap: 6 }}>

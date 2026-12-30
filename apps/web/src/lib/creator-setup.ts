@@ -5,6 +5,7 @@
  */
 import type { AppCard, CreatorSetup } from '@influnet/core';
 import { logger } from '@/lib/logger';
+import { notifyUser } from '@/lib/notify';
 import { serviceRoleClient } from '@/lib/supabase/service';
 
 type Mode = 'off' | 'test' | 'everyone';
@@ -51,3 +52,20 @@ export const creatorSetup = (userId: string) => call<CreatorSetup>('creator_setu
 export const nextAppCard = (userId: string) => call<AppCard>('app_card_next', { p_user: userId, p_default: cardsDefaultMode() });
 export const markAppCard = (userId: string, card: string, action: 'shown' | 'tapped') =>
   call<null>('app_card_mark', { p_user: userId, p_card: card, p_action: action });
+
+/**
+ * The owner of `handle` just verified it. The database already took the name from
+ * everyone else who had typed it (migration 246); this tells them, once each.
+ */
+export async function tellLostInstagram(handle: string): Promise<void> {
+  const rows = await call<{ user_id: string; handle: string }[]>('take_lost_instagram', { p_handle: handle });
+  for (const r of rows ?? []) {
+    await notifyUser({
+      userId: r.user_id,
+      type: 'verification',
+      title: 'Add your own Instagram',
+      body: `@${r.handle} was verified by its owner, so it is no longer on your account. Add yours and verify it to go on.`,
+      link: '/dashboard/verification',
+    });
+  }
+}

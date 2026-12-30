@@ -13,6 +13,8 @@ import {
   passwordStrengthScore,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
+import { rememberInstagram } from '@/lib/instagram-found';
+import { supabase } from '@/lib/supabase';
 import { completeSignup, useUsernameAvailability, useEmailAvailability, useUsernameSuggestions, useInstagramAvailability } from '@/lib/use-signup';
 import { usePhoneOtp, useSignupConfig } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
@@ -262,6 +264,7 @@ export default function CreatorSignup() {
       // The wizard's back interception cancels ANY removal of this screen —
       // this one included, which is why a successful signup used to bounce
       // back a step instead of entering the app. Stand it down first.
+      rememberInstagram((await supabase.auth.getSession()).data.session?.user.id, instagram, igConnect.profile);
       allowLeave();
       router.replace('/');
     } catch {

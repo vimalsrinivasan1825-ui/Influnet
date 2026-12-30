@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { buildSignals } from '@/lib/verification-scraper';
 import { enrichWithLiveData } from '@/lib/verification-live';
 import { captureInstagramSnapshot } from '@/lib/social-snapshot';
+import { tellLostInstagram } from '@/lib/creator-setup';
 import { refreshYouTubeSnapshot } from '@/lib/youtube';
 import { normalizeHandle } from '@/lib/instagram';
 import { originFromHeaders } from '@/lib/site';
@@ -183,6 +184,7 @@ export async function POST(req: Request) {
         links: (liveProfile as { externalUrls?: string[] | null } | null)?.externalUrls ?? null,
         origin: originFromHeaders(req.headers),
       });
+      if (signals.ownership_verified) await tellLostInstagram(igHandle);
     }
 
     // Email-domain proof lives in the DB, not the scrape: the bonus needs both a

@@ -3,12 +3,11 @@
  * verify Instagram, then a few things to fill in, each with the stars it pays.
  */
 import { Pressable, View } from 'react-native';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Lock } from 'lucide-react-native';
 import { SETUP, type CreatorSetup } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { BADGE_ART } from '@/lib/level-up-art';
+import { InstagramIcon } from '@/components/social-icons';
 import { StarPrice } from '@/components/page-designs/star-price';
 import { Button, Txt } from '@/components/ui';
 
@@ -23,16 +22,16 @@ export function SetupList({ setup }: { setup: CreatorSetup }) {
       {setup.locked ? (
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Image source={BADGE_ART.verified} contentFit="contain" accessible={false} style={{ width: 58, height: 58 }} />
+            <InstagramIcon size={52} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="title2" style={{ fontSize: 18, lineHeight: 23 }}>Verify your Instagram</Txt>
-              <Txt variant="footnote" tone="soft">Brands cannot see you, and you cannot apply, until you do.</Txt>
+              <Txt variant="title2" style={{ fontSize: 18, lineHeight: 23 }}>{setup.lost_handle && !setup.handle ? 'Add your own Instagram' : 'Verify your Instagram'}</Txt>
+              <Txt variant="footnote" tone="soft">{setup.lost_handle && !setup.handle ? `@${setup.lost_handle} was verified by its owner. ` : ''}Brands cannot see you, and you cannot apply, until you do.</Txt>
             </View>
           </View>
           <Button variant="brand" label={setup.verify_stars > 0 ? `Verify and get ${setup.verify_stars} stars` : 'Verify now'} onPress={() => router.push('/verification')} />
         </View>
       ) : null}
-      {left.length > 0 ? (
+      {setup.short && left.length > 0 ? (
         <View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingBottom: 6 }}>
             <Txt variant="bodyStrong">Finish your profile</Txt>

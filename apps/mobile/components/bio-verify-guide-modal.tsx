@@ -1,48 +1,28 @@
 /**
- * "Watch how it works" for the signup ownership step.
- *
- * This is the SAME animation Settings → How to verify plays
- * (components/verification/verify-guide-animation.tsx): a measured camera
- * panning over a phone that copies the link, switches to Instagram, edits the
- * bio, pastes, saves, comes back and verifies. It replaces an earlier
- * signup-only walkthrough built from six flat mini-scenes, which taught the
- * same steps far less clearly and looked like a different product.
- *
- * There is deliberately no second implementation here: the animation is
- * imported, not re-drawn, so the signup and post-signup guides can never drift
- * apart again. The only difference is where the details come from — Settings
- * reads them off the session, and here they are passed in from the wizard,
- * because at this point in signup there is no account yet.
+ * "Watch how it works" for the ownership step of the long signup. The same guide as
+ * app/verification-guide.tsx; there is no account yet, so the details are passed in.
  */
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { Play, Pause, ShieldCheck, X } from 'lucide-react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Play, ShieldCheck, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Txt } from '@/components/ui';
-import {
-  GUIDE_STEPS,
-  VerifyGuideAnimation,
-} from '@/components/verification/verify-guide-animation';
+import { VerifyGuide } from '@/components/verification/verify-guide';
 
 export function BioVerifyGuideModal({
   visible,
   onClose,
-  displayUrl,
+  link,
   handle,
   name,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** Display form of the link the copy button copies, e.g. influnet.in/c/priya. */
-  displayUrl: string;
+  /** The full link the copy button copies. */
+  link: string;
   handle: string;
   name: string;
 }) {
   const t = useTheme();
-  const [playing, setPlaying] = useState(true);
-  const [step, setStep] = useState(0);
-
-  const cleanHandle = handle.replace(/^@/, '') || 'yourhandle';
 
   return (
     <Modal
@@ -84,81 +64,10 @@ export function BioVerifyGuideModal({
           </Pressable>
         </View>
 
-        <ScrollView
-          contentContainerStyle={{
-            flexGrow: 1,
-            justifyContent: 'center',
-            paddingHorizontal: t.spacing.lg,
-            paddingBottom: t.spacing['3xl'],
-            gap: t.spacing.lg,
-          }}
-        >
-          <Txt variant="footnote" tone="muted">
-            Step {step + 1} of {GUIDE_STEPS.length} · {GUIDE_STEPS[step]?.label}
-          </Txt>
-
-          {/* Mounted only while the sheet is open. The animation runs a frame
-              callback for as long as it exists, and this sits inside the
-              signup wizard — there is no reason to burn frames behind a
-              closed sheet for the rest of the flow. */}
-          {visible ? (
-            <VerifyGuideAnimation
-              displayUrl={displayUrl}
-              handle={cleanHandle}
-              name={name.trim() || 'Your name'}
-              playing={playing}
-              onStep={setStep}
-            />
-          ) : null}
-
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {GUIDE_STEPS.map((s, i) => (
-              <View
-                key={s.t}
-                style={{
-                  height: 6,
-                  borderRadius: 3,
-                  width: i === step ? 24 : 6,
-                  backgroundColor: i === step ? t.color.brand : t.color.hairlineStrong,
-                }}
-              />
-            ))}
-          </View>
-
-          <Pressable
-            onPress={() => setPlaying((v) => !v)}
-            accessibilityRole="button"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              alignSelf: 'flex-start',
-              paddingVertical: 6,
-            }}
-          >
-            {playing ? (
-              <Pause size={15} color={t.color.contentSoft} />
-            ) : (
-              <Play size={15} color={t.color.contentSoft} />
-            )}
-            <Txt variant="footnote" tone="soft">
-              {playing ? 'Pause' : 'Play'}
-            </Txt>
-          </Pressable>
-
-          <View
-            style={{
-              backgroundColor: t.color.surfaceMuted,
-              borderRadius: t.radii.md,
-              padding: t.spacing.md,
-            }}
-          >
-            <Txt variant="footnote" tone="soft">
-              Your profile link is what proves the account is yours. Leave it in your links —
-              it&apos;s the page you want brands to land on, and we can re-check it later.
-            </Txt>
-          </View>
-        </ScrollView>
+        {/* Only while open: it draws all the time it exists. */}
+        <View style={{ flex: 1, paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm }}>
+          {visible ? <VerifyGuide link={link} handle={handle} name={name} /> : null}
+        </View>
 
         <View
           style={{
