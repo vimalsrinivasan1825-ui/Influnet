@@ -10,9 +10,12 @@ vi.mock('expo-device', () => ({ osVersion: '26.1' }));
 vi.mock('expo-updates', () => updates);
 vi.mock('react-native', () => ({ Platform: { get OS() { return phone.os; } } }));
 
-const load = async () => ({
-  ...(await import('../../../mobile/lib/build-info')),
-  ...(await import('../../../mobile/lib/client-build')),
+// By variable, so the website's type check does not follow them into React Native.
+const INFO = '../../../mobile/lib/build-info';
+const BUILD = '../../../mobile/lib/client-build';
+const load = async (): Promise<{ appVersion: () => string | null; clientBuildLabel: () => string | undefined }> => ({
+  ...(await import(/* @vite-ignore */ INFO)),
+  ...(await import(/* @vite-ignore */ BUILD)),
 });
 
 describe('what the app says it runs', () => {
