@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { flagFresh, vendorEnabled } from '../feature-flags';
+import { beat } from '../job-runs';
 import { flushEmailOutbox } from './outbox';
 
 const EVERY_MS = 60_000;
@@ -17,10 +19,19 @@ export function startEmailOutboxTicker(): void {
   setInterval(async () => {
     if (running) return;
     running = true;
+    let ok = true;
     try {
       await flushEmailOutbox(sb);
     } catch (err) {
+      ok = false;
       console.error('[email] outbox flush failed:', err);
+    }
+    try {
+      // Says this ran, and whether mail is on here: off is not a fault.
+      const emailOn = (await flagFresh('notify_emails')) && vendorEnabled('vendor_resend');
+      await beat(sb, 'email_outbox', ok, { email_on: emailOn });
+    } catch (err) {
+      console.error('[email] outbox beat failed:', err);
     } finally {
       running = false;
     }
