@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View, type ImageSourcePropType, type TextStyle, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { ArrowRight, ArrowUpRight, Search } from 'lucide-react-native';
+import { ArrowRight, ArrowUpRight, type LucideIcon } from 'lucide-react-native';
 import { CARD_ART } from '@/lib/home-art';
 import { useTheme } from '@/lib/theme';
 import type { RequestCounts } from '@/lib/use-request-counts';
@@ -33,19 +33,6 @@ export function useGround(ground: Ground = 'grey'): ViewStyle {
   return { backgroundColor: colour, borderRadius: 26, overflow: 'hidden', borderWidth: ground === 'white' ? 1.5 : 0, borderColor: t.color.hairline };
 }
 
-/** Tapping it opens app/ask.tsx, where the typing happens. */
-export function AskBar({ onPress }: { onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Search. What do you want to do?">
-      <View style={[useGround(), { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 18 }]}>
-        <Search size={21} strokeWidth={2.4} color={t.color.brand} />
-        <Txt variant="callout" tone="muted" style={{ fontWeight: '500' }}>What do you want to do?</Txt>
-      </View>
-    </PressableScale>
-  );
-}
-
 function OpenMark({ plain }: { plain?: boolean }) {
   const t = useTheme();
   return (
@@ -58,6 +45,10 @@ function OpenMark({ plain }: { plain?: boolean }) {
 export interface Square {
   key: string;
   title: string;
+  /** A web address under the title, small. */
+  address?: string;
+  /** The sign people know for this number from other apps, over it. */
+  icon?: LucideIcon;
   /** The big number, and what it counts said smaller beside it. */
   figure?: string;
   unit?: string;
@@ -76,7 +67,9 @@ export interface Square {
  * running a little off the edge (owner, 2026-12-30).
  */
 function SquareCard({ card, width }: { card: Square; width: number }) {
+  const t = useTheme();
   const ground = useGround(card.ground);
+  const Icon = card.icon;
   const small = width < 150;
   const pad = small ? 13 : 16;
   const two = card.lines.length > 1;
@@ -89,19 +82,22 @@ function SquareCard({ card, width }: { card: Square; width: number }) {
     <PressableScale
       onPress={card.onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${card.title}: ${[card.figure && `${card.figure} ${card.unit ?? ''}`.trim(), ...card.lines.map((l) => l.text), missing.length && `Not added yet: ${missing.join(', ')}`].filter(Boolean).join('. ')}`}
+      accessibilityLabel={`${card.title}: ${[card.address, card.figure && `${card.figure} ${card.unit ?? ''}`.trim(), ...card.lines.map((l) => l.text), missing.length && `Not added yet: ${missing.join(', ')}`].filter(Boolean).join('. ')}`}
       style={{ width, height: width }}
     >
       <View style={[ground, { flex: 1, padding: pad, paddingBottom: pad + 4 }]}>
-        <Image source={card.art} contentFit="contain" accessible={false} style={{ position: 'absolute', width: art, height: art, right: -width * (two ? (small ? 0.33 : 0.26) : small && card.figure ? 0.2 : 0.13), bottom: -width * 0.08 }} />
+        {/* Before the picture, so the networks pass behind the phone. */}
         {card.socials ? (
-          <View style={{ position: 'absolute', left: 0, top: small ? 39 : 46 }}>
-            <NetworkStrip connected={card.socials} width={width} size={small ? 20 : 25} pad={pad} />
+          <View style={{ position: 'absolute', left: 0, top: small ? 38 : 52 }}>
+            <NetworkStrip connected={card.socials} width={width} size={small ? 27 : 40} pad={pad} />
           </View>
         ) : null}
+        <Image source={card.art} contentFit="contain" accessible={false} style={{ position: 'absolute', width: art, height: art, right: -width * (two ? (small ? 0.33 : 0.26) : small && card.figure ? 0.2 : 0.13), bottom: -width * 0.08 }} />
         <Txt maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[card.figure || small ? CARD_TITLE : BIG_TITLE, { marginRight: 28 }]}>{card.title}</Txt>
+        {card.address ? <Txt maxFontSizeMultiplier={1} tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} ellipsizeMode="middle" style={{ marginTop: 2, fontSize: small ? 10.5 : 11.5, lineHeight: 15, fontWeight: '500' }}>{card.address}</Txt> : null}
         {card.figure ? (
           <View style={{ marginTop: 'auto' }}>
+            {Icon ? <Icon size={small ? 20 : 23} strokeWidth={2.1} color={t.color.content} /> : null}
             {/* Smaller before it runs under the picture. */}
             <View style={{ maxWidth: width * (two ? 0.5 : 0.44) }}>
             <Txt maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: small ? 26 : 31, lineHeight: small ? 31 : 36, fontWeight: '500', letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}>

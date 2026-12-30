@@ -5,8 +5,8 @@ import { usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight } from 'lucide-react-native';
 import { linkMissingWords, nextCelebration, type LinkMissing } from '@influnet/core';
-import { useLevelUp } from '@/lib/level-up';
-import { closeLinkPopup, linkPopupShown, useLinkRemoved } from '@/lib/link-removed';
+import { useLevelUp, useLevelUpPlayer } from '@/lib/level-up';
+import { closeLinkPopup, linkPopupAway, linkPopupShown, useLinkRemoved } from '@/lib/link-removed';
 import { SCENE_TINT } from '@/lib/home-art';
 import { PopupOpen, usePopupBusy } from '@/lib/popup-busy';
 import { useTheme } from '@/lib/theme';
@@ -16,6 +16,8 @@ import { TintGround } from '@/components/level-up/tint-ground';
 import { InstagramIcon } from '@/components/social-icons';
 import { Appear, Button, Txt } from '@/components/ui';
 
+/** How long the day's star may keep this waiting for its answer. */
+const STAR_WAIT = 4000;
 /** Not over a chat or a form somebody is in the middle of. */
 const TABS = ['/home', '/campaigns', '/requests', '/messages', '/projects'];
 
@@ -27,7 +29,7 @@ function Card({ link }: { link: LinkMissing }) {
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     linkPopupShown();
-    return closeLinkPopup;
+    return linkPopupAway;
   }, []);
   return (
     <>
@@ -75,6 +77,17 @@ export function LinkRemovedHost({ enabled }: { enabled: boolean }) {
   const starCard = useLevelUp((s) => s.card);
   const celebrating = useLevelUp((s) => !!nextCelebration(s.levelUp));
   const guideOpen = useGuides((s) => !!s.openId);
+  const player = useLevelUpPlayer();
+  const starAsked = useLevelUp((s) => s.asked);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    setWaited(false);
+    const timer = setTimeout(() => setWaited(true), STAR_WAIT);
+    return () => clearTimeout(timer);
+  }, [player]);
+  // The star goes first, once a day. Without this wait it arrived a moment later and
+  // took this one's place.
+  if (player && !starAsked && !waited) return null;
   if (!enabled || !due || !sure || !TABS.includes(path)) return null;
   if (starCard || celebrating || guideOpen) return null;
   return <WhenClear link={due} />;

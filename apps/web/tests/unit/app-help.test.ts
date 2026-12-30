@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findHelp, HELP_PLACES, HELP_POPULAR, HELP_QUESTIONS, HELP_TOPICS } from '@influnet/core';
+import { findHelp, HELP_PLACES, HELP_POPULAR, HELP_TYPED, HELP_QUESTIONS, HELP_TOPICS } from '@influnet/core';
 
 const app = join(__dirname, '../../../mobile/app');
 const answer = (text: string) => findHelp(text)?.answer?.key ?? null;
@@ -38,6 +38,15 @@ describe('Home search', () => {
       const path = p.href.split('?')[0].slice(1);
       const files = [`${path}.tsx`, `${path}/index.tsx`, `(tabs)/${path}.tsx`, ...(path.startsWith('setup/') ? ['setup/[item].tsx'] : [])];
       expect(files.some((f) => existsSync(join(app, f))), p.href).toBe(true);
+    }
+  });
+  it('types only questions it can answer in the search bar, short enough for a small phone', () => {
+    expect(HELP_TYPED.length).toBeGreaterThan(3);
+    for (const k of HELP_TYPED) {
+      const q = HELP_QUESTIONS.find((x) => x.key === k)!;
+      expect(q.ask.length, q.ask).toBeLessThanOrEqual(28);
+      const r = findHelp(q.ask)!;
+      expect([r.answer?.key, ...r.questions.map((x) => x.key)], q.ask).toContain(k);
     }
   });
   it('has no repeated keys, and every topic has questions', () => {

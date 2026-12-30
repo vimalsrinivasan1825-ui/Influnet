@@ -108,6 +108,9 @@ export const HELP_QUESTIONS: HelpQuestion[] = [
 /** Shown when nothing matched. */
 export const HELP_POPULAR = ['paid', 'verify', 'request', 'share'];
 
+/** Typed out in Home's search bar, one after another. Short enough for the smallest phone. */
+export const HELP_TYPED = ['paid', 'visitors', 'price', 'work', 'share', 'stars'];
+
 // ── Matching ──────────────────────────────────────────────────────
 
 /** Words that say nothing about what someone wants. */

@@ -27,7 +27,10 @@ async function weigh() {
   const { userId, setup, fresh } = useAppCards.getState();
   const link = setup?.link ?? null;
   clearTimeout(timer);
-  if (!userId || !link) return closeLinkPopup();
+  if (!userId || !link) {
+    clearTimeout(counting);
+    return useLinkRemoved.setState({ due: null, sure: false, up: false });
+  }
   // Already on the screen: keep it there, with the newest words.
   if (useLinkRemoved.getState().up) return useLinkRemoved.setState({ due: link });
   let last: { state?: string; at?: number } | null = null;
@@ -41,13 +44,34 @@ async function weigh() {
 }
 useAppCards.subscribe((s, was) => { if (s.setup !== was.setup || s.userId !== was.userId) void weigh(); });
 
-export function linkPopupShown() {
-  useLinkRemoved.setState({ up: true });
+/** On the screen this long, it was seen. */
+const SEEN = 1500;
+let counted = false;
+let counting: ReturnType<typeof setTimeout> | undefined;
+function count() {
+  clearTimeout(counting);
+  if (counted) return;
+  counted = true;
   const { userId, setup } = useAppCards.getState();
   if (userId && setup?.link) void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ state: setup.link.state, at: Date.now() })).catch(() => {});
 }
+
+export function linkPopupShown() {
+  counted = false;
+  useLinkRemoved.setState({ up: true });
+  clearTimeout(counting);
+  counting = setTimeout(count, SEEN);
+}
+/** They answered it. */
 export function closeLinkPopup() {
+  if (useLinkRemoved.getState().up) count();
   useLinkRemoved.setState({ due: null, sure: false, up: false });
+}
+/** Something else took the screen. One nobody had time to read is still due. */
+export function linkPopupAway() {
+  clearTimeout(counting);
+  if (!useLinkRemoved.getState().up) return;
+  useLinkRemoved.setState(counted ? { due: null, sure: false, up: false } : { up: false });
 }
 
 /** True while another pop-up must wait. One already on the screen is never taken away. */

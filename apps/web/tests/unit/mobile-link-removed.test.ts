@@ -70,6 +70,22 @@ describe('the missing link pop-up', () => {
     expect(state().due).toBeNull();
   });
 
+  it('is still due when something took its place before it could be read, and not after', async () => {
+    await answer(gone());
+    m.linkPopupShown();
+    await vi.advanceTimersByTimeAsync(300);
+    m.linkPopupAway();
+    expect(state()).toMatchObject({ up: false, sure: true, due: { state: 'removed' } });
+    await answer(gone());
+    expect(state().due).not.toBeNull();
+    m.linkPopupShown();
+    await vi.advanceTimersByTimeAsync(2000);
+    m.linkPopupAway();
+    expect(state()).toMatchObject({ up: false, due: null });
+    await answer(gone());
+    expect(state().due).toBeNull();
+  });
+
   it('stays up when the server answers again, and goes when the link is back', async () => {
     await answer(gone());
     m.linkPopupShown();

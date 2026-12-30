@@ -29,7 +29,7 @@ import { Pressable, Share, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { BadgeCheck, ChevronRight } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, Eye } from 'lucide-react-native';
 import { BADGES, firstCollabCard, flowOf, followerRank, levelByNumber, LEVELS, nextStarTip, SOCIAL_NETWORKS, socialNetwork, VERIFIABLE } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -42,7 +42,7 @@ import { formatCount, formatCurrency } from '@/lib/format';
 import { markLevelUpSeen, refreshLevelUp, useLevelUp } from '@/lib/level-up';
 import { BADGE_ART, LEVEL_ART_LOCKED, STAR_ART } from '@/lib/level-up-art';
 import { designsOpen } from '@/lib/page-designs/store';
-import { publicProfileUrl } from '@/lib/site';
+import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
 import { CARD_ART, HOME_ART, SUBJECT } from '@/lib/home-art';
 import { heroLook, useHeroScroll, useHeroSize } from '@/lib/home-hero';
@@ -56,10 +56,11 @@ import { collabArt, FirstCollabCard } from '@/components/first-collab/card';
 import { BioLineCard } from '@/components/bio-line-card';
 import { useBioLineDue } from '@/lib/bio-line';
 import { RankCard } from '@/components/rank-card';
+import { AskBar } from '@/components/ask-bar';
 import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
 import { HomeHeader } from '@/components/home-header';
 import { NeedShortcuts, type Need, type Shortcut } from '@/components/home-needs';
-import { AskBar, MoneyCard, PageCard, ProposalCard, RequestsCard, SquareCards, WideCard, type Square } from '@/components/home-cards';
+import { MoneyCard, PageCard, ProposalCard, RequestsCard, SquareCards, WideCard, type Square } from '@/components/home-cards';
 import { HomeTiles, TileBars, type Tile } from '@/components/home-tiles';
 import { buildSetupSteps, setupSlide } from '@/components/home-setup-card';
 import { HomeMilestoneCard } from '@/components/home-milestone-card';
@@ -459,7 +460,7 @@ export default function HomeScreen() {
   // (owner, 2026-12-30): "active" alone gave them nothing to do.
   const theirs = Math.max(0, active - yourMove.length);
   const mainCards: Square[] = [
-    { key: 'views', title: 'Link views', figure: attention ? formatCount(views) : '–', lines: [{ text: viewsTile.note }], art: CARD_ART.views, onPress: insight('profile') },
+    { key: 'views', title: 'Link views', figure: attention ? formatCount(views) : '–', lines: [{ text: viewsTile.note?.replace(/^Last /, 'In ') ?? '' }], icon: Eye, art: CARD_ART.views, onPress: insight('profile') },
     {
       key: 'socials', title: 'Socials', ground: 'pink', art: CARD_ART.socials, socials,
       figure: String(socials.length), unit: `of ${SOCIAL_NETWORKS.length}`,
@@ -477,7 +478,7 @@ export default function HomeScreen() {
         : [{ text: counts?.completed ? `${counts.completed} finished` : 'None yet' }],
       onPress: () => router.push('/projects'),
     },
-    { key: 'taps', title: 'Link taps', figure: formatCount(reach?.clicks ?? 0), lines: [{ text: channels[0] ? platformLabel(channels[0].link_type) : 'None yet' }], art: CARD_ART.taps, onPress: insight('visitors') },
+    { key: 'taps', title: 'Link taps', address: profile?.username ? publicProfileUrlDisplay(profile.username) : undefined, figure: formatCount(reach?.clicks ?? 0), lines: [{ text: channels[0] ? platformLabel(channels[0].link_type) : 'None yet' }], art: CARD_ART.taps, onPress: insight('visitors') },
   ];
   const placeCards: Square[] = [
     { key: 'reminders', title: 'Reminders', lines: [{ text: 'Plan your shoots' }], ground: 'white', art: CARD_ART.calendar, onPress: () => router.push('/reminders') },
