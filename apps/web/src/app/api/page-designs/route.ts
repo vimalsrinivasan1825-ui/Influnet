@@ -5,9 +5,9 @@ import { myDesignPerson } from '@/lib/page-designs/mine';
 import { designState } from '@/lib/page-designs/server';
 
 /**
- * GET → { enabled, instagram_verified, photo, active, designs, stars, person }:
- * the page designs as this creator sees them, and their own data to preview
- * them with. `{ enabled: false }` alone when designs are not open to them.
+ * GET → { enabled, instagram_verified, active, designs, stars }: the page designs
+ * as this creator sees them. `{ enabled: false }` alone when they are not open to
+ * them. `?preview=1` adds { photo, person }, their own data to draw previews with.
  */
 export async function GET(req: Request) {
   try {
@@ -19,6 +19,7 @@ export async function GET(req: Request) {
 
     const state = await designState(auth.user.id);
     if (!state?.enabled) return NextResponse.json({ enabled: false });
+    if (new URL(req.url).searchParams.get('preview') !== '1') return NextResponse.json(state);
     const { data } = await auth.supabase.from('influencer_profiles').select('username').eq('user_id', auth.user.id).maybeSingle();
     const person = await myDesignPerson(auth.user.id, data?.username, new URL(req.url).origin);
     return NextResponse.json({ ...state, photo: !!person?.dp, person });

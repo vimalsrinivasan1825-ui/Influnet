@@ -180,6 +180,11 @@ describe('the live page', () => {
     }
   });
 
+  it('can preview every design for a creator with almost nothing on their page', () => {
+    const p = person({ userId: 'u2', name: 'Mira', username: 'mira' }, extras({ instagram: null, reviews: null, portfolio: [], socials: [] }), null);
+    for (const kind of DESIGN_KEYS) expect(renderDesign(kind, p, ART), kind).toContain('Mira');
+  });
+
   it('writes numbers the way today’s page does', () => {
     expect(livePage()).toContain('92K');
     expect(person(profile({ instagramFollowers: 1_240_000 }), extras({ socials: [], instagram: null })).short).toBe('1.2M');

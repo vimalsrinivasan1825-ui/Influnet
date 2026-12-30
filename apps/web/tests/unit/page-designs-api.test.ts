@@ -37,7 +37,7 @@ import { PUT } from '@/app/api/page-designs/active/route';
 import { PATCH } from '@/app/api/admin/level-up/designs/route';
 
 const put = (body: unknown) => PUT(new Request('https://x.test/api/page-designs/active', { method: 'PUT', body: JSON.stringify(body) }));
-const read = async () => (await GET(new Request('https://x.test/api/page-designs'))).json();
+const read = async (query = '?preview=1') => (await GET(new Request(`https://x.test/api/page-designs${query}`))).json();
 const patch = (body: unknown) => PATCH(new Request('https://x.test/api/admin/level-up/designs', { method: 'PATCH', body: JSON.stringify(body) }));
 
 beforeEach(() => {
@@ -53,6 +53,11 @@ beforeEach(() => {
 describe('reading page designs', () => {
   it('gives a creator the state and their own preview data', async () => {
     expect(await read()).toMatchObject({ enabled: true, photo: true, person: { dp: 'https://pics.example/a.jpg' } });
+  });
+  it('builds the preview data only when asked for it', async () => {
+    const light = await read('');
+    expect(light).toMatchObject({ enabled: true });
+    expect(light).not.toHaveProperty('person');
   });
   it('says only "not open" when the switch is off for them, or they are a brand', async () => {
     h.state = { ...h.state, enabled: false };
