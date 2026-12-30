@@ -5,6 +5,9 @@ import type { Metadata } from 'next';
 import { ReportButton } from '@/components/safety/report-dialog';
 import { ProfileVisitBeacon } from '@/components/public-profile/visit-beacon';
 import EditorialProfile from '@/components/public-profile/editorial/editorial-profile';
+import DesignProfile from '@/components/public-profile/design/design-profile';
+import { DESIGN_ART } from '@/components/public-profile/design/art';
+import { drawDesign } from '@/lib/page-designs/draw';
 import {
   type RawPublicProfile,
   extractContact,
@@ -210,23 +213,34 @@ export async function CreatorProfile({
     isOwner || (!!user && (await canSee({ supabase: rsc as any, user }, 'profile.audience')).allowed);
   const viewForViewer = projectProfileForTier(view, canSeeAudience);
 
+  // The creator's chosen design (migration 255). Never while their sections are
+  // being edited or previewed: that work is on today's page.
+  const editingSections = sp?.design !== undefined || sp?.customize === '1';
+  const drawn = editingSections ? null : drawDesign(extras.pageDesign, view, {
+    art: DESIGN_ART, levelUp, featured: layout.featured, ctaHref, ctaLabel, embedded,
+  });
+
   return (
     <>
-      <EditorialProfile
-        data={viewForViewer}
-        // The app's editor previews unpublished designs through `design`
-        // (designs only — see applyProfileDesignParam). The web owner already
-        // previews in place, so it is honoured for the embedded page alone.
-        layout={embedded ? applyProfileDesignParam(layout, sp?.design) : layout}
-        isOwner={isOwner}
-        startCustomizing={isOwner && sp?.customize === '1'}
-        isPro={ownerIsPro}
-        ctaHref={ctaHref}
-        ctaLabel={ctaLabel}
-        collaborationStats={collaborationStats}
-        levelUp={levelUp}
-        embedded={embedded}
-      />
+      {drawn ? (
+        <DesignProfile {...drawn} username={isOwner ? null : username} profileUrl={view.profileUrl} />
+      ) : (
+        <EditorialProfile
+          data={viewForViewer}
+          // The app's editor previews unpublished designs through `design`
+          // (designs only — see applyProfileDesignParam). The web owner already
+          // previews in place, so it is honoured for the embedded page alone.
+          layout={embedded ? applyProfileDesignParam(layout, sp?.design) : layout}
+          isOwner={isOwner}
+          startCustomizing={isOwner && sp?.customize === '1'}
+          isPro={ownerIsPro}
+          ctaHref={ctaHref}
+          ctaLabel={ctaLabel}
+          collaborationStats={collaborationStats}
+          levelUp={levelUp}
+          embedded={embedded}
+        />
+      )}
       {/* Profile views (migration 229). Not the owner, and not the mobile app's
           own embed, which is how a creator previews their page. */}
       {!isOwner && !embedded && <ProfileVisitBeacon username={username} />}

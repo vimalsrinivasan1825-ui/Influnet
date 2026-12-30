@@ -78,6 +78,8 @@ h1,h2,h3{letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
 .grip{color:#A5A5AF}
 
 /* ── The public page. One set of content; each template is a class on .pp ── */
+/* public:start — from here to public:end also becomes the website's styles (scripts/build-page-designs.mjs). */
+.pp .ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
 .pp{--pb:#F2F2F4;--pc:#fff;--pi:#111114;--pi2:#62626D;--pl:#E8E8ED;--pa:#DB0A7B;--on:#fff;--rad:24px;--df:'Plus Jakarta Sans',sans-serif;--sh:0 1px 2px rgba(17,17,20,.05),0 12px 26px -10px rgba(17,17,20,.18);background:var(--pb);color:var(--pi);min-height:100%;padding-bottom:40px}
 .pp h1,.pp h2,.pp .num b{font-family:var(--df)}
 .pp h2{font-size:22px;font-weight:800;margin-bottom:14px}
@@ -260,6 +262,8 @@ a.lk,a.job,a.reel{display:block}a.lk.row1{display:flex}a.reel{flex:none}
  .pp.t-cover .who{margin:0;padding:28px 0 0}.pp.t-cover .who h1{margin-top:0}.pp.t-cover .who h1 span{color:var(--pi)}.pp.t-cover .hero .face{height:480px;border-radius:0}
  .pp.t-studio .who{margin:-30px 12px 0}
 }
+
+/* public:end */
 
 /* Admin, on a laptop */
 .adm{display:grid;grid-template-columns:320px minmax(0,1fr) 340px;height:100%;background:#F2F2F4}
