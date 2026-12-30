@@ -661,7 +661,11 @@ BEGIN
       IF j.last_tick_at < now() - INTERVAL '30 minutes' THEN
         v_state := 'late';
         v_reason := 'The database timer has not run for over 30 minutes.';
-      ELSIF j.last_ok_at < now() - INTERVAL '30 minutes' THEN
+      ELSIF EXISTS (SELECT 1 FROM public.job_runs r
+                     WHERE r.job = 'engage' AND r.created_at < now() - INTERVAL '30 minutes'
+                       AND r.created_at > coalesce(j.last_ok_at, '-infinity')) THEN
+        -- Asked for over 30 minutes ago with nothing good since. A pause while
+        -- switched off asks for nothing, so it does not count.
         v_state := 'late';
         v_reason := 'No good run in the last 30 minutes.';
       END IF;
