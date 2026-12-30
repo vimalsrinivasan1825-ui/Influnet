@@ -11,7 +11,8 @@ import {
 } from '@/lib/public-profile/load-public-creator';
 import { projectProfileForTier } from '@/lib/public-profile/tier-projection';
 import { publicOrigin } from '@/lib/site';
-import { creatorView, metadataFor, signedOutCta } from '../../[username]/creator-profile';
+import { creatorView } from '@/lib/public-profile/creator-view';
+import { metadataFor, signedOutCta } from '../../[username]/creator-profile';
 import { SignInFirst } from './sign-in-first';
 
 /**
