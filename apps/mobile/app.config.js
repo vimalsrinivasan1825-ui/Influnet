@@ -92,6 +92,12 @@ const IDENTITY_BY_PROFILE = {
 };
 
 /**
+ * The Facebook SDK is linked into every iOS build, with or without the Meta app
+ * ID below, so its version is pinned for every profile.
+ */
+config.expo.plugins.push('./plugins/with-facebook-ios-sdk');
+
+/**
  * Meta (Facebook) SDK — install attribution + App Events for Meta Ads Manager.
  *
  * Added only when BOTH values are set (the `production` profile sets them in
@@ -109,6 +115,13 @@ const IDENTITY_BY_PROFILE = {
 const metaAppId = process.env.FACEBOOK_APP_ID;
 const metaClientToken = process.env.FACEBOOK_CLIENT_TOKEN;
 if (metaAppId && metaClientToken) {
+  // SDK 19 started sending screen titles, links and screen layouts to Meta by
+  // itself. We only share the few events in lib/meta.ts, so both are off.
+  config.expo.ios.infoPlist = {
+    ...config.expo.ios.infoPlist,
+    FBSDKAutoLogMetaDataEnabled: false,
+    FBSDKAutoLogProductImprovementEnabled: false,
+  };
   config.expo.plugins.push([
     'react-native-fbsdk-next',
     {
