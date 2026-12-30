@@ -1,6 +1,6 @@
 /** Your public page: the look it has now, and every look it could have. All of them can be tried. */
-import { useEffect } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
@@ -8,6 +8,9 @@ import { useLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { DESIGNS, designById, type PageDesign } from '@/lib/page-designs/catalog';
+import type { StillBox } from '@/lib/page-designs/document';
+import { useMyPage } from '@/lib/page-designs/use-my-page';
+import { DesignStills } from '@/components/page-designs/design-view';
 import { isMine, starsLeft, useDesigns } from '@/lib/page-designs/store';
 import { StarPrice } from '@/components/page-designs/star-price';
 import { TEST_NOTE } from '@/components/page-designs/get-design-sheet';
@@ -26,6 +29,19 @@ export default function PageDesignsScreen() {
   const left = starsLeft(total, owned);
   const now = designById(using ?? undefined);
   const wide = (Math.min(width, 640) - t.spacing.screen * 2 - 14) / 2;
+  // Each look, drawn with their own photo and work over an empty tile. The places
+  // are measured, because a longer name or larger text moves the rows below it.
+  const { person, error } = useMyPage();
+  const tall = Math.round(wide / 0.68);
+  const [at, setAt] = useState<Record<string, { x: number; y: number }>>({});
+  const place = (id: string, x: number, y: number) => setAt((p) => (p[id]?.x === x && p[id]?.y === y ? p : { ...p, [id]: { x, y } }));
+  const boxes = useMemo<StillBox[] | null>(() => (DESIGNS.every((d) => at[d.id]) ? DESIGNS.map((d) => ({ kind: d.id, ...at[d.id], w: wide, h: tall })) : null), [at, wide, tall]);
+  const [stills, setStills] = useState<'wait' | 'ready' | 'failed'>('wait');
+  const onState = useCallback((s: 'ready' | 'failed') => setStills(s), []);
+  // After the screen has slid in, so the slide stays smooth.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setSettled(true), 450); return () => clearTimeout(timer); }, []);
+  const bundled = stills === 'failed' || (!person && !!error);
   const open = (d: PageDesign) => router.push({ pathname: '/page-designs/[id]', params: { id: d.id } });
 
   return (
@@ -43,7 +59,6 @@ export default function PageDesignsScreen() {
 
       <Card style={{ gap: t.spacing.md }}>
         <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'center' }}>
-          {now ? <Image source={now.art} contentFit="cover" contentPosition="top" style={{ width: 62, height: 88, borderRadius: 12 }} /> : null}
           <View style={{ flex: 1 }}>
             <Txt variant="footnote" tone="muted">On your page now</Txt>
             <Txt variant="title3">{now?.name ?? 'Classic'}</Txt>
@@ -72,9 +87,11 @@ export default function PageDesignsScreen() {
         {DESIGNS.map((d) => {
           const on = d.id === using, mine = isMine(d, owned);
           return (
-            <PressableScale key={d.id} onPress={() => open(d)} accessibilityLabel={`${d.name}. ${d.about}. ${on ? 'On your page' : d.stars === 0 ? 'Free' : mine ? 'Yours' : `${d.stars} stars`}. Try it`} style={{ width: wide }}>
-              <View style={[{ borderRadius: 22, backgroundColor: t.color.surfaceCard }, t.shadows.card, on ? { borderWidth: 3, borderColor: t.color.brand } : null]}>
-                <Image source={d.art} contentFit="cover" contentPosition="top" style={{ width: '100%', aspectRatio: 0.68, borderRadius: on ? 19 : 22 }} />
+            <View key={d.id} onLayout={(e) => place(d.id, e.nativeEvent.layout.x, e.nativeEvent.layout.y)} style={{ width: wide }}>
+            <PressableScale onPress={() => open(d)} accessibilityLabel={`${d.name}. ${d.about}. ${on ? 'On your page' : d.stars === 0 ? 'Free' : mine ? 'Yours' : `${d.stars} stars`}. Try it`}>
+              <View style={[{ borderRadius: 22, backgroundColor: t.color.surfaceCard }, t.shadows.card, { height: tall }]}>
+                {bundled ? <Image source={d.art} contentFit="cover" contentPosition="top" style={{ width: '100%', height: '100%', borderRadius: 22 }} />
+                  : <View style={{ flex: 1, borderRadius: 22, backgroundColor: t.color.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>{stills === 'ready' ? null : <ActivityIndicator color={t.color.contentMuted} />}</View>}
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 6 }}>
                 <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{d.name}</Txt>
@@ -84,8 +101,15 @@ export default function PageDesignsScreen() {
               </View>
               <Txt variant="footnote" tone="muted" numberOfLines={2}>{d.about}</Txt>
             </PressableScale>
+            </View>
           );
         })}
+        {settled && boxes && person && !bundled ? (
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: stills === 'ready' ? 1 : 0 }}>
+            <DesignStills boxes={boxes} person={person} radius={22} onState={onState} />
+          </View>
+        ) : null}
+        {using && at[using] ? <View pointerEvents="none" style={{ position: 'absolute', left: at[using].x, top: at[using].y, width: wide, height: tall, borderRadius: 22, borderWidth: 3, borderColor: t.color.brand }} /> : null}
       </View>
       {now ? <Button label="Go back to Classic" variant="ghost" onPress={() => useDesigns.getState().use(null)} style={{ marginTop: t.spacing.lg }} /> : null}
       <Txt variant="footnote" tone="muted" center style={{ marginTop: t.spacing.lg }}>{TEST_NOTE}</Txt>

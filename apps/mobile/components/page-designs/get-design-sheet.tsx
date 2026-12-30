@@ -1,5 +1,5 @@
 /** Paying for a design with stars: the price, what is left, and what to do when there are not enough. */
-import { forwardRef } from 'react';
+import { forwardRef, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -8,7 +8,9 @@ import { useLevelUp } from '@/lib/level-up';
 import { STAR_ICON } from '@/lib/level-up-art';
 import { useTheme } from '@/lib/theme';
 import type { PageDesign } from '@/lib/page-designs/catalog';
+import type { DesignPerson } from '@/lib/page-designs/person';
 import { Button, ProgressBar, Sheet, Txt, type SheetRef } from '@/components/ui';
+import { DesignStills } from './design-view';
 import { StarPrice } from './star-price';
 
 function Line({ label, stars, strong }: { label: string; stars: number; strong?: boolean }) {
@@ -22,10 +24,13 @@ function Line({ label, stars, strong }: { label: string; stars: number; strong?:
 
 export const TEST_NOTE = 'Test version: no stars are taken, and your real page does not change yet.';
 
-export const GetDesignSheet = forwardRef<SheetRef, { design: PageDesign; have: number; owned: boolean; onGet: () => void; onUse: () => void; onClose: () => void }>(
-  function GetDesignSheet({ design, have, owned, onGet, onUse, onClose }, ref) {
+export const GetDesignSheet = forwardRef<SheetRef, { design: PageDesign; person: DesignPerson | null; have: number; owned: boolean; onGet: () => void; onUse: () => void; onClose: () => void }>(
+  function GetDesignSheet({ design, person, have, owned, onGet, onUse, onClose }, ref) {
     const t = useTheme();
     const router = useRouter();
+    const [failed, setFailed] = useState(false);
+    const onState = useCallback((s: 'ready' | 'failed') => setFailed(s === 'failed'), []);
+    const box = useMemo(() => [{ kind: design.id, x: 0, y: 0, w: 150, h: 214 }], [design.id]);
     const levelUp = useLevelUp((s) => s.levelUp);
     const short = design.stars - have;
     const ways = levelUp ? earnRows(levelUp).filter((r) => !r.done).slice(0, 4) : [];
@@ -36,7 +41,9 @@ export const GetDesignSheet = forwardRef<SheetRef, { design: PageDesign; have: n
         {owned ? (
           <>
             <View style={{ alignItems: 'center', paddingVertical: t.spacing.sm }}>
-              <Image source={design.art} contentFit="cover" contentPosition="top" style={{ width: 150, height: 214, borderRadius: 20 }} />
+              <View style={{ width: 150, height: 214, borderRadius: 20, overflow: 'hidden', backgroundColor: t.color.surface }}>
+                {failed || !person ? <Image source={design.art} contentFit="cover" contentPosition="top" style={{ width: 150, height: 214 }} /> : <DesignStills boxes={box} person={person} radius={20} onState={onState} />}
+              </View>
             </View>
             <Txt variant="body" tone="soft" center>Keep it for good. Change your page whenever you like.</Txt>
             <Button label="Put it on my page" onPress={onUse} />
@@ -71,7 +78,7 @@ export const GetDesignSheet = forwardRef<SheetRef, { design: PageDesign; have: n
               <View style={rule}><Line label="Left after this" stars={-short} strong /></View>
             </View>
             <Txt variant="footnote" tone="muted">It is yours for good. Your level and badges stay the same when you spend stars.</Txt>
-            <Button label={`Get it for ${design.stars} stars`} onPress={onGet} />
+            <Button label="Get it for" accessibilityLabel={`Get it for ${design.stars} stars`} icon={<StarPrice stars={design.stars} size={22} color={t.color.surfaceCard} />} iconPosition="right" onPress={onGet} />
           </>
         )}
         <Txt variant="footnote" tone="muted" center>{TEST_NOTE}</Txt>

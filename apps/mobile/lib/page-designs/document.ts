@@ -8,23 +8,26 @@ const LOGOS: Record<string, string> = { instagram: '/instagram-logo.png', youtub
 const FONT: Partial<Record<DesignKind, string>> = { cover: '&family=Bodoni+Moda:opsz,wght@6..96,500', bento: '&family=Archivo:wdth,wght@62..125,400..900', post: '&family=Young+Serif' };
 const WEB: DesignKind[] = ['spotlight', 'gallery', 'story'];
 
-/** Our own bar sits above the preview, so the page does not leave room for a clock. */
+/** Edge to edge: `--st` is the phone's status bar, so nothing important sits under the clock or our buttons. */
 const FIT = `html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}img{-webkit-user-drag:none;pointer-events:none}
-.nav{padding-top:14px}.hero .n1{top:calc(76px + 1svh)}.pp .hero .nav{top:14px;padding:0}.t-bento .hero{padding-top:70px}.t-post .hero{padding-top:78px}.t-post .hero .stamp{top:66px}
-.st .bar{top:12px}.st .hd{top:26px}.go{display:none}.ch .dp{flex:none;aspect-ratio:1;height:auto;align-self:center}.medal{width:min(76vw,37svh,460px)}.pool{top:calc(37% + min(38vw,18.5svh,230px) - 14px)}.c-hot:not(.fin) .dp{width:min(58cqw,30cqh)}.c-hot:not(.fin) h1{font-size:min(calc(185cqw/var(--c)),19cqh)}.c-hot:not(.fin) p{font-size:19px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.word{bottom:158px}.cap{bottom:44px}.stp{margin-top:12px}.stp .five{display:flex}.stp .five img{width:22px;height:22px}.stp b{font-size:22px}`;
+.nav{padding-top:calc(var(--st) + 14px)}.hero .n1{top:calc(var(--st) + 76px + 1svh)}.pp .hero .nav{top:calc(var(--st) + 14px);padding:0}.t-bento .hero{padding-top:calc(var(--st) + 70px)}.t-post .hero{padding-top:calc(var(--st) + 78px)}.t-post .hero .stamp{top:calc(var(--st) + 66px)}
+.st .bar{top:calc(var(--st) + 12px)}.st .hd{top:calc(var(--st) + 26px)}.go{display:none}.ch .dp{flex:none;aspect-ratio:1;height:auto;align-self:center}.medal{width:min(76vw,37svh,460px)}.pool{top:calc(37% + min(38vw,18.5svh,230px) - 14px)}.c-hot:not(.fin) .dp{width:min(58cqw,30cqh)}.c-hot:not(.fin) h1{font-size:min(calc(185cqw/var(--c)),19cqh)}.c-hot:not(.fin) p{font-size:19px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.word{bottom:158px}.cap{bottom:44px}.stp{margin-top:12px}.stp .five{display:flex}.stp .five img{width:22px;height:22px}.stp b{font-size:22px}`;
 
-/** Who is looking, across the whole page. A picture of it always says whose phone it came from. */
-function mark(name: string): string {
-  const words = `PREVIEW  @${name}`.replace(/[^\w @.-]/g, '');
-  const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="250" height="170"><g transform="rotate(-24 125 85)" font-family="system-ui,sans-serif" font-size="15" font-weight="800" letter-spacing="1"><text x="17" y="91" fill="#000" fill-opacity=".34">${words}</text><text x="16" y="90" fill="#fff" fill-opacity=".62">${words}</text></g></svg>`;
-  return `<style>@keyframes wm{to{transform:translate(-250px,-170px)}}.wm{position:fixed;z-index:9999;inset:0 -250px -170px 0;pointer-events:none;opacity:.62;background:url("data:image/svg+xml,${encodeURIComponent(tile)}");animation:wm 24s linear infinite}</style><div class="wm" aria-hidden="true"></div>`;
-}
+/**
+ * For a small picture of a page: it draws itself, then everything stops. Eight
+ * pages that keep moving would drain a phone. An entrance is jumped to its end, so
+ * nobody's name is caught half faded in.
+ */
+const STOP = `<script>(()=>{const raf=window.requestAnimationFrame.bind(window),st=window.setTimeout.bind(window);let off=false;
+window.requestAnimationFrame=(f)=>off?0:raf(f);window.setTimeout=(f,n,...a)=>st((...x)=>{if(!off)f(...x)},n,...a);window.setInterval=()=>0;
+['animationend','transitionend'].forEach((e)=>addEventListener(e,(v)=>{if(off)v.stopImmediatePropagation()},true));
+st(()=>{off=true;document.getAnimations().forEach((a)=>{try{a.finish()}catch{a.pause()}})},1500)})()</script>`;
 
 export function exampleCreator(): DesignPerson {
   return samplePerson('arjun', (k) => PICTURES[k] ?? '');
 }
 
-export function designDocument(kind: DesignKind, person: DesignPerson, { base, markedFor }: { base: string; markedFor: string | null }): string {
+export function designDocument(kind: DesignKind, person: DesignPerson, { base, top = 0, still = false }: { base: string; top?: number; still?: boolean }): string {
   const site = WEB.includes(kind);
   const css = site ? CSS.folio + (kind === 'spotlight' ? '' : CSS[kind]) : CSS.page;
   const js = kind === 'spotlight' ? [JS.scroll, JS.folio] : kind === 'gallery' ? [JS.scroll, JS.gallery] : kind === 'story' ? [JS.story] : [JS.page];
@@ -33,5 +36,22 @@ export function designDocument(kind: DesignKind, person: DesignPerson, { base, m
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800${site ? '&family=Archivo:wdth,wght@62..125,400..900' : FONT[kind] ?? ''}&display=swap">
-<style>${css}${FIT}</style></head><body style="--hot:${person.hot};--dk:${person.dk};--glow:${person.glow}">${body}${markedFor ? mark(markedFor) : ''}<script>${js.join('\n')}</script></body></html>`;
+<style>:root{--st:${Math.round(top)}px}${css}${FIT}${still ? 'html,body{overflow:hidden}' : ''}</style>${still ? STOP : ''}</head><body style="--hot:${person.hot};--dk:${person.dk};--glow:${person.glow}">${body}<script>${js.join('\n')}</script></body></html>`;
+}
+
+export interface StillBox { kind: DesignKind; x: number; y: number; w: number; h: number }
+
+/** The phone each small picture is drawn on, before it is made small. */
+const PHONE = 390;
+
+/** Several designs as small still pictures on one page: one web view for all of them, not one each. */
+export function stillsDocument(boxes: StillBox[], person: DesignPerson, { base, radius }: { base: string; radius: number }): string {
+  const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const frames = boxes.map(({ kind, x, y, w, h }) => {
+    const k = w / PHONE;
+    return `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><iframe title="" tabindex="-1" scrolling="no" style="width:${PHONE}px;height:${Math.ceil(h / k)}px;transform:scale(${k})" srcdoc="${attr(designDocument(kind, person, { base, still: true }))}"></iframe></div>`;
+  }).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>
+html,body{margin:0;background:transparent;overflow:hidden}div{position:absolute;overflow:hidden;border-radius:${radius}px}iframe{border:0;transform-origin:0 0;pointer-events:none;display:block}
+</style></head><body>${frames}</body></html>`;
 }

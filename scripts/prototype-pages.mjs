@@ -195,7 +195,7 @@ const { designDocument, exampleCreator, PICTURES } = await import(`data:text/jav
 const ours = (html) => Object.entries(PICTURES).reduce((h, [k, data]) => h.replaceAll(data, picAt(k)), html).replaceAll('https://art.test/level-up/', '../img/level-up/').replaceAll('https://art.test/influet_logo.png', '../art/logo-mark.png')
   .replace(/https:\/\/art\.test\/(\w+)-logo\.png/g, (_, n) => `../art/social-${n.toLowerCase()}.png`);
 for (const k of ['studio', 'cover', 'bento', 'night', 'post', 'story', 'gallery', 'spotlight']) {
-  const write = (name, markedFor) => fs.writeFileSync(path.join(OUT, 'screens', `design-${name}.html`), ours(designDocument(k, exampleCreator(), { base: 'https://art.test', markedFor })));
-  write(k, 'arjunnair');
-  write(`${k}-mine`, null);
+  const write = (name) => fs.writeFileSync(path.join(OUT, 'screens', `design-${name}.html`), ours(designDocument(k, exampleCreator(), { base: 'https://art.test', top: 47 })));
+  write(k);
+  write(`${k}-mine`);
 }

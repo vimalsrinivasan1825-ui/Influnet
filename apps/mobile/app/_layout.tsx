@@ -209,7 +209,7 @@ export default function RootLayout() {
                 ...SCREEN_SLIDE,
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: palette.surface },
-                headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
+                headerTitleStyle: { fontSize: 18, ...fontStyle('600'), color: palette.content },
                 headerBackButtonDisplayMode: 'minimal',
                 headerTintColor: palette.content,
                 contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surface },
