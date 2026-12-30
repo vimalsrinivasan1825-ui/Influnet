@@ -77,6 +77,12 @@ export interface HikerInstagramUser {
    * wrapper. Empty when the profile has no links.
    */
   externalUrls: string[];
+  /**
+   * True only when the provider returned the whole list of links, so that an
+   * empty or unmatched list really means "our link is not there". Absent or
+   * false means `externalUrls` may be incomplete: never read it as "removed".
+   */
+  linksKnown?: boolean;
   publicEmail: string | null;
   categoryName: string | null;
   // Some providers (e.g. Apify) return recency inline with the profile; when set
@@ -186,6 +192,8 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
     // This provider exposes only the single Website field; present it in the
     // same shape as Apify's multi-link array so callers need one code path.
     externalUrls: u.external_url ? [String(u.external_url)] : [],
+    // One field of several that Instagram allows, so the list is never complete.
+    linksKnown: false,
     publicEmail: u.public_email ?? null,
     categoryName: u.category_name ?? u.business_category_name ?? null,
   };

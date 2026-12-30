@@ -50,6 +50,15 @@ function collectExternalUrls(u: any): string[] {
   return Array.from(new Set([...primary, ...fromArray]));
 }
 
+/**
+ * Did the actor give us every link? An empty array means "no links"; a missing
+ * field, or an entry whose address we cannot read, means we do not know.
+ */
+function allLinksReturned(u: any): boolean {
+  return Array.isArray(u.externalUrls)
+    && u.externalUrls.every((l: any) => typeof l?.url === 'string' && l.url.length > 0);
+}
+
 function daysSince(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const t = Date.parse(iso);
@@ -132,6 +141,11 @@ async function getInstagramUserRequest(
     return null;
   }
 
+  return mapApifyProfile(u);
+}
+
+/** One dataset item from the actor, in the shared profile shape. */
+export function mapApifyProfile(u: any): HikerInstagramUser {
   const latest = Array.isArray(u.latestPosts) ? u.latestPosts.find((p: any) => p?.timestamp) : null;
 
   return {
@@ -147,6 +161,7 @@ async function getInstagramUserRequest(
     biography: u.biography ?? null,
     externalUrl: u.externalUrl ?? null,
     externalUrls: collectExternalUrls(u),
+    linksKnown: allLinksReturned(u),
     publicEmail: u.public_email ?? null, // not provided by this actor; kept for shape parity
     categoryName: u.businessCategoryName ?? null,
     lastPostDaysAgo: daysSince(latest?.timestamp),
