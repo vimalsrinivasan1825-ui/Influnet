@@ -26,7 +26,8 @@ export type LinkReason =
   | 'private'
   | 'no_links_field'
   | 'no_numbers'
-  | 'provider_error';
+  | 'provider_error'
+  | 'batch_fault';
 
 export interface LinkExpectation {
   /** The Instagram name this creator proved. */

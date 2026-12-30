@@ -42,6 +42,9 @@ import { logger } from './logger';
 
 export type BreakerName =
   | 'apify'
+  // Scheduled link checks (lib/instagram-link-batch.ts). Separate so a failing
+  // batch can never block a signup on `apify`.
+  | 'apify_recheck'
   | 'hikerapi'
   | 'razorpay'
   | 'stream'
@@ -75,6 +78,7 @@ const POLICY: Record<BreakerName, BreakerPolicy> = {
   expo_push_broadcast: { threshold: 3, cooldownMs: 60_000 },
   cloudinary: { threshold: 5, cooldownMs: 30_000 },
   apify: { threshold: 4, cooldownMs: 60_000 },
+  apify_recheck: { threshold: 3, cooldownMs: 10 * 60_000 },
   hikerapi: { threshold: 4, cooldownMs: 60_000 },
 };
 
