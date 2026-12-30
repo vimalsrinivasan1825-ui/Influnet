@@ -54,8 +54,29 @@ function facts(r: Row): string {
   return r.note ? `${line}\n\n${r.note}` : line;
 }
 
-export function summaryCard(rows: Row[], now: Date, title = 'Influnet services'): object {
-  const date = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+export interface Summary {
+  title: string;
+  dateLabel: string;
+  overall: string;
+  attention: boolean;
+  rows: { name: string; state: string; facts: string; attention: boolean; working: boolean }[];
+  total: string;
+}
+
+/** What both the card and the email say, in the same order. */
+export function summarise(rows: Row[], now: Date, title = 'Influnet services'): Summary {
+  return {
+    title,
+    dateLabel: now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }),
+    overall: overall(rows),
+    attention: rows.some(needsAttention),
+    rows: rows.map((r) => ({ name: r.name, state: STATE[r.state], facts: facts(r), attention: needsAttention(r), working: r.state === 'working' })),
+    total: monthTotal(rows),
+  };
+}
+
+export function summaryCard(rows: Row[], now: Date, title?: string): object {
+  const s = summarise(rows, now, title);
   const text = (value: string, more: object = {}) => ({ type: 'TextBlock', text: value, wrap: true, ...more });
   return {
     type: 'AdaptiveCard',
@@ -63,19 +84,17 @@ export function summaryCard(rows: Row[], now: Date, title = 'Influnet services')
     version: '1.4',
     msteams: { width: 'Full' },
     body: [
-      text(`${title} · ${date}`, { weight: 'Bolder', size: 'Large' }),
-      text(overall(rows), { weight: 'Bolder', color: rows.some(needsAttention) ? 'Attention' : 'Good' }),
-      ...rows.map((r) => ({
+      text(`${s.title} · ${s.dateLabel}`, { weight: 'Bolder', size: 'Large' }),
+      text(s.overall, { weight: 'Bolder', color: s.attention ? 'Attention' : 'Good' }),
+      ...s.rows.map((r) => ({
         type: 'Container',
         separator: true,
         items: [
-          text(`**${r.name}** · ${STATE[r.state]}`, {
-            color: needsAttention(r) ? 'Attention' : r.state === 'working' ? 'Good' : 'Default',
-          }),
-          ...(facts(r) ? [text(facts(r), { isSubtle: true, spacing: 'None', size: 'Small' })] : []),
+          text(`**${r.name}** · ${r.state}`, { color: r.attention ? 'Attention' : r.working ? 'Good' : 'Default' }),
+          ...(r.facts ? [text(r.facts, { isSubtle: true, spacing: 'None', size: 'Small' })] : []),
         ],
       })),
-      text(monthTotal(rows), { separator: true, weight: 'Bolder' }),
+      text(s.total, { separator: true, weight: 'Bolder' }),
     ],
   };
 }

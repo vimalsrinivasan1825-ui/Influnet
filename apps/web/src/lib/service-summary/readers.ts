@@ -53,6 +53,8 @@ export interface Context {
   vendorOn(key: 'vendor_apify' | 'vendor_razorpay' | 'vendor_stream' | 'vendor_resend' | 'vendor_expo_push'): boolean;
   /** Resolves when chat answers. */
   chat(): Promise<unknown>;
+  /** Summary emails about to go out, so today's count includes them. */
+  extraEmails?: number;
   /** The Azure cost query. Replaced for a preview made with someone's own login. */
   azureCost?: () => Promise<unknown>;
 }
@@ -300,13 +302,15 @@ async function resend(ctx: Context): Promise<Row> {
   const plan = ctx.plans.get('resend');
   const period = plan?.renews_on ? billingPeriod(plan.renews_on, 'monthly', ctx.now) : calendarMonth(ctx.now);
   // "Today" at 9 in the morning is nearly empty, so the daily limit is held against the last 24 hours.
-  const [month, lastDay] = await Promise.all([ctx.emailsSince(period.start), ctx.emailsSince(new Date(ctx.now.getTime() - DAY_MS))]);
+  let [month, lastDay] = await Promise.all([ctx.emailsSince(period.start), ctx.emailsSince(new Date(ctx.now.getTime() - DAY_MS))]);
   const row: Row = {
     ...base,
     state: ctx.vendorOn('vendor_resend') ? 'working' : 'off',
     note: "Counts this app's own emails only. Sign-in and password emails and the test server's are not in it, so the real number is higher.",
   };
   if (month === null || lastDay === null) return { ...row, state: 'could_not_check' };
+  month += ctx.extraEmails ?? 0;
+  lastDay += ctx.extraEmails ?? 0;
   const monthly = plan?.monthly_limit ?? null;
   const daily = plan?.daily_limit ?? null;
   const expected = expectedByEnd(month, period, ctx.now);

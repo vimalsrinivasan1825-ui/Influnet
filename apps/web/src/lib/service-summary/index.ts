@@ -6,6 +6,7 @@ import { getStreamClient } from '@/lib/stream';
 import { readServices, type Context, type Plan, type Row } from './readers';
 
 export { summaryCard, needsAttention, overall } from './card';
+export { emailSummary, summaryRecipients } from './email';
 export type { Row } from './readers';
 
 /** The same statuses the email limiter counts as gone out. */
@@ -35,6 +36,18 @@ export async function serviceContext(admin: SupabaseClient, now = new Date()): P
   };
 }
 
-export async function serviceRows(admin: SupabaseClient, now = new Date()): Promise<Row[]> {
-  return readServices(await serviceContext(admin, now));
+export async function serviceRows(admin: SupabaseClient, now = new Date(), extraEmails = 0): Promise<Row[]> {
+  return readServices({ ...(await serviceContext(admin, now)), extraEmails });
+}
+
+/** What earlier tries today already got out, so a retry does not send it again. */
+export async function sentToday(admin: SupabaseClient, now = new Date()): Promise<{ teams: boolean; emails: number }> {
+  const day = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const { data, error } = await admin.from('job_runs').select('counts').eq('job', 'services').eq('mode', 'on').eq('day', day);
+  if (error) logger.warn('[services] earlier runs could not be read', { error: error.message });
+  const counts = ((data ?? []) as { counts: { teams_posted?: number; emails_sent?: number } | null }[]).map((r) => r.counts);
+  return {
+    teams: counts.some((c) => c?.teams_posted === 1),
+    emails: Math.max(0, ...counts.map((c) => c?.emails_sent ?? 0)),
+  };
 }

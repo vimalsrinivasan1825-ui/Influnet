@@ -6,6 +6,9 @@ const h = vi.hoisted(() => ({
   post: vi.fn(async () => true),
   set: vi.fn(() => true),
   rows: vi.fn(async () => [{ key: 'a', name: 'A', state: 'working' }, { key: 'b', name: 'B', state: 'not_set_up' }]),
+  to: { current: [] as string[] },
+  mail: vi.fn(async () => ({ sent: 1, reason: null as string | null })),
+  done: { current: { teams: false, emails: 0 } },
 }));
 vi.mock('@/lib/cron-auth', () => ({ cronAuthorized: (r: Request) => r.headers.get('authorization') === 'Bearer secret' }));
 vi.mock('@/lib/first-collab', () => ({ engageAuthorized: async () => false }));
@@ -17,6 +20,9 @@ vi.mock('@/lib/service-summary', () => ({
   serviceRows: h.rows,
   needsAttention: (r: { state: string }) => r.state === 'problem',
   summaryCard: () => ({ type: 'AdaptiveCard' }),
+  summaryRecipients: () => h.to.current,
+  emailSummary: h.mail,
+  sentToday: async () => h.done.current,
 }));
 vi.mock('@/lib/teams', () => ({ postTeamsCard: h.post, teamsChannelSet: h.set }));
 
@@ -28,6 +34,8 @@ describe('POST /api/cron/services', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.run.current = { id: 7, mode: 'on', maxPeople: 25 };
+    h.to.current = [];
+    h.done.current = { teams: false, emails: 0 };
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -39,7 +47,7 @@ describe('POST /api/cron/services', () => {
   it('posts the card and records counts only', async () => {
     expect((await call()).status).toBe(200);
     expect(h.post).toHaveBeenCalledWith('daily', { type: 'AdaptiveCard' });
-    expect(h.finish.mock.calls[0].slice(2)).toEqual(['ok', { services: 2, need_attention: 0, cannot_check_yet: 1, posted: 1 }]);
+    expect(h.finish.mock.calls[0].slice(2)).toEqual(['ok', { services: 2, need_attention: 0, cannot_check_yet: 1, teams_posted: 1, emails_sent: 0 }, null]);
   });
 
   it('posts nothing in a dry run, here or on a server that only records', async () => {
@@ -59,7 +67,7 @@ describe('POST /api/cron/services', () => {
     expect(h.rows).not.toHaveBeenCalled();
   });
 
-  it('is blocked, not failed, with no channel address', async () => {
+  it('is blocked, not failed, with neither a channel nor an address', async () => {
     h.set.mockReturnValueOnce(false);
     expect((await call()).status).toBe(200);
     expect(h.finish.mock.calls[0][2]).toBe('blocked');
@@ -69,5 +77,49 @@ describe('POST /api/cron/services', () => {
     h.post.mockResolvedValueOnce(false);
     expect((await call()).status).toBe(500);
     expect(h.finish.mock.calls[0][2]).toBe('failed');
+  });
+
+  const counts = () => h.finish.mock.calls[0][3];
+  const address = 'team@example.test';
+
+  it('sends both, and counts the email about to go', async () => {
+    h.to.current = [address];
+    expect((await call()).status).toBe(200);
+    expect(h.rows.mock.calls[0]).toEqual([{}, expect.any(Date), 1]);
+    expect(counts()).toMatchObject({ teams_posted: 1, emails_sent: 1 });
+  });
+
+  it('still posts to Teams when the email fails, and says which went', async () => {
+    h.to.current = [address];
+    h.mail.mockResolvedValueOnce({ sent: 0, reason: 'not_allowlisted' });
+    expect((await call()).status).toBe(500);
+    expect(h.post).toHaveBeenCalled();
+    expect(h.finish.mock.calls[0].slice(2)).toEqual(['partial', expect.objectContaining({ teams_posted: 1, emails_sent: 0 }), 'The email did not go out (not_allowlisted).']);
+  });
+
+  it('still emails when Teams refuses the card', async () => {
+    h.to.current = [address];
+    h.post.mockResolvedValueOnce(false);
+    await call();
+    expect(h.mail).toHaveBeenCalled();
+    expect(h.finish.mock.calls[0][2]).toBe('partial');
+    expect(counts()).toMatchObject({ teams_posted: 0, emails_sent: 1 });
+  });
+
+  it('sends by email alone when there is no channel', async () => {
+    h.to.current = [address];
+    h.set.mockReturnValueOnce(false);
+    expect((await call()).status).toBe(200);
+    expect(h.post).not.toHaveBeenCalled();
+    expect(h.finish.mock.calls[0][2]).toBe('ok');
+  });
+
+  it('on a retry, sends only what has not gone', async () => {
+    h.to.current = [address];
+    h.done.current = { teams: true, emails: 0 };
+    await call();
+    expect(h.post).not.toHaveBeenCalled();
+    expect(h.mail).toHaveBeenCalled();
+    expect(counts()).toMatchObject({ teams_posted: 1, emails_sent: 1 });
   });
 });

@@ -157,6 +157,8 @@ const envSchema = z.object({
   // The Azure four are a sign-in that may only read costs; 2Factor's key is
   // otherwise held by the phone-otp function alone.
   TEAMS_DAILY_WEBHOOK_URL: z.string().url().optional(),
+  // Who also gets the summary by email, comma-separated.
+  SERVICE_SUMMARY_EMAILS: z.string().optional(),
   AZURE_COST_TENANT_ID: z.string().optional(),
   AZURE_COST_CLIENT_ID: z.string().optional(),
   AZURE_COST_CLIENT_SECRET: z.string().optional(),

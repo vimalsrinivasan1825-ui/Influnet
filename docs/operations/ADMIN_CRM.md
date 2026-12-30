@@ -209,7 +209,7 @@ counted and, when it is not working, why.
 | Clean-up | 03:00 | Deletes phone-code rows over 90 days, old read notifications, searches, ended sessions and broadcast rows, unfinished signups over 60 days, run records over 90 days. Plain SQL, needs no server | Off / Dry run (count only) / On |
 | Daily summary email | 10:30, retried until 13:15 | Yesterday's numbers to every super admin | Off / Dry run / On |
 | Reminders | 10:30, retried until 13:15 | Pro renewal (7, 3, 1 days and once after), and creators who signed up while Instagram checks were down | Off / Dry run / On |
-| Service summary | 09:00, retried until 12:15 | Posts every service's state, what is left, this month's cost and recharge advice to the team's Teams channel | Off / Dry run / On |
+| Service summary | 09:00, retried until 12:15 | Every service's state, what is left, this month's cost and recharge advice, to the Teams channel and by email | Off / Dry run / On |
 | Broadcasts | every 5 min, when something is due | Sends and finishes broadcasts | The broadcast itself |
 | Daily engine | every 10 min | First collab offers and one reminder a day | First collab screen |
 | Waiting email | every minute, inside the server | Activity mail that went unseen | `notify_emails` flag |
@@ -230,12 +230,15 @@ overlapping or repeated run cannot double-send.
 
 ### The morning service summary
 
-Migration 257. Settings on the web app, all optional except the first; a service
-with no key shows "Not set up here", never a guessed figure.
+Migration 257. Settings on the web app. Set the channel, an address or both: the
+two fail separately, and the run record says which went. Every key is optional; a
+service with none shows "Not set up here", never a guessed figure. The email
+obeys the email switch, `EMAIL_ALLOWLIST` and the Resend kill switch.
 
 | Setting | For |
 |---|---|
 | `TEAMS_DAILY_WEBHOOK_URL` | where the card goes. A secret: anyone with it can post |
+| `SERVICE_SUMMARY_EMAILS` | who also gets it by email, comma-separated (up to 10). Server setting only, never a file |
 | `AZURE_COST_TENANT_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SUBSCRIPTION_ID` | Azure costs. Make the read-only sign-in with `scripts/setup-azure-cost-reader.sh` |
 | `TWOFACTOR_API_KEY` | text message balance (the same key the `phone-otp` function holds) |
 | `SENTRY_API_TOKEN` | Sentry reports used. A read-only key (`org:read`) is enough; `SENTRY_ORG` only if the key sees more than one |

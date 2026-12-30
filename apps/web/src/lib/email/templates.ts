@@ -932,6 +932,47 @@ export const adminDigestEmail = define({
 
 // ── Registry ────────────────────────────────────────────────────────────────
 
+export const serviceSummaryEmail = define({
+  id: 'service_summary',
+  label: 'Daily service summary',
+  description: 'The morning summary of every service, to the addresses in SERVICE_SUMMARY_EMAILS. Not sent to app users.',
+  tier: 'account',
+  category: 'account',
+  sample: {
+    title: 'Influnet services',
+    dateLabel: 'Tue, 6 Oct',
+    overall: '1 needs attention.',
+    sample: false,
+    rows: [
+      { name: 'Email (Resend)', state: 'Working', facts: 'Left: 60 of 100 a day · Advice: fine', attention: false },
+      { name: 'Instagram checks (Apify)', state: 'Problem', facts: 'Left: $0.00 · Advice: recharge now', attention: true },
+    ],
+    total: 'Expected cost this month: not available.',
+  },
+  // The overall line is the subject, so it can be read without opening.
+  subject: (d) => {
+    const line = d.overall.replace(/\.$/, '').replace(/\. /g, ', ');
+    return `${d.sample ? 'SAMPLE · ' : ''}Influnet daily: ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+  },
+  render: (d) =>
+    renderEmail({
+      preheader: d.overall,
+      heading: d.title,
+      kicker: d.dateLabel,
+      reason: 'You receive this because your address is on the list for the daily service summary.',
+      body: [
+        p(`<strong>${esc(d.overall)}</strong>`),
+        ...d.rows.map((r) =>
+          panel(
+            { title: `${r.name} · ${r.state}`, text: esc(r.facts).replace(/\n+/g, '<br />') },
+            r.attention ? 'warning' : 'neutral',
+          ),
+        ),
+        p(`<strong>${esc(d.total)}</strong>`),
+      ].join(''),
+    }),
+});
+
 export const TEMPLATES = {
   welcome: welcomeEmail,
   verify_email: verifyEmailEmail,
@@ -957,6 +998,7 @@ export const TEMPLATES = {
   generic: genericEmail,
   delivery_test: deliveryTestEmail,
   admin_digest: adminDigestEmail,
+  service_summary: serviceSummaryEmail,
 } satisfies Record<string, TemplateDef<any>>;
 
 export type TemplateId = keyof typeof TEMPLATES;
