@@ -3189,6 +3189,36 @@ const spec = {
         }
       }
     },
+    "/api/admin/verifications/link-checks": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_verifications_link_checks",
+        "summary": "Changes the Instagram link checks: mode, paid checks, daily cap, resume (migration 253).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/verifications/link-checks/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/verifications": {
       "get": {
         "tags": [
@@ -5532,6 +5562,33 @@ const spec = {
         "operationId": "post_cron_engage",
         "summary": "The 10-minute run: offers of the first collab, then today's reminders (migration 224).",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/engage/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/cron/instagram-links": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_instagram_links",
+        "summary": "Collects the last paid batch of Instagram link checks and starts the next one (migration 253).",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/instagram-links/route.ts`",
         "security": [
           {
             "cronSecret": []
