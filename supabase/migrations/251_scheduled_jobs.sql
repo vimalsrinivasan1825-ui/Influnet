@@ -612,7 +612,7 @@ BEGIN
     ELSIF j.job = 'email_outbox' AND j.detail->>'email_on' = 'false' THEN
       v_state := 'off';
       v_reason := 'Email sending is switched off on this server.';
-    ELSIF n.base_url IS NULL AND j.job IN ('digest', 'reminders', 'broadcasts', 'engage') THEN
+    ELSIF n.base_url IS NULL AND j.job IN ('digest', 'reminders', 'services', 'broadcasts', 'engage') THEN
       v_state := 'blocked';
       v_reason := 'The server address is not set, so the timer cannot call it. Press Connect timer.';
     ELSIF v_last.status = 'blocked' THEN
@@ -636,7 +636,7 @@ BEGIN
         v_state := 'late';
         v_reason := 'No good clean-up in the last 26 hours.';
       END IF;
-    ELSIF j.job IN ('digest', 'reminders') THEN
+    ELSIF j.job IN ('digest', 'reminders', 'services') THEN
       -- The last day that should be finished: today from 13:30 IST, else yesterday.
       v_due_day := v_ist::DATE - CASE WHEN v_ist::TIME >= TIME '13:30' THEN 0 ELSE 1 END;
       IF j.mode_changed_at < (v_due_day + TIME '10:30') AT TIME ZONE 'Asia/Kolkata'
