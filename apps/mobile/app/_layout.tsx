@@ -239,6 +239,7 @@ export default function RootLayout() {
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
               <Stack.Screen name="guides" options={{ title: 'How things work' }} />
               <Stack.Screen name="ask" options={{ title: 'Search', ...whiteScreen }} />
+              <Stack.Screen name="links" options={{ title: 'Your links', ...whiteScreen }} />
               <Stack.Screen name="bio-line" options={{ title: 'Instagram bio', ...whiteScreen }} />
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
               <Stack.Screen name="creator/[username]" options={{ headerShown: false, ...whiteScreen }} />

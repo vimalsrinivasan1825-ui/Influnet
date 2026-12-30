@@ -18,6 +18,7 @@ import {
   Mail,
   MessageSquareHeart,
   Palette,
+  Link2,
   Pencil,
   RefreshCw,
   Share2,
@@ -239,6 +240,15 @@ export default function SettingsScreen() {
                 title={designsOpen() ? 'Page designs' : 'Profile design'}
                 hint={designsOpen() ? 'Try a new look for your public page' : 'Pick a look for each section'}
                 onPress={() => router.push(designsOpen() ? '/page-designs' : '/profile-design')}
+              />
+            ) : null}
+            {isCreator ? (
+              <SettingsRow
+                icon={Link2}
+                tint={SETTING_TINT.teal}
+                title="Your links"
+                hint="Shop, blog, podcast or course"
+                onPress={() => router.push('/links')}
               />
             ) : null}
             {isCreator ? (

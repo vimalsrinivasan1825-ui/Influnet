@@ -19,7 +19,7 @@
  * Everything runs on the UI thread via Reanimated, so a scroll during the
  * entrance does not drop it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -34,6 +34,13 @@ const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const ENTER_MS = 320;
 const ARRIVED: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }] };
 
+const Entrances = createContext(true);
+
+/** Everything inside is simply there: for what is built while the page scrolls. */
+export function NoEntrance({ children }: { children: ReactNode }) {
+  return <Entrances.Provider value={false}>{children}</Entrances.Provider>;
+}
+
 /**
  * Fade-and-rise entrance.
  *
@@ -42,13 +49,7 @@ const ARRIVED: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }] };
  * remaining shares the last slot, which is invisible to the eye and keeps the
  * screen's total settle time bounded no matter how many rows there are.
  */
-export function Appear({
-  children,
-  index = 0,
-  distance = 14,
-  from = 'below',
-  style,
-}: {
+interface AppearProps {
   children: ReactNode;
   index?: number;
   /** How far it travels. Small on purpose — a long slide reads as sluggish. */
@@ -56,7 +57,22 @@ export function Appear({
   /** The side it glides in from. Sideways is for a switch between two lists. */
   from?: 'below' | 'left' | 'right';
   style?: ViewStyle;
-}) {
+}
+
+export function Appear(props: AppearProps) {
+  const enters = useContext(Entrances);
+  // Decided once: switching later would build the section again.
+  const [animated] = useState(enters);
+  return animated ? <Entering {...props} /> : <View style={props.style}>{props.children}</View>;
+}
+
+function Entering({
+  children,
+  index = 0,
+  distance = 14,
+  from = 'below',
+  style,
+}: AppearProps) {
   const progress = useSharedValue(0);
   const [arrived, setArrived] = useState(false);
 

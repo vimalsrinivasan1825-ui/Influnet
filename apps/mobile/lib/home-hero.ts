@@ -4,10 +4,11 @@
  * Colours are deeper than LEVELS[].tint in @influnet/core: those sit behind dark
  * words on a card, these sit behind white ones.
  */
-import { useCallback, useState } from 'react';
-import { useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { create } from 'zustand';
 
 export interface HeroLook {
   /** Which background motion plays: a LEVELS key, or `brand`. */
@@ -78,21 +79,43 @@ export function homeLogoSpot(width: number, top: number, screenPad: number) {
 
 export interface HeroScroll {
   /** Give this to ScreenScroll as `offset`. */
-  y: SharedValue<number>;
-  /** Only the logo row is left on screen. */
-  folded: boolean;
+  y: Animated.Value;
+  /** The page is moving. The top holds still meanwhile, so the scroll has the phone to itself. */
+  moving: SharedValue<boolean>;
   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
+/** Only the logo row is left on screen. Apart from the screen, so a change redraws the top alone. */
+export const useHeroFolded = create<{ folded: boolean }>(() => ({ folded: false }));
+
+/** No scroll event for this long means it has stopped. */
+const STOPPED = 160;
+
 export function useHeroScroll({ height, fold }: HeroSize): HeroScroll {
-  const y = useSharedValue(0);
-  const [folded, setFolded] = useState(false);
+  const [y] = useState(() => new Animated.Value(0));
+  const moving = useSharedValue(false);
+  const now = useRef<{ at: number; busy: boolean; timer?: ReturnType<typeof setTimeout> }>({ at: 0, busy: false });
+  useEffect(() => {
+    const live = now.current;
+    return () => clearTimeout(live.timer);
+  }, []);
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      // `y` is not written here: this runs a moment late, and would pull the top back.
-      setFolded(e.nativeEvent.contentOffset.y > height - fold - FOLD_FOOT);
+      const live = now.current;
+      live.at = e.nativeEvent.contentOffset.y;
+      if (!live.busy) {
+        live.busy = true;
+        moving.value = true;
+      }
+      clearTimeout(live.timer);
+      live.timer = setTimeout(() => {
+        live.busy = false;
+        moving.value = false;
+        const folded = live.at > height - fold - FOLD_FOOT;
+        if (useHeroFolded.getState().folded !== folded) useHeroFolded.setState({ folded });
+      }, STOPPED);
     },
-    [height, fold],
+    [height, fold, moving],
   );
-  return { y, folded, onScroll };
+  return useMemo(() => ({ y, moving, onScroll }), [y, moving, onScroll]);
 }

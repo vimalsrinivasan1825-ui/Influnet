@@ -18,7 +18,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { formatCompactCurrency, formatCount } from '@/lib/format';
-import { HOME_CACHE_KEY } from '@/lib/home-data';
+import { campaignsKey, HOME_CACHE_KEY } from '@/lib/home-data';
 import type { HomeData } from '@/lib/home-model';
 import { peekFetchCache } from '@/lib/fetch-cache';
 import { levelByNumber } from '@influnet/core';
@@ -163,7 +163,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const home = numbers?.home;
   const verified = !!profile?.verified_badge || !!home?.profile?.verified;
   const views = home?.attention?.profile_views;
-  const live = numbers?.campaigns?.filter((c) => c.status === 'live').length;
+  const live = peekFetchCache<{ campaigns?: { status?: string }[] }>(campaignsKey(!isCreator))?.campaigns?.filter((c) => c.status === 'live').length;
   const paid = home?.money?.settled_payments_exist ? home.money.earned : null;
 
   const go = (href: Href) => closeSideMenu(() => router.push(href));

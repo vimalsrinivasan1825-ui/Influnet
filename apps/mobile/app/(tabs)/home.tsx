@@ -61,13 +61,13 @@ import { HomeHeader } from '@/components/home-header';
 import { NeedShortcuts, type Need, type Shortcut } from '@/components/home-needs';
 import { AskBar, MoneyCard, PageCard, ProposalCard, RequestsCard, SquareCards, WideCard, type Square } from '@/components/home-cards';
 import { HomeTiles, TileBars, type Tile } from '@/components/home-tiles';
-import { HomeBrowseCampaigns, buildSetupSteps, setupSlide } from '@/components/home-setup-card';
+import { buildSetupSteps, setupSlide } from '@/components/home-setup-card';
 import { HomeMilestoneCard } from '@/components/home-milestone-card';
-import { HomeCampaignsRail } from '@/components/home-campaigns-rail';
+import { HomeCampaignsPart } from '@/components/home-campaigns-part';
+import { LaterPart } from '@/components/later-part';
+import { useHomeReachScroll } from '@/lib/home-reach';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { HomeSkeleton } from '@/components/home-skeleton';
-import { TopicRail } from '@/components/topic-rail';
-import { ProBar } from '@/components/pro-bar';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
@@ -79,7 +79,6 @@ import { AppRatingPrompt } from '@/components/app-rating-prompt';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
 import { Appear, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
 
-const MEGAPHONE = require('../../assets/home/campaigns.png');
 
 function greeting() {
   const h = new Date().getHours();
@@ -122,18 +121,9 @@ export default function HomeScreen() {
   });
 
   const home = data?.home;
+  const reachScroll = useHomeReachScroll(!!home);
   const { state: collab } = useFirstCollab();
 
-  /**
-   * The rail's rows. A brand's own list is filtered to `live` — a draft or an
-   * expired campaign is not something to "discover", and drafts in particular
-   * are visible to nobody else, so surfacing them in a discovery rail teaches
-   * the wrong thing about what the section is.
-   */
-  const railCampaigns = useMemo(
-    () => (data?.campaigns ?? []).filter((c) => !c.status || c.status === 'live').slice(0, 8),
-    [data?.campaigns],
-  );
   const counts = home?.counts;
   const isCreator = (home?.role ?? profile?.role) === 'influencer';
 
@@ -471,7 +461,7 @@ export default function HomeScreen() {
   const mainCards: Square[] = [
     { key: 'views', title: 'Link views', figure: attention ? formatCount(views) : '–', lines: [{ text: viewsTile.note }], art: CARD_ART.views, onPress: insight('profile') },
     {
-      key: 'socials', title: 'Socials', ground: 'pink', socials,
+      key: 'socials', title: 'Socials', ground: 'pink', art: CARD_ART.socials, socials,
       figure: String(socials.length), unit: `of ${SOCIAL_NETWORKS.length}`,
       lines: [{ text: socials.length ? 'Added' : 'Add' }],
       onPress: () => router.push(socials.length ? '/social-analytics' : '/social-accounts'),
@@ -480,8 +470,9 @@ export default function HomeScreen() {
       key: 'projects', title: 'Projects', art: CARD_ART.projects, figure: String(active), unit: 'active',
       lines: active
         ? [
-            ...(yourMove.length ? [{ text: `${yourMove.length} waiting for you`, short: `${yourMove.length} waiting`, mine: true }] : []),
-            ...(theirs ? [{ text: `${theirs} with the brand`, short: `${theirs} with brand` }] : []),
+            // Short on purpose: the picture is half the card.
+            ...(yourMove.length ? [{ text: `${yourMove.length} need${yourMove.length === 1 ? 's' : ''} you`, mine: true }] : []),
+            ...(theirs ? [{ text: `${theirs} need${theirs === 1 ? 's' : ''} brand` }] : []),
           ]
         : [{ text: counts?.completed ? `${counts.completed} finished` : 'None yet' }],
       onPress: () => router.push('/projects'),
@@ -584,7 +575,12 @@ export default function HomeScreen() {
           void refreshLevelUp();
           return refresh();
         }}
-        onScroll={heroScroll.onScroll}
+        onScroll={(e) => {
+          heroScroll.onScroll(e);
+          reachScroll.onScroll(e);
+        }}
+        onContentSizeChange={reachScroll.onContentSizeChange}
+        onLayout={reachScroll.onLayout}
         offset={heroScroll.y}
         spinner={{ color: t.color.white, offset: heroSize.fold }}
         scrollIndicatorInsets={{ top: heroSize.fold }}
@@ -662,6 +658,7 @@ export default function HomeScreen() {
               </Appear>
             )}
 
+            <LaterPart part={2}>{() => (<>
             {collab && (collab.collab || collab.locked) ? (
               <Appear index={nextStep()}>
                 <FirstCollabCard state={collab} locked />
@@ -706,11 +703,15 @@ export default function HomeScreen() {
                 <HomeSection title="Your page" />
                 <View style={{ gap: 12 }}>
                   <PageCard onShare={shareProfile} onEdit={() => router.push('/edit-profile')} onDesign={() => router.push(designsOpen() ? '/page-designs' : '/profile-design')} />
+                  <WideCard title="Your links" note="Shop, blog, podcast, course" art={CARD_ART.taps} onPress={() => router.push('/links')} />
                   <SquareCards cards={placeCards} />
                 </View>
               </Appear>
             ) : null}
 
+            </>)}</LaterPart>
+
+            <LaterPart part={3}>{() => (<>
             {/* ── Projects ──────────────────────────────────────────── */}
             {railProjects.length > 0 ? (
               <Appear index={nextStep()}>
@@ -737,53 +738,9 @@ export default function HomeScreen() {
               </Appear>
             ) : null}
 
-            {/* ── Campaigns ─────────────────────────────────────────── */}
-            {/* The rail when there is something on the board. With nothing on it
-                a creator sees nothing; a brand is asked to post one. */}
-            {railCampaigns.length > 0 || isCreator ? null : (
-              <Appear index={nextStep()}>
-                {showSetup ? (
-                  <HomeBrowseCampaigns isCreator={false} />
-                ) : (
-                  <Pressable
-                    onPress={() => router.push('/campaigns' as never)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 14,
-                      marginTop: t.spacing.xl,
-                      opacity: pressed ? 0.5 : 1,
-                    })}
-                  >
-                    <Image source={MEGAPHONE} contentFit="contain" accessible={false} style={{ width: 52, height: 52 }} />
-                    <View style={{ flex: 1, gap: 1 }}>
-                      <Txt variant="bodyStrong">Post a campaign</Txt>
-                      <Txt variant="footnote" tone="muted">
-                        Let creators come to you.
-                      </Txt>
-                    </View>
-                    <ChevronRight size={18} color={t.color.contentMuted} />
-                  </Pressable>
-                )}
-              </Appear>
-            )}
+            </>)}</LaterPart>
 
-            {/* No match score on these cards: nothing in this product can
-                compute one. See the note in home-campaigns-rail.tsx. */}
-            <HomeCampaignsRail campaigns={railCampaigns} isCreator={isCreator} />
-
-            {isCreator && railCampaigns.length > 0 ? (
-              <Appear index={nextStep()}>
-                <HomeSection title="Browse by topic" />
-                <TopicRail
-                  // `at` makes a second tap on the same topic a new search.
-                  onSelect={(topic) => router.push({ pathname: '/campaigns', params: { q: topic, at: String(Date.now()) } } as never)}
-                />
-              </Appear>
-            ) : null}
-
-            <ProBar offerOnly />
+            <LaterPart part={4}>{() => <HomeCampaignsPart isCreator={isCreator} showSetup={showSetup} pulled={refreshing} />}</LaterPart>
           </>
         )}
       </ScreenScroll>

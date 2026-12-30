@@ -28,6 +28,7 @@ import { useNotificationSummary } from '@/lib/notification-summary';
 import { AccountSwitcher } from '@/components/account-switcher';
 import { SideMenu } from '@/components/side-menu';
 import { FloatingTabBar, TabBlurTarget } from '@/components/floating-tab-bar';
+import { TabShell } from '@/components/tab-shell';
 import { TabSwipe } from '@/components/tab-swipe';
 import { startRealtime, stopRealtime } from '@/lib/realtime';
 import { endpoints } from '@/lib/api';
@@ -38,6 +39,8 @@ import { syncShootReminders, type ShootReminder } from '@/lib/shoot-reminders';
 function activeTab(state?: { index: number; routes: { name: string }[] }): string | undefined {
   return state?.routes[state.index]?.name;
 }
+
+const TITLES: Record<string, string> = { home: 'Home', requests: 'Requests', messages: 'Messages', projects: 'Projects', campaigns: 'Campaigns' };
 
 export default function TabsLayout() {
   const role = useSession((s) => s.profile?.role);
@@ -121,7 +124,7 @@ export default function TabsLayout() {
               activeRouteName={activeTab(navigation.getState())}
               onNavigate={(name) => navigation.navigate(name)}
             >
-              {children}
+              <TabShell name={route.name} title={TITLES[route.name] ?? ''}>{children}</TabShell>
             </TabSwipe>
           </TabBlurTarget>
         )}

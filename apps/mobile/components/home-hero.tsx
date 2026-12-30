@@ -8,22 +8,19 @@
  *
  * Proposals, requests and messages do not go here: they are on the shortcuts below.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated as Native, Pressable, StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ArrowRight, Lock } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  cancelAnimation,
   Easing,
-  interpolate,
   runOnJS,
   useAnimatedStyle,
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -31,12 +28,12 @@ import { levelByNumber, LEVELS, levelCountUp, levelProgress, type LevelUp } from
 import { useTheme } from '@/lib/theme';
 import { useIntro } from '@/lib/intro';
 import { useSideMenu } from '@/lib/use-side-menu';
-import { FOLD_FOOT, HERO_FOOT, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
+import { FOLD_FOOT, HERO_FOOT, useHeroFolded, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
 import { LEVEL_ART } from '@/lib/level-up-art';
 import { Txt } from '@/components/ui';
 import { HeroGround, HeroMotion } from './home-hero-motion';
 import { LevelBar } from './level-up/level-bar';
-import { leaveMedalAt, Medal } from './level-up/medal';
+import { ClockMedal, leaveMedalAt } from './level-up/medal';
 
 /** How long a slide stays, in ms. The badge is the point of this area, so it stays longest. */
 const HOLD = 4600;
@@ -249,7 +246,7 @@ function Slide({ slide, on, clock, playing, still, size, room, wide, tall, onSte
         </Animated.View>
         <Animated.View style={picture}>
           {here ? (
-            <View ref={medal} collapsable={false}><Medal level={here.key} size={size} alive={on && playing} /></View>
+            <View ref={medal} collapsable={false}><ClockMedal level={here.key} size={size} clock={clock} still={still} /></View>
           ) : slide.art ? (
             <Image source={slide.art} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
           ) : null}
@@ -293,34 +290,37 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
   const { width } = useWindowDimensions();
   const still = useReducedMotion();
   const reader = useScreenReader();
-  const seen = focused && !scroll.folded;
+  const folded = useHeroFolded((s) => s.folded);
+  const seen = focused && !folded;
   const playing = seen && !still;
   const intro = useIntro((s) => s.playing);
   const turning = playing && !intro && !reader && slides.length > 1;
 
   const clock = useSharedValue(3);
-  const { y } = scroll;
-  const lastY = useSharedValue(0);
-  const rest = useSharedValue(0);
+  const { y, moving } = scroll;
   const owed = useSharedValue(0);
+  const fill = useSharedValue(1);
+  /** What the dot gains in a millisecond. 0: it is not counting. */
+  const pace = useSharedValue(0);
+  const stepOn = useRef<(by: number) => void>(() => {});
+  const next = useCallback(() => stepOn.current(1), []);
+  // Everything that moves up here is moved from this one place, so it can all hold
+  // still while the page scrolls. Each moved piece costs a new layout tree a frame.
   const frame = useFrameCallback((f) => {
-    const ms = Math.min(60, f.timeSincePreviousFrame ?? 0);
-    // Moving the background costs a redraw of about 25 pieces a frame, so it waits
-    // while the page is being scrolled and for a moment after.
-    if (y.value !== lastY.value) {
-      lastY.value = y.value;
-      rest.value = 140;
-      return;
-    }
-    if (rest.value > 0) {
-      rest.value -= ms;
-      return;
-    }
+    if (moving.value) return;
     // At most 60 times a second: a 120 Hz phone would pay twice for the same look.
-    owed.value += ms;
+    owed.value += Math.min(60, f.timeSincePreviousFrame ?? 0);
     if (owed.value < 15) return;
-    clock.value += owed.value / 1000;
+    const ms = owed.value;
     owed.value = 0;
+    clock.value += ms / 1000;
+    if (pace.value > 0) {
+      fill.value = Math.min(1, fill.value + ms * pace.value);
+      if (fill.value >= 1) {
+        pace.value = 0;
+        runOnJS(next)();
+      }
+    }
   }, false);
   useEffect(() => {
     // Still while the side menu covers it. Listened to, not read as state: a
@@ -355,20 +355,13 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
     [keys],
   );
 
-  const fill = useSharedValue(0);
+  stepOn.current = step;
   const showing = current?.key;
   const hold = current?.level ? HOLD_LEVEL : HOLD;
   useEffect(() => {
-    if (!turning) {
-      fill.value = 1;
-      return;
-    }
-    fill.value = 0;
-    fill.value = withDelay(1, withTiming(1, { duration: hold, easing: Easing.linear }, (done) => {
-      if (done) runOnJS(step)(1);
-    }));
-    return () => cancelAnimation(fill);
-  }, [turning, showing, hold, step, fill]);
+    fill.value = turning ? 0 : 1;
+    pace.value = turning ? 1 / hold : 0;
+  }, [turning, showing, hold, fill, pace]);
 
   // Taken here before the tab swipe behind it (tab-swipe.tsx) reaches its 20pt.
   const swipe = Gesture.Pan()
@@ -380,10 +373,10 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
     });
 
   // Gone before it reaches the logo row it slides up behind.
-  const leaving = useAnimatedStyle(() => ({
-    opacity: interpolate(y.value, [0, 30], [1, 0], 'clamp'),
-    transform: [{ translateY: Math.max(0, y.value) * 0.6 }],
-  }));
+  const leaving = useMemo(() => ({
+    opacity: y.interpolate({ inputRange: [0, 30], outputRange: [1, 0], extrapolate: 'clamp' }),
+    transform: [{ translateY: y.interpolate({ inputRange: [0, 1000], outputRange: [0, 600], extrapolateLeft: 'clamp' }) }],
+  }), [y]);
 
   const side = width < 350 ? 14 : t.spacing.screen;
   const tall = size.stage >= 130;
@@ -397,7 +390,7 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
       <View style={{ height: size.height, borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS, overflow: 'hidden', backgroundColor: look.deep }}>
         <HeroMotion key={look.key} clock={clock} look={look} w={width} h={size.height} x={width - side - art / 2} y={size.fold + size.stage / 2 + drop} />
         <GestureDetector gesture={swipe}>
-          <Animated.View collapsable={false} style={[{ position: 'absolute', left: side, right: side, top: size.fold + drop, height: size.stage }, leaving]}>
+          <Native.View collapsable={false} style={[{ position: 'absolute', left: side, right: side, top: size.fold + drop, height: size.stage }, leaving]}>
             {current ? (
               slides
                 .filter((s) => s.key === current.key || s.key === at.was)
@@ -407,17 +400,17 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
             ) : loading ? (
               <LoadingSlide size={art} />
             ) : null}
-          </Animated.View>
+          </Native.View>
         </GestureDetector>
         {slides.length > 1 ? (
-          <Animated.View
+          <Native.View
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             style={[{ position: 'absolute', left: 0, right: 0, bottom: HERO_FOOT / 2 - 1, flexDirection: 'row', justifyContent: 'center', gap: 5 }, leaving]}
           >
             {slides.map((s) => <Dot key={s.key} on={s.key === showing} fill={fill} />)}
-          </Animated.View>
+          </Native.View>
         ) : null}
       </View>
     </View>
@@ -444,15 +437,15 @@ export function HomeTopBar({ look, size, scroll, children }: { look: HeroLook; s
   const { y } = scroll;
   const bar = size.fold + FOLD_FOOT;
   const travel = size.height - bar;
-  const ground = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [travel - 44, travel - 12], [0, 1], 'clamp') }));
+  const ground = useMemo(() => ({ opacity: y.interpolate({ inputRange: [travel - 44, travel - 12], outputRange: [0, 1], extrapolate: 'clamp' }) }), [y, travel]);
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: size.fold }}>
-      <Animated.View
+      <Native.View
         pointerEvents="none"
         style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, overflow: 'hidden', backgroundColor: look.deep }, ground]}
       >
         <HeroGround look={look} w={width} h={bar} />
-      </Animated.View>
+      </Native.View>
       {children}
     </View>
   );

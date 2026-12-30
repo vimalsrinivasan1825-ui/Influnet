@@ -63,7 +63,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Animated as Native, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requireOptionalNativeModule } from 'expo';
@@ -202,9 +202,9 @@ function Glass({ routeKey }: { routeKey: string }) {
 }
 
 /**
- * Builds the other tabs one by one once the first is up and the phone is idle.
- * Built on first tap instead, the whole app waited for a screen's worth of work
- * before anything moved, and then the slide ran late.
+ * Puts the other tabs' empty shells in place (components/tab-shell.tsx) once the
+ * first is up and the phone is idle, so there is something to slide in at once. The
+ * screens themselves are built, and load, on their first visit.
  */
 function usePreparedTabs(state: BottomTabBarProps['state'], navigation: BottomTabBarProps['navigation']) {
   // Kept outside the effect: each tab built is a navigator change, and starting
@@ -237,13 +237,46 @@ function usePreparedTabs(state: BottomTabBarProps['state'], navigation: BottomTa
   }, [opening]);
 }
 
+/**
+ * Slides the bar away and back. It hides at the start of every scroll down, so it
+ * must cost that scroll nothing: no redraw of the bar (listened to, not read as
+ * state), and moved by the native driver, which does not touch the layout tree.
+ */
+function SlidingBar({ onHeight, style, children }: { onHeight?: (height: number) => void; style: ViewStyle; children: ReactNode }) {
+  const [away] = useState(() => new Native.Value(0));
+  const height = useRef(0);
+  useEffect(
+    () =>
+      useTabBarVisibility.subscribe(({ shown }) => {
+        // Its own height, plus room for the shadow above it.
+        Native.timing(away, {
+          toValue: shown ? 0 : height.current + 24,
+          duration: shown ? 320 : 240,
+          easing: shown ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }).start();
+      }),
+    [away],
+  );
+  return (
+    <Native.View
+      pointerEvents="box-none"
+      onLayout={(e) => {
+        height.current = e.nativeEvent.layout.height;
+        onHeight?.(height.current);
+      }}
+      style={[style, { transform: [{ translateY: away }] }]}
+    >
+      {children}
+    </Native.View>
+  );
+}
+
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const reportHeight = useContext(BottomTabBarHeightCallbackContext);
   const [innerW, setInnerW] = useState(0);
-  const [barH, setBarH] = useState(0);
-  const shown = useTabBarVisibility((s) => s.shown);
   // A tab always opens with its bar, wherever the last one was left.
   useEffect(() => {
     useTabBarVisibility.getState().setShown(true);
@@ -275,12 +308,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   usePreparedTabs(state, navigation);
 
   return (
-    <Animated.View
-      pointerEvents={shown ? 'box-none' : 'none'}
-      onLayout={(e) => {
-        setBarH(e.nativeEvent.layout.height);
-        reportHeight?.(e.nativeEvent.layout.height);
-      }}
+    <SlidingBar
+      onHeight={reportHeight}
       style={{
         position: 'absolute',
         left: 0,
@@ -292,11 +321,6 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         // The home-indicator gap on a notched phone (a fixed cushion
         // elsewhere), plus the lift.
         paddingBottom: (insets.bottom > 0 ? insets.bottom : t.spacing.md) + LIFT,
-        // Its own height, plus room for the shadow above it.
-        transform: [{ translateY: shown ? 0 : barH + 24 }],
-        transitionProperty: 'transform',
-        transitionDuration: shown ? 320 : 240,
-        transitionTimingFunction: shown ? cubicBezier(0.22, 1, 0.36, 1) : 'ease-in',
       }}
     >
       <UpdateStrip />
@@ -374,7 +398,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           );
         })}
       </View>
-    </Animated.View>
+    </SlidingBar>
   );
 }
 

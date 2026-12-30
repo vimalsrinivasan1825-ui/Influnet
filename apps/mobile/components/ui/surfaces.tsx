@@ -1,8 +1,9 @@
 /**
  * Screen / Card / SectionCard / Divider — the containers everything sits in.
  */
-import { useCallback, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import {
+  Animated,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,7 +13,6 @@ import {
   type ScrollViewProps,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedRef, useScrollOffset, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useTheme } from '@/lib/theme';
@@ -105,8 +105,11 @@ export function ScreenScroll({
   refreshing?: boolean;
   /** For a page whose top is coloured and runs under the status bar. */
   spinner?: { color: string; offset: number };
-  /** Kept at the scroll position from the UI thread, for what moves with the page. */
-  offset?: SharedValue<number>;
+  /**
+   * Kept at the scroll position by the native driver, for what moves with the page.
+   * Not a Reanimated value: that one made a new layout tree on every frame of a scroll.
+   */
+  offset?: Animated.Value;
   padded?: boolean;
   /**
    * Screen title rendered inside the scroll flow rather than pinned above it.
@@ -147,17 +150,13 @@ export function ScreenScroll({
   // Fixed for the life of the screen: swapping it would remount the page.
   const Scroller = (offset ? Animated.ScrollView : ScrollView) as typeof ScrollView;
   const scrollRef = useRef<ScrollView | null>(null);
-  const trackedRef = useAnimatedRef<ScrollView>();
-  useScrollOffset(offset ? trackedRef : null, offset);
-  const tracks = !!offset;
-  // One function for life: a new one each render would re-attach the tracking.
+  // One function for life: a new one each render would let go of the page and take it again.
   const attach = useCallback(
     (node: ScrollView | null) => {
       scrollRef.current = node;
       if (scroller) scroller.current = node;
-      if (tracks && node) trackedRef(node);
     },
-    [scroller, tracks, trackedRef],
+    [scroller],
   );
   const viewportRef = useRef<View>(null);
   // Live scroll position. Kept in a ref rather than state because the reveal
@@ -187,6 +186,13 @@ export function ScreenScroll({
       onScrollProp?.(e);
     },
     [onScrollProp, inTabs],
+  );
+  // The listener is looked up each time, so the native link is made once.
+  const heard = useRef(onScroll);
+  heard.current = onScroll;
+  const trackedScroll = useMemo(
+    () => (offset ? Animated.event<NativeScrollEvent>([{ nativeEvent: { contentOffset: { y: offset } } }], { useNativeDriver: true, listener: (e) => heard.current(e) }) : null),
+    [offset],
   );
 
   return (
@@ -250,7 +256,7 @@ export function ScreenScroll({
       // After the spread: the scroll offset this tracks is what the reveal
       // maths scrolls relative to, so a caller's own `onScroll` composes with
       // it rather than replacing it.
-      onScroll={onScroll}
+      onScroll={trackedScroll ?? onScroll}
       scrollEventThrottle={16}
       onLayout={(e) => {
         viewportHeight.current = e.nativeEvent.layout.height;

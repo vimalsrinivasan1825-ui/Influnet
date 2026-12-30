@@ -3,7 +3,6 @@
  * from them. Shared by Home and the detail screen its cards open (app/insights.tsx),
  * so a card and the page behind it can never show different numbers.
  */
-import type { RailCampaign } from '@/components/home-campaigns-rail';
 import type { VerificationSummary } from '@/components/verification-status-card';
 import type { TrendPoint } from '@/components/ui';
 
@@ -206,13 +205,6 @@ interface DashboardPayload {
 export interface HomeData {
   home: HomePayload;
   dashboard: DashboardPayload | null;
-  /**
-   * Live campaigns for the rail. Empty array and null mean different things and
-   * are both handled: empty means the board really has nothing (the section is
-   * removed), null means the request failed and the section is removed too —
-   * but only the section, never the screen.
-   */
-  campaigns: RailCampaign[] | null;
 }
 
 export interface MoneySummary {
