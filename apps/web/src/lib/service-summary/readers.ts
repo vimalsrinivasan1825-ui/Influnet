@@ -333,6 +333,8 @@ async function resend(ctx: Context): Promise<Row> {
     note: [
       daily !== null ? `${count(lastDay)} sent in the last 24 hours.` : null,
       monthly === null && daily === null ? 'The plan limit has not been entered.' : null,
+      // Without a renewal date the month is the calendar's, which may not be theirs.
+      `Month counted from ${shortDate(period.start)}.`,
       row.note,
     ].filter(Boolean).join(' '),
   };
