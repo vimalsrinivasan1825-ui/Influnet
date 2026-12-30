@@ -15,6 +15,7 @@ import { useTheme } from '@/lib/theme';
 import { useLevelUp } from '@/lib/level-up';
 import { STAR_ART } from '@/lib/level-up-art';
 import { PressableScale, Txt, useCountUp } from '@/components/ui';
+import { InstagramIcon } from '@/components/social-icons';
 import { LevelBar } from './level-bar';
 import { leaveMedalAt, Medal } from './medal';
 
@@ -52,15 +53,15 @@ export function LevelCard() {
   if (!here) {
     return (
       <PressableScale
-        onPress={() => router.push('/social-accounts')}
+        onPress={() => router.push('/verification')}
         accessibilityRole="button"
-        accessibilityLabel="Find out your level. Verify an account to get it."
+        accessibilityLabel="Verify your Instagram to get your badge"
       >
         <View style={[{ borderRadius: t.radii.xl, padding: t.spacing.lg, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
-          <Medal level="debut" size={76} locked />
+          <InstagramIcon size={56} />
           <View style={{ flex: 1, gap: 3 }}>
-            <Txt variant="title2">Find out your level</Txt>
-            <Txt variant="footnote" tone="soft">Verify an account and see where you stand. Each one also gives you 10 stars.</Txt>
+            <Txt variant="title2">Verify to get your badge</Txt>
+            <Txt variant="footnote" tone="soft">Verify your Instagram. Your followers decide the badge, and you get 10 stars.</Txt>
           </View>
           <ChevronRight size={18} color={t.color.contentMuted} />
         </View>

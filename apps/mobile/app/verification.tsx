@@ -247,6 +247,13 @@ export default function VerificationScreen() {
     }
   }, [igHandle, loadProfile, refresh, refreshPipeline]);
 
+  const changed = () => {
+    setVerifyUrl(null);
+    setMessage(null);
+    refresh();
+    refreshPipeline();
+  };
+
   if (loading) {
     return (
       <ScreenScroll>
@@ -348,6 +355,8 @@ export default function VerificationScreen() {
       </Card>
       )}
 
+      {owned && igHandle ? <InstagramAccount handle={igHandle} verified onChanged={changed} /> : null}
+
       {owned ? (
         <Card style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing['2xl'] }}>
           <View
@@ -410,7 +419,7 @@ export default function VerificationScreen() {
             </Txt>
           </View>
 
-          <InstagramAccount handle={igHandle} onChanged={() => { setVerifyUrl(null); setMessage(null); }} />
+          <InstagramAccount handle={igHandle} onChanged={changed} />
 
           {igHandle ? (
             <PressableScale onPress={() => router.push('/verification-guide')} accessibilityRole="button" accessibilityLabel="Watch how to verify, 40 seconds">

@@ -322,6 +322,15 @@ locks them (`creator_setup.lost_handle`) until they verify one of their own, old
 accounts included. Brands with the same name are left alone. `tellLostInstagram()`
 tells them once; call it after any new way of verifying.
 
+**The deadline** (migration 247, asked for by the owner 2026-12-30). A locked creator
+has `app_card_settings.verify_days` (7, set in the console) from joining, or from the
+day they changed or lost their Instagram. `instagram_deadline()` works it out;
+**"flagged" is that date having passed, never a stored value**. It refuses nothing
+extra and deletes nothing: the app and the daily `verify` reminder say it, and the
+console lists the accounts. Changing a verified Instagram takes the badge off by trigger.
+Cities, the bio guess and each state's landmark are in `packages/core/src/places.ts`;
+its picture keys must match `apps/mobile/lib/place-art.ts`.
+
 The "how to verify" guide is one HTML drawing, `packages/core/src/verify-guide.ts`,
 shown in a web view by the app and a frame by the website. When Instagram moves a
 button, change it there.

@@ -31,6 +31,7 @@ const Settings = z.object({
   daily_max: z.number().int().min(1).max(50),
   setup_gap_minutes: z.number().int().min(0).max(10080),
   setup_daily_max: z.number().int().min(1).max(50),
+  verify_days: z.number().int().min(1).max(60),
   short_signup: z.boolean(),
 }).partial().strict().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const id = z.string().uuid();

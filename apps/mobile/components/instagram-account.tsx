@@ -3,8 +3,8 @@
  * it. Also what a creator sees when the owner of the name they typed verified it.
  */
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { shortCount } from '@influnet/core';
+import { Alert, Pressable, View } from 'react-native';
+import { normalizeSocialHandle, shortCount } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { refreshSetup, useAppCards } from '@/lib/app-cards';
 import { findInstagramOnce, rememberInstagram, useInstagramFound } from '@/lib/instagram-found';
@@ -15,7 +15,7 @@ import { SocialConnectField } from '@/components/social-connect-field';
 import { InstagramIcon } from '@/components/social-icons';
 import { Avatar, Button, Card, Txt } from '@/components/ui';
 
-export function InstagramAccount({ handle, onChanged }: { handle: string; onChanged: () => void }) {
+export function InstagramAccount({ handle, verified = false, onChanged }: { handle: string; verified?: boolean; onChanged: () => void }) {
   const t = useTheme();
   const userId = useSession((s) => s.session?.user.id);
   const lost = useAppCards((s) => s.setup?.lost_handle);
@@ -30,6 +30,16 @@ export function InstagramAccount({ handle, onChanged }: { handle: string; onChan
   useEffect(() => {
     void findInstagramOnce(userId, handle);
   }, [userId, handle]);
+
+  /** A verified one comes off brands' side the moment it is changed, so say that first. */
+  function use() {
+    if (normalizeSocialHandle('instagram', draft) === handle.toLowerCase()) return setError('That is the one you have now.');
+    if (!verified) return void save();
+    Alert.alert('Change your Instagram?', `@${handle} comes off your profile, and so does your Verified badge, until you verify the new one.`, [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Change it', style: 'destructive', onPress: () => void save() },
+    ]);
+  }
 
   async function save() {
     setBusy(true);
@@ -57,7 +67,7 @@ export function InstagramAccount({ handle, onChanged }: { handle: string; onChan
       {open ? (
         <Card style={{ gap: t.spacing.md }}>
           <SocialConnectField platform="instagram" label={handle ? 'Your new Instagram' : 'Your Instagram'} value={draft} onChangeText={(v) => { setDraft(v); setError(null); }} connect={connect} privateOk error={error} />
-          {['connected', 'private', 'error'].includes(connect.status) ? <Button variant="brand" label="Use this account" loading={busy} onPress={save} /> : null}
+          {['connected', 'private', 'error'].includes(connect.status) ? <Button variant="brand" label="Use this account" loading={busy} onPress={use} /> : null}
           {handle ? <Button variant="ghost" size="md" label="Keep the one I have" onPress={() => { setEditing(false); setDraft(''); setError(null); }} /> : null}
         </Card>
       ) : (
@@ -71,7 +81,7 @@ export function InstagramAccount({ handle, onChanged }: { handle: string; onChan
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt variant="bodyStrong" numberOfLines={1}>{found?.name || `@${handle}`}</Txt>
             <Txt variant="footnote" tone="muted" numberOfLines={1}>
-              {[found?.name ? `@${handle}` : null, found?.followers != null ? `${shortCount(found.followers)} followers` : null, 'Not verified yet'].filter(Boolean).join(' · ')}
+              {[found?.name ? `@${handle}` : null, !verified && found?.followers != null ? `${shortCount(found.followers)} followers` : null, verified ? 'Verified' : 'Not verified yet'].filter(Boolean).join(' · ')}
             </Txt>
           </View>
           <Pressable onPress={() => setEditing(true)} accessibilityRole="button" accessibilityLabel="Change your Instagram" hitSlop={12}>

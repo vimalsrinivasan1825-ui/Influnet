@@ -80,6 +80,16 @@ export default function AppCardsPage() {
         </SectionCard>
       </div>
 
+      {data?.flagged && (
+        <SectionCard eyebrow="Today, whatever dates are chosen" title={`Flagged: ${nf.format(data.flagged.total)} not verified in time`} bodyClassName="px-0 sm:px-0">
+          <DataTable rows={data.flagged.rows} columns={[
+            { key: "username", label: "Creator", render: (r: any) => <span className="font-semibold text-content">{r.username ?? "No username"}</span> },
+            { key: "instagram_handle", label: "Instagram they typed", render: (r: any) => (r.instagram_handle ? `@${r.instagram_handle.replace(/^@/, "")}` : "None") },
+            { key: "due_on", label: "Had until", align: "right", render: (r: any) => r.due_on },
+          ]} />
+        </SectionCard>
+      )}
+
       {editing && <Editor key={editing.id ?? "new"} card={editing} send={send} onClose={() => setEditing(null)} />}
 
       <SectionCard eyebrow="Shown in this order" title="Cards" bodyClassName="px-0 sm:px-0"
@@ -103,9 +113,9 @@ export default function AppCardsPage() {
 }
 
 function Rules({ settings: s, shortSignup, isSuper, send }: { settings: any; shortSignup: boolean | null; isSuper: boolean; send: Send }) {
-  const fields = { gap_minutes: "Minutes between two cards", daily_max: "Most in a day", setup_gap_minutes: "New creators: minutes between", setup_daily_max: "New creators: most in a day" };
-  const [form, setForm] = useState<Record<string, string>>(Object.fromEntries(Object.keys(fields).map((k) => [k, String(s[k])])));
-  const changed = Object.keys(fields).filter((k) => form[k] !== String(s[k]) && form[k] !== "");
+  const fields = { gap_minutes: "Minutes between two cards", daily_max: "Most in a day", setup_gap_minutes: "New creators: minutes between", setup_daily_max: "New creators: most in a day", verify_days: "Days to verify Instagram before an account is flagged" };
+  const [form, setForm] = useState<Record<string, string>>(Object.fromEntries(Object.keys(fields).map((k) => [k, s[k] == null ? "" : String(s[k])])));
+  const changed = Object.keys(fields).filter((k) => s[k] != null && form[k] !== String(s[k]) && form[k] !== "");
   const setMode = (mode: string) => {
     if (!mode || (mode === "everyone" && !window.confirm("Show these cards to everyone who opens the app?"))) return;
     void send("PATCH", { settings: { mode } }, "Saved.");

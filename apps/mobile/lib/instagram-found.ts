@@ -16,12 +16,14 @@ export interface InstagramFound {
   name: string | null;
   avatarUrl: string | null;
   followers: number | null;
+  /** Only read on this phone, to guess their city (packages/core/src/places.ts). */
+  bio?: string | null;
 }
 const useStore = create<{ found: InstagramFound | null }>(() => ({ found: null }));
 
 export function rememberInstagram(userId: string | undefined, handle: string, p: SocialPreview | null) {
   if (!userId || !p) return;
-  const found = { handle: clean(handle), name: p.displayName, avatarUrl: p.avatarUrl, followers: p.followerCount };
+  const found = { handle: clean(handle), name: p.displayName, avatarUrl: p.avatarUrl, followers: p.followerCount, bio: p.biography };
   useStore.setState({ found });
   writeSnapshot(userId, SNAPSHOT, found);
 }

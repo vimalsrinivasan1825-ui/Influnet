@@ -20,6 +20,10 @@ export interface CreatorSetup {
   handle: string | null;
   /** The Instagram its owner verified, so this creator no longer has it. Absent on an old server. */
   lost_handle?: string | null;
+  /** Days left to verify; null when they are not locked. Absent on an old server. */
+  days_left?: number | null;
+  /** Past that day. Told to the creator and listed in the console; nothing is deleted. */
+  flagged?: boolean;
   verify_stars: number;
   items: SetupItem[];
 }
@@ -46,6 +50,14 @@ export const SETUP: Record<SetupKey, { title: string; short: string; why: string
   languages: { title: 'Which languages do you speak?', short: 'Languages', why: 'It helps brands find the right voice for their work.', earned: 'Added your languages' },
   photo: { title: 'Add your photo', short: 'Photo', why: 'Profiles with a face feel real to brands.', earned: 'Added your photo' },
 };
+
+/** One line about the deadline, or null when there is none to speak of. */
+export function verifyDeadline(s: Pick<CreatorSetup, 'locked' | 'days_left' | 'flagged'> | null): string | null {
+  if (!s?.locked) return null;
+  if (s.flagged) return 'Your account is flagged until you verify';
+  if (s.days_left == null) return null;
+  return s.days_left === 0 ? 'Today is the last day' : `${s.days_left} ${s.days_left === 1 ? 'day' : 'days'} left to verify`;
+}
 
 export const SETUP_KEYS = Object.keys(SETUP) as SetupKey[];
 export const isSetupKey = (v: unknown): v is SetupKey => typeof v === 'string' && Object.hasOwn(SETUP, v);

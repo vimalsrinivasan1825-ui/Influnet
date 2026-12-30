@@ -507,7 +507,7 @@ export default function HomeScreen() {
     slides.push(
       level
         ? { key: 'level', title: level.name, body: '', level: levelUp }
-        : { key: 'find-level', art: LEVEL_ART_LOCKED.debut, title: 'Find out your level', body: 'Your followers decide it', button: 'See how', onPress: go('/level') },
+        : { key: 'find-level', art: LEVEL_ART_LOCKED.debut, title: 'Verify to get your badge', body: 'Your followers decide which one', button: 'Verify', onPress: go('/verification') },
     );
     slides.push({ key: 'stars', art: STAR_ART, title: 'Earn more stars', body: nextStarTip(levelUp), button: 'See how', onPress: go('/level?show=earn') });
   }

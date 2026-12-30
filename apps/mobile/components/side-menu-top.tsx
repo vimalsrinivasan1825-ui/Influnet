@@ -19,6 +19,7 @@ import { useTheme } from '@/lib/theme';
 import { Card, Txt } from '@/components/ui';
 import { HeroMotion } from './home-hero-motion';
 import { Medal } from './level-up/medal';
+import { InstagramIcon } from './social-icons';
 
 /** Pale grey, with faint rings, fading into the menu. It does not move. */
 export function MenuGround({ width, height }: { width: number; height: number }) {
@@ -81,6 +82,27 @@ export function LevelStrip({ levelUp, width, height, clock, paused, onPress }: {
         </View>
         <Medal level={level.key} size={art} alive paused={paused} />
       </View>
+    </Pressable>
+  );
+}
+
+/** In the badge's place until Instagram is verified: there is no badge to show yet. */
+export function VerifyStrip({ height, onPress }: { height: number; onPress: () => void }) {
+  const t = useTheme();
+  const white = { color: t.color.white };
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Verify your Instagram to get your badge"
+      style={({ pressed }) => ({ height, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 12, backgroundColor: t.color.content, opacity: pressed ? 0.85 : 1 })}
+    >
+      <InstagramIcon size={height - 36} />
+      <View style={{ flex: 1 }}>
+        <Txt variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={white}>Get your badge</Txt>
+        <Txt variant="footnote" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[white, { opacity: 0.78 }]}>Verify your Instagram</Txt>
+      </View>
+      <View style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: t.color.brand }}><Txt variant="footnote" style={[white, { fontWeight: '700' }]}>Verify</Txt></View>
     </Pressable>
   );
 }

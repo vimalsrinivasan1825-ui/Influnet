@@ -1,23 +1,30 @@
 /**
- * One thing to fill in after the short signup: price, topics, city, bio,
- * languages or photo. Saving pays its stars and moves to the next one that is
- * still empty, so someone in the mood finishes all of them.
+ * One thing to fill in after the short signup: price, topics, city, bio, languages or
+ * photo. Saving shows what it paid; from there they go on to the next one or home.
  */
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, useWindowDimensions, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import type { ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
-  COLLAB_TYPES, INDIAN_STATES, LANGUAGES, MIN_BIO, NICHES, SETUP, SETUP_KEYS, isSetupKey, parseStartingPrice, type SetupKey,
+  COLLAB_TYPES, guessPlace, LANGUAGES, MIN_BIO, NICHES, SETUP, SETUP_KEYS, isSetupKey, parseStartingPrice, placeArt, type SetupKey,
 } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { refreshSetup, useAppCards } from '@/lib/app-cards';
+import { useInstagramFound } from '@/lib/instagram-found';
+import { useLevelUp } from '@/lib/level-up';
+import { PLACE_ART } from '@/lib/place-art';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
+import { ART, FORMAT_ART, topicArt } from '@/lib/topic-art';
 import { uploadImage } from '@/lib/upload';
 import { invalidateFetchCache } from '@/lib/use-fetch';
-import { CityField } from '@/components/city-field';
-import { StarPrice } from '@/components/page-designs/star-price';
+import { PictureGrid } from '@/components/setup/picture-grid';
+import { PlacePicker, type PlaceAnswer } from '@/components/setup/place-picker';
+import { PriceDial } from '@/components/setup/price-dial';
+import { RewardPopup, type Reward } from '@/components/setup/reward-popup';
+import { RewardTag } from '@/components/setup/reward-tag';
 import { Avatar, Button, Chip, ChipWrap, ErrorState, Field, KeyboardAvoider, ScreenScroll, SkeletonCard, StickyFooter, Txt } from '@/components/ui';
 
 const GENDERS = { male: 'Male', female: 'Female', 'non-binary': 'Non-binary', 'prefer-not-to-say': 'Prefer not to say' };
@@ -35,6 +42,11 @@ interface Answers {
   gender: string;
   photo: string;
 }
+/** Where the slider starts for someone with no price yet. */
+const FIRST_PRICE = 5_000;
+const TOPICS = NICHES.map((v) => ({ value: v, label: v, art: topicArt(v) }));
+const FORMATS = COLLAB_TYPES.map((v) => ({ value: v, label: v, art: FORMAT_ART[v] ?? ART.camera }));
+
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -50,6 +62,17 @@ export default function SetupScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
+  const [reward, setReward] = useState<Reward | null>(null);
+  /** Topics first, then formats: two short choices instead of one long page. */
+  const [formats, setFormats] = useState(false);
+  /** They said the guessed city is not theirs. */
+  const [notThere, setNotThere] = useState(false);
+  /** The keyboard is up for the city: the heading makes room for the landmarks. */
+  const [typing, setTyping] = useState(false);
+  const scroller = useRef<ScrollView>(null);
+  const { height } = useWindowDimensions();
+  const handle = useSession((s) => s.profile?.instagram_handle);
+  const found = useInstagramFound(handle);
   const set = (part: Partial<Answers>) => setA((x) => (x ? { ...x, ...part } : x));
 
   useEffect(() => {
@@ -61,8 +84,8 @@ export default function SetupScreen() {
       const p = res.data?.profile;
       if (!res.ok || !p) return setError(res.error ?? 'Could not load your profile.');
       setA({
-        name: text(p.name), price: typeof p.pricing_min === 'number' && p.pricing_min > 0 ? String(p.pricing_min) : '',
-        negotiable: typeof p.price_negotiable === 'boolean' ? p.price_negotiable : null,
+        name: text(p.name), price: typeof p.pricing_min === 'number' && p.pricing_min > 0 ? String(p.pricing_min) : String(FIRST_PRICE),
+        negotiable: typeof p.price_negotiable === 'boolean' ? p.price_negotiable : true,
         niche: list(p.niche), collab: list(p.collab_types), city: text(p.city), state: text(p.state), bio: text(p.bio),
         languages: list(p.languages), gender: text(p.gender), photo: text(p.avatar_url),
       });
@@ -77,7 +100,7 @@ export default function SetupScreen() {
   const ready: Record<SetupKey, boolean> = {
     price: price !== null && a.negotiable !== null,
     work: a.niche.length > 0 && a.collab.length > 0,
-    place: a.city.trim().length > 1 && !!a.state,
+    place: !!a.state && (a.city.trim().length > 1 || !a.city),
     about: a.bio.trim().length >= MIN_BIO,
     languages: a.languages.length > 0 && !!a.gender,
     photo: !!a.photo,
@@ -85,7 +108,7 @@ export default function SetupScreen() {
   const changes: Record<SetupKey, Record<string, unknown>> = {
     price: { pricing_min: price, price_negotiable: a.negotiable },
     work: { niche: a.niche, collab_types: a.collab },
-    place: { city: a.city.trim(), state: a.state, location: [a.city.trim(), a.state].filter(Boolean).join(', ') },
+    place: {},
     about: { bio: a.bio.trim() },
     languages: { languages: a.languages, gender: a.gender },
     photo: { avatar_url: a.photo },
@@ -110,10 +133,24 @@ export default function SetupScreen() {
     }
   }
 
-  async function save() {
+  /** A guess is asked only while nothing is saved. Their Instagram bio, or the one it filled in here. */
+  const guess = key === 'place' && !a.city && !a.state && !notThere ? guessPlace(found?.bio) ?? guessPlace(a.bio) : null;
+
+  function earned(place: PlaceAnswer): Reward {
+    if (key === 'place') {
+      const art = placeArt(place);
+      return { title: place.city || place.state, quote: art.line, caption: art.shows, art: PLACE_ART[art.key], stars };
+    }
+    const art = { price: ART.coin, work: topicArt(a!.niche[0] ?? ''), about: ART.chat, languages: ART.megaphone, photo: ART.camera }[key];
+    const title = { price: 'Your price is set', work: 'Brands know what you make', about: 'That sounds like you', languages: 'Heard in every language', photo: 'Looking good' }[key];
+    return { title, art, stars };
+  }
+
+  async function save(place: PlaceAnswer = { city: a!.city.trim(), state: a!.state }) {
     setBusy(true);
     setProblem(null);
-    const res = await endpoints.updateProfile(changes[key]);
+    const done = earned(place);
+    const res = await endpoints.updateProfile(key === 'place' ? { ...place, location: [...new Set([place.city, place.state])].filter(Boolean).join(', ') } : changes[key]);
     if (!res.ok) {
       setBusy(false);
       return setProblem(res.error ?? 'Could not save. Please try again.');
@@ -122,12 +159,20 @@ export default function SetupScreen() {
     invalidateFetchCache('profile-full');
     await Promise.all([refreshSetup(), loadProfile().catch(() => {})]);
     setBusy(false);
-    const now = useAppCards.getState().setup;
-    const next = SETUP_KEYS.find((k) => k !== key && now?.short && now.items.some((i) => i.key === k && !i.done));
-    if (next) router.setParams({ item: next });
-    else if (router.canGoBack()) router.back();
-    else router.replace('/home');
+    // The card says it bigger, so the small pill over the screen does not.
+    const { toast, clearToast } = useLevelUp.getState();
+    if (toast) clearToast(toast.id);
+    setReward(done);
   }
+
+  const next = SETUP_KEYS.map((k) => setup?.items.find((i) => i.key === k)).find((i) => i && i.key !== key && !i.done && setup?.short);
+  function goOn() {
+    setReward(null);
+    setFormats(false);
+    setNotThere(false);
+    if (next) router.setParams({ item: next.key });
+  }
+  const twoSteps = key === 'work' && !formats;
 
   const label = (s: string) => <Txt variant="footnote" tone="muted" style={{ fontWeight: '600' }}>{s}</Txt>;
   const chips = (all: readonly string[], chosen: string[], onPick: (v: string) => void) => (
@@ -137,34 +182,42 @@ export default function SetupScreen() {
   return (
     <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
       <Stack.Screen options={{ title: SETUP[key].short }} />
-      <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.xl }}>
-        <View style={{ gap: 6 }}>
-          <Txt variant="title1" accessibilityRole="header">{SETUP[key].title}</Txt>
-          <Txt variant="body" tone="soft">{SETUP[key].why}</Txt>
-          {stars > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt variant="footnote" tone="soft">You get</Txt><StarPrice stars={stars} /></View> : null}
-        </View>
+      <ScreenScroll scroller={scroller} contentContainerStyle={{ flexGrow: 1, paddingTop: t.spacing.md, gap: t.spacing.lg }}>
+        {typing ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="title1" accessibilityRole="header">{key === 'work' && formats ? 'How do you make it?' : guess ? 'Is this your place?' : SETUP[key].title}</Txt>
+            <Txt variant="callout" tone="soft">{key === 'work' ? (formats ? 'Pick every format you do.' : 'Pick what you post about most.') : guess ? 'We read it in your bio.' : SETUP[key].why}</Txt>
+          </View>
+          {stars > 0 ? <RewardTag stars={stars} /> : null}
+        </View>}
 
         {key === 'price' ? (
           <>
-            <Field label="Your starting price (₹)" value={a.price} onChangeText={(v) => set({ price: v.replace(/[^0-9]/g, '').slice(0, 8) })} placeholder="5000" keyboardType="number-pad" hint="The least you charge for one collaboration." />
-            <View style={{ gap: 8 }}>
-              {label('Open to negotiation?')}
-              <ChipWrap>
-                <Chip label="Yes" selected={a.negotiable === true} onPress={() => set({ negotiable: true })} />
-                <Chip label="No, fixed price" selected={a.negotiable === false} onPress={() => set({ negotiable: false })} />
-              </ChipWrap>
+            <PriceDial value={Number(a.price) || 0} onChange={(v) => set({ price: v ? String(v) : '' })} height={Math.max(262, height - 354)} />
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              {([[true, 'Open to offers', 'You can talk it over'], [false, 'Fixed price', 'It stays as it is']] as const).map(([v, title, hint]) => (
+                <Pressable
+                  key={title}
+                  onPress={() => set({ negotiable: v })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: a.negotiable === v }}
+                  style={{ flex: 1, minHeight: 76, borderRadius: 22, padding: 14, gap: 2, justifyContent: 'center', borderWidth: 2.5, borderColor: a.negotiable === v ? t.color.brand : 'transparent', backgroundColor: a.negotiable === v ? t.color.brandSoft : '#F3F3F5' }}
+                >
+                  <Txt variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Txt>
+                  <Txt variant="caption" tone="soft">{hint}</Txt>
+                </Pressable>
+              ))}
             </View>
           </>
         ) : key === 'work' ? (
-          <>
-            <View style={{ gap: 8 }}>{label('Topics')}{chips(NICHES, a.niche, (v) => set({ niche: toggle(a.niche, v) }))}</View>
-            <View style={{ gap: 8 }}>{label('Formats')}{chips(COLLAB_TYPES, a.collab, (v) => set({ collab: toggle(a.collab, v) }))}</View>
-          </>
+          <PictureGrid
+            key={formats ? 'formats' : 'topics'}
+            options={formats ? FORMATS : TOPICS}
+            chosen={formats ? a.collab : a.niche}
+            onToggle={(v) => set(formats ? { collab: toggle(a.collab, v) } : { niche: toggle(a.niche, v) })}
+          />
         ) : key === 'place' ? (
-          <>
-            <CityField label="City" value={a.city} onChangeText={(city) => set({ city })} placeholder="Bengaluru" />
-            <View style={{ gap: 8 }}>{label('State')}{chips(INDIAN_STATES, [a.state], (state) => set({ state }))}</View>
-          </>
+          <PlacePicker guess={guess} city={a.city} state={a.state} onChange={(p) => set(p)} height={height} typing={typing} onTyping={setTyping} />
         ) : key === 'about' ? (
           <Field label="Your bio" value={a.bio} onChangeText={(bio) => set({ bio })} multiline placeholder="Food and travel creator from Chennai. I make recipe reels and honest restaurant reviews." hint={`At least ${MIN_BIO} characters. This is the first thing brands read.`} />
         ) : key === 'languages' ? (
@@ -186,8 +239,28 @@ export default function SetupScreen() {
         {problem ? <Txt variant="footnote" tone="danger">{problem}</Txt> : null}
       </ScreenScroll>
       <StickyFooter>
-        <Button variant="brand" label="Save" onPress={() => void save()} disabled={!ready[key] || busy} loading={busy} />
+        {guess ? (
+          <View style={{ gap: 8 }}>
+            <Button variant="brand" label={`Yes, I am in ${guess.city || guess.state}`} onPress={() => void save({ city: guess.city, state: guess.state })} disabled={busy} loading={busy} />
+            <Button variant="secondary" label="No, somewhere else" onPress={() => setNotThere(true)} disabled={busy} />
+          </View>
+        ) : twoSteps ? (
+          <Button variant="brand" label={a.niche.length ? `Continue with ${a.niche.length}` : 'Pick at least one'} disabled={!a.niche.length} onPress={() => { setFormats(true); scroller.current?.scrollTo({ y: 0, animated: false }); }} />
+        ) : (
+          <View style={{ gap: 4 }}>
+            <Button variant="brand" label="Save" onPress={() => void save()} disabled={!ready[key] || busy} loading={busy} />
+            {key === 'work' ? <Button variant="ghost" size="md" label="Back to topics" onPress={() => setFormats(false)} disabled={busy} /> : null}
+          </View>
+        )}
       </StickyFooter>
+      {reward ? (
+        <RewardPopup
+          reward={reward}
+          next={next ? `Next: ${SETUP[next.key].short.toLowerCase()}${next.stars ? `, +${next.stars}` : ''}` : null}
+          onNext={goOn}
+          onHome={() => router.dismissTo('/home')}
+        />
+      ) : null}
     </KeyboardAvoider>
   );
 }

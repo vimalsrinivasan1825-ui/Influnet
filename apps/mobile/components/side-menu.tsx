@@ -21,6 +21,8 @@ import { formatCompactCurrency, formatCount } from '@/lib/format';
 import { HOME_CACHE_KEY } from '@/lib/home-data';
 import type { HomeData } from '@/lib/home-model';
 import { peekFetchCache } from '@/lib/fetch-cache';
+import { levelByNumber } from '@influnet/core';
+import { useInstagramLocked } from '@/lib/app-cards';
 import { useLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
@@ -32,7 +34,7 @@ import { Avatar, Txt, VerifiedBadge } from '@/components/ui';
 import { ProBar } from './pro-bar';
 import { ProChip } from './pro/gold';
 import { ProRing } from './pro/pro-ring';
-import { BusinessCard, LevelStrip, MenuGround, useMenuClock } from './side-menu-top';
+import { BusinessCard, LevelStrip, MenuGround, VerifyStrip, useMenuClock } from './side-menu-top';
 
 const PAD = 22;
 
@@ -151,6 +153,8 @@ const Inside = memo(function Inside({ width }: { width: number }) {
 
   const profile = useSession((s) => s.profile);
   const levelUp = useLevelUp((s) => s.levelUp);
+  const locked = useInstagramLocked();
+  const toVerify = locked || (!!levelUp && !levelByNumber(levelUp.level));
   const { isPro, enabled, entitlements } = useEntitlements();
   const isCreator = profile?.role === 'influencer';
   const name = (isCreator ? null : profile?.company_name) ?? profile?.name ?? 'Your profile';
@@ -174,7 +178,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const top = insets.top + 12;
   const foot = Math.max(insets.bottom, 8);
   const plans = enabled && entitlements?.billingApplies !== false;
-  const card = isCreator ? (levelUp ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
+  const card = isCreator ? (levelUp || toVerify ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
   const rows = isCreator || paid ? 5 : 4;
   const taken = top + photo + 58 + (card + 20) + 11 + (plans ? 66 : 0) + 5 + foot;
   const row = Math.max(36, Math.min(50, Math.floor((height - taken) / (rows + 2))));
@@ -205,7 +209,8 @@ const Inside = memo(function Inside({ width }: { width: number }) {
 
         <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
           {isCreator ? (
-            levelUp ? <LevelStrip levelUp={levelUp} width={width - 32} height={strip} clock={clock} paused={!settled} onPress={seeLevel} /> : null
+            toVerify ? <VerifyStrip height={strip} onPress={() => go('/verification')} />
+            : levelUp ? <LevelStrip levelUp={levelUp} width={width - 32} height={strip} clock={clock} paused={!settled} onPress={seeLevel} /> : null
           ) : (
             <BusinessCard home={home} go={go} />
           )}

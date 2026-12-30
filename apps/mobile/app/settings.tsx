@@ -254,8 +254,8 @@ export default function SettingsScreen() {
               <SettingsRow
                 icon={BadgeCheck}
                 tint={SETTING_TINT.green}
-                title="Verification"
-                value={profile?.verified_badge ? 'Verified' : 'Not verified'}
+                title="Instagram"
+                hint={profile?.verified_badge ? 'Verified. Change it here' : 'Not verified. Verify it or change it'}
                 onPress={() => router.push('/verification')}
               />
             ) : null}

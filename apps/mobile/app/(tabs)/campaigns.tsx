@@ -20,7 +20,6 @@ import {
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
-import { useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { fetchShared, hasFetchCache, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
 import { campaignsKey } from '@/lib/home-data';
@@ -32,7 +31,7 @@ import {
 import { CampaignTile, budgetLabel, daysLeft } from '@/components/campaign-tile';
 import { CampaignRowCard } from '@/components/campaign-row';
 import { NowCard } from '@/components/project-now';
-import { LockedStrip } from '@/components/setup-list';
+import { VerifyCard } from '@/components/verify-card';
 import { TopicRail } from '@/components/topic-rail';
 import { AppHeader } from '@/components/app-header';
 import { PlatformMark } from '@/components/platform-mark';
@@ -50,7 +49,6 @@ const SEGMENTS: Record<'creator' | 'brand', { value: Tab; label: string }[]> = {
 export default function CampaignsScreen() {
   const t = useTheme();
   const isBrand = useSession((s) => s.profile?.role) === 'business_owner';
-  const locked = useInstagramLocked() && !isBrand;
   const segments = SEGMENTS[isBrand ? 'brand' : 'creator'];
   const [{ tab, side }, setTab] = useState<{ tab: Tab | null; side: 'below' | 'left' | 'right' }>({ tab: null, side: 'below' });
   // The role can arrive a moment after the screen, so the first tab follows it.
@@ -78,7 +76,7 @@ export default function CampaignsScreen() {
         contentContainerStyle={{ gap: t.spacing.lg }}
       >
         <SegmentedControl segments={segments} value={now} onChange={(v) => setTab({ tab: v, side: order(v) > order(now) ? 'right' : 'left' })} />
-        {locked ? <LockedStrip /> : null}
+        <VerifyCard on="campaigns" />
         <Appear key={now} from={side} distance={32} style={{ gap: t.spacing.lg }}>
           {now === 'browse' ? <Browse creator={!isBrand} pull={pull} onDone={onDone} linked={linked} at={at} />
             : now === 'mine' ? <Mine pull={pull} onDone={onDone} />

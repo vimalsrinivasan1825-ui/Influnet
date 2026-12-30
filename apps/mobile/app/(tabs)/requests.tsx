@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
+import { VerifyCard } from '@/components/verify-card';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
@@ -228,6 +229,7 @@ export default function RequestsScreen() {
         refreshing={refreshing}
         onRefresh={refresh}
       >
+        <VerifyCard on="requests" />
         {/* From Influnet itself, so it is not one of the rows below. */}
         <FirstCollabCard state={collab} />
         {loading ? (

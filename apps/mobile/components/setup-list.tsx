@@ -4,8 +4,8 @@
  */
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Lock } from 'lucide-react-native';
-import { SETUP, type CreatorSetup } from '@influnet/core';
+import { ChevronRight } from 'lucide-react-native';
+import { SETUP, verifyDeadline, type CreatorSetup } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { InstagramIcon } from '@/components/social-icons';
 import { StarPrice } from '@/components/page-designs/star-price';
@@ -26,6 +26,7 @@ export function SetupList({ setup }: { setup: CreatorSetup }) {
             <View style={{ flex: 1, gap: 2 }}>
               <Txt variant="title2" style={{ fontSize: 18, lineHeight: 23 }}>{setup.lost_handle && !setup.handle ? 'Add your own Instagram' : 'Verify your Instagram'}</Txt>
               <Txt variant="footnote" tone="soft">{setup.lost_handle && !setup.handle ? `@${setup.lost_handle} was verified by its owner. ` : ''}Brands cannot see you, and you cannot apply, until you do.</Txt>
+              {verifyDeadline(setup) ? <Txt variant="footnote" tone="brand" style={{ fontWeight: '700' }}>{verifyDeadline(setup)}</Txt> : null}
             </View>
           </View>
           <Button variant="brand" label={setup.verify_stars > 0 ? `Verify and get ${setup.verify_stars} stars` : 'Verify now'} onPress={() => router.push('/verification')} />
@@ -53,25 +54,5 @@ export function SetupList({ setup }: { setup: CreatorSetup }) {
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** One line above the campaigns, so a locked creator knows before opening one. */
-export function LockedStrip() {
-  const t = useTheme();
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push('/verification')}
-      accessibilityRole="button"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: t.color.brandSoft, opacity: pressed ? 0.6 : 1 })}
-    >
-      <Lock size={18} color={t.color.brand} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="bodyStrong">Verify your Instagram to apply</Txt>
-        <Txt variant="footnote" tone="soft">You can look around. Applying opens once it is verified.</Txt>
-      </View>
-      <ChevronRight size={18} color={t.color.brand} />
-    </Pressable>
   );
 }
