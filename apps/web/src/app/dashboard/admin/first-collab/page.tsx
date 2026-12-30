@@ -25,7 +25,15 @@ const INTEREST: Record<string, { label: string; tone: "success" | "warning" | "n
   pushed_back: { label: "Keeps putting it off", tone: "danger" },
   unopened: { label: "Not opened", tone: "neutral" },
 };
-const FILTERS = { proof: "Screenshots to check", help: "Wants our team", ...STATUS, interested: "Interested, not started", pushed_back: "Keeps putting it off", unopened: "Not opened" };
+const FILTERS = { proof: "Screenshots to check", help: "Wants our team", ...STATUS, interested: "Interested, not started", pushed_back: "Keeps putting it off", unopened: "Not opened", unreachable: "Phone can't be reached" };
+/** push_reach() in migration 248. */
+const REACH: Record<string, { label: string; tone: "success" | "warning" | "danger"; why: string }> = {
+  on: { label: "Yes", tone: "success", why: "Notifications are on for their phone." },
+  signed_out: { label: "No, logged out", tone: "warning", why: "They logged out of the app, so notifications can't reach them." },
+  gone: { label: "No, app removed", tone: "danger", why: "The app is no longer on their phone, so notifications can't reach them." },
+  off: { label: "No, turned off", tone: "warning", why: "They turned notifications off." },
+  none: { label: "No phone", tone: "danger", why: "No phone was ever registered. They may only use the website, or never allowed notifications." },
+};
 const reasonLabel = (k: string | null) => LATER_REASONS.find((r) => r.key === k)?.label ?? "No reason given";
 const SENT: Record<string, string> = {
   collab_offer: "The first request", collab_offered: "Request still open", collab_accepted: "Pick an idea", collab_tomorrow: "Reel day is tomorrow", collab_today: "Reel day",
@@ -97,11 +105,13 @@ export default function FirstCollabAdminPage() {
               </span>
             ) },
             { key: "interest", label: "Interest", render: (r: any) => <Badge size="sm" variant={INTEREST[r.interest]?.tone ?? "neutral"}>{INTEREST[r.interest]?.label ?? r.interest}</Badge> },
+            { key: "reach", label: "Can we reach their phone?", render: (r: any) => REACH[r.reach] ? <Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge> : "—" },
+            { key: "last_active_at", label: "Last used Influnet", render: (r: any) => (r.last_active_at ? ago(r.last_active_at) : "—") },
             { key: "followers", label: "Followers", align: "right", render: (r: any) => nf.format(r.followers) },
             { key: "views", label: "Views", align: "right", render: (r: any) => `${nf.format(r.views)} / ${nf.format(r.goal_views)}` },
             { key: "opens", label: "Looks", align: "right", render: (r: any) => nf.format(r.opens) },
             { key: "questions", label: "Questions", align: "right", render: (r: any) => nf.format(r.questions) },
-            { key: "last_at", label: "Last tap", align: "right", render: (r: any) => (r.last_at ? ago(r.last_at) : "—") },
+            { key: "last_at", label: "Last tap on the collab", align: "right", render: (r: any) => (r.last_at ? ago(r.last_at) : "—") },
           ]} />
       </SectionCard>
 
@@ -184,6 +194,7 @@ function StartForm({ send }: { send: Send }) {
             <li key={p.user_id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1 text-sm"><b className="text-content">{p.name || "—"}</b> <span className="text-content-muted">{p.username ? `@${p.username}` : p.email}</span></span>
               {p.is_test && <Badge size="sm" variant="neutral">Test</Badge>}
+              {REACH[p.reach] && <Badge size="sm" variant={REACH[p.reach].tone}>{p.reach === "on" ? "Phone can be reached" : `Phone: ${REACH[p.reach].label}`}</Badge>}
               <Button variant="surface" size="sm" disabled={p.has_collab} onClick={() => void send("POST", { action: "start", user_id: p.user_id }, "Sent. They have the request now.").then((ok) => ok && void search())}>{p.has_collab ? "Has the collab" : "Send the collab"}</Button>
               {p.has_collab && <Button variant="brand" size="sm" onClick={() => void send("POST", { action: "nudge", about: "collab", user_id: p.user_id }, "Sent.")}>Remind about the collab</Button>}
               <Button variant="surface" size="sm" onClick={() => void send("POST", { action: "nudge", user_id: p.user_id }, "Sent.")}>Send today&apos;s reminder</Button>
@@ -238,6 +249,7 @@ function Person({ row: r, canManage, send, onClose }: { row: any; canManage: boo
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4 text-sm text-content">
           <p>{STATUS[r.status]}. Goal {nf.format(r.goal_views)} views, counted {nf.format(r.views)}.{r.idea ? ` Idea: ${reelIdea(r.idea)?.title}, on ${dateOnly(r.post_on)}.` : ""}{r.count_until ? ` Counting until ${dateOnly(r.count_until)}.` : ""}</p>
+          {REACH[r.reach] && <p className="flex flex-wrap items-center gap-2"><b>Can we reach their phone?</b> <Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge> <span className="text-content-soft">{REACH[r.reach].why}{r.reach !== "on" ? " Call or message them instead." : ""}</span></p>}
           {r.last_reason && <p className="text-content-soft">Last reason for waiting: {reasonLabel(r.last_reason)}</p>}
           {r.reel_url && <p><a className={link} href={r.reel_url} target="_blank" rel="noopener noreferrer">Open the reel</a></p>}
           {r.reel_checks && <ul>{(r.reel_checks as ReelCheck[]).map((k) => <li key={k.key}>{k.ok === null ? `Please check: ${REEL_CHECK_TEXT[k.key].name}` : k.ok ? REEL_CHECK_TEXT[k.key].good : REEL_CHECK_TEXT[k.key].bad}</li>)}</ul>}
@@ -272,7 +284,7 @@ function Person({ row: r, canManage, send, onClose }: { row: any; canManage: boo
             <ul className="max-h-96 divide-y divide-hairline overflow-y-auto">
               {history.map((h, i) => (
                 <li key={i} className="flex justify-between gap-4 py-2 text-sm">
-                  <span className="text-content">{(EVENT[h.kind] ?? ((d) => `${h.kind} ${d ?? ""}`))(h.detail)}{h.kind === "sent" && <span className="text-content-muted">{h.opened_at ? " (tapped)" : h.returned_at ? " (came back)" : ""}</span>}</span>
+                  <span className="text-content">{(EVENT[h.kind] ?? ((d) => `${h.kind} ${d ?? ""}`))(h.detail)}{h.kind === "sent" && <span className="text-content-muted">{h.opened_at ? " (tapped)" : h.returned_at ? " (came back)" : ""}</span>}{h.push && <span className="block text-xs text-content-soft">{h.push}</span>}</span>
                   <span className="shrink-0 text-xs text-content-muted">{dateTime(h.at)}</span>
                 </li>
               ))}

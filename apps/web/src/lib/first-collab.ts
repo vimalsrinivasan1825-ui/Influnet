@@ -81,13 +81,13 @@ export async function firstCollabState(userId: string): Promise<FirstCollabState
   };
 }
 
-type OnPush = (sent: PushAttempt[] | null) => void;
+type OnPush = (sent: PushAttempt[] | null, nudgeId: number) => void;
 
 /** Send news about their own collab now. Outside the one-a-day limit. */
 async function news(userId: string, reason: string, title: string, body: string, onPush?: OnPush) {
   const row = must(await db().from('nudge_log').insert({ user_id: userId, reason, title, news: true }).select('id').single()) as { id: number };
   if (dryRun()) return;
-  await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), onPush });
+  await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), onPush: onPush && ((sent) => onPush(sent, row.id)) });
 }
 
 export type StepResult = { ok: true } | { ok: false; status: number; error: string };
@@ -272,9 +272,17 @@ export interface SentByHand { title: string; push: string }
 
 async function byHand(send: (onPush: OnPush) => Promise<string | null>): Promise<SentByHand | null> {
   let sent: PushAttempt[] | null = null;
-  const title = await send((s) => { sent = s; });
+  let nudgeId: number | null = null;
+  const title = await send((s, id) => { sent = s; nudgeId = id; });
   if (!title) return null;
-  return { title, push: dryRun() ? 'Nothing was sent: this server only records messages.' : await pushOutcome(sent) };
+  if (dryRun()) return { title, push: 'Nothing was sent: this server only records messages.' };
+  const push = await pushOutcome(sent);
+  // Kept with the message, for the creator's history. The message itself has gone.
+  if (nudgeId) {
+    const { error } = await db().from('nudge_log').update({ push }).eq('id', nudgeId);
+    if (error) captureException(error, { tags: { feature: 'first_collab', step: 'push_outcome' } });
+  }
+  return { title, push };
 }
 
 const OFFER = 'Influnet wants to collab with you';
@@ -320,7 +328,7 @@ async function sendNudges(userId: string | null, limit: number, onPush?: OnPush)
       const t = nudgeText(r.reason, r.variant, r.detail);
       if (!t) return;
       await sb.from('nudge_log').update({ title: t.title }).eq('id', r.id);
-      if (!dryRun()) await notifyUser({ userId: r.user_id, type: 'nudge', ...t, inline: true, nudgeId: r.id, onPush });
+      if (!dryRun()) await notifyUser({ userId: r.user_id, type: 'nudge', ...t, inline: true, nudgeId: r.id, onPush: onPush && ((sent) => onPush(sent, r.id)) });
       titles.push(t.title);
     }));
   }
