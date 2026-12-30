@@ -144,6 +144,17 @@ describe('one watchdog pass', () => {
     expect(alerts.map((a) => a.name)).toEqual(['jobs_unknown']);
   });
 
+  it('says so when Sentry has not been readable for an hour', async () => {
+    vi.stubEnv('APP_ENV', 'staging');
+    vi.stubEnv('SENTRY_API_TOKEN', 't');
+    vi.stubEnv('SENTRY_ORG', 'o');
+    vi.stubEnv('SENTRY_PROJECT', 'p');
+    vi.stubEnv('TEAMS_ALERTS_WEBHOOK_URL', 'https://example.invalid/hook');
+    const state = { sentry_watch: { failures: 6, checked_at: new Date().toISOString() } };
+    const { alerts } = await runWatchdog(database({ state }).sb);
+    expect(alerts.map((a) => a.name)).toContain('sentry_watch_failing');
+  });
+
   it('never puts a key in a log line', async () => {
     network(false, 500);
     await runWatchdog(database({ state: { login_failures: 9 }, signals: { codes_refused: 9 } }).sb);

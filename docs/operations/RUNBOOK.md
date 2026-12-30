@@ -60,6 +60,7 @@ per problem. All limits are in `lib/watchdog/judge.ts`.
 | `instagram_credit_low` / `_out` | Under 3 days on the main Apify account / under 1 day on every account | Raise the spending limit in Apify |
 | `email_failing` | 5 failed, and over half, in 30 minutes | Resend dashboard |
 | `email_daily_limit` | The limit in Admin → Emails is reached | Raise it if the Resend plan allows |
+| `sentry_watch_failing` | The app has not been able to read Sentry for an hour, so bug cards have stopped | Look for `[watchdog] could not read Sentry` in the logs: usually a revoked token, or a wrong `SENTRY_ORG` or `SENTRY_PROJECT` |
 | `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
 | `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |
 
@@ -101,6 +102,24 @@ Measured on 2026-12-30, from the first failure: provider refused 1 minute, 5xx
 warning 4½ minutes, 5xx critical 5½ minutes, still failing 6 minutes.
 
 ---
+
+## Bug cards in Teams
+
+Every ten minutes the live app reads Sentry and posts a card to the alerts
+channel for a bug that is new, that came back after being fixed, or that is
+suddenly happening far more (20 or more in an hour and 5 times its usual hour,
+or Sentry itself calls it escalating). At most 5 cards an hour, then one "and N
+more". What was already open on the first run is not posted.
+
+It needs, as settings on the live app: `SENTRY_API_TOKEN` (a Sentry *user* token
+with `event:read` only), `SENTRY_ORG`, `SENTRY_PROJECT` and
+`TEAMS_ALERTS_WEBHOOK_URL` (a secret). Without them it logs what is missing and
+does nothing. The webhook comes from the Teams channel: Workflows, "post to a
+channel when a webhook request is received".
+
+A card carries the error message, the place in the code, counts and a link.
+Emails, phone numbers, ids and quoted names are taken out first, but a name
+written into a message without quotes cannot be recognised.
 
 ## Symptom → first move
 

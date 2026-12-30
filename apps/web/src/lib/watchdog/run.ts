@@ -3,6 +3,7 @@ import { logger } from '../logger';
 import { raiseAlert, type Alert } from './alert';
 import { checkCredit, type Credit, type CreditHistory } from './apify-credit';
 import { judge, type Job, type Settings, type Signals } from './judge';
+import { notWatching, runSentryWatch, type WatchState } from './sentry-watch';
 
 const CREDIT_EVERY_MS = 60 * 60_000;
 /** PostgREST and Postgres for "there is no such function". */
@@ -15,6 +16,7 @@ interface State extends Settings {
   credit_checked_at: string | null;
   credit_history: CreditHistory;
   credit_last: { key: Credit['key']; days_left: number | null }[] | null;
+  sentry_watch: WatchState | null;
 }
 
 /** Login goes from the phone straight to Supabase, so our own server never sees it fail. */
@@ -83,12 +85,22 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
     logger.warn('[watchdog] could not read the scheduled jobs', { reason: jobsError.message });
   }
 
-  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs);
+  const watch = state.sentry_watch ?? {};
+  const sentryFailures = notWatching() ? 0 : (watch.failures ?? 0);
+  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs, sentryFailures);
   alerts.forEach(raiseAlert);
 
   const { error: saveError } = await sb.from('watchdog_state').update(save).eq('id', true);
   if (saveError) throw saveError;
 
   if (complete) logger.info('[watchdog] ok', { alerts: alerts.length, jobs: jobsChecked });
+
+  // Last, and on its own: telling people about bugs is not a health check, and
+  // Sentry being down must not make the watchdog look stopped.
+  try {
+    await runSentryWatch(sb, watch);
+  } catch (err) {
+    logger.warn('[watchdog] the Sentry watch failed', { reason: err instanceof Error ? err.message : 'unknown' });
+  }
   return { ran: true, alerts };
 }

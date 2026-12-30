@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS public.watchdog_state (
   credit_checked_at  TIMESTAMPTZ,
   credit_history     JSONB NOT NULL DEFAULT '{}'::jsonb,
   credit_last        JSONB,
+  -- Which Sentry bugs have been told to the Teams channel (lib/watchdog/sentry-watch).
+  sentry_watch       JSONB NOT NULL DEFAULT '{}'::jsonb,
   -- People in a row before it counts as a fault. NULL = that check is off.
   stuck_signups_limit INTEGER CHECK (stuck_signups_limit > 0),
   unused_codes_limit  INTEGER CHECK (unused_codes_limit > 0)

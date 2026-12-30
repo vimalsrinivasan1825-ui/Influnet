@@ -55,6 +55,8 @@ export function judge(
   credit: Credit[] | null,
   /** null = the check is not available here, which says nothing about the jobs. */
   jobs: Job[] | null = null,
+  /** Reads of Sentry that failed in a row, where bugs are being watched. */
+  sentryFailures = 0,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -105,6 +107,14 @@ export function judge(
       name: 'email_daily_limit', severity: 'warning',
       text: "Today's email limit is reached. Only account emails are going out.",
       counts: { sent: s.emails_day, limit: s.emails_day_cap },
+    });
+  }
+
+  // An hour of failed reads: without this the channel is quiet and looks healthy.
+  if (sentryFailures >= 6) {
+    alerts.push({
+      name: 'sentry_watch_failing', severity: 'warning',
+      text: 'The app cannot read Sentry, so new bugs are not reaching the Teams channel.',
     });
   }
 
