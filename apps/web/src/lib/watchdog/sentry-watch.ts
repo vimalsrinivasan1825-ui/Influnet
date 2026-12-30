@@ -34,6 +34,9 @@ export type BugState = (typeof STATES)[number];
 
 export interface Bug extends SentryIssue {
   substatus: string;
+  /** The top of the stack: a source file, a built chunk or an injected script. */
+  file: string;
+  fn: string;
   /** Events per hour over the last day, oldest first. */
   hourly: number[];
 }
@@ -58,30 +61,87 @@ export function notWatching(env: NodeJS.ProcessEnv = process.env): string | null
 }
 
 /**
- * An error message can quote whatever a person typed. Take out what looks like
- * them before it is posted, and the brackets Teams would turn into links.
+ * Errors thrown inside someone else's browser that we can do nothing about. They
+ * never make a card. Keep this list short: anything here is invisible.
  */
-export function scrub(text: string, max = 160): string {
-  const clean = text
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '(email)')
-    .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1')
-    .replace(/=\([^)]*\)/g, '=(…)')
-    .replace(/(?<!\w)(["'`])[^"'`\n]*\s[^"'`\n]*\1(?!\w)/g, '"…"')
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '(id)')
-    .replace(/\+?\d[\d -]{6,}\d/g, '(number)')
-    .replace(/\d{5,}/g, '(number)')
-    .replace(/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}\b/g, '(id)')
-    .replace(/(?<![\w/])@[\w.]{3,}(?![\w/])/g, '(handle)')
-    .replace(/\[/g, '(')
-    .replace(/\]/g, ')');
-  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+export function isNoise(bug: Pick<Bug, 'title' | 'file'>): boolean {
+  return (
+    // Scripts the Instagram and Facebook in-app browsers inject into our pages.
+    bug.file.startsWith('iabjs:') ||
+    bug.title.includes('Java object is gone') ||
+    // All a browser says when a script from another site fails.
+    bug.title === 'Error: Script error.'
+  );
+}
+
+/**
+ * An error message can quote whatever a person typed, and a name in plain words
+ * cannot be told apart from any other word. So a message is shown only when it
+ * matches a wording that software wrote in full; everything else shows the kind
+ * of error, and the message stays in Sentry.
+ */
+const FIXED_WORDINGS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^(Payment webhook: [a-z -]+)$/, (m) => m[1]],
+  [/^(Provider error: [a-z_]+)$/, (m) => m[1]],
+  [/^([a-z]+ is temporarily unavailable \(circuit open\))$/, (m) => m[1]],
+  [/^(Apify credit\/limit exhausted)\b/, (m) => m[1]],
+  [/^(We couldn't check (?:Instagram|Facebook|YouTube|LinkedIn|Snapchat|X) just now)\./, (m) => m[1]],
+  [/^(Razorpay order failed \(\d{3}\))/, (m) => m[1]],
+  [/^(Cannot (?:read|set) properties of (?:undefined|null))\b/, (m) => m[1]],
+  // Database and API codes: the code says enough and the words after it may quote values.
+  [/^(PGRST\d{3}|[0-9]{2}[0-9A-Z]{3}|P\d{4}): /, (m) => `Database error ${m[1]}`],
+  [
+    /^(API \d{3} on \/api\/[a-z/-]+)/,
+    // These three routes end in a username or a payment token.
+    (m) => m[1].replace(/(\/api\/(?:creators|businesses|pay))\/.*/, '$1/…'),
+  ],
+];
+
+export function headline(title: string): { text: string; hidden: boolean } {
+  const [, kind, message] = title.match(/^([A-Za-z]*(?:Error|Exception)): ([\s\S]*)$/) ?? [];
+  for (const [wording, show] of FIXED_WORDINGS) {
+    const found = (message ?? '').match(wording);
+    if (found) return { text: kind === 'Error' ? show(found) : `${kind}: ${show(found)}`, hidden: false };
+  }
+  return { text: kind ?? 'Error', hidden: true };
+}
+
+/** Where errors are caught and passed on: true of the report, useless as the place. */
+const REPORTERS = ['lib/api.ts', 'lib/observability.ts', 'components/observability-provider.tsx'];
+/** First parts of an address that are ours. Anything else is somebody's username. */
+const SECTIONS = ['dashboard', 'login', 'signup', 'checkout', 'pay', 'legal', 'reset-password', 'delete-account', 'b', 'c', 'r', 'vf'];
+
+function pageOf(address: string): string | null {
+  let path: string;
+  try {
+    path = new URL(address).pathname;
+  } catch {
+    return null;
+  }
+  const [first, second] = path.split('/').filter(Boolean);
+  if (!first) return 'the home page';
+  if (!SECTIONS.includes(first)) return 'a public profile page';
+  // Only the dashboard's second part is always a section; elsewhere it can be a name or a token.
+  return first === 'dashboard' && /^[a-z-]+$/.test(second ?? '') ? `page /dashboard/${second}` : `page /${first}`;
+}
+
+/** A source file or a page. Never free text from the error. */
+export function whereOf(bug: Pick<Bug, 'file' | 'culprit'>): string {
+  const built = bug.file.match(/apps_web_src_(.+?)_(tsx?)_/);
+  const source = built
+    ? `${built[1].replace(/_/g, '/')}.${built[2]}`
+    : bug.file.match(/(?:^|\/)src\/([\w./()[\]-]+\.tsx?)$/)?.[1];
+  if (source && !REPORTERS.includes(source)) return source;
+  return pageOf(bug.culprit ?? '') ?? 'not recorded';
 }
 
 export function statesOf(bug: Bug): BugState[] {
   const recent = Math.max(0, ...bug.hourly.slice(-2));
   const before = bug.hourly.slice(0, -2);
   const usual = before.length ? before.reduce((a, b) => a + b, 0) / before.length : 0;
-  const spiking = bug.substatus === 'escalating' || (recent >= SPIKE_MIN && recent >= SPIKE_TIMES * usual);
+  // Sentry can call a bug escalating days after it last happened.
+  const escalating = bug.substatus === 'escalating' && bug.hourly.some((n) => n > 0);
+  const spiking = escalating || (recent >= SPIKE_MIN && recent >= SPIKE_TIMES * usual);
   return STATES.filter((s) => (s === 'spike' ? spiking : bug.substatus === s));
 }
 
@@ -113,12 +173,18 @@ export async function readLiveBugs(env: NodeJS.ProcessEnv = process.env): Promis
       continue;
     }
     if (!res.ok) throw new Error(`Sentry answered ${res.status}`);
-    const rows = (await res.json()) as { substatus?: string; stats?: Record<string, [number, number][]> }[];
+    const rows = (await res.json()) as {
+      substatus?: string;
+      stats?: Record<string, [number, number][]>;
+      metadata?: { filename?: string; function?: string };
+    }[];
     if (rows.length >= PAGE) complete = false;
     mapSentryIssues(rows).forEach((issue, i) => {
       const found: Bug = {
         ...issue,
         substatus: rows[i].substatus ?? '',
+        file: rows[i].metadata?.filename ?? '',
+        fn: rows[i].metadata?.function ?? '',
         hourly: (rows[i].stats?.['24h'] ?? []).map(([, n]) => Number(n) || 0),
       };
       const other = byId.get(found.id);
@@ -138,7 +204,7 @@ export async function readLiveBugs(env: NodeJS.ProcessEnv = process.env): Promis
   if (unknown === LIVE_ENVIRONMENTS.length) {
     throw new Error('Sentry answered 404: check SENTRY_ORG and SENTRY_PROJECT, or nothing live has reached it yet');
   }
-  return { bugs: [...byId.values()], complete };
+  return { bugs: [...byId.values()].filter((b) => !isNoise(b)), complete };
 }
 
 const HEADING: Record<BugState, string> = {
@@ -164,15 +230,16 @@ function sentryLink(url: string | null): object[] {
 export function bugCard(state: BugState, bug: Bug): object {
   const seen = Date.parse(bug.firstSeen);
   const people = bug.userCount ? `, ${bug.userCount} ${bug.userCount === 1 ? 'person' : 'people'}` : '';
+  const { text: what, hidden } = headline(bug.title);
   return adaptive(
     [
       text(HEADING[state], { weight: 'Bolder', size: 'Medium' }),
-      text(scrub(bug.title)),
+      text(hidden ? `${what} (open in Sentry for the message)` : what),
       {
         type: 'FactSet',
         facts: [
           { title: 'Happened', value: `${bug.count} ${bug.count === 1 ? 'time' : 'times'}${people}` },
-          { title: 'Where', value: bug.culprit ? scrub(bug.culprit, 100) : 'not recorded' },
+          { title: 'Where', value: whereOf(bug) },
           { title: 'First seen', value: Number.isNaN(seen) ? 'not recorded' : `${IST.format(seen)} IST` },
         ],
       },

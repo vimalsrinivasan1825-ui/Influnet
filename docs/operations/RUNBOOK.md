@@ -117,9 +117,11 @@ with `event:read` only), `SENTRY_ORG`, `SENTRY_PROJECT` and
 does nothing. The webhook comes from the Teams channel: Workflows, "post to a
 channel when a webhook request is received".
 
-A card carries the error message, the place in the code, counts and a link.
-Emails, phone numbers, ids and quoted names are taken out first, but a name
-written into a message without quotes cannot be recognised.
+A card carries the kind of error, the source file or page, counts and a link. The
+message itself appears only when it is a wording our software wrote in full
+(`FIXED_WORDINGS` in `lib/watchdog/sentry-watch.ts`), because a name in an error
+message cannot be recognised. Scripts injected by the Instagram and Facebook
+in-app browsers, and the bare "Script error.", never make a card (`isNoise`).
 
 ## Symptom → first move
 

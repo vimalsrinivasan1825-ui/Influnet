@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bugCard, notWatching, runSentryWatch, scrub, statesOf, tell, type Bug, type WatchState } from '../../src/lib/watchdog/sentry-watch';
+import { bugCard, headline, isNoise, notWatching, runSentryWatch, statesOf, tell, whereOf, type Bug, type WatchState } from '../../src/lib/watchdog/sentry-watch';
 
 const HOUR = 60 * 60_000;
 const NOW = Date.parse('2027-01-01T12:00:00Z');
@@ -8,7 +8,8 @@ const quiet = () => Array<number>(24).fill(0);
 const bug = (id: string, substatus = 'new', over: Partial<Bug> = {}): Bug => ({
   id, shortId: `X-${id}`, title: `Error ${id}`, culprit: 'POST /api/thing', level: 'error',
   count: 3, userCount: 2, firstSeen: '2027-01-01T11:00:00Z', lastSeen: '2027-01-01T11:59:00Z',
-  permalink: `https://acme.sentry.io/issues/${id}/`, isNew: true, substatus, hourly: quiet(), ...over,
+  permalink: `https://acme.sentry.io/issues/${id}/`, isNew: true, substatus, hourly: quiet(),
+  file: '', fn: '', ...over,
 });
 
 let posted: string[] = [];
@@ -80,7 +81,8 @@ describe('what is told', () => {
     expect(at(0, 20)).toEqual(['spike']);
     expect(at(0, 19)).toEqual([]);
     expect(at(10, 40)).toEqual([]);
-    expect(statesOf(bug('1', 'escalating'))).toEqual(['spike']);
+    expect(statesOf(bug('1', 'escalating', { hourly: [...quiet().slice(1), 1] }))).toEqual(['spike']);
+    expect(statesOf(bug('1', 'escalating'))).toEqual([]);
   });
 
   it('sends five cards an hour, then one that counts the rest', async () => {
@@ -111,14 +113,43 @@ describe('what is told', () => {
 });
 
 describe('what a card carries', () => {
-  it('leaves out what looks like a person', () => {
-    const dirty =
-      'Key (phone)=(9876543210) for "Ravi Kumar" a.b@x.co +91 98765 43210 @ravi_k https://x.io/a?email=a@b.co 0f8fad5b-d9cb-469f-a165-70867728950e [x](http://bad.example)';
-    const clean = scrub(dirty, 400);
-    for (const leak of ['9876543210', 'Ravi', 'a.b@x.co', '98765', 'ravi_k', 'email=', '0f8fad5b', '[x]']) {
-      expect(clean).not.toContain(leak);
+  it('shows a message only when software wrote all of it', () => {
+    for (const title of [
+      'Error: Payment failed for Ravi Kumar',
+      'Error: ravikumar is already taken',
+      'Error: [object Event]',
+      'TypeError: meena.s is not iterable',
+      'Something odd happened to Meena',
+    ]) {
+      const shown = headline(title);
+      expect(shown.hidden).toBe(true);
+      expect(shown.text).toMatch(/^(Type)?Error$/);
     }
-    expect(scrub("Can't read property 'name' of undefined")).toBe("Can't read property 'name' of undefined");
+    expect(headline('Error: Payment webhook: no ledger row for order').text).toBe('Payment webhook: no ledger row for order');
+    expect(headline('CircuitOpenError: apify is temporarily unavailable (circuit open)').hidden).toBe(false);
+    expect(headline('Error: PGRST204: Could not find the column of Ravi').text).toBe('Database error PGRST204');
+    expect(headline('Error: API 500 on /api/creators/ravikumar: Not found').text).toBe('API 500 on /api/creators/…');
+    expect(headline("TypeError: Cannot read properties of undefined (reading 'ravikumar')").text)
+      .toBe('TypeError: Cannot read properties of undefined');
+  });
+
+  it('says where without giving away whose page it was', () => {
+    const at = (file: string, culprit: string | null = null) => whereOf({ file, culprit });
+    expect(at('/app/.next/server/chunks/apps_web_src_lib_circuit-breaker_ts_1uz._.js')).toBe('lib/circuit-breaker.ts');
+    expect(at('apps/web/src/components/dashboard/upgrade-card.tsx')).toBe('components/dashboard/upgrade-card.tsx');
+    const catcher = 'apps/web/src/components/observability-provider.tsx';
+    expect(at(catcher, 'https://x.io/ravikumar')).toBe('a public profile page');
+    expect(at(catcher, 'https://x.io/b/ravikumar')).toBe('page /b');
+    expect(at(catcher, 'https://x.io/pay/secret-token')).toBe('page /pay');
+    expect(at('', 'https://x.io/dashboard/billing?x=1')).toBe('page /dashboard/billing');
+    expect(at('/app/.next/server/chunks/_1o6n._.js', 'p(/app/chunks/_1o6n._.js)')).toBe('not recorded');
+  });
+
+  it('never cards the errors of an in-app browser', () => {
+    expect(isNoise({ title: 'Error: Error invoking postMessage: Java object is gone', file: '' })).toBe(true);
+    expect(isNoise({ title: 'Error: anything', file: 'iabjs://navigation_performance_logger_android' })).toBe(true);
+    expect(isNoise({ title: 'Error: Script error.', file: '' })).toBe(true);
+    expect(isNoise({ title: 'Error: Script error in checkout', file: '' })).toBe(false);
   });
 
   it('links to Sentry and nowhere else', () => {
