@@ -42,6 +42,13 @@ Azure ingress and DNS.
 
 ---
 
+## A daily job or a broadcast is not going out
+
+Admin → System health → **Scheduled jobs** says why in words. `blocked` with "address
+not set": press **Connect timer**. `blocked` over the people limit: check who is
+due before raising `scheduled_jobs.max_people`. To stop one job, switch it Off.
+Details: [ADMIN_CRM.md](ADMIN_CRM.md), section 4.
+
 ## Break-glass: taking a vendor out of the request path
 
 No deploy needed. Run in the Supabase SQL editor **for that environment's

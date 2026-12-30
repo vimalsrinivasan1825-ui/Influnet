@@ -109,7 +109,7 @@ against a running server, as the test admin.
 | # | Step | Why it matters | Who |
 |---|---|---|---|
 | 2.1 | **Apply migrations 152–160 to staging** (dev is done) | Nothing works without them. Each returns a specific 503 if missing | CI on merge to staging |
-| 2.2 | **Set `CRON_SECRET`** on the container, and `BROADCAST_ENDPOINT` / `MAINTENANCE_ENDPOINT` / `NUDGE_ENDPOINT` as repo secrets | Without them the scheduled workflows skip and nothing sends on a schedule | Founder |
+| 2.2 | **Set `CRON_SECRET`** on the container, `BROADCAST_ENDPOINT` as a repo secret, then **Connect timer** on the health page and switch the daily jobs on (section 4) | Without the address the database timer cannot call the server, and every daily job ships off | Founder |
 | 2.3 | **Give each admin their own login** (`provision_admin`, 150) | The audit log cannot say who sent a broadcast if everyone shares one account | Founder |
 | 2.4 | **Fix iOS push** (cert + APNs key — see APP_STORE_READINESS) | Push reaches Android only until then | Founder |
 | 2.5 | **Ship the mobile OTA update** | Platform/app-version analytics, device registration, open tracking, in-app pop-ups and in-app deletion are all in the app bundle | Developer |
@@ -200,17 +200,32 @@ header + pre-approved templates). Decide that separately; nothing here sends SMS
 
 ## 4. The scheduled jobs
 
-| Workflow | Every | Does |
-|---|---|---|
-| `.github/workflows/admin-broadcasts.yml` | 5 min | Enqueue due broadcasts, send queued push/in-app/email, poll Expo receipts, refresh stats |
-| `.github/workflows/admin-maintenance.yml` | daily 10:30 IST | Purge OTP rows older than 90 days; send Pro renewal reminders at 7/3/1 days before expiry and once just after |
-| `.github/workflows/reengagement-nudges.yml` | daily 10:00 IST | Existing dormant-user nudges |
+The database's own timer runs them (migration 251). **Dashboard → Admin → System
+health → Scheduled jobs** (super admin) shows each one's last good run, what it
+counted and, when it is not working, why.
 
-All three skip harmlessly until their endpoint and `CRON_SECRET` secrets exist.
+| Job | When (IST) | Does | Switch |
+|---|---|---|---|
+| Clean-up | 03:00 | Deletes phone-code rows over 90 days, old read notifications, searches, ended sessions and broadcast rows, unfinished signups over 60 days, run records over 90 days. Plain SQL, needs no server | Off / Dry run (count only) / On |
+| Daily summary email | 10:30, retried until 13:15 | Yesterday's numbers to every super admin | Off / Dry run / On |
+| Reminders | 10:30, retried until 13:15 | Pro renewal (7, 3, 1 days and once after), and creators who signed up while Instagram checks were down | Off / Dry run / On |
+| Broadcasts | every 5 min, when something is due | Sends and finishes broadcasts | The broadcast itself |
+| Daily engine | every 10 min | First collab offers and one reminder a day | First collab screen |
+| Waiting email | every minute, inside the server | Activity mail that went unseen | `notify_emails` flag |
+
+- Daily messages send **nothing from 21:00 to 09:00**, and **to nobody** when more
+  than 25 are due (`scheduled_jobs.max_people`). The run is recorded as blocked.
+- A missing server address is recorded as `blocked`. A skipped job never looks
+  like a good one.
+- `job_health()` is the one read for alerting. `job_runs` holds counts only.
+- **Stop one job:** set it to Off; it takes effect at the next tick.
+  **Stop a timer:** `select cron.unschedule('influnet-maintenance');`
+- `.github/workflows/admin-broadcasts.yml` still calls the broadcast route until
+  the timer is connected on live. It fails loudly if a secret is missing.
+
 The broadcast cycle is **idempotent** — deliveries are unique per
 run/user/channel/device and claimed with `FOR UPDATE SKIP LOCKED` — so an
-overlapping or repeated run cannot double-send. If minute accuracy ever matters,
-move the same route onto Supabase `pg_cron`.
+overlapping or repeated run cannot double-send.
 
 **Reconciling by hand:** `POST /api/cron/broadcasts` with the bearer secret runs
 one cycle immediately and returns what it did.
