@@ -45,6 +45,11 @@ interface Answers {
 /** Where the slider starts for someone with no price yet. */
 const FIRST_PRICE = 5_000;
 const TOPICS = NICHES.map((v) => ({ value: v, label: v, art: topicArt(v) }));
+/** What they typed themselves: tidy, and the same as one of ours when it is one. */
+function ownTopic(v: string) {
+  const tidy = v.trim().replace(/\s+/g, ' ').slice(0, 30);
+  return NICHES.find((n) => n.toLowerCase() === tidy.toLowerCase()) ?? tidy.charAt(0).toUpperCase() + tidy.slice(1);
+}
 const FORMATS = COLLAB_TYPES.map((v) => ({ value: v, label: v, art: FORMAT_ART[v] ?? ART.camera }));
 
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -67,7 +72,7 @@ export default function SetupScreen() {
   const [formats, setFormats] = useState(false);
   /** They said the guessed city is not theirs. */
   const [notThere, setNotThere] = useState(false);
-  /** The keyboard is up for the city: the heading makes room for the landmarks. */
+  /** The keyboard is up for the city or the price: the heading makes room. */
   const [typing, setTyping] = useState(false);
   const scroller = useRef<ScrollView>(null);
   const { height } = useWindowDimensions();
@@ -179,45 +184,57 @@ export default function SetupScreen() {
     <ChipWrap>{all.map((v) => <Chip key={v} label={v} selected={chosen.includes(v)} onPress={() => onPick(v)} />)}</ChipWrap>
   );
 
-  return (
-    <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
-      <Stack.Screen options={{ title: SETUP[key].short }} />
-      <ScreenScroll scroller={scroller} contentContainerStyle={{ flexGrow: 1, paddingTop: t.spacing.md, gap: t.spacing.lg }}>
-        {typing ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+  const heading = typing ? null : (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="title1" accessibilityRole="header">{key === 'work' && formats ? 'How do you make it?' : guess ? 'Is this your place?' : SETUP[key].title}</Txt>
             <Txt variant="callout" tone="soft">{key === 'work' ? (formats ? 'Pick every format you do.' : 'Pick what you post about most.') : guess ? 'We read it in your bio.' : SETUP[key].why}</Txt>
           </View>
           {stars > 0 ? <RewardTag stars={stars} /> : null}
-        </View>}
+        </View>
+  );
 
-        {key === 'price' ? (
-          <>
-            <PriceDial value={Number(a.price) || 0} onChange={(v) => set({ price: v ? String(v) : '' })} height={Math.max(262, height - 354)} />
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              {([[true, 'Open to offers', 'You can talk it over'], [false, 'Fixed price', 'It stays as it is']] as const).map(([v, title, hint]) => (
-                <Pressable
-                  key={title}
-                  onPress={() => set({ negotiable: v })}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: a.negotiable === v }}
-                  style={{ flex: 1, minHeight: 76, borderRadius: 22, padding: 14, gap: 2, justifyContent: 'center', borderWidth: 2.5, borderColor: a.negotiable === v ? t.color.brand : 'transparent', backgroundColor: a.negotiable === v ? t.color.brandSoft : '#F3F3F5' }}
-                >
-                  <Txt variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Txt>
-                  <Txt variant="caption" tone="soft">{hint}</Txt>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : key === 'work' ? (
+  return (
+    <KeyboardAvoider style={{ backgroundColor: t.color.surfaceCard }}>
+      <Stack.Screen options={{ title: SETUP[key].short }} />
+      {key === 'price' ? (
+        // One page: nothing here scrolls, so the ruler is the only thing that moves.
+        <View style={{ flex: 1, paddingHorizontal: t.spacing.screen, paddingTop: t.spacing.sm, paddingBottom: t.spacing.md, gap: 12 }}>
+          {heading}
+          <PriceDial value={Number(a.price) || 0} onChange={(v) => set({ price: v ? String(v) : '' })} onTyping={setTyping} />
+          {typing ? null : (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {([[true, 'Open to offers', 'You can talk it over'], [false, 'Fixed price', 'It stays as it is']] as const).map(([v, title, hint]) => (
+              <Pressable
+                key={title}
+                onPress={() => set({ negotiable: v })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: a.negotiable === v }}
+                style={{ flex: 1, minHeight: 66, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, gap: 2, justifyContent: 'center', borderWidth: 2.5, borderColor: a.negotiable === v ? t.color.brand : 'transparent', backgroundColor: a.negotiable === v ? t.color.brandSoft : '#F3F3F5' }}
+              >
+                <Txt variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Txt>
+                <Txt variant="caption" tone="soft">{hint}</Txt>
+              </Pressable>
+            ))}
+          </View>
+          )}
+          {problem ? <Txt variant="footnote" tone="danger">{problem}</Txt> : null}
+        </View>
+      ) : (
+      <ScreenScroll scroller={scroller} contentContainerStyle={{ flexGrow: 1, paddingTop: t.spacing.md, gap: t.spacing.lg }}>
+        {heading}
+
+        {key === 'work' ? (
           <PictureGrid
             key={formats ? 'formats' : 'topics'}
-            options={formats ? FORMATS : TOPICS}
+            options={formats ? FORMATS : [...TOPICS, ...a.niche.filter((v) => !NICHES.includes(v)).map((v) => ({ value: v, label: v, art: ART.badge }))]}
             chosen={formats ? a.collab : a.niche}
             onToggle={(v) => set(formats ? { collab: toggle(a.collab, v) } : { niche: toggle(a.niche, v) })}
+            onAdd={formats ? undefined : (v) => { const own = ownTopic(v); if (!a.niche.some((x) => x.toLowerCase() === own.toLowerCase())) set({ niche: [...a.niche, own] }); }}
+            onAdding={() => setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 350)}
           />
         ) : key === 'place' ? (
-          <PlacePicker guess={guess} city={a.city} state={a.state} onChange={(p) => set(p)} height={height} typing={typing} onTyping={setTyping} />
+          <PlacePicker guess={guess} city={a.city} state={a.state} onChange={(p) => set(p)} height={height} typing={typing} onTyping={setTyping} onNotThere={() => setNotThere(true)} />
         ) : key === 'about' ? (
           <Field label="Your bio" value={a.bio} onChangeText={(bio) => set({ bio })} multiline placeholder="Food and travel creator from Chennai. I make recipe reels and honest restaurant reviews." hint={`At least ${MIN_BIO} characters. This is the first thing brands read.`} />
         ) : key === 'languages' ? (
@@ -238,6 +255,7 @@ export default function SetupScreen() {
         )}
         {problem ? <Txt variant="footnote" tone="danger">{problem}</Txt> : null}
       </ScreenScroll>
+      )}
       <StickyFooter>
         {guess ? (
           <View style={{ gap: 8 }}>

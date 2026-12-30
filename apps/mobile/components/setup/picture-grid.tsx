@@ -6,15 +6,21 @@ import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import Animated, { FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
-import { Button, Txt } from '@/components/ui';
+import { Button, Field, Txt } from '@/components/ui';
 
 export interface PictureOption { value: string; label: string; art: ImageSourcePropType }
 
-export function PictureGrid({ options, chosen, onToggle, first = 6 }: { options: PictureOption[]; chosen: string[]; onToggle: (v: string) => void; first?: number }) {
+export function PictureGrid({ options, chosen, onToggle, onAdd, onAdding, first = 6 }: { options: PictureOption[]; chosen: string[]; onToggle: (v: string) => void; /** Lets them type one that is not in the list. */ onAdd?: (v: string) => void; onAdding?: () => void; first?: number }) {
   const t = useTheme();
   const still = useReducedMotion();
   // What they chose earlier is never hidden behind "Show more".
   const [all, setAll] = useState(() => options.slice(first).some((o) => chosen.includes(o.value)));
+  const [own, setOwn] = useState('');
+  const add = () => {
+    if (!own.trim()) return;
+    onAdd?.(own);
+    setOwn('');
+  };
   const shown = all ? options : options.slice(0, first);
   return (
     <View style={{ gap: 14 }}>
@@ -45,7 +51,13 @@ export function PictureGrid({ options, chosen, onToggle, first = 6 }: { options:
           );
         })}
       </View>
-      {!all && options.length > first ? <Button variant="secondary" size="md" label={`Show ${options.length - first} more`} onPress={() => setAll(true)} /> : null}
+      {!all && options.length > first ? <Button variant="secondary" size="md" label={onAdd ? `${options.length - first} more, or add your own` : `Show ${options.length - first} more`} onPress={() => setAll(true)} /> : null}
+      {all && onAdd ? (
+        <View style={{ gap: 10, paddingTop: 4 }}>
+          <Field label="Not in the list?" value={own} onChangeText={setOwn} placeholder="Type your niche, like Pottery" maxLength={30} autoCapitalize="words" returnKeyType="done" onSubmitEditing={add} onFocus={onAdding} />
+          {own.trim() ? <Button variant="secondary" size="md" label={`Add ${own.trim()}`} onPress={add} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
