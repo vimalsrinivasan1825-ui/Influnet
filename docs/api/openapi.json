@@ -5591,6 +5591,33 @@
         }
       }
     },
+    "/api/cron/watchdog": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_watchdog",
+        "summary": "The every-minute check, run by hand.",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/watchdog/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/discover": {
       "get": {
         "tags": [

@@ -57,6 +57,19 @@ up later" is false for every one of them.
 | **Google Play** | Android distribution | | | |
 | **UptimeRobot** | Knowing the site is down | | | |
 
+## Who gets told when it breaks
+
+Azure contact groups `influnet-live-critical` and `influnet-live-warning`. The
+addresses are kept in Azure only; this file is public. Set them with
+`scripts/setup-azure-alerts.sh`, and test them on the first Monday of each month.
+
+| Contact | Told about | Last test received |
+|---|---|---|
+| Founder, email | Everything | |
+| Teams channel | Everything | |
+| Second person | Everything | |
+| Phone (SMS and call) | Critical only, if set up | |
+
 ## The people
 
 | Role | Who | Has access to | Should they still? |

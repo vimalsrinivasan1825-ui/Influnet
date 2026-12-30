@@ -18,6 +18,7 @@ optional vendors on.
 | Is this deployment healthy and correctly configured? | **`/dashboard/admin/health`** | nothing |
 | What broke, and what was the stack? | **Sentry** | `SENTRY_DSN` |
 | How fast/slow, which endpoints 5xx? | **Azure Application Insights** | enable on the Container App |
+| Is something broken that nobody has reported? | **Azure alerts**, by email and Teams: [RUNBOOK](RUNBOOK.md), Alerts | `scripts/setup-azure-alerts.sh` |
 | What exactly did request X do? | **Container logs**, by `x-request-id` | Log Analytics workspace |
 
 If a screen says a migration is missing, `/dashboard/admin/health` tells you
@@ -112,6 +113,12 @@ The DSN secrets already exist and are injected into staging. After the first
 traffic, check the Sentry project shows events tagged `environment: staging`.
 **If nothing arrives, the DSN is wrong** — every reporter fails silently by
 design, so silence is not proof it works.
+
+Checked 2026-12-30: Sentry accepts events and source maps upload. Dev and live
+report to **one project**, and so does the phone app, each with its own label: the
+live website `staging`, the store app `production`, dev `dev`. An alert rule must
+leave out `dev` and keep both of the others. The free plan allows one user and email
+alerts; posting to Teams needs its Team plan, so Teams alerts come from Azure.
 
 ### 3.5 Connect the Observability dashboard (read-side keys)
 `/dashboard/admin/observability` (super admins) shows Sentry's unresolved

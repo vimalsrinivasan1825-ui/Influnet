@@ -9,6 +9,7 @@ import { isSubscriptionEvent, handleSubscriptionEvent } from '@/lib/payments/sub
 import { settleCapturedProjectPayment, LEDGER_COLUMNS, type LedgerPayment } from '@/lib/payments/project-payment';
 import { invalidateEntitlements } from '@/lib/entitlements';
 import { captureServer } from '@/lib/analytics-server';
+import { raiseAlert } from '@/lib/watchdog/alert';
 
 // Razorpay posts server-to-server. We verify the HMAC signature over the RAW
 // body — so we must read req.text(), never req.json(), before parsing.
@@ -23,6 +24,14 @@ export async function POST(req: Request) {
     captureException(new Error('Razorpay webhook: signature verification failed'), {
       tags: { route: 'payments/webhook', hasSignature: String(!!signature) },
     });
+    // A signed request that fails is Razorpay with the wrong secret, or a forgery.
+    // One with no signature at all is only the internet knocking.
+    if (signature) {
+      raiseAlert({
+        name: 'payment_webhook_rejected', severity: 'warning',
+        text: 'A payment message from Razorpay was rejected: its secret may not match ours.',
+      });
+    }
     return jsonError(401, 'Invalid webhook signature');
   }
 
@@ -57,6 +66,10 @@ export async function POST(req: Request) {
     // Can't record without service role; report and 200 so Razorpay stops retrying
     // (we have the signature-verified event; reconcile manually if this ever fires).
     captureException(new Error('Payment webhook: missing service-role config'), { tags: { orderId } });
+    raiseAlert({
+      name: 'payment_not_recorded', severity: 'critical',
+      text: 'A payment message from Razorpay could not be saved. Someone may have paid.',
+    });
     return NextResponse.json({ received: true, warning: 'not-recorded' });
   }
 
@@ -184,6 +197,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true, recorded: true });
   } catch (error: any) {
     captureException(error, { tags: { orderId, route: 'payments/webhook' } });
+    raiseAlert({
+      name: 'payment_not_recorded', severity: 'critical',
+      text: 'A payment message from Razorpay could not be saved. Someone may have paid.',
+    });
     // 200 to avoid infinite Razorpay retries; the event is safe to reconcile.
     return NextResponse.json({ received: true, error: 'processing-failed' });
   }
