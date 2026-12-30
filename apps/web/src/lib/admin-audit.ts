@@ -79,6 +79,7 @@ export type AdminAction =
   | 'app_card_saved'
   | 'app_card_deleted'
   | 'app_card_settings_updated'
+  | 'instagram_link_settings_updated'
   | 'first_collab_settings_updated'
   | 'first_collab_started'
   | 'first_collab_reset'

@@ -87,7 +87,7 @@ export const ADMIN_MODULES: AdminModule[] = [
     pages: ['/dashboard/admin/first-collab'], api: ['first-collab'], insights: ['first_collab', 'first_collab_people'] },
   // ── People & support ─────────────────────────────────────────────────────
   { key: 'approvals', label: 'Approvals', group: 'People & support', description: 'Business approvals and creator verification.',
-    pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: [] },
+    pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: ['instagram_links'] },
   { key: 'users', label: 'Users', group: 'People & support', description: 'Every account: view, edit, delete.',
     pages: ['/dashboard/admin/users'], api: ['users'], insights: [] },
   { key: 'access', label: 'Login access', group: 'People & support', description: 'Phones and browsers per account, and special limits.',
