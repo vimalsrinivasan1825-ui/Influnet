@@ -10,6 +10,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, EllipsisVertical, Plus, X } from 'lucide-react-native';
+import { useFeatureSeen } from '@/lib/feature-seen';
 import { endpoints } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
 import { invalidateFetchCache } from '@/lib/use-fetch';
@@ -54,6 +55,7 @@ const day = (d: string | null) => {
 const isDone = (e: Entry) => (e.kind === 'deliverable' ? e.status === 'posted' || e.status === 'approved' : e.done);
 
 export default function ExternalProjectScreen() {
+  useFeatureSeen('outside');
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();

@@ -3239,12 +3239,40 @@
       }
     },
     "/api/admin/verifications/link-checks": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_verifications_link_checks",
+        "summary": "The Instagram link checks (migrations 253 and 258).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/verifications/link-checks/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
       "patch": {
         "tags": [
           "admin"
         ],
         "operationId": "patch_admin_verifications_link_checks",
-        "summary": "Changes the Instagram link checks: mode, paid checks, daily cap, resume (migration 253).",
+        "summary": "The Instagram link checks (migrations 253 and 258).",
         "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/verifications/link-checks/route.ts`",
         "security": [
           {
@@ -6395,13 +6423,54 @@
         }
       }
     },
+    "/api/page-designs/get": {
+      "post": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "post_page_designs_get",
+        "summary": "POST { design, stars } → { ok, paid, left }: gets a design with the creator's stars.",
+        "description": "**Access:** Signed-in **influencer** only.\n\n**Rate limits:** `page-designs:get` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/get/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-role": "influencer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:get",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/page-designs": {
       "get": {
         "tags": [
           "page-designs"
         ],
         "operationId": "get_page_designs",
-        "summary": "GET → { enabled, instagram_verified, photo, active, designs, stars, person }: the page designs as this creator sees them, and their own data to preview them with.",
+        "summary": "GET → { enabled, instagram_verified, active, designs, stars }: the page designs as this creator sees them.",
         "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `page-designs:read` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/route.ts`",
         "security": [
           {

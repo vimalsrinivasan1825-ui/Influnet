@@ -34,7 +34,12 @@ const CAPS = ['The first step on Influnet', 'Brands are starting to notice', 'Th
 const logoName = (platform: string) => (platform === 'twitter' ? 'x' : platform);
 
 /** Emails and phone numbers out of anything a person typed. */
-const scrub = (text: string | null | undefined) => extractContact((text ?? '').trim()).rest;
+const scrub = (text: string | null | undefined) => {
+  const said = (text ?? '').trim();
+  // Its tidying up also drops commas, so it is only for text that had something taken out.
+  const { contact, rest } = extractContact(said);
+  return contact.length ? rest : said;
+};
 /** Pictures load over https only. */
 const picture = (url: string | null | undefined) => (url && /^https:\/\//i.test(url) ? url : '');
 const webLink = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);

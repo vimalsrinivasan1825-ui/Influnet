@@ -11,6 +11,14 @@ export interface SetupItem {
   stars: number;
 }
 
+/** `removed`: asked for it back, still verified. `paused`: the verification has ended until it is back. */
+export interface LinkMissing {
+  state: 'removed' | 'paused';
+  handle: string;
+  /** Days until the verification ends; null when nothing ends. */
+  days_left: number | null;
+}
+
 export interface CreatorSetup {
   /** Came through the short signup. */
   short: boolean;
@@ -24,6 +32,8 @@ export interface CreatorSetup {
   days_left?: number | null;
   /** Past that day. Told to the creator and listed in the console; nothing is deleted. */
   flagged?: boolean;
+  /** Their Influnet link was taken off Instagram. Absent on an old server. */
+  link?: LinkMissing | null;
   verify_stars: number;
   items: SetupItem[];
 }
@@ -51,9 +61,28 @@ export const SETUP: Record<SetupKey, { title: string; short: string; why: string
   photo: { title: 'Add your photo', short: 'Photo', why: 'Profiles with a face feel real to brands.', earned: 'Added your photo' },
 };
 
+/** The pop-up and the verify screen, when the link is gone. */
+export function linkMissingWords(link: LinkMissing): { title: string; body: string; deadline: string | null; button: string } {
+  if (link.state === 'paused') {
+    return {
+      title: 'Put your link back',
+      body: 'Your Influnet link is not on your Instagram, so your verification is on hold. Add it again and your badge and your page come straight back.',
+      deadline: null,
+      button: 'Add my link',
+    };
+  }
+  const d = link.days_left;
+  return {
+    title: 'Your link is missing',
+    body: 'Your Influnet link was on your Instagram, but it has been removed. Add it again so brands can find your page and see you at your best.',
+    deadline: d == null ? null : d === 0 ? 'Today is the last day to keep your verification' : `${d} ${d === 1 ? 'day' : 'days'} left to keep your verification`,
+    button: 'Add my link',
+  };
+}
+
 /** One line about the deadline, or null when there is none to speak of. */
-export function verifyDeadline(s: Pick<CreatorSetup, 'locked' | 'days_left' | 'flagged'> | null): string | null {
-  if (!s?.locked) return null;
+export function verifyDeadline(s: Pick<CreatorSetup, 'locked' | 'days_left' | 'flagged' | 'link'> | null): string | null {
+  if (!s?.locked || s.link) return null;
   if (s.flagged) return 'Your account is flagged until you verify';
   if (s.days_left == null) return null;
   return s.days_left === 0 ? 'Today is the last day' : `${s.days_left} ${s.days_left === 1 ? 'day' : 'days'} left to verify`;

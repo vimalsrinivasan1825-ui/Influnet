@@ -5,11 +5,13 @@
  * brings them back.
  */
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, EyeOff, Maximize2, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { STAR_ART } from '@/lib/level-up-art';
 import { usePrivateScreen } from '@/lib/private-screen';
 import { useTheme } from '@/lib/theme';
 import { designById } from '@/lib/page-designs/catalog';
@@ -24,7 +26,7 @@ export default function PageDesignScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const design = designById(id);
-  const { page, person, on: active, offered, put, error, refresh } = useMyPage();
+  const { page, person, on: active, offered, price, left, get, put, error, refresh } = useMyPage();
   const [full, setFull] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -42,12 +44,27 @@ export default function PageDesignScreen() {
 
   if (!design) return <Screen><EmptyState title="That look is not here" body="Pick another one from your public page." /></Screen>;
   const on = active === design.id;
-  const label = on ? 'On your page' : !page ? 'One moment' : mine ? 'Use this look' : 'Coming soon';
-  const use = async () => {
+  const cost = price(design.id);
+  const label = on ? 'On your page' : !page ? 'One moment' : mine ? 'Use this look' : cost ? `Get it for ${cost} stars` : 'Coming soon';
+  const use = async (pay?: number) => {
     setSaving(true);
-    const done = await put(design.id);
+    const done = (pay == null || await get(design.id, pay)) && await put(design.id);
     setSaving(false);
     if (done) router.dismissTo('/page-designs');
+  };
+  const buy = (stars: number) => {
+    if (left < stars) {
+      const short = stars - left;
+      Alert.alert(`You need ${short} more ${short === 1 ? 'star' : 'stars'}`, `You have ${left}. You get stars for opening the app, filling in your profile and finishing projects.`, [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'My stars', onPress: () => router.push('/level') },
+      ]);
+      return;
+    }
+    Alert.alert(`Get ${design.name} for ${stars} stars?`, `You have ${left}, so ${left - stars} stay with you. It is yours to keep, and it goes on your page now. Your level does not change.`, [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Get it', onPress: () => void use(stars) },
+    ]);
   };
 
   return (
@@ -80,10 +97,10 @@ export default function PageDesignScreen() {
               inline
               variant="primary"
               label={label}
-              icon={on ? <Check size={18} color={t.color.surfaceCard} /> : undefined}
+              icon={on ? <Check size={18} color={t.color.surfaceCard} /> : cost ? <Image source={STAR_ART} contentFit="contain" style={{ width: 20, height: 20 }} /> : undefined}
               loading={saving}
-              disabled={on || !mine || saving}
-              onPress={() => void use()}
+              disabled={on || saving || (!mine && !cost)}
+              onPress={() => (cost ? buy(cost) : void use())}
               style={{ alignSelf: 'center', flexShrink: 1, ...t.shadows.card, ...(on ? { opacity: 1 } : null) }}
             />
             {person ? <RoundButton label="See it in full screen" onPress={() => setFull(true)}><Maximize2 size={19} color={t.color.content} /></RoundButton> : <View style={{ width: 44 }} />}

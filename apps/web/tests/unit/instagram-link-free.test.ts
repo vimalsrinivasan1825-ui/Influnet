@@ -28,7 +28,7 @@ describe('checkLinkForFree', () => {
   it('writes the answer for a verified creator', async () => {
     rpc.mockResolvedValueOnce({ data: expectation, error: null }).mockResolvedValueOnce({ data: 'ok', error: null });
     await checkLinkForFree('u1', profile, 'snapshot');
-    expect(rpc.mock.calls.map((c) => c[0])).toEqual(['instagram_link_expect', 'instagram_link_record']);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(['instagram_link_expect', 'instagram_link_record', 'instagram_link_take_news']);
     expect(rpc.mock.calls[1][1]).toMatchObject({
       p_user: 'u1', p_source: 'free', p_caller: 'snapshot', p_result: 'present', p_instagram_id: '100', p_cost_usd: 0,
     });

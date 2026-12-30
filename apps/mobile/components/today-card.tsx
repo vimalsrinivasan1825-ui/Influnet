@@ -12,6 +12,8 @@ import { ArrowRight, ChevronRight } from 'lucide-react-native';
 import { nextCelebration } from '@influnet/core';
 import { SCENE_TINT } from '@/lib/home-art';
 import { useLevelUp, useLevelUpPlayer } from '@/lib/level-up';
+import { useHeldForLink } from '@/lib/link-removed';
+import { PopupOpen } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { AWAY_MS, greets, openedAgain, shownToday, startToday, useToday, type TodayItem } from '@/lib/today';
@@ -91,6 +93,7 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   const celebrating = useLevelUp((s) => !!nextCelebration(s.levelUp));
   const guideOpen = useGuides((s) => !!s.openId);
   const path = usePathname();
+  const held = useHeldForLink();
   const [waited, setWaited] = useState(false);
 
   useEffect(() => {
@@ -115,6 +118,6 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   // The star goes first, once a day; this waits for it, then for it to close.
   const starFirst = !!player && !starAsked && !waited;
   if (!enabled || !userId || !news || path !== '/home') return null;
-  if (starFirst || starCard || celebrating || guideOpen) return null;
-  return <TodayCard items={items} name={name?.trim().split(/\s+/)[0] ?? null} onClose={close} />;
+  if (starFirst || starCard || celebrating || guideOpen || held) return null;
+  return <><PopupOpen /><TodayCard items={items} name={name?.trim().split(/\s+/)[0] ?? null} onClose={close} /></>;
 }

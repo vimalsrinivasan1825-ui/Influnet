@@ -52,6 +52,8 @@ export function createEndpoints(api: ApiClient) {
      * `{ enabled: false }`. `preview` adds `person`, the creator's own data.
      */
     pageDesigns: <T = unknown>(preview = false) => api.get<T>(`/api/page-designs${preview ? '?preview=1' : ''}`),
+    /** Get one with stars. `stars` is the price that was shown; 409 with a `reason` when it cannot be had. */
+    getPageDesign: <T = unknown>(design: string, stars: number) => api.post<T>('/api/page-designs/get', { design, stars }),
     /** Puts a design on the public page, or takes it off with `null`. A refusal carries `reason`. */
     setPageDesign: <T = unknown>(design: string | null) => api.put<T>('/api/page-designs/active', { design }),
     /** Publish a layout → `{ layout }`, as it will render. */
@@ -78,7 +80,8 @@ export function createEndpoints(api: ApiClient) {
     markNudgeOpened: <T = unknown>(nudgeId: number) => api.post<T>('/api/notifications/opened', { nudgeId }),
     /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
     /** The card for this opening, and a creator's setup → `{ card, setup }` (migration 245). */
-    appCards: <T = unknown>() => api.get<T>('/api/app-cards'),
+    /** `seen`: the new features this phone has opened, so they are not shown again. */
+    appCards: <T = unknown>(seen: string[] = []) => api.get<T>(`/api/app-cards?seen=${seen.join(',')}`),
     markAppCard: <T = unknown>(card: string, action: 'shown' | 'tapped') => api.post<T>('/api/app-cards', { card, action }),
     firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
     firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),

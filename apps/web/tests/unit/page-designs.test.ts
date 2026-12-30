@@ -77,6 +77,11 @@ describe('page designs keep what today’s page keeps from a visitor', () => {
     expect(livePage()).toContain('Fashion stories.');
   });
 
+  it('leaves ordinary words, commas and all, as they were typed', () => {
+    const p = person(profile(), extras({ reviews: { count: 1, average: 5, items: [{ rating: 5, comment: 'Clear, quick, and on time', reviewerName: 'Brewlane' }] } as never }));
+    expect(livePage(p)).toContain('Clear, quick, and on time');
+  });
+
   it('never prints who watches, even when the creator filled it in', () => {
     const data = JSON.stringify(person());
     expect(data).not.toMatch(/Zzyzxpur|AgeMarkerQq|GenderMarkerQq/i);

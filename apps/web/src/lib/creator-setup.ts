@@ -49,7 +49,9 @@ export async function lockedAmong(ids: Iterable<string | null | undefined>): Pro
 }
 
 export const creatorSetup = (userId: string) => call<CreatorSetup>('creator_setup_state', { p_user: userId });
-export const nextAppCard = (userId: string) => call<AppCard>('app_card_next', { p_user: userId, p_default: cardsDefaultMode() });
+/** `seen`: the new features this phone has opened; null from an app too old to say. */
+export const nextAppCard = (userId: string, seen: string[] | null) =>
+  call<AppCard>('app_card_next', { p_user: userId, p_default: cardsDefaultMode(), p_seen: seen });
 export const markAppCard = (userId: string, card: string, action: 'shown' | 'tapped') =>
   call<null>('app_card_mark', { p_user: userId, p_card: card, p_action: action });
 

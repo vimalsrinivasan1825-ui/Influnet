@@ -26,6 +26,8 @@ interface ProfileShape {
 
 interface ClaimStatus {
   status?: "none" | "pending" | "verified" | "expired" | "revoked";
+  /** Verified before, but the link was taken off Instagram (migration 258). */
+  link?: { state: "removed" | "paused" } | null;
 }
 
 const DISMISS_KEY = "influnet_ownership_nudge_dismissed_at";
@@ -39,7 +41,7 @@ function snoozedRecently(iso: string | null | undefined): boolean {
 }
 
 export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChange?: (visible: boolean) => void }) {
-  const [state, setState] = useState<"loading" | "hidden" | "none" | "pending" | "no_handle">("loading");
+  const [state, setState] = useState<"loading" | "hidden" | "none" | "pending" | "no_handle" | "link_missing">("loading");
 
   useEffect(() => {
     (async () => {
@@ -61,6 +63,10 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
         return;
       }
 
+      const claimRes = await apiFetch<ClaimStatus>(
+        `/api/verification/ownership?platform=instagram&handle=${encodeURIComponent(profile.instagram_handle)}`,
+      );
+      if (claimRes.ok && claimRes.data?.link) return setState("link_missing");
       const accountDismissedAt =
         profile.ownership_nudge_dismissed_at !== undefined
           ? profile.ownership_nudge_dismissed_at
@@ -69,10 +75,6 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
         setState("hidden");
         return;
       }
-
-      const claimRes = await apiFetch<ClaimStatus>(
-        `/api/verification/ownership?platform=instagram&handle=${encodeURIComponent(profile.instagram_handle)}`,
-      );
       const status = claimRes.ok ? claimRes.data?.status : undefined;
       if (status === "verified") {
         setState("hidden");
@@ -83,7 +85,7 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
   }, []);
 
   useEffect(() => {
-    onVisibilityChange?.(state === "none" || state === "pending" || state === "no_handle");
+    onVisibilityChange?.(state === "none" || state === "pending" || state === "no_handle" || state === "link_missing");
   }, [state, onVisibilityChange]);
 
   if (state === "loading" || state === "hidden") return null;
@@ -108,14 +110,18 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-content">
-          {state === "pending"
+          {state === "link_missing"
+            ? "Your Influnet link is missing"
+            : state === "pending"
             ? "Finish verifying your Instagram"
             : state === "no_handle"
               ? "Add and verify your Instagram"
               : "Verify your Instagram"}
         </p>
         <p className="mt-0.5 text-sm leading-relaxed text-content-soft">
-          {state === "pending"
+          {state === "link_missing"
+            ? "It was on your Instagram, but it has been removed. Add it again so brands can find your page."
+            : state === "pending"
             ? "Your verification code is still active — confirm it to unlock the verified badge."
             : state === "no_handle"
               ? "You skipped this at signup. Until it's done, you can't accept requests or start projects."
@@ -125,7 +131,7 @@ export function VerifyOwnershipNudge({ onVisibilityChange }: { onVisibilityChang
           href="/dashboard/settings#social-accounts"
           className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-brand transition-colors hover:text-brand-strong"
         >
-          {state === "pending" ? "Finish verifying" : state === "no_handle" ? "Add your handle" : "Verify now"}{" "}
+          {state === "link_missing" ? "Add my link" : state === "pending" ? "Finish verifying" : state === "no_handle" ? "Add your handle" : "Verify now"}{" "}
           <ArrowRight className="size-4" />
         </Link>
       </div>

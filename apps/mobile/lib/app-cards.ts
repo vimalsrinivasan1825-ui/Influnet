@@ -6,6 +6,7 @@
 import type { AppCard, CreatorSetup } from '@influnet/core';
 import { create } from 'zustand';
 import { endpoints } from './api';
+import { featuresSeen } from './feature-seen';
 import { loadInstagramFound } from './instagram-found';
 import { readSnapshot, writeSnapshot } from './boot-cache';
 import { refreshLevelUp } from './level-up';
@@ -16,9 +17,11 @@ interface Store {
   userId: string | null;
   /** Null for a brand, and while the server is too old to know. */
   setup: CreatorSetup | null;
+  /** `setup` is the server's answer, not the copy kept from last time. */
+  fresh: boolean;
   card: AppCard | null;
 }
-export const useAppCards = create<Store>(() => ({ userId: null, setup: null, card: null }));
+export const useAppCards = create<Store>(() => ({ userId: null, setup: null, fresh: false, card: null }));
 
 let latest = 0;
 /** Asks the server. Returns the card that is due; only the host puts it on the screen. */
@@ -26,9 +29,9 @@ export async function askAppCards(): Promise<AppCard | null> {
   const { userId } = useAppCards.getState();
   if (!userId) return null;
   const mine = ++latest;
-  const res = await endpoints.appCards<{ card: AppCard | null; setup: CreatorSetup | null }>().catch(() => null);
+  const res = await endpoints.appCards<{ card: AppCard | null; setup: CreatorSetup | null }>(await featuresSeen(userId)).catch(() => null);
   if (!res?.ok || !res.data || mine !== latest || useAppCards.getState().userId !== userId) return null;
-  useAppCards.setState({ setup: res.data.setup });
+  useAppCards.setState({ setup: res.data.setup, fresh: true });
   writeSnapshot(userId, SNAPSHOT, res.data.setup);
   return res.data.card;
 }
@@ -37,7 +40,7 @@ export async function setAppCardsUser(userId: string | null) {
   if (useAppCards.getState().userId === userId) return;
   latest++;
   void loadInstagramFound(userId);
-  useAppCards.setState({ userId, setup: null, card: null });
+  useAppCards.setState({ userId, setup: null, fresh: false, card: null });
   if (!userId) return;
   const saved = await readSnapshot<CreatorSetup>(userId, SNAPSHOT);
   if (saved && useAppCards.getState().userId === userId && !useAppCards.getState().setup) useAppCards.setState({ setup: saved });

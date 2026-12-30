@@ -24,7 +24,7 @@ export function VerifyCard({ on }: { on: keyof typeof WORDS }) {
   const setup = useAppCards((s) => s.setup);
   if (!setup?.locked) return null;
   const deadline = verifyDeadline(setup);
-  const [title, body] = WORDS[on];
+  const [title, body] = setup.link ? ['Put your link back', 'Your Influnet link is off your Instagram. Everything here opens again as soon as it is back.'] : WORDS[on];
   const white = { color: t.color.white };
   return (
     <PressableScale onPress={() => router.push('/verification')} accessibilityRole="button" accessibilityLabel={`${title}. ${body} ${deadline ?? ''}`}>
@@ -37,9 +37,9 @@ export function VerifyCard({ on }: { on: keyof typeof WORDS }) {
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <Txt variant="footnote" style={[white, { flex: 1, fontWeight: '700' }]}>{deadline ?? (setup.verify_stars > 0 ? `You get ${setup.verify_stars} stars` : 'It takes about a minute')}</Txt>
+          <Txt variant="footnote" style={[white, { flex: 1, fontWeight: '700' }]}>{deadline ?? (!setup.link && setup.verify_stars > 0 ? `You get ${setup.verify_stars} stars` : 'It takes about a minute')}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 18, borderRadius: 21, backgroundColor: t.color.brand }}>
-            <Txt variant="bodyStrong" style={white}>Verify now</Txt>
+            <Txt variant="bodyStrong" style={white}>{setup.link ? 'Add my link' : 'Verify now'}</Txt>
             <ArrowRight size={17} strokeWidth={2.4} color={t.color.white} />
           </View>
         </View>

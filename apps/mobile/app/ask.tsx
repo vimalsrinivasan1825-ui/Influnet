@@ -12,6 +12,7 @@ import {
   ArrowRight, Ban, Bell, BookUser, ChevronRight, CirclePlay, Clapperboard, Crown, FileText, FolderCheck, History,
   IndianRupee, Languages, Mail, MapPin, MessageSquareHeart, Palette, Pencil, Search, Settings, Smartphone, X, type LucideIcon,
 } from 'lucide-react-native';
+import { useFeatureSeen } from '@/lib/feature-seen';
 import { findHelp, HELP_PLACES, HELP_POPULAR, HELP_QUESTIONS, HELP_TOPICS, type HelpPlaceKey, type HelpQuestion, type HelpTopic } from '@influnet/core';
 import { useInstagramLocked } from '@/lib/app-cards';
 import { STAR_ART } from '@/lib/level-up-art';
@@ -95,6 +96,7 @@ function Answer({ q, onOpen }: { q: HelpQuestion; onOpen: (place: HelpPlaceKey) 
 }
 
 export default function AskScreen() {
+  useFeatureSeen('search');
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const openHref = useOpenHref();

@@ -19,6 +19,8 @@ const AUDIENCE = { all: "Everyone", creators: "Creators", brands: "Brands" };
 const NEED: Record<string, string> = {
   verify: "Instagram is verified", ...Object.fromEntries(SETUP_KEYS.map((k) => [k, `${SETUP[k].short} is filled in`])),
   portfolio: "They added a work", campaigns: "No campaign is left to apply to", first_campaign: "They posted a campaign",
+  new_designs: "New: they opened page designs", new_links: "New: they opened or added links",
+  new_outside: "New: they opened or added an outside project", new_search: "New: they opened the search",
 };
 /** Where a card can go, by what the app calls it. */
 const LINKS: Record<string, string> = {
@@ -27,10 +29,11 @@ const LINKS: Record<string, string> = {
   "/dashboard/settings?add=work": "Add a work", "/dashboard/campaigns": "Campaigns", "/dashboard/campaigns/new": "Post a campaign",
   "/dashboard/requests": "Requests", "/dashboard/projects": "Projects", "/dashboard/messages": "Messages", "/dashboard/profile": "Their profile",
   "/dashboard/profile-viewers": "Who viewed them", "/dashboard/billing": "Influnet Pro", "/dashboard/first-collab": "First collab", "/dashboard/home": "Home",
+  "/dashboard/profile/designs": "Page designs", "/dashboard/links": "Their links", "/dashboard/projects/outside": "Add an outside project", "/dashboard/ask": "Search",
 };
 const ART = {
   badge: "Verified badge", coin: "Coin", camera: "Camera", travel: "Travel", chat: "Chat", megaphone: "Megaphone", trophy: "Trophy", rocket: "Rocket",
-  gift: "Gift", calendar: "Calendar", search: "Search", plane: "Paper plane", briefcase: "Briefcase", bag: "Bag",
+  gift: "Gift", calendar: "Calendar", search: "Search", plane: "Paper plane", briefcase: "Briefcase", bag: "Bag", palette: "Paint palette", earth: "Globe",
 };
 const BLANK = {
   title: "", body: "", button: "Take a look", link: "/dashboard/campaigns", art: "megaphone", audience: "all", need: null as string | null,

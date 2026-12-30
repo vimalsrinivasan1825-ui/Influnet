@@ -1,8 +1,8 @@
 // Does a verified creator still have their Influnet link on Instagram?
 //
-// Report only (migration 253). Nothing here, and nothing it calls, changes what
-// a creator can see or do: it reads a profile and writes down an answer in the
-// instagram_link_* tables. Reminders, pausing and the badge are not built.
+// This reads a profile and writes down an answer. The database decides what the
+// answer means (migration 258): ask for the link back, end the verification, or
+// give it back. With the mode on 'report' nothing happens to anyone but test accounts.
 //
 // The one rule that matters: "I could not tell" is never "removed".
 
@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HikerInstagramUser } from './hikerapi';
 import { activeProvider } from './instagram';
 import { logger } from './logger';
+import { notifyUser } from './notify';
 import { serviceRoleClient } from './service-client';
 import { bioLinksToUsername, profileLinksToUsername } from './verification-ownership';
 
@@ -88,7 +89,7 @@ export function judgeLink(profile: HikerInstagramUser | null, expected: LinkExpe
 
 export interface LinkContext {
   source: 'free' | 'batch';
-  caller: 'snapshot' | 'reel' | 'batch';
+  caller: 'snapshot' | 'reel' | 'batch' | 'verify' | 'admin';
   provider: string;
   /** The paid batch this answer belongs to. */
   runId?: number | null;
@@ -138,6 +139,60 @@ export async function recordLinkAnswer(
     p_cost_usd: context.costUsd ?? 0,
   });
   if (error) throw new Error(error.message);
+  await tellCreator(db, userId);
+}
+
+const NEWS = {
+  removed: {
+    title: 'Your Influnet link is missing',
+    body: 'It was on your Instagram, but it is not there now. Put it back so brands keep finding you.',
+  },
+  paused: {
+    title: 'Put your link back to be verified again',
+    body: 'Your Influnet link is still off your Instagram, so your verification has ended. It returns as soon as the link does.',
+  },
+} as const;
+
+/** One notification when they are asked for it, one if the verification ends. Never throws. */
+export async function tellCreator(db: SupabaseClient, userId: string): Promise<void> {
+  try {
+    const { data } = await db.rpc('instagram_link_take_news', { p_user: userId });
+    const news = NEWS[data as keyof typeof NEWS] as (typeof NEWS)[keyof typeof NEWS] | undefined;
+    if (news) await notifyUser({ userId, type: 'verification', ...news, link: '/dashboard/verification', inline: true });
+  } catch (error) {
+    logger.warn('[instagram-link] could not tell the creator', { err: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+export interface LinkForApp {
+  state: 'removed' | 'paused';
+  handle: string;
+  days_left: number | null;
+}
+
+/** What this creator is being asked about their link, or null when all is well. */
+export async function linkForApp(userId: string): Promise<LinkForApp | null> {
+  const db = serviceRoleClient();
+  if (!db) return null;
+  const { data, error } = await db.rpc('instagram_link_for_app', { p_user: userId });
+  if (error) throw new Error(error.message);
+  return (data as LinkForApp | null) ?? null;
+}
+
+/**
+ * The creator says the link is back. True when it is, and then everything that was
+ * paused returns. A try that does not find it is not written down: looking at once
+ * must never bring the day closer.
+ */
+export async function linkIsBack(userId: string, profile: HikerInstagramUser | null): Promise<boolean> {
+  const db = serviceRoleClient();
+  if (!db) throw new Error('no service role');
+  const expected = await expectationFor(db, userId);
+  if (!expected) return true;
+  const answer = judgeLink(profile, expected);
+  if (answer.result !== 'present') return false;
+  await recordLinkAnswer(db, userId, answer, { source: 'free', caller: 'verify', provider: activeProvider() });
+  return true;
 }
 
 /**
@@ -147,7 +202,7 @@ export async function recordLinkAnswer(
 export async function checkLinkForFree(
   userId: string,
   profile: HikerInstagramUser | null,
-  caller: 'snapshot' | 'reel',
+  caller: 'snapshot' | 'reel' | 'admin',
 ): Promise<void> {
   try {
     if (!profile) return;

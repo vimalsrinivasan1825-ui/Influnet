@@ -28,6 +28,7 @@ import {
   rescoreAfterOwnership,
 } from '@/lib/verification-ownership';
 import type { Role } from '@/lib/verification';
+import { linkForApp, linkIsBack } from '@/lib/instagram-link';
 import { tellLostInstagram } from '@/lib/creator-setup';
 
 // The confirm step scrapes the live bio (Apify actor ~15s).
@@ -85,6 +86,16 @@ async function readLive(platform: SocialNetwork, handle: string): Promise<LivePr
     : null;
 }
 
+async function overDailyLimit(req: Request, net: { key: SocialNetwork; label: string }, userId: string) {
+  const over = await enforceRateLimit(req, {
+    bucket: `ownership:confirm:${net.key}`,
+    limit: net.key === 'youtube' ? 40 : 15,
+    windowMs: 24 * 60 * 60_000,
+    key: userId,
+  });
+  return over ? jsonError(429, `That's a lot of checks for ${net.label} today. Please try again tomorrow.`) : null;
+}
+
 // GET: current ownership-claim status for the caller's handle (drives the UI).
 export async function GET(req: Request) {
   try {
@@ -106,7 +117,14 @@ export async function GET(req: Request) {
       .eq('handle', handle)
       .maybeSingle();
 
-    return NextResponse.json({ status: claim?.status ?? 'none', verified_at: claim?.verified_at ?? null });
+    // Proven once, but the link has since been taken off (migration 258). 'removed' is
+    // still verified and is asked for it; 'paused' has to add it again.
+    const link = platform === 'instagram' && claim?.status === 'verified' ? await linkForApp(user.id) : null;
+    return NextResponse.json({
+      status: link?.state === 'paused' ? 'none' : claim?.status ?? 'none',
+      verified_at: claim?.verified_at ?? null,
+      link,
+    });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
@@ -200,7 +218,9 @@ export async function POST(req: Request) {
         display_url: marker.replace(/^https?:\/\//, ''),
         expires_in: TTL_SECONDS,
         already_verified: alreadyVerified,
-        instructions: `${guide.steps.join('. ')}. Then come back and tap Verify. Nothing is posted to your account, and you can leave the link there.`,
+        // Verified, but the link was taken off since: it has to go back on.
+        link_missing: alreadyVerified && net.key === 'instagram' && !!(await linkForApp(user.id)),
+        instructions: `${guide.steps.join('. ')}. Then come back and tap Verify. Nothing is posted to your account. Keep the link there: we look for it from time to time.`,
       });
     }
 
@@ -214,7 +234,27 @@ export async function POST(req: Request) {
         .eq('handle', normHandle)
         .maybeSingle();
       if (claimErr) return jsonError(500, 'Could not load your verification', claimErr);
-      if (claim?.status === 'verified') return NextResponse.json({ verified: true, profile_url: marker });
+      if (claim?.status === 'verified') {
+        // Proven, but the link was taken off since: look again before saying yes.
+        const missing = net.key === 'instagram' ? await linkForApp(user.id) : null;
+        if (!missing) return NextResponse.json({ verified: true, profile_url: marker });
+        const spent = await overDailyLimit(req, net, user.id);
+        if (spent) return spent;
+        let profile: Awaited<ReturnType<typeof fetchInstagramProfile>>;
+        try {
+          profile = await fetchInstagramProfile(handle);
+        } catch (err) {
+          logger.warn('ownership: link re-check failed', { error: String(err) });
+          return jsonError(503, `We couldn't check ${net.label} just now. Your link is fine where it is. Please try again in a minute.`);
+        }
+        if (await linkIsBack(user.id, profile)) return NextResponse.json({ verified: true, profile_url: marker, link_back: true });
+        return NextResponse.json({
+          verified: false,
+          message: profile?.isPrivate
+            ? `This ${net.label} account is private, so we can't see your link. Make it public, then try again.`
+            : `We couldn't find your Influnet link yet. ${guide.missing}`,
+        });
+      }
       if (!claim || claim.status !== 'pending' || new Date(claim.expires_at).getTime() < Date.now()) {
         return jsonError(400, 'This verification expired — start it again');
       }
@@ -228,13 +268,8 @@ export async function POST(req: Request) {
 
       // Each lookup is billed (YouTube's is not), and restarting a claim resets
       // its own attempt counter, so there is a daily ceiling as well.
-      const daily = await enforceRateLimit(req, {
-        bucket: `ownership:confirm:${net.key}`,
-        limit: net.key === 'youtube' ? 40 : 15,
-        windowMs: 24 * 60 * 60_000,
-        key: user.id,
-      });
-      if (daily) return jsonError(429, `That's a lot of checks for ${net.label} today. Please try again tomorrow.`);
+      const spent = await overDailyLimit(req, net, user.id);
+      if (spent) return spent;
 
       // Server-side proof: read the LIVE profile and look for the profile link.
       // Match against the marker we would issue RIGHT NOW, not the one stored on

@@ -4,15 +4,18 @@ import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Redirect, Stack, useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
+import { useFeatureSeen } from '@/lib/feature-seen';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { DESIGNS, designById, type PageDesign } from '@/lib/page-designs/catalog';
 import type { StillBox } from '@/lib/page-designs/document';
 import { useMyPage } from '@/lib/page-designs/use-my-page';
 import { DesignStills } from '@/components/page-designs/design-view';
+import { StarPrice } from '@/components/page-designs/star-price';
 import { Button, Card, ErrorState, PressableScale, Screen, ScreenScroll, Txt } from '@/components/ui';
 
 export default function PageDesignsScreen() {
+  useFeatureSeen('designs');
   const t = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -20,7 +23,7 @@ export default function PageDesignsScreen() {
   const wide = (Math.min(width, 640) - t.spacing.screen * 2 - 14) / 2;
   // Each look, drawn with their own photo and work over an empty tile. The places
   // are measured, because a longer name or larger text moves the rows below it.
-  const { page, person, on, offered, put, error, refresh } = useMyPage();
+  const { page, person, on, offered, price, left, put, error, refresh } = useMyPage();
   const now = designById(on ?? undefined);
   const tall = Math.round(wide / 0.68);
   const [at, setAt] = useState<Record<string, { x: number; y: number }>>({});
@@ -75,14 +78,21 @@ export default function PageDesignsScreen() {
       ) : null}
 
       <View style={{ marginTop: t.spacing.xl, gap: 4 }}>
-        <Txt variant="title2" accessibilityRole="header">Try a new look</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <Txt variant="title2" accessibilityRole="header" style={{ flexShrink: 1 }}>Try a new look</Txt>
+          {page?.stars ? (
+            <PressableScale onPress={() => router.push('/level/stars')} accessibilityRole="button" accessibilityLabel={`You have ${left} stars`}>
+              <View style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: t.color.surfaceCard }}><StarPrice stars={left} /></View>
+            </PressableScale>
+          ) : null}
+        </View>
         <Txt variant="body" tone="soft">See any of them with your own photo and work, then put one on your page.</Txt>
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: t.spacing.xl, marginTop: t.spacing.lg }}>
         {DESIGNS.map((d) => {
-          const used = d.id === on, mine = offered(d.id);
-          const says = used ? 'On your page' : !page ? '' : !mine ? 'Coming soon' : mine.stars === 0 ? 'Free' : 'Yours';
+          const used = d.id === on, mine = offered(d.id), cost = price(d.id);
+          const says = used ? 'On your page' : !page ? '' : cost ? `${cost} stars` : !mine ? 'Coming soon' : mine.stars === 0 ? 'Free' : 'Yours';
           return (
             <View key={d.id} onLayout={(e) => place(d.id, e.nativeEvent.layout.x, e.nativeEvent.layout.y)} style={{ width: wide }}>
             <PressableScale onPress={() => open(d)} accessibilityLabel={`${d.name}. ${d.about}. ${says}. Try it`}>
@@ -94,7 +104,7 @@ export default function PageDesignsScreen() {
                 <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{d.name}</Txt>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                   {used ? <Check size={15} strokeWidth={3} color={t.color.brand} /> : null}
-                  <Txt variant="footnote" tone={used ? 'brand' : mine ? 'soft' : 'muted'}>{says}</Txt>
+                  {cost && !used ? <StarPrice stars={cost} size={16} /> : <Txt variant="footnote" tone={used ? 'brand' : mine ? 'soft' : 'muted'}>{says}</Txt>}
                 </View>
               </View>
               <Txt variant="footnote" tone="muted" numberOfLines={2}>{d.about}</Txt>

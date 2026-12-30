@@ -261,6 +261,9 @@ a.lk,a.job,a.reel{display:block}a.lk.row1{display:flex}a.reel{flex:none}
  /* Cover pulls its big name up over the photo; with the card above, it sits under it. */
  .pp.t-cover .who{margin:0;padding:28px 0 0}.pp.t-cover .who h1{margin-top:0}.pp.t-cover .who h1 span{color:var(--pi)}.pp.t-cover .hero .face{height:480px;border-radius:0}
  .pp.t-studio .who{margin:-30px 12px 0}
+ .pp.t-bento .who{margin:10px 0 0}.pp.t-bento .hero .face{border-radius:28px}
+ .pp.t-post .who{margin:0;padding:26px 0 0}.pp.t-post .hero .face{border-radius:0}
+ .pp.t-night .job{width:auto}
 }
 
 /* public:end */

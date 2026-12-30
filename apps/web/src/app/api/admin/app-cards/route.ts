@@ -17,7 +17,7 @@ const Card = z.object({
   link: z.string().max(200).regex(/^\/dashboard[A-Za-z0-9/_\-?=&.%]*$/, 'The link has to start with /dashboard'),
   art: z.string().regex(/^[a-z_]{1,30}$/),
   audience: z.enum(['all', 'creators', 'brands']),
-  need: z.enum(['verify', 'price', 'work', 'place', 'about', 'languages', 'photo', 'portfolio', 'campaigns', 'first_campaign']).nullable(),
+  need: z.enum(['verify', 'price', 'work', 'place', 'about', 'languages', 'photo', 'portfolio', 'campaigns', 'first_campaign', 'new_designs', 'new_links', 'new_outside', 'new_search']).nullable(),
   priority: z.number().int().min(1).max(100),
   every_hours: z.number().int().min(1).max(2160),
   max_shows: z.number().int().min(1).max(100).nullable(),

@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { endpoints } from '@/lib/api';
+import { refreshLevelUp } from '@/lib/level-up';
 import { useFetch } from '@/lib/use-fetch';
 import type { DesignKind } from '@influnet/core/page-designs';
 import { useDesigns, type DesignsAnswer } from './store';
@@ -16,6 +17,12 @@ export function useMyPage() {
     const d = page?.designs?.find((x) => x.key === id);
     return d?.available && (d.stars === 0 || d.owned) ? d : null;
   }, [page]);
+  /** Open, not theirs yet, and what it costs. */
+  const price = useCallback((id: DesignKind) => {
+    const d = page?.designs?.find((x) => x.key === id);
+    return d?.available && d.stars && !d.owned ? d.stars : null;
+  }, [page]);
+  const left = page?.stars?.left ?? 0;
   /** What visitors see now. A choice counts only while the page can draw it. */
   const on = page?.instagram_verified && page.photo && page.active && offered(page.active) ? page.active : null;
 
@@ -32,5 +39,16 @@ export function useMyPage() {
     return false;
   }, [refresh, router]);
 
-  return { page, person: page?.person ?? null, on, offered, put, error, refresh };
+  /** Pays with stars, after they said yes. True when it is theirs. */
+  const get = useCallback(async (design: DesignKind, stars: number) => {
+    const res = await endpoints.getPageDesign(design, stars);
+    refresh();
+    if (res.ok) { void refreshLevelUp(); return true; }
+    const reason = (res.payload as { reason?: string } | null)?.reason;
+    Alert.alert('You did not get it', `${res.error ?? 'Please try again.'}${reason ? '' : ' No stars were used.'}`,
+      reason === 'verify_instagram' ? [{ text: 'Not now', style: 'cancel' }, { text: 'Verify', onPress: () => router.push('/verification') }] : undefined);
+    return false;
+  }, [refresh, router]);
+
+  return { page, left, price, get, person: page?.person ?? null, on, offered, put, error, refresh };
 }

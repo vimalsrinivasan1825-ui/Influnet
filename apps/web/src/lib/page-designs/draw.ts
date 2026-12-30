@@ -10,7 +10,7 @@ import type { CreatorProfileView } from '@/lib/public-profile/creator-profile';
 import { designPerson } from './person';
 
 /** The designs the website draws. The others are not available yet. */
-export const LIVE_DESIGNS: readonly DesignKind[] = ['studio', 'cover'];
+export const LIVE_DESIGNS: readonly DesignKind[] = ['studio', 'cover', 'bento', 'night', 'post'];
 
 export interface DesignArt {
   level: (key: string) => string;

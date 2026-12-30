@@ -24,12 +24,12 @@ export function SetupList({ setup }: { setup: CreatorSetup }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <InstagramIcon size={52} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="title2" style={{ fontSize: 18, lineHeight: 23 }}>{setup.lost_handle && !setup.handle ? 'Add your own Instagram' : 'Verify your Instagram'}</Txt>
-              <Txt variant="footnote" tone="soft">{setup.lost_handle && !setup.handle ? `@${setup.lost_handle} was verified by its owner. ` : ''}Brands cannot see you, and you cannot apply, until you do.</Txt>
+              <Txt variant="title2" style={{ fontSize: 18, lineHeight: 23 }}>{setup.lost_handle && !setup.handle ? 'Add your own Instagram' : setup.link ? 'Put your link back' : 'Verify your Instagram'}</Txt>
+              <Txt variant="footnote" tone="soft">{setup.lost_handle && !setup.handle ? `@${setup.lost_handle} was verified by its owner. ` : setup.link ? 'Your Influnet link is off your Instagram. ' : ''}Brands cannot see you, and you cannot apply, until you do.</Txt>
               {verifyDeadline(setup) ? <Txt variant="footnote" tone="brand" style={{ fontWeight: '700' }}>{verifyDeadline(setup)}</Txt> : null}
             </View>
           </View>
-          <Button variant="brand" label={setup.verify_stars > 0 ? `Verify and get ${setup.verify_stars} stars` : 'Verify now'} onPress={() => router.push('/verification')} />
+          <Button variant="brand" label={setup.link ? 'Add my link' : setup.verify_stars > 0 ? `Verify and get ${setup.verify_stars} stars` : 'Verify now'} onPress={() => router.push('/verification')} />
         </View>
       ) : null}
       {setup.short && left.length > 0 ? (

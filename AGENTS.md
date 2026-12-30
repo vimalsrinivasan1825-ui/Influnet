@@ -341,6 +341,29 @@ The "how to verify" guide is one HTML drawing, `packages/core/src/verify-guide.t
 shown in a web view by the app and a frame by the website. When Instagram moves a
 button, change it there.
 
+## The Influnet link has to stay on Instagram
+
+Verified means the link is there now, not that it once was (migration 258, asked for by
+the owner 2026-12-30). A link that is taken off is asked for back, then the verification
+is paused until it returns. "Could not tell" never counts as removed.
+
+- **A paused creator still has a `verified` row in `social_account_claims`.** Ask
+  `has_verified_instagram_ownership()`, never the row, whether somebody is verified.
+- `instagram_link_record()` is the only place an answer changes anything, and
+  `instagram_link_restore()` gives back exactly what the pause took.
+- The mode is set in the console (Approvals, Instagram links): off, report, ask, ask
+  then end. In report only test accounts are acted on.
+- In the app the missing link is the first pop-up. A new pop-up that takes the screen
+  calls `usePopupOpen` and waits with `useHeldForLink()`.
+
+**A new feature people should hear about** needs three things: `useFeatureSeen('<key>')`
+in its screen, an `app_cards` row with `need = 'new_<key>'`, and that need added to the
+table's check, `app_need_open()` and the console's list. One is shown a day, never one
+that phone has opened.
+
+**Stars spent on a page design are never written to `creator_stars`.** What is left is
+earned minus `creator_page_designs.stars_paid`, so spending cannot lower a level.
+
 ## The admin CRM can message real people
 
 `/dashboard/admin/broadcasts` sends real push notifications, in-app pop-ups and

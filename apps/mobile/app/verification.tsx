@@ -16,13 +16,13 @@ import { Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BadgeCheck, Check, ChevronDown, ChevronRight, ExternalLink, Play, X } from 'lucide-react-native';
-import { ownershipGuide } from '@influnet/core';
+import { linkMissingWords, ownershipGuide } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
-import { refreshSetup, useInstagramLocked } from '@/lib/app-cards';
+import { refreshSetup, useAppCards, useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { CopyForBio } from '@/components/copy-for-bio';
@@ -117,6 +117,8 @@ export default function VerificationScreen() {
   // `verifyUrl` is now the creator's public profile link, not a one-time code.
   const isCreator = useIsCreator();
   const locked = useInstagramLocked();
+  // Verified before, but their link was taken off Instagram (migration 258).
+  const missing = useAppCards((s) => s.setup?.link ?? null);
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -181,8 +183,10 @@ export default function VerificationScreen() {
    * flow again as if nothing had happened, and anyone who did complete it was
    * congratulated with "the badge shows on your public profile" when it did not.
    */
-  const owned =
-    data?.status === 'verified' || pipeline?.ownership_verified === true;
+  const owned = !missing &&
+    (data?.status === 'verified' || pipeline?.ownership_verified === true);
+  // The same account they proved: its link is known, so there is nothing to ask for first.
+  const link = verifyUrl ?? (missing && missing.handle === igHandle.toLowerCase() && profile?.username ? publicProfileUrl(profile.username) : null);
   const badged = profile?.verified_badge || pipeline?.verified_badge === true;
 
   const initiate = useCallback(async () => {
@@ -211,7 +215,7 @@ export default function VerificationScreen() {
     // your code" branch — so even once the handle was being sent, the flow could
     // never report success. `message` carries the server's own wording for the
     // not-found case, which is more specific than the fallback below.
-    const res = await endpoints.checkOwnership<{ verified: boolean; message?: string }>({
+    const res = await endpoints.checkOwnership<{ verified: boolean; link_back?: boolean; message?: string }>({
       action: 'confirm',
       handle: igHandle,
     });
@@ -223,6 +227,12 @@ export default function VerificationScreen() {
     }
     if (res.data?.verified) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (res.data.link_back) {
+        await Promise.all([refreshSetup(), loadProfile()]);
+        refresh();
+        refreshPipeline();
+        return;
+      }
       setMessage(
         'Ownership confirmed. Leave the link where it is — it points brands at your profile. Running your verification…'
       );
@@ -276,7 +286,7 @@ export default function VerificationScreen() {
           first because a `rejected` / `needs_more_info` result here is the one
           thing a creator would otherwise never see on mobile. */}
       {/* Not for someone from the short signup who still has the link to add: one thing to do. */}
-      {locked && !owned ? null : (
+      {(locked || missing) && !owned ? null : (
       <Card style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
           <Txt variant="footnote" tone="muted">
@@ -413,10 +423,11 @@ export default function VerificationScreen() {
         <>
           <View style={{ gap: 6, alignItems: 'center' }}>
             <InstagramIcon size={64} />
-            <Txt variant="title1" center style={{ marginTop: 6 }}>Verify your Instagram</Txt>
+            <Txt variant="title1" center style={{ marginTop: 6 }}>{missing ? linkMissingWords(missing).title : 'Verify your Instagram'}</Txt>
             <Txt variant="body" tone="soft" center>
-              Add your Influnet link to your Instagram. It takes about a minute, and we never ask for your password.
+              {missing ? linkMissingWords(missing).body : 'Add your Influnet link to your Instagram and keep it there. It takes about a minute, and we never ask for your password.'}
             </Txt>
+            {missing && linkMissingWords(missing).deadline ? <Txt variant="bodyStrong" tone="brand" center>{linkMissingWords(missing).deadline}</Txt> : null}
           </View>
 
           <InstagramAccount handle={igHandle} onChanged={changed} />
@@ -436,7 +447,7 @@ export default function VerificationScreen() {
             </PressableScale>
           ) : null}
 
-          {!igHandle ? null : !verifyUrl ? (
+          {!igHandle ? null : !link ? (
             <Button
               label="Get my link"
               onPress={initiate}
@@ -448,7 +459,7 @@ export default function VerificationScreen() {
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
                   Step 1: copy your bio text and link
                 </Txt>
-                <CopyForBio link={verifyUrl} />
+                <CopyForBio link={link} />
               </Card>
 
               <Card style={{ gap: t.spacing.md }}>

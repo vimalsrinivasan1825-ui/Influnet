@@ -15,6 +15,7 @@ import { getSocialHandler } from '@/lib/social';
 import { captureInstagramSnapshot, captureSocialSnapshot } from '@/lib/social-snapshot';
 import { refreshYouTubeSnapshot } from '@/lib/youtube';
 import { fetchInstagramProfile } from '@/lib/instagram';
+import { linkForApp } from '@/lib/instagram-link';
 import { logger } from '@/lib/logger';
 
 /**
@@ -24,7 +25,8 @@ import { logger } from '@/lib/logger';
  * `verified: false` until they prove it is theirs through
  * /api/verification/ownership (migration 215); brands see proven ones only.
  *
- * GET                                  → { socials, total }
+ * GET                                  → { socials, total, link_missing }
+ *   `link_missing`: their Influnet link was taken off Instagram (migration 258).
  * PUT    { platform, handle, followers? } → add or change one; same envelope
  * POST   { platform }                  → read the count from the network now;
  *                                        same envelope plus { counted: boolean }
@@ -62,7 +64,8 @@ async function answer(admin: any, userId: string, extra: Record<string, unknown>
   if (error) return jsonError(500, 'Could not load your social accounts', error);
   const socials = ((data ?? []) as CreatorSocial[]).filter((s) => socialNetwork(s.platform));
   // The total is what brands see, so it counts proven accounts only.
-  return NextResponse.json({ socials, total: totalFollowers(socials.filter((s) => s.verified)), ...extra });
+  const link_missing = !!(await linkForApp(userId).catch(() => null));
+  return NextResponse.json({ socials, total: totalFollowers(socials.filter((s) => s.verified)), link_missing, ...extra });
 }
 
 export async function GET(req: Request) {

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   state: { enabled: true, instagram_verified: true, active: null, designs: [], stars: { earned: 0, used: 0, left: 0 } } as Record<string, unknown>,
   person: { dp: 'https://pics.example/a.jpg' } as { dp: string } | null,
   put: vi.fn(),
+  get: vi.fn(),
   update: vi.fn(),
   audit: vi.fn(),
 }));
@@ -30,10 +31,11 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: async () => null }));
 vi.mock('@/lib/admin-audit', () => ({ auditAdmin: h.audit }));
 vi.mock('@/lib/page-designs/mine', () => ({ myDesignPerson: async () => h.person }));
-vi.mock('@/lib/page-designs/server', () => ({ designState: async () => h.state, putDesignOnPage: h.put }));
+vi.mock('@/lib/page-designs/server', () => ({ designState: async () => h.state, putDesignOnPage: h.put, getDesign: h.get }));
 
 import { GET } from '@/app/api/page-designs/route';
 import { PUT } from '@/app/api/page-designs/active/route';
+import { POST } from '@/app/api/page-designs/get/route';
 import { PATCH } from '@/app/api/admin/level-up/designs/route';
 
 const put = (body: unknown) => PUT(new Request('https://x.test/api/page-designs/active', { method: 'PUT', body: JSON.stringify(body) }));
@@ -105,6 +107,42 @@ describe('the admin switch', () => {
     expect((await patch({ mode: 'everyone' })).status).toBe(403);
     h.tier = 'super';
     expect((await patch({ mode: 'on' })).status).toBe(400);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('getting a design with stars', () => {
+  const get = (body: unknown) => POST(new Request('https://x.test/api/page-designs/get', { method: 'POST', body: JSON.stringify(body) }));
+  it('is for creators and needs the price they were shown', async () => {
+    h.role = 'business_owner';
+    expect((await get({ design: 'bento', stars: 40 })).status).toBe(403);
+    h.role = 'influencer';
+    expect((await get({ design: 'bento' })).status).toBe(400);
+    expect((await get({ design: 'nope', stars: 1 })).status).toBe(400);
+  });
+  it('pays for their own account only', async () => {
+    h.get.mockResolvedValue({ ok: true, paid: 40, left: 60 });
+    const res = await get({ design: 'bento', stars: 40 });
+    expect(await res.json()).toEqual({ ok: true, paid: 40, left: 60 });
+    expect(h.get).toHaveBeenLastCalledWith('u1', 'bento', 40);
+  });
+  it('says how many are missing, and when the price moved', async () => {
+    h.get.mockResolvedValue({ ok: false, reason: 'not_enough', left: 39, stars: 40 });
+    const res = await get({ design: 'bento', stars: 40 });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ reason: 'not_enough', error: 'You need 1 more star' });
+    h.get.mockResolvedValue({ ok: false, reason: 'price_changed', stars: 50 });
+    expect((await (await get({ design: 'bento', stars: 40 })).json()).error).toMatch(/50 stars now/);
+  });
+});
+
+describe('the price of a design', () => {
+  it('is set by a super admin only, within limits', async () => {
+    h.tier = 'admin';
+    expect((await patch({ design: 'bento', stars: 10 })).status).toBe(403);
+    h.tier = 'super';
+    expect((await patch({ design: 'bento', stars: -1 })).status).toBe(400);
+    expect((await patch({ design: 'bento', stars: 10, mode: 'off' })).status).toBe(400);
     expect(h.update).not.toHaveBeenCalled();
   });
 });

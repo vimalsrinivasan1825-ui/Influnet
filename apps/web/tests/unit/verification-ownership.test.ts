@@ -25,6 +25,8 @@ function fakeDb(opts: {
   username?: string | null;
   latestSignals?: VerificationSignals | null;
   initiateError?: unknown;
+  /** Proven, but the link was taken off Instagram since (migration 258). */
+  paused?: boolean;
 }) {
   const rpc = vi.fn(async () => ({ data: null, error: null }));
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
@@ -60,6 +62,7 @@ function fakeDb(opts: {
       if (fn === 'initiate_social_claim' && opts.initiateError) {
         return { data: null, error: opts.initiateError };
       }
+      if (fn === 'has_verified_instagram_ownership') return { data: !opts.paused, error: null };
       return rpc();
     },
   };
@@ -111,7 +114,19 @@ describe('syncOwnershipFromBio', () => {
     const ok = await syncOwnershipFromBio(db, { ...base, bio: 'no link here' });
 
     expect(ok).toBe(true);
-    expect(calls).toEqual([]);
+    // One question, and nothing written.
+    expect(calls.map((c) => c.fn)).toEqual(['has_verified_instagram_ownership']);
+  });
+
+  it('gives a paused verification back when the link is there again, and only then', async () => {
+    const away = fakeDb({ claimStatus: 'verified', paused: true });
+    expect(await syncOwnershipFromBio(away.db, { ...base, links: [] })).toBe(false);
+    expect(away.calls.map((c) => c.fn)).toEqual(['has_verified_instagram_ownership']);
+
+    const back = fakeDb({ claimStatus: 'verified', paused: true });
+    expect(await syncOwnershipFromBio(back.db, { ...base, links: [MARKER] })).toBe(true);
+    // Never started over: that would reset the proof.
+    expect(back.calls.map((c) => c.fn)).toEqual(['has_verified_instagram_ownership', 'instagram_link_restore']);
   });
 
   it('writes nothing when the link is absent', async () => {
@@ -392,7 +407,7 @@ describe('syncOwnershipFromBio · proof from the links field', () => {
     });
 
     expect(ok).toBe(true);
-    expect(calls).toEqual([]);
+    expect(calls.map((c) => c.fn)).toEqual(['has_verified_instagram_ownership']);
   });
 
   it('refuses when neither the links nor the bio carry the username', async () => {

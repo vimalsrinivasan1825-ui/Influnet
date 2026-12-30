@@ -11,9 +11,9 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
 
 /**
- * Do verified creators still have their Influnet link on Instagram? Report only:
- * nothing here (or behind it) changes what a creator can see or do. Reading
- * needs approvals access; changing anything needs a super admin.
+ * Do verified creators still have their Influnet link on Instagram, and what happens
+ * when it is gone (migration 258). Reading needs approvals access; changing anything
+ * needs a super admin.
  */
 
 const usd = (v: number | string | null | undefined) => (v == null ? "—" : `$${Number(v).toFixed(2)}`);
@@ -29,6 +29,21 @@ const SKIPS: Record<string, string> = {
   start_failed: "Apify did not start the batch.",
 };
 
+const MODES: { key: string; label: string; say: string; ask?: string }[] = [
+  { key: "off", label: "Off", say: "Nothing is checked." },
+  { key: "report", label: "Report", say: "Only written down here. Creators are told nothing; test accounts get everything, so you can try it." },
+  { key: "remind", label: "Ask", say: "Creators see a pop-up in the app asking for the link back. Nobody loses their verification.", ask: "Creators whose link is gone will now see the pop-up and get one notification. Go on?" },
+  { key: "pause", label: "Ask, then end", say: "As Ask, and the verification ends if the link is still gone when the days run out. It returns as soon as the link does.", ask: "Creators who do not put their link back will lose their badge, and cannot apply or be found until they do. The first time, nobody loses it for two weeks. Go on?" },
+];
+
+const TRY = [
+  { key: "check", label: "Check now" },
+  { key: "extend", label: "A week more" },
+  { key: "restore", label: "Give it back" },
+  { key: "remove", label: "Try: link gone" },
+  { key: "pause", label: "Try: ended" },
+];
+
 const STATES: Record<string, string> = {
   missing_once: "Missing once",
   missing: "Missing, confirmed",
@@ -42,6 +57,8 @@ export function LinkChecks() {
   const { access } = useAdminAccess();
   const isSuper = access?.tier === "super";
   const [cap, setCap] = useState("");
+  const [days, setDays] = useState("");
+  const [who, setWho] = useState("");
   const [saving, setSaving] = useState(false);
 
   const s = data?.settings;
@@ -55,8 +72,23 @@ export function LinkChecks() {
     setSaving(false);
     if (!res.ok) return void toast.error(res.error ?? "Could not save that");
     setCap("");
+    setDays("");
     reload();
     toast.success("Saved.");
+  }
+
+  async function one(action: string) {
+    if (action === "check" && !window.confirm("This reads their Instagram once, which is paid for. Go on?")) return;
+    setSaving(true);
+    const res = await apiFetch<{ link: { state: string; days_left: number | null } | null }>("/api/admin/verifications/link-checks", {
+      method: "POST",
+      body: JSON.stringify({ username: who.trim().replace(/^@/, ""), action }),
+    });
+    setSaving(false);
+    if (!res.ok) return void toast.error(res.error ?? "Could not do that");
+    reload();
+    const link = res.data?.link;
+    toast.success(!link ? "Done. They are not being asked for anything." : link.state === "paused" ? "Done. Their verification is on hold." : "Done. They are being asked for their link.");
   }
 
   if (error) return <ErrorBanner message={error} />;
@@ -64,8 +96,7 @@ export function LinkChecks() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-content-soft">
-        Report only. Creators are not told anything and nothing about their accounts changes. A lookup that
-        fails or is unclear never counts as removed.
+        A creator is asked only after two clear looks a day apart. A lookup that fails or is unclear never counts as removed.
       </p>
 
       <KpiRow
@@ -74,6 +105,7 @@ export function LinkChecks() {
           { label: "Checked", value: c ? `${nf.format(c.checked)} of ${nf.format(c.tracked)}` : "—", hint: "Verified creators" },
           { label: "Link there", value: nf.format(c?.ok ?? 0), tone: "success" },
           { label: "Missing", value: nf.format((c?.missing_once ?? 0) + (c?.missing ?? 0) + (c?.would_pause ?? 0)), tone: "warning", hint: `${nf.format(c?.would_pause ?? 0)} for over a week` },
+          { label: "Asked", value: nf.format(c?.reminded ?? 0), hint: `${nf.format(c?.paused ?? 0)} on hold` },
           { label: "Put it back", value: `${nf.format(c?.came_back ?? 0)} of ${nf.format(c?.ever_missing ?? 0)}`, hint: "Of those confirmed missing" },
         ]}
       />
@@ -82,14 +114,30 @@ export function LinkChecks() {
         <SectionCard title="Checks and money">
           {s && (
             <div className="flex flex-col gap-3 text-sm text-content-soft">
+              <div className="flex flex-col gap-2">
+                <span>When the link is gone</span>
+                <div role="group" aria-label="When the link is gone" className="flex flex-wrap gap-2">
+                  {MODES.map((m) => (
+                    <Button key={m.key} size="sm" variant={s.mode === m.key ? "brand" : "surface"} aria-pressed={s.mode === m.key}
+                      disabled={!isSuper || saving || s.mode === m.key} onClick={() => save({ mode: m.key }, m.ask)}>{m.label}</Button>
+                  ))}
+                </div>
+                <p>{MODES.find((m) => m.key === s.mode)?.say}</p>
+                {s.mode === "pause" && s.pause_from && new Date(s.pause_from) > new Date() && <p>Nobody loses it before {dateOnly(s.pause_from)}.</p>}
+              </div>
               <div className="flex items-center justify-between gap-3">
-                <span>Checks (free, on reads already paid for)</span>
-                <Switch label="Link checks" checked={s.mode === "report"} disabled={!isSuper || saving}
-                  onCheckedChange={(on) => save({ mode: on ? "report" : "off" })} />
+                <span>Days to put it back: {s.grace_days}</span>
+                {isSuper && (
+                  <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ grace_days: Number(days) }); }}>
+                    <Input aria-label="Days to put the link back" type="number" min={7} max={60} step={1} placeholder="7"
+                      className="w-24" value={days} onChange={(e) => setDays(e.target.value)} />
+                    <Button size="sm" variant="surface" disabled={saving || days === ""}>Set</Button>
+                  </form>
+                )}
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span>Paid checks</span>
-                <Switch label="Paid link checks" checked={!!s.paid_on} disabled={!isSuper || saving || s.mode !== "report"}
+                <Switch label="Paid link checks" checked={!!s.paid_on} disabled={!isSuper || saving || s.mode === "off"}
                   onCheckedChange={(on) => save({ paid_on: on }, on ? `Start paid checks, up to ${usd(s.daily_cap_usd)} a day?` : undefined)} />
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -129,6 +177,18 @@ export function LinkChecks() {
         </SectionCard>
       </div>
 
+      {isSuper && (
+        <SectionCard title="One creator">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input aria-label="Influnet username" placeholder="username" className="w-44" value={who} onChange={(e) => setWho(e.target.value)} />
+            {TRY.map((a) => (
+              <Button key={a.key} size="sm" variant="surface" disabled={saving || !who.trim()} onClick={() => one(a.key)}>{a.label}</Button>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-content-soft">The two Try buttons work on test accounts only. They show the app&apos;s screens without touching Instagram.</p>
+        </SectionCard>
+      )}
+
       <DataTable
         loading={loading}
         rows={data?.people ?? []}
@@ -136,7 +196,8 @@ export function LinkChecks() {
         columns={[
           { key: "username", label: "Creator", render: (r: any) => `@${r.username ?? "—"}` },
           { key: "instagram_handle", label: "Instagram", render: (r: any) => r.instagram_handle },
-          { key: "state", label: "State", render: (r: any) => STATES[r.state] ?? r.state },
+          { key: "state", label: "State", render: (r: any) => (r.paused_at ? "On hold" : STATES[r.state] ?? r.state) },
+          { key: "pause_on", label: "Ends", render: (r: any) => (r.paused_at ? `Ended ${dateOnly(r.paused_at)}` : r.pause_on && s?.mode === "pause" ? dateOnly(r.pause_on) : "—") },
           { key: "missing_since", label: "First missing", render: (r: any) => (r.missing_since ? dateOnly(r.missing_since) : "—") },
           { key: "last_checked_at", label: "Last check", render: (r: any) => ago(r.last_checked_at) },
           { key: "paid_project", label: "Paid project running", render: (r: any) => (r.paid_project ? "Yes" : "No") },

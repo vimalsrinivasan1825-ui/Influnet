@@ -15,6 +15,8 @@ export interface DesignsAnswer {
   instagram_verified?: boolean;
   photo?: boolean;
   active?: DesignKind | null;
+  /** Stars left to spend. */
+  stars?: { left: number };
   designs?: { key: DesignKind; stars: number | null; available: boolean; owned: boolean }[];
   person?: DesignPerson | null;
 }

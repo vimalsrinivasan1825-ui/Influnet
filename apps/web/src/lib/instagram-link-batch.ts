@@ -1,5 +1,5 @@
 // The paid half of the link checks: a few creators at a time, never ahead of
-// signups. Report only, like the rest (see lib/instagram-link.ts).
+// signups. What an answer leads to is decided in the database (see lib/instagram-link.ts).
 //
 // Every rule that guards money, in order:
 //   1. live servers only, main Apify key only, vendor switch on;
@@ -287,7 +287,7 @@ export async function runLinkChecks(): Promise<LinkRunResult> {
   const { data: open, error: openError } = await db.from('instagram_link_runs')
     .select('id, created_at, status, apify_run_id, dataset_id, members').in('status', ['reserved', 'running']).order('id');
   if (openError) throw new Error(openError.message);
-  const wanted = s.mode === 'report' && s.paid_on && !s.halted_at;
+  const wanted = s.mode !== 'off' && s.paid_on && !s.halted_at;
   if (!open?.length && !wanted) return result;
 
   const stop = (skipped: SkipReason) => ({ ...result, skipped });

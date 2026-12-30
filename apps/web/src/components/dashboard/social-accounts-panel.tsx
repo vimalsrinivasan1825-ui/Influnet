@@ -30,6 +30,7 @@ interface Envelope {
   socials: CreatorSocial[];
   total: number;
   counted?: boolean;
+  link_missing?: boolean;
 }
 
 const exact = new Intl.NumberFormat("en-IN");
@@ -133,6 +134,8 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
 
   const connected = data?.socials ?? [];
   const hidden = connected.filter((s) => !s.verified);
+  /** Not proven yet, or proven and the link was taken off Instagram since. */
+  const toVerify = (s: CreatorSocial) => !s.verified || (s.platform === "instagram" && !!data?.link_missing);
   const available = SOCIAL_NETWORKS.filter((n) => !connected.some((s) => s.platform === n.key));
 
   const form = editing && (
@@ -225,7 +228,7 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 text-sm font-semibold text-content">
                         {net.label}
-                        {s.verified && (
+                        {!toVerify(s) && (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
                             <BadgeCheck className="size-3.5" /> Verified
                           </span>
@@ -246,10 +249,10 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                       )}
                     </div>
                     <div className="shrink-0 text-right">
-                      {!s.verified ? (
+                      {toVerify(s) ? (
                         verifying !== s.platform && (
                           <Button variant="brand" size="sm" onClick={() => { setEditing(null); setVerifying(s.platform); }}>
-                            Verify
+                            {s.verified ? "Add my link" : "Verify"}
                           </Button>
                         )
                       ) : counting === s.platform ? (
@@ -295,7 +298,7 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                       </Button>
                     </div>
                    </div>
-                   {verifying === s.platform && !s.verified && (
+                   {verifying === s.platform && toVerify(s) && (
                      <VerifyAccountSteps
                        platform={s.platform}
                        handle={s.handle}

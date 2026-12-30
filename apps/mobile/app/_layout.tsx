@@ -27,6 +27,7 @@ import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
+import { LinkRemovedHost } from '@/components/link-removed';
 import { SCREEN_ENTER, SCREEN_SLIDE } from '@/lib/screen-motion';
 import { UndoHost } from '@/components/undo-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
@@ -329,6 +330,9 @@ export default function RootLayout() {
           {/* Level, stars and badges: the daily star, "+5 stars" and the
               celebrations (migration 216). Under the notification card. */}
           <LevelUpHost enabled={introDone} />
+
+          {/* Their Influnet link is gone from Instagram. The others wait for it (migration 258). */}
+          <LinkRemovedHost enabled={introDone} />
 
           {/* What is waiting on them, each time the app is opened. After the star. */}
           <TodayHost enabled={introDone} />

@@ -34,6 +34,8 @@ export function toMobileHref(link: string | null | undefined): Href | null {
       return '/home';
 
     case 'projects':
+      // Work for a brand that is not on Influnet. Only a card in this app links here.
+      if (id === 'outside') return '/personal-project';
       return id ? { pathname: '/projects/[id]', params: { id } } : '/projects';
 
     case 'messages': {
@@ -83,7 +85,11 @@ export function toMobileHref(link: string | null | undefined): Href | null {
       return '/notifications';
     case 'profile':
       // `/dashboard/profile/design` → the public-profile design editor.
-      return id === 'design' ? '/profile-design' : '/profile';
+      return id === 'designs' ? '/page-designs' : id === 'design' ? '/profile-design' : '/profile';
+    case 'links':
+      return '/links';
+    case 'ask':
+      return '/ask';
 
     default:
       return null;

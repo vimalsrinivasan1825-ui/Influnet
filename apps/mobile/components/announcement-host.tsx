@@ -22,6 +22,7 @@ import { Button, Card, Txt } from '@/components/ui';
 import { endpoints } from '@/lib/api';
 import { useAnnouncementCheck } from '@/lib/announcement-check';
 import { useNotificationToast } from '@/lib/notification-toast';
+import { useHeldForLink } from '@/lib/link-removed';
 import { usePopupOpen } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { toMobileHref } from '@/lib/notification-link';
@@ -109,7 +110,8 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
     [router],
   );
 
-  const modal = items.find((a) => a.style === 'modal' || a.image_url);
+  const held = useHeldForLink();
+  const modal = held ? undefined : items.find((a) => a.style === 'modal' || a.image_url);
   usePopupOpen(!!modal);
   // The card narrows on short phones so a poster is always shown whole: it
   // carries its own words, so nothing may be cut off.

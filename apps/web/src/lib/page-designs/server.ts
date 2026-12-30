@@ -1,7 +1,7 @@
 /**
  * Page design reads and writes (migration 255). Every function there is service
- * role only, so the id passed in is trusted completely: `designState` and
- * `useDesign` must only ever be given the signed-in user's own id.
+ * role only, so the id passed in is trusted completely: every function but
+ * `publicDesign` must only ever be given the signed-in user's own id.
  */
 // Not lib/supabase/service: that one is 'no-store', which would stop Next from
 // prerendering the signed-out profile page this feeds.
@@ -45,6 +45,19 @@ export async function putDesignOnPage(userId: string, design: string | null): Pr
   const admin = serviceRoleClient() as any;
   if (!admin) throw new Error('no service role');
   const { data, error } = await admin.rpc('page_design_use', { p_user: userId, p_design: design });
+  if (error) throw error;
+  return data;
+}
+
+export type GetAnswer =
+  | { ok: true; paid: number; left: number }
+  | { ok: false; reason: 'off' | 'unavailable' | 'verify_instagram' | 'price_changed' | 'not_enough'; stars?: number; left?: number };
+
+/** Pays for a design with stars (migration 259). `stars` is the price they were shown. */
+export async function getDesign(userId: string, design: string, stars: number): Promise<GetAnswer> {
+  const admin = serviceRoleClient() as any;
+  if (!admin) throw new Error('no service role');
+  const { data, error } = await admin.rpc('page_design_get', { p_user: userId, p_design: design, p_stars: stars });
   if (error) throw error;
   return data;
 }

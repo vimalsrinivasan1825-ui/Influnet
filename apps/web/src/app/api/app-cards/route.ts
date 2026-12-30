@@ -5,11 +5,14 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { creatorSetup, markAppCard, nextAppCard } from '@/lib/creator-setup';
 
 /**
- * GET  → { card, setup }
+ * GET ?seen=links,designs → { card, setup }
  *   `card`: the one card to show at this opening, or null. Null whenever a
  *   broadcast is waiting, one was shown too recently, or today's are used up.
  *   `setup`: what a creator still has to fill in and whether they are locked;
- *   null for a brand.
+ *   null for a brand. When `setup.link` is there, the app asks for the Instagram
+ *   link back instead, so no card is due.
+ *   `seen`: the new features this phone has already opened (lib/feature-seen.ts in
+ *   the app). Without it no new-feature card is offered.
  * POST { card, action: shown|tapped } → { ok }
  *
  * Reading changes nothing. A card counts once the app says it is on the screen.
@@ -20,11 +23,13 @@ export async function GET(req: Request) {
   try {
     const auth = await withAuth(req);
     if (!auth.ok) return auth.res;
+    const raw = new URL(req.url).searchParams.get('seen');
+    const seen = raw === null ? null : raw.split(',').filter((k) => /^[a-z_]{1,30}$/.test(k)).slice(0, 40).map((k) => `new_${k}`);
     const [card, setup] = await Promise.all([
-      nextAppCard(auth.user.id),
+      nextAppCard(auth.user.id, seen),
       auth.role === 'influencer' ? creatorSetup(auth.user.id) : null,
     ]);
-    return NextResponse.json({ card, setup });
+    return NextResponse.json({ card: setup?.link ? null : card, setup });
   } catch (error) {
     return jsonError(500, 'Could not load that', error);
   }

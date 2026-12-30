@@ -79,7 +79,7 @@ describe('the signed-out public page', () => {
   });
 
   it.each([
-    ['a design the website cannot draw', () => { h.pageDesign = 'bento'; }],
+    ['a design the website cannot draw', () => { h.pageDesign = 'story'; }],
     ['an unknown design', () => { h.pageDesign = 'nope'; }],
     ['no profile photo', () => { h.pageDesign = 'cover'; h.avatar = null; }],
     ['drawing failing', () => { h.pageDesign = 'studio'; h.breakDrawing = true; }],

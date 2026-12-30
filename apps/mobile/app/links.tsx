@@ -10,6 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { ChevronRight, ImagePlus, Link2, Plus } from 'lucide-react-native';
 import { MAX_PROFILE_LINKS, MAX_PROFILE_LINK_DESCRIPTION, MAX_PROFILE_LINK_TITLE, normalizeProfileLinkUrl, profileLinkProblem, type ProfileLink } from '@influnet/core';
+import { useFeatureSeen } from '@/lib/feature-seen';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import { useSession } from '@/lib/session';
@@ -22,6 +23,7 @@ type Editing = { at: number | null; title: string; url: string; description: str
 const BLANK: Editing = { at: null, title: '', url: '', description: '', image: '' };
 
 export default function LinksScreen() {
+  useFeatureSeen('links');
   const t = useTheme();
   const router = useRouter();
   const username = useSession((s) => s.profile?.username);

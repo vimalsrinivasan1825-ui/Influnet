@@ -70,7 +70,9 @@ const base = `.ipd{font:500 15px/1.45 var(--ipd-sans),system-ui,sans-serif;color
 `;
 const sheet = (base + scope(squash(pagesCss.slice(from, to))))
   .replace(/'Plus Jakarta Sans'/g, 'var(--ipd-sans)')
-  .replace(/'Bodoni Moda'/g, 'var(--ipd-serif)');
+  .replace(/'Bodoni Moda'/g, 'var(--ipd-serif)')
+  .replace(/'Archivo'/g, 'var(--ipd-wide)')
+  .replace(/'Young Serif'/g, 'var(--ipd-slab)');
 fs.mkdirSync(path.join(web, 'art'), { recursive: true });
 fs.writeFileSync(path.join(web, 'design-css.ts'), `// Written by scripts/build-page-designs.mjs from docs/design/mobile-v3/pages.css. Do not edit.
 /* eslint-disable */

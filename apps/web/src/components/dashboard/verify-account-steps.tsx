@@ -35,13 +35,13 @@ export function VerifyAccountSteps({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const res = await apiFetch<{ profile_url: string; already_verified?: boolean }>("/api/verification/ownership", {
+      const res = await apiFetch<{ profile_url: string; already_verified?: boolean; link_missing?: boolean }>("/api/verification/ownership", {
         method: "POST",
         body: JSON.stringify({ action: "initiate", platform, handle }),
       });
       if (!live) return;
       if (!res.ok || !res.data) return setError(res.error || "Could not start. Please try again.");
-      if (res.data.already_verified) return onVerified();
+      if (res.data.already_verified && !res.data.link_missing) return onVerified();
       setLink(res.data.profile_url);
     })();
     return () => {
