@@ -29,7 +29,9 @@ describe('migration 253', () => {
     const targets = [...sql.matchAll(/(?<!\bDO\s)(?<!\bFOR\s)\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?([a-z_]+)/gi)]
       .map((m) => m[1]);
     expect(targets.length).toBeGreaterThan(5);
-    expect(targets.filter((t) => !own.test(t))).toEqual([]);
+    // The one other write: putting its clean-up on the nightly job's list (251).
+    expect(targets.filter((t) => !own.test(t))).toEqual(['cleanup_steps']);
+    expect(sql).toMatch(/INSERT INTO public\.cleanup_steps \(step, function_name\) VALUES \('instagram_link', 'instagram_link_purge'\)\s+ON CONFLICT DO NOTHING/);
   });
 
   it('adds no trigger and alters or drops nothing that exists', () => {

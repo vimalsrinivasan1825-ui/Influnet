@@ -5,7 +5,7 @@
 -- and there is no trigger on any existing table. `mode` accepts 'off' and 'report'
 -- only, and starts off. Reminders and pausing need their own migration.
 --
--- Clean-up of old rows is instagram_link_purge(), for the daily jobs to call.
+-- Old rows are cleared by instagram_link_purge(), registered with the nightly clean-up of 251.
 
 -- ── 1. Tables (server only) ───────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.instagram_link_settings (
@@ -391,21 +391,36 @@ $$;
 SELECT cron.schedule('influnet-instagram-links', '*/15 * * * *', 'SELECT public.instagram_link_tick()');
 
 -- ── 6. Old rows ───────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION public.instagram_link_purge(p_batch INT DEFAULT 5000)
-RETURNS INT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_total INT := 0; v_n INT;
+-- The nightly clean-up (migration 251) calls this: TRUE counts, FALSE deletes.
+CREATE OR REPLACE FUNCTION public.instagram_link_purge(p_count_only BOOLEAN DEFAULT TRUE)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_checks INT; v_runs INT; v_spend INT;
 BEGIN
-  DELETE FROM public.instagram_link_checks WHERE id IN (
-    SELECT id FROM public.instagram_link_checks WHERE at < now() - INTERVAL '180 days' LIMIT p_batch);
-  GET DIAGNOSTICS v_n = ROW_COUNT; v_total := v_total + v_n;
-  DELETE FROM public.instagram_link_runs
-   WHERE created_at < now() - INTERVAL '180 days' AND status NOT IN ('reserved', 'running');
-  GET DIAGNOSTICS v_n = ROW_COUNT; v_total := v_total + v_n;
-  DELETE FROM public.instagram_lookup_spend WHERE day < public.instagram_link_today() - 400;
-  GET DIAGNOSTICS v_n = ROW_COUNT; v_total := v_total + v_n;
-  RETURN v_total;
+  -- NULL counts: only a clear FALSE deletes.
+  IF p_count_only IS FALSE THEN
+    DELETE FROM public.instagram_link_checks WHERE at < now() - INTERVAL '180 days';
+    GET DIAGNOSTICS v_checks = ROW_COUNT;
+    DELETE FROM public.instagram_link_runs
+     WHERE created_at < now() - INTERVAL '180 days' AND status NOT IN ('reserved', 'running');
+    GET DIAGNOSTICS v_runs = ROW_COUNT;
+    DELETE FROM public.instagram_lookup_spend WHERE day < public.instagram_link_today() - 400;
+    GET DIAGNOSTICS v_spend = ROW_COUNT;
+  ELSE
+    SELECT count(*) INTO v_checks FROM public.instagram_link_checks WHERE at < now() - INTERVAL '180 days';
+    SELECT count(*) INTO v_runs FROM public.instagram_link_runs
+     WHERE created_at < now() - INTERVAL '180 days' AND status NOT IN ('reserved', 'running');
+    SELECT count(*) INTO v_spend FROM public.instagram_lookup_spend WHERE day < public.instagram_link_today() - 400;
+  END IF;
+  RETURN jsonb_build_object('checks', v_checks, 'runs', v_runs, 'spend_days', v_spend);
 END;
 $$;
+DO $$
+BEGIN
+  IF to_regclass('public.cleanup_steps') IS NOT NULL THEN
+    INSERT INTO public.cleanup_steps (step, function_name) VALUES ('instagram_link', 'instagram_link_purge')
+    ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
 
 -- ── 7. The console report (Approvals → Link checks) ───────────────────────
 CREATE OR REPLACE FUNCTION public.admin_instagram_link_report(p_from DATE, p_to DATE)
@@ -463,7 +478,7 @@ BEGIN
     'instagram_link_expect(uuid)', 'instagram_link_record(uuid, text, text, text, text, text, text, bigint, numeric)',
     'instagram_link_today()', 'instagram_link_count(integer)', 'instagram_link_claim(integer)',
     'instagram_link_finish(bigint, text, numeric, text)', 'instagram_link_set(uuid, text, boolean, numeric, boolean)',
-    'instagram_link_tick()', 'instagram_link_purge(integer)'
+    'instagram_link_tick()', 'instagram_link_purge(boolean)'
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
