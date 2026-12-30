@@ -24,6 +24,28 @@ Things the owner asked to keep and read when there is time.
 | 2026-12-30 | **Soon:** 8 Razorpay payment notifications rejected on live, 27 and 28 December | Cause not known yet. Pro subscriptions depend on these. Say yes to have it looked into |
 | 2026-12-30 | Start building the alerts (step 1 of the plan) | A yes, plus a Slack workspace with two channels: critical and warnings |
 | 2026-12-30 | Daily jobs that do nothing but report success | A missing setting means verify-Instagram reminders, Pro renewal reminders and your daily summary do not go out. Say yes to have it fixed |
+| 2026-12-30 | Release app updates in steps | Today every release to live reaches 100% of phones at once. Suggested: one update a week, starting at 20 to 25%, with Increase and Revert buttons. This replaces the automatic release you asked for on 1 October |
+| 2026-12-30 | Backups of the live database | There were none when checked on 27 December. Until the live project moves to a paid Supabase plan, take one by hand every week and before each release |
+| 2026-12-30 | Businesses moved back to pending on 29 December | Two questions: should the second Tecstellar account move to pending too, and should the 7 that still show a verified badge keep it? |
+| 2026-12-30 | People stuck halfway through signup on 28 December | The fix is live. An email asking them to sign in (not sign up again) is written. Say yes to the text before it goes out |
+| 2026-12-30 | GST on bills | For a creator with a GST number, the bill lists GST on top of the amount, but the total shows only what was paid. Which one is right? Ask your accountant |
+| 2026-12-30 | After the 7-day Instagram deadline | Today a late creator is told in the app and listed in the console, and nothing else is blocked. Is that what you meant by "flagged"? |
+| 2026-12-30 | Delivered, bounced and spam counts for email | Add a webhook in Resend and its secret. Admin → Emails shows a warning until then |
+
+## To build later
+
+Suggested in earlier chats and not started.
+
+| Added | What | Note |
+|---|---|---|
+| 2026-12-30 | Save the Home searches that find nothing | Shows which questions to add. Goes with admin control 3 |
+| 2026-12-30 | Use a creator's own links, with their pictures, in the page designs | The designs show only Instagram and YouTube there today. Goes with making the designs live |
+| 2026-12-30 | LinkedIn check when the link is only in Contact info | Often fails, because LinkedIn mostly shows Contact info only to signed-in people. The link works in About. May only need clearer words in the app |
+| 2026-12-30 | Share the level badge to an Instagram Story | May need a new app version |
+| 2026-12-30 | Reminder when a creator has not posted for 3 days | Needs regular paid Instagram lookups for each creator |
+| 2026-12-30 | Other packages with known security problems | Next.js is done. `npm audit` still lists others, mostly build tools; check which ones the live server really uses |
+
+Phone alerts for every account signed in on one phone is in section G of the older list below.
 
 ## Done
 
