@@ -59,8 +59,6 @@ per problem. All limits are in `lib/watchdog/judge.ts`.
 | `email_failing` | 5 failed, and over half, in 30 minutes | Resend dashboard |
 | `email_daily_limit` | The limit in Admin → Emails is reached | Raise it if the Resend plan allows |
 | `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
-| `payment_not_recorded` | Any | Find the payment in Razorpay and compare it with the project |
-| `payment_webhook_rejected` | Any | Razorpay's webhook secret does not match `RAZORPAY_WEBHOOK_SECRET` |
 | `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |
 
 **Two checks are off** because the right limit depends on how many people
