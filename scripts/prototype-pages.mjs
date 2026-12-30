@@ -10,6 +10,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderDesign } from '../apps/mobile/lib/page-designs/render.ts';
+import { samplePerson } from '../apps/mobile/lib/page-designs/sample.ts';
+import { build } from 'esbuild';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../docs/design/mobile-v3');
 
@@ -39,47 +42,16 @@ const sw = (on, name) => `<button class="sw ${on ? 'on' : ''}" data-sw role="swi
 const fld = (l, v = '', ph = '', hint = '') => `<label class="fld"><small>${l}</small><input value="${v}" placeholder="${ph}"></label>${hint ? `<p class="hint" style="margin-top:-6px">${hint}</p>` : ''}`;
 const star = '<img class="star" src="../img/level-up/star.webp" alt="stars">';
 
-/* ───────── The public page ───────── */
-const PROOF = { done: ['Done on Influnet', 'y'], yes: ['Confirmed by the brand', 'y'], self: ['Added by Arjun', ''] };
-const JOBS = [
-  ['cv2', 'Brewlane Coffee', 'Seven mornings, one cold brew', [['41L', 'views'], ['38K', 'saves'], ['9,200', 'link taps']], 'done'],
-  ['cv4', 'Tonewave Audio', 'Earbuds on a noisy mountain bus', [['26L', 'views'], ['21K', 'saves']], 'done'],
-  ['cv3', 'Strideon Shoes', 'Dehradun on foot in 24 hours', [['19L', 'views'], ['12K', 'saves']], 'yes'],
-  ['cv5', 'Chaatwala Co.', 'Rating every pani puri on one street', [['33L', 'views'], ['44K', 'shares']], 'self'],
-];
-const job = ([im, br, t, rs, pf]) => `<article class="job cc" data-go="new-page-work"><img class="im" src="../img/${im}.jpg" alt=""><div class="tx"><small class="br">${br}</small><h3>${t}</h3><div class="rs">${rs.map(([n, l]) => `<div><b>${n}</b>${l}</div>`).join('')}</div><span class="pf ${PROOF[pf][1]}">${pf === 'self' ? '' : I('check', 15, 2.8)}${PROOF[pf][0]}</span></div></article>`;
-const S = {
-  proof: `<section aria-label="Level and badges"><div class="cc proof"><img class="lv" src="../img/level-up/goat.webp" alt=""><div><b>GOAT</b><small>Level 10. 50L followers and more.</small></div></div>
-<div class="bdg">${[['verified', 'Verified creator'], ['top_rated', 'Top rated'], ['fast_replier', 'Fast replier'], ['everywhere', 'Everywhere'], ['portfolio_pro', 'Portfolio pro'], ['first_collab', 'First collab']].map(([k, n]) => `<div><img src="../img/level-up/${k}.webp" alt=""><small>${n}</small></div>`).join('')}</div></section>`,
-  nums: `<section><h2>Numbers</h2><div class="nums"><div class="cc num"><b>1.2Cr</b><small>followers in all</small></div><div class="cc num"><b>4.8%</b><small>engagement</small></div><div class="cc num"><b>84L</b><small><img src="../art/social-instagram.png" alt="">Instagram</small></div><div class="cc num"><b>36L</b><small><img src="../art/social-youtube.png" alt="">YouTube</small></div></div><p class="asof">Read from both accounts on 28 Dec 2026.</p></section>`,
-  work: `<section><h2>Brand work</h2><div class="jobs">${JOBS.map(job).join('')}</div></section>`,
-  reels: `<section><h2>Reels and videos</h2><div class="reels">${[['rl2', '11L'], ['cv1', '8.6L'], ['cv6', '14L']].map(([i, v]) => `<div class="reel"><img src="../img/${i}.jpg" alt=""><span>${I('eye', 13)}${v}</span></div>`).join('')}</div></section>`,
-  aud: `<section><h2>Who watches</h2><div class="cc aud">${[['18 to 24', 46], ['25 to 34', 33], ['35 and up', 21]].map(([l, n]) => `<div><span>${l}</span><i style="--w:${n}%"></i><em>${n}%</em></div>`).join('')}<p class="asof" style="margin:4px 0 0">Mostly from Delhi, Dehradun and Lucknow.</p></div></section>`,
-  quote: `<section><h2>What brands say</h2><div class="cc qt"><blockquote>He sent the first cut two days early, and it was the one we used.</blockquote><div class="by"><img src="../img/cv2.jpg" alt=""><p>Brewlane Coffee<small>Rated 5 out of 5</small></p></div></div></section>`,
-  rates: `<section><h2>Rates</h2><div class="cc rate"><div><span>Story</span><b>₹25,000</b></div><div><span>Reel</span><b>₹90,000</b></div><div><span>YouTube video</span><b>₹2,40,000</b></div></div></section>`,
-  end: `<section class="end"><h2>Have something to launch?</h2><p>Tell Arjun what it is and when you need it.</p><button data-go="b-request-new"><b>Work with Arjun</b></button></section>`,
-};
-const lkRow = (im, b, s, to = '') => `<div class="lk cc row1"${go(to)}>${im ? `<img class="im" src="../img/${im}.jpg" alt="">` : ''}<div class="tx"><div><b>${b}</b><small>${s}</small></div>${I('out', 18)}</div></div>`;
-const LINKS = `<section style="margin-top:22px"><div class="lks">
-<div class="lk cc top"><img class="im" src="../img/rl2.jpg" alt=""><div class="tx"><div><b>The hill café guide</b><small>31 places I go back to, with a map</small></div>${I('out', 18)}</div></div>
-<div class="pair"><div class="lk cc"><img class="im" src="../img/cv4.jpg" alt=""><div class="tx"><div><b>My earbuds</b><small>tonewave.example</small></div></div></div><div class="lk cc"><img class="im" src="../img/cv3.jpg" alt=""><div class="tx"><div><b>Walking shoes</b><small>strideon.example</small></div></div></div></div>
-${lkRow('cv2', 'Cold brew, 15% off', 'Use ARJUN15 at checkout')}
-${lkRow('', 'Join the Sunday letter', 'One story from the hills each week. Free, and easy to leave.')}
-${lkRow('', 'Print shop', 'Twelve paintings of Dehradun, signed and posted from home.')}
-</div><div class="soc">${['instagram', 'youtube', 'facebook', 'x'].map((s) => `<span><img src="../art/social-${s}.png" alt="${s}"></span>`).join('')}</div></section>`;
-
-const page = (t, { tab = 'work', wide = false } = {}) => {
-  const hero = `<header class="hero"><div class="nav"><div class="mk"><img src="../art/logo-mark.png" alt=""><b>Influnet</b></div><button class="ib" aria-label="Share">${I('share')}</button></div><div class="fw"><img class="face" src="../img/pages/${{ cover: 'arjun-tall.jpg', night: 'arjun-tall.jpg', bento: 'arjun-cut.webp' }[t] ?? 'arjun.jpg'}" alt="Arjun Nair"></div><div class="sd"></div>
-${t === 'post' ? `<svg class="stamp" viewBox="0 0 92 108" aria-hidden="true"><path fill="#FFFCF5" d="M0 0h92v108H0z"/><path fill="none" stroke="#EFE4D2" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 11.500" d="M0 0h92v108H0z"/><path fill="#2F6B7A" d="M10 10h72v88H10z"/><circle cx="60" cy="34" r="11" fill="#F2B84B"/><path fill="#B23A1E" d="m10 78 22-30 16 20 12-13 22 27v16H10z"/><path fill="#2B211A" d="m10 88 26-14 22 12 24-9v21H10z"/></svg>` : ''}
-<div class="who"><h1><span>Arjun </span><span class="ln">Nair ${TICK()}</span></h1><p class="line">Daily vlogger and artist. Family travel and everyday stories from Dehradun.</p><div class="meta"><span>${I('pin', 16)}Dehradun</span><span>${I('clock', 16)}Replies within 5 hours</span></div><div class="cta"><button class="p" data-go="b-request-new"><b>Work with me</b></button><button class="s"><b>Media kit</b></button></div></div></header>`;
-  const tabs = `<div class="tabs" data-tabs role="tablist"><button data-tab="work" role="tab" class="${tab === 'work' ? 'on' : ''}">Work</button><button data-tab="links" role="tab" class="${tab === 'links' ? 'on' : ''}">Links</button></div>`;
-  const body = `<div data-pane="work"${tab === 'work' ? '' : ' hidden'}>${S.proof}${S.nums}${S.work}${S.reels}${S.aud}${S.quote}${S.rates}${S.end}</div><div data-pane="links"${tab === 'links' ? '' : ' hidden'}>${LINKS}</div><div class="mkf"><img src="../art/logo-mark.png" alt=""><span>influnet.io/arjunnair</span></div>`;
-  return `<div class="scroll"${tab === 'links' && !wide ? ' data-top="640"' : ''}><div class="pp t-${t}${wide ? ' wide' : ''}">${wide ? `<div class="left">${hero}</div><div class="right">${tabs}${body}</div>` : hero + tabs + body}</div></div>`;
-};
+/* ───────── The designs themselves live with the app, so the two never differ ───────── */
+const ART = { level: (k) => `../img/level-up/${k}.webp`, social: (n) => `../art/social-${n}.png`, logo: '../art/logo-mark.png' };
+const picAt = (k) => (/-dp$/.test(k) ? `../img/pages/${k}.jpg` : `../img/${k}.jpg`);
+const PEOPLE = Object.fromEntries(['arjun', 'meera'].map((w) => [w, samplePerson(w, picAt)]));
+const page = (t, opts) => renderDesign(t, PEOPLE.arjun, ART, opts);
+const site = (p, more = {}) => ({ site: { ...PEOPLE[p], kind: 'spotlight', ...more } });
+const QUOTE = `<section><h2>What brands say</h2><div class="cc qt"><blockquote>${PEOPLE.arjun.quote}</blockquote><div class="by"><img src="../img/cv2.jpg" alt=""><p>Brewlane Coffee<small>Rated 5 out of 5</small></p></div></div></section>`;
 
 /* ───────── Pieces used twice ───────── */
-const TPL = [['studio', 'Studio', 0], ['cover', 'Cover', 0], ['bento', 'Bento', 40], ['night', 'Night', 80], ['post', 'Postcard', 120]];
-const tpl = ([k, n, s], own) => `<div class="tp ${k === own ? 'on' : ''}" data-go="${s === 0 ? `new-page-${k}` : s <= 64 ? 'new-template-unlock' : 'new-template-short'}"><span class="im"><img class="sh" src="../img/pages/${k}.webp" alt="${n} template"></span><div class="row bt"><b>${n}</b>${k === own ? chip('In use', 'ac') : s ? `<span class="chip">${star.replace('class="star"', 'class="star" style="width:16px;height:16px"')}<b>${s}</b></span>` : chip('Free')}</div></div>`;
+const tpl = ([k, n, s], own) => `<div class="tp ${k === own ? 'on' : ''}" data-go="${s === 0 ? `new-page-${k}` : s <= 64 ? 'page-designs' : 'page-designs'}"><span class="im"><img class="sh" src="../img/pages/${k}.webp" alt="${n} template"></span><div class="row bt"><b>${n}</b>${k === own ? chip('In use', 'ac') : s ? `<span class="chip">${star.replace('class="star"', 'class="star" style="width:16px;height:16px"')}<b>${s}</b></span>` : chip('Free')}</div></div>`;
 const steps = (n) => `<div class="step" role="img" aria-label="Step ${n} of 3">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>`;
 const edit = (im, b, s, on = true) => `<div class="r"><span class="grip">${I('grip')}</span>${im ? `<img class="th" src="../img/${im}.jpg" alt="">` : `<span class="th ic">${I('link')}</span>`}<div class="g" data-go="new-link-found"><b>${b}</b><small>${s}</small></div>${sw(on, b)}</div>`;
 const linkRows = [['rl2', 'The hill café guide', 'Big card · 1,204 taps'], ['cv4', 'My earbuds', 'Half card · 640 taps'], ['cv3', 'Walking shoes', 'Half card · 512 taps'], ['cv2', 'Cold brew, 15% off', 'Row · 388 taps'], ['', 'Join the Sunday letter', 'Row · 207 taps'], ['', 'Print shop', 'Row · 96 taps']];
@@ -90,13 +62,27 @@ const CHECKS = (g, a, e, p) => c([['doc', 'GST registration', g], ['shop', 'Busi
 
 /* ───────── Screens: id, title, where it would live, html, why ───────── */
 const FLOWS = [
-  { id: 'new-page', name: 'New: public page', role: 'creator', screens: [
+  { id: 'new-folio', section: 'page', name: 'New: portfolio website', role: 'creator', screens: [
+    ['new-folio', 'Arjun, scroll it', '{username}', site('arjun'), 'It only needs the profile photo. The photo is one side of a coin. Scroll, and the coin flips over to show the level badge. Then badges, followers, star ratings, work, reels, links and rates. Drag the coin to spin it.'],
+    ['new-folio-laptop', 'The same page on a laptop', '{username}', site('arjun'), 'One page for every screen size. This is what a brand sees at a desk.', true],
+    ['new-folio-meera', 'A small creator, 14K followers', '{username}', site('meera'), 'The colours come from the level badge, so this page is teal where Arjun is red and gold. A new creator with three badges and one rating still gets a full show, with no empty boxes.'],
+    ['new-folio-letter', 'No photo at all', '{username}', site('meera', { dp: '' }), 'If Instagram gives us no photo, the coin carries the first letter of the name.'],
+    ['new-folio-links', 'Links, for the Instagram bio', '{username}/links', site('arjun', { kind: 'links' }), 'Followers who tap the link in the bio want the links, not the whole show. So the links also have their own short address. 10 links are free, more needs Pro.'],
+    ['new-folio-cut', 'Extra: with a cut-out photo', '{username}', site('arjun', { kind: 'cut', cut: '../img/pages/arjun-cut.webp' }), 'The opening you saw first. It needs a large photo with the background removed, so it is an extra for creators who have one.'],
+  ] },
+  { id: 'new-ideas', section: 'page', name: 'New: two other ideas', role: 'creator', screens: [
+    ['new-gallery', 'Gallery, walk through it', '{username}', site('arjun', { kind: 'gallery' }), 'Scroll down and you walk sideways through a gallery. A frame makes any photo look good, even a small profile photo.'],
+    ['new-gallery-laptop', 'Gallery on a laptop', '{username}', site('arjun', { kind: 'gallery' }), 'The same walk on a wide screen.', true],
+    ['new-story', 'Story, it plays by itself', '{username}', site('arjun', { kind: 'story' }), 'Plays like Instagram stories. Tap the right side for next and the left side to go back. Hold to pause.'],
+    ['new-story-laptop', 'Story on a laptop', '{username}', site('arjun', { kind: 'story' }), 'The arrow keys work too.', true],
+  ] },
+  { id: 'new-page', section: 'page', name: 'New: public page', role: 'creator', screens: [
     ['new-page-studio', 'Studio, the free page', '{username}', page('studio'), 'Order: who, proof, numbers, brand work, reels, audience, reviews, rates. Badges sit straight under the name because a brand decides on trust first.'],
     ['new-page-links', 'The Links tab', '{username}/links', page('studio', { tab: 'links' }), 'Brands read Work, followers use Links. One address, two tabs, and /links opens this tab directly for an Instagram bio.'],
     ['new-page-work', 'One project up close', '{username}/work/{id}', `<div class="scroll"><div class="pp t-studio"><div class="hero"><div class="nav"><button class="ib" data-go="back" aria-label="Back">${I('back', 24)}</button><button class="ib" aria-label="Share">${I('share')}</button></div><img class="face" style="height:400px" src="../img/cv2.jpg" alt=""></div>
 <section style="margin-top:22px"><small class="pf y" style="margin:0 0 8px">${I('check', 15, 2.8)}Done on Influnet, Nov 2026</small><h1 style="font-size:28px">Seven mornings, one cold brew</h1><p style="margin-top:10px">Brewlane Coffee wanted people to try cold brew at home in winter. I made it part of the family breakfast for a week and let my father be the critic.</p></section>
 <section style="margin-top:24px"><div class="nums"><div class="cc num"><b>41L</b><small>views</small></div><div class="cc num"><b>38K</b><small>saves</small></div><div class="cc num"><b>9,200</b><small>link taps</small></div><div class="cc num"><b>6.1%</b><small>engagement</small></div></div></section>
-<section><h2>What I made</h2><div class="cc rate"><div><span>Reel</span><b>1</b></div><div><span>Stories</span><b>7</b></div><div><span>Ready in</span><b>9 days</b></div></div></section>${S.quote}
+<section><h2>What I made</h2><div class="cc rate"><div><span>Reel</span><b>1</b></div><div><span>Stories</span><b>7</b></div><div><span>Ready in</span><b>9 days</b></div></div></section>${QUOTE}
 <section class="end"><button data-go="b-request-new"><b>Work with Arjun</b></button></section></div></div>`, 'A brand wants to see what was asked, what was made and what it did. Views from Influnet projects are read from the post, not typed in.'],
     ['new-page-cover', 'Cover, free', '{username}', page('cover'), 'A magazine front page. Second free choice, so nobody is stuck with one look.'],
     ['new-page-bento', 'Bento, 40 stars', '{username}', page('bento'), 'Blocks of colour. Good for comedy, tech and food.'],
@@ -104,7 +90,7 @@ const FLOWS = [
     ['new-page-post', 'Postcard, 120 stars', '{username}', page('post'), 'A travel wall. The place under the photo and the stamp come from the creator city.'],
     ['new-page-laptop', 'Studio on a laptop', '{username}', page('studio', { wide: true }), 'Many brands open this at a desk. The person stays on the left while the work scrolls.', true],
   ] },
-  { id: 'new-build', name: 'New: build your page', role: 'creator', screens: [
+  { id: 'new-build', section: 'page', name: 'New: build your page', role: 'creator', screens: [
     ['new-build-ready', 'What to do before a campaign', 'page', `${hd('My page', `<button class="ib" data-go="new-page-studio" aria-label="See my page">${I('eye', 22)}</button>`)}${pad(
       '<h2 class="big">Your page works for you before any campaign does</h2><p class="sub">Brands open it before they write to you.</p>',
       c(`<div class="row bt"><b>4 of 7 ready</b><small>influnet.io/arjunnair</small></div><div class="bar" style="margin-top:12px"><i style="width:57%"></i></div>`),
@@ -113,7 +99,7 @@ const FLOWS = [
       '<h3 class="lab">Done</h3>',
       c(['Photo and one line about you', 'Instagram verified', 'Rates', 'City and what you make'].map((t) => row(ic('check', 'ok'), t, '')).join(''), 'flush'))}`, 'Gives a creator something useful to do while business approvals are slow. Each step also makes the page better for the brand.'],
     ['new-build-sections', 'Edit section by section', 'page/sections', `${hd('Edit my page', `<button class="ib" data-go="new-page-studio" aria-label="See my page">${I('eye', 22)}</button>`)}${pad(
-      c(`<div class="r" data-go="new-templates" style="padding:0"><img src="../img/pages/studio.webp" alt="" style="width:74px;height:112px;object-fit:cover;object-position:top;border-radius:14px"><div class="g"><small>Template</small><b style="font-size:19px">Studio</b><small>Change how the whole page looks</small></div>${chev}</div>`),
+      c(`<div class="r" data-go="page-designs" style="padding:0"><img src="../img/pages/studio.webp" alt="" style="width:74px;height:112px;object-fit:cover;object-position:top;border-radius:14px"><div class="g"><small>Template</small><b style="font-size:19px">Studio</b><small>Change how the whole page looks</small></div>${chev}</div>`),
       '<h3 class="lab">Sections</h3>',
       c([['Level and badges', '6 badges', 1], ['Numbers', 'Instagram and YouTube', 1], ['Brand work', '4 projects · Large cards', 1], ['Reels and videos', '3 picked · Sideways', 1], ['Who watches', 'Age and cities', 1], ['What brands say', '1 review · Big quote', 1], ['Rates', 'Hidden from everyone', 0]].map(([b, s, on]) => `<div class="r"><span class="grip">${I('grip')}</span><div class="g" data-go="${b === 'Brand work' ? 'new-build-work' : 'profile-design'}"><b>${b}</b><small>${s}</small></div>${sw(on, b)}</div>`).join(''), 'flush'),
       '<p class="hint mid">Drag to change the order. Your name always stays on top.</p>')}${foot(btn('Publish', 'new-page-studio', 'ac'))}`, 'Today the order is fixed. This adds order and on/off, and keeps the designs per section that already exist.'],
@@ -129,12 +115,7 @@ const FLOWS = [
       c(row(ic('doc'), 'Added by Arjun', 'What your page says now') + row(ic('check', 'ok'), 'Confirmed by the brand', 'What it says after their yes'), 'flush'),
       fld('Their work email', '', 'name@strideon.example', 'It has to match the brand website, so nobody can confirm their own work.'))}${foot(btn('Send the link', 'portfolio', 'ac'), btn('Not now', 'portfolio', 'tx'))}`, 'Three honest labels: Done on Influnet, Confirmed by the brand, Added by the creator. It also brings new businesses in.'],
   ] },
-  { id: 'new-templates', name: 'New: templates and stars', role: 'creator', screens: [
-    ['new-templates', 'Pick a template', 'page/templates', `${hd('Templates', `<span class="row" style="gap:4px" data-go="stars">${star}<b>64</b></span>`)}${pad('<p class="sub" style="margin:0">Your words, work and links stay the same. Only the look changes.</p>', `<div class="shelf">${TPL.map((t) => tpl(t, 'studio')).join('')}</div>`)}`, 'Two free, three to unlock. Prices are a first guess: a new creator earns about 22 stars in week one (Instagram 10, five works 5, seven visits 7).'],
-    ['new-template-unlock', 'Unlock with stars', 'page/templates/bento', `<div class="scroll" style="overflow:hidden">${`<img src="../img/pages/bento.webp" alt="" style="width:100%">`}</div><div class="dim" data-go="new-templates"></div><div class="sheet"><div class="row bt"><h2 class="big">Bento</h2><span class="row">${star}<b style="font-size:20px">40</b></span></div><p class="sub">Shown here with your own photo and work.</p>${c(row('', 'You have', '', '<span class="v">64 stars</span>') + row('', 'After this', '', '<span class="v">24 stars</span>'), 'flush')}<p class="hint">It is yours for good. Your level and badges do not change when you spend stars.</p>${btn('Unlock for 40 stars', 'new-page-bento', 'ac')}${btn('See the whole page first', 'new-page-bento', 'li')}</div>`, 'Spending must come from a balance, not from the total ever earned, or the creator looks like they went backwards.'],
-    ['new-template-short', 'Not enough stars yet', 'page/templates/postcard', `<div class="scroll" style="overflow:hidden"><img src="../img/pages/post.webp" alt="" style="width:100%"></div><div class="dim" data-go="new-templates"></div><div class="sheet"><div class="row bt"><h2 class="big">Postcard</h2><span class="row">${star}<b style="font-size:20px">120</b></span></div><div class="row bt"><b>You have 64</b><span class="sub" style="margin:0">56 more to go</span></div><div class="bar"><i style="width:53%"></i></div>${c(row(pic('art/art-chat.webp'), 'Reply to a brand within 1 hour', '', '<span class="v">+5</span>', 'requests') + row(pic('art/social-youtube.png'), 'Verify your YouTube', '', '<span class="v">+10</span>', 'socials') + row(pic('art/job-trophy.webp'), 'Get rated by a brand', '', '<span class="v">Up to +10</span>', 'projects'), 'flush')}${btn('See all the ways', 'stars', 'ac')}${btn('Look at the page', 'new-page-post', 'li')}</div>`, 'Uses the star rules that already exist. Buying stars with money is a separate decision: on iPhone and Android it has to go through the store.'],
-  ] },
-  { id: 'new-links', name: 'New: links', role: 'creator', screens: [
+  { id: 'new-links', section: 'page', name: 'New: links', role: 'creator', screens: [
     ['new-link-empty', 'No links yet', 'links', `${hd('Links')}${pad('<img class="art" src="../art/art-bag.webp" alt="" style="margin-top:34px">', '<h2 class="big mid">One link for your bio, all your links behind it</h2><p class="sub mid">Shops, videos, discount codes, your newsletter. We bring in the picture and title.</p>', c(row(ic('link', 'now'), 'influnet.io/arjunnair/links', 'Put this in your Instagram bio'), 'flush'), '<p class="hint mid">10 links are free.</p>')}${foot(btn('Add your first link', 'new-link-add', 'ac', 'plus'))}`, 'Replaces a separate link page. The address is the one creators already paste in their bio to verify.'],
     ['new-link-add', 'Paste a link', 'links/add', `${hd('Add a link')}${pad(fld('Link', '', 'Paste it here', 'Instagram, YouTube, Amazon, your own shop, anything.'), '<h3 class="lab">From your clipboard</h3>', c(row(ic('link', 'now'), 'tonewave.example/buds-air', 'Tap to use', chev, 'new-link-found') + row(ic('link', 'now'), 'letters.example/arjun', 'Tap to use', chev, 'new-link-plain'), 'flush'))}`, 'Two sample links: one page has a picture, the other does not.'],
     ['new-link-found', 'The page has a picture', 'links/add', `${hd('Add a link')}${pad('<div class="pp t-studio" style="background:none;min-height:0;padding:0"><div class="lk cc top"><img class="im" src="../img/cv4.jpg" alt=""><div class="tx"><div><b>My earbuds</b><small>tonewave.example</small></div>' + I('out', 18) + '</div></div></div>', '<h3 class="lab">Size</h3><div class="pick" data-one><button class="on"><b>Big</b></button><button><b>Half</b></button><button><b>Row</b></button></div>', fld('Title', 'My earbuds'), fld('Line under it', '', 'Optional'), c(row(ic('img'), 'Use my own picture', 'Instead of the one we found', chev), 'flush'))}${foot(btn('Add link', 'new-link-list', 'ac'))}`, 'The card above is exactly what followers will see.'],
@@ -165,7 +146,25 @@ ${c(`<h2>What they told us, next to the GST record</h2><table><tr><th></th><th>T
   ] },
 ];
 
-const doc = (id, title, html, brand) => `<!doctype html>
+const folioDoc = (title, p) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>${p.first} ${p.last}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../folio.css">
+${{ links: '<link rel="stylesheet" href="../folio-links.css">', gallery: '<link rel="stylesheet" href="../folio-gallery.css">\n<script src="../folio-scroll.js" defer></script>\n<script src="../folio-gallery.js" defer></script>', story: '<link rel="stylesheet" href="../folio-story.css">\n<script src="../folio-story.js" defer></script>' }[p.kind] ?? '<script src="../folio-scroll.js" defer></script>\n<script src="../folio.js" defer></script>'}
+<script src="../screen.js" defer></script>
+</head>
+<body style="--hot:${p.hot};--dk:${p.dk};--glow:${p.glow}">
+${renderDesign(p.kind, p, ART).replace(/<(h2|h3|p|b|small)(?=[ >])/g, '<$1 dir="auto"')}
+</body>
+</html>
+`;
+const doc = (id, title, html, brand) => html.site ? folioDoc(title, html.site) : `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -186,5 +185,17 @@ ${html.replace(/<(h1|h2|h3|p|b|small|blockquote)(?=[ >])/g, '<$1 dir="auto"')}
 const dir = path.join(OUT, 'screens');
 for (const f of fs.readdirSync(dir)) if (f.startsWith('new-')) fs.rmSync(path.join(dir, f));
 for (const f of FLOWS) for (const [id, title, , html] of f.screens) fs.writeFileSync(path.join(dir, `${id}.html`), doc(id, title.replace('&', '&amp;'), html, f.role === 'brand' && id !== 'new-check-admin'));
-fs.writeFileSync(path.join(OUT, 'pages.js'), `// Written by scripts/prototype-pages.mjs. New ideas, not in the app yet; shown before the captured flows.\nwindow.FLOWS.unshift(...${JSON.stringify(FLOWS.map((f) => ({ id: f.id, name: f.name, role: f.role, idea: true, screens: f.screens.map(([id, title, where, , why, wide]) => ({ id, title, path: `/${where}`, why, ...(wide && { wide }) })) })), null, 1)});\n`);
+fs.writeFileSync(path.join(OUT, 'pages.js'), `// Written by scripts/prototype-pages.mjs. New ideas, not in the app yet; shown before the captured flows.\nwindow.FLOWS.unshift(...${JSON.stringify(FLOWS.map((f) => ({ id: f.id, name: f.name, role: f.role, section: f.section, idea: true, screens: f.screens.map(([id, title, where, , why, wide]) => ({ id, title, path: `/${where}`, why, ...(wide && { wide }) })) })), null, 1)});\n`);
 console.log(FLOWS.reduce((n, f) => n + f.screens.length, 0), 'screens');
+
+// ── The app's own previews, for the screens capture-prototype.mjs takes ──
+const app = path.join(OUT, '../../../apps/mobile/lib/page-designs');
+const { outputFiles } = await build({ stdin: { contents: "export * from './document'; export { PICTURES } from './runtime';", resolveDir: app, loader: 'ts' }, bundle: true, format: 'esm', write: false, logLevel: 'error' });
+const { designDocument, exampleCreator, PICTURES } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+const ours = (html) => Object.entries(PICTURES).reduce((h, [k, data]) => h.replaceAll(data, picAt(k)), html).replaceAll('https://art.test/level-up/', '../img/level-up/').replaceAll('https://art.test/influet_logo.png', '../art/logo-mark.png')
+  .replace(/https:\/\/art\.test\/(\w+)-logo\.png/g, (_, n) => `../art/social-${n.toLowerCase()}.png`);
+for (const k of ['studio', 'cover', 'bento', 'night', 'post', 'story', 'gallery', 'spotlight']) {
+  const write = (name, markedFor) => fs.writeFileSync(path.join(OUT, 'screens', `design-${name}.html`), ours(designDocument(k, exampleCreator(), { base: 'https://art.test', markedFor })));
+  write(k, 'arjunnair');
+  write(`${k}-mine`, null);
+}

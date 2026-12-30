@@ -51,6 +51,15 @@ function demo(v) {
   return out;
 }
 
+/** `creator.sourav#260a`: the same account with 260 stars, so a screen about spending has some. */
+function starred(v, who) {
+  const total = Number(who?.match(/#(\d+)/)?.[1]);
+  if (!total) return v;
+  const walk = (o) => { if (o && typeof o === 'object') { if (o.stars && typeof o.stars === 'object' && 'total' in o.stars) o.stars.total = total; Object.values(o).forEach(walk); } };
+  walk(v);
+  return v;
+}
+
 // ── The server's answers ────────────────────────────────────────────────
 /** Writes the app needs an answer to before it shows the next screen. */
 const ANSWERS = [
@@ -85,7 +94,7 @@ async function answers(ctx, who) {
     }
     const { status, headers, body } = await kept.get(key).catch(() => ({ status: 500, headers: {}, body: '{}' }));
     let out = body;
-    try { out = JSON.stringify(demo(JSON.parse(body))); } catch { /* not JSON */ }
+    try { out = JSON.stringify(starred(demo(JSON.parse(body)), who)); } catch { /* not JSON */ }
     const { 'content-encoding': _e, 'content-length': _l, ...rest } = headers;
     return route.fulfill({ status, headers: rest, body: out }).catch(() => {});
   });
@@ -127,6 +136,8 @@ function draw({ links, table }) {
     if (c.style) for (const p of ['animation', 'animation-name', 'animation-duration', 'animation-delay', 'animation-timing-function', 'animation-fill-mode', 'will-change', 'transition']) c.style.removeProperty(p);
     if (c.getAttribute('style') === '') c.removeAttribute('style');
     if (node.tagName === 'INPUT') c.setAttribute('value', node.value);
+    // A page design is a page of its own; prototype-pages.mjs writes those files.
+    if (node.dataset?.design) { const f = document.createElement('iframe'); f.title = node.title; f.setAttribute('style', 'border:0;width:100%;height:100%;display:block'); f.setAttribute('data-frame', `design-${node.dataset.design}${node.srcdoc.includes('class="wm"') ? '' : '-mine'}.html`); return f; }
     if (node.tagName === 'IFRAME') { const d = document.createElement('div'); d.setAttribute('style', c.getAttribute('style') ?? ''); d.className = c.className; d.style.cssText += ';display:flex;align-items:center;justify-content:center;background:#ececf2;color:#6b6b7b;font:500 13px system-ui'; d.textContent = 'Your public page shows here'; return d; }
     if (node.scrollTop > 1) c.setAttribute('data-top', Math.round(node.scrollTop));
     if (node.scrollLeft > 1) c.setAttribute('data-left', Math.round(node.scrollLeft));
@@ -217,7 +228,7 @@ async function person(who) {
   });
   if (!who) return { ctx, first: {} };
   const sb = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const { data, error } = await sb.auth.signInWithPassword({ email: `audit.${who}@influnet-audit.test`, password: AUDIT_PASSWORD });
+  const { data, error } = await sb.auth.signInWithPassword({ email: `audit.${who.split('#')[0]}@influnet-audit.test`, password: AUDIT_PASSWORD });
   if (error) throw new Error(`${who}: ${error.message}`);
   const session = { ...data.session, user: data.session.user };
   const parts = `base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`.match(/.{1,3180}/g);
@@ -309,7 +320,7 @@ async function capture({ role, s: [id, , who, where, steps = [], links = {}] }) 
 <script src="../screen.js" defer></script>
 </head>
 <body>
-${lines(rename(localise(out.html)))}
+${lines(rename(localise(out.html))).replaceAll(' data-frame="design-', ' src="design-')}
 </body>
 </html>
 `);
@@ -351,6 +362,6 @@ textarea { field-sizing: content; }
 [data-go] { cursor: pointer; }
 ${order.map((g) => `/* group ${g} */\n${[...byGroup.get(g)].join('\n')}`).join('\n')}
 `);
-fs.writeFileSync(path.join(OUT, 'flows.js'), `// Written by scripts/capture-prototype.mjs from scripts/prototype-screens.mjs.\nwindow.FLOWS = ${JSON.stringify(FLOWS.map((f) => ({ id: f.id, name: f.name, role: f.role, screens: f.screens.map(([id, title, , where]) => ({ id, title, path: `/${where.replace(/\?.*/, '')}` })) })), null, 1)};\n`);
+fs.writeFileSync(path.join(OUT, 'flows.js'), `// Written by scripts/capture-prototype.mjs from scripts/prototype-screens.mjs.\nwindow.FLOWS = ${JSON.stringify(FLOWS.map((f) => ({ id: f.id, name: f.name, role: f.role, section: f.section, screens: f.screens.map(([id, title, , where]) => ({ id, title, path: `/${where.replace(/\?.*/, '')}` })) })), null, 1)};\n`);
 for (const r of report) if (r.note.length || process.env.LOOSE) console.log(r.id, r.note.join(' ; '), process.env.LOOSE ? `\n     ${r.loose.join(' | ')}` : '');
 console.log(`${report.length} screens, ${report.filter((r) => r.note.length).length} with notes, ${files.size} pictures and fonts`);

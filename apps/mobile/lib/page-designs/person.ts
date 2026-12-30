@@ -1,0 +1,26 @@
+/** What a public page design needs to know about a creator. Empty means "leave that part out". */
+import type { BadgeKey } from '@influnet/core';
+
+export type DesignKind = 'studio' | 'cover' | 'bento' | 'night' | 'post' | 'story' | 'gallery' | 'spotlight';
+
+export interface DesignPerson {
+  first: string; last: string; at: string;
+  /** Profile photo. Empty: their first letter. */
+  dp: string;
+  /** Larger pictures, for the few who have them. */
+  big?: string; tall?: string; cut?: string;
+  line: string; city?: string; reply?: string;
+  hot: string; dk: string; glow: string;
+  level: number; key: string; name: string; cap: string; range: string; badges: BadgeKey[];
+  score: string; brands: number; bars: [label: string, n: number][];
+  said: [picture: string, brand: string, stars: number, words: string][];
+  quote: string; by: [picture: string, brand: string, rated: string, stars: number] | null;
+  short: string; total: string; totalSay: string; lines: [network: string, label: string, value: string][]; asof: string;
+  ages: [label: string, percent: number][]; places: string;
+  jobs: [picture: string, brand: string, title: string, results: [value: string, label: string][], proof: 'done' | 'yes' | 'self'][];
+  reels: [picture: string, views: string][];
+  socials: string[];
+  /** The last number is the size: 1 big card, 2 row, none half. */
+  links: [picture: string, title: string, words: string, size?: number][];
+  rates: [what: string, price: string][];
+}

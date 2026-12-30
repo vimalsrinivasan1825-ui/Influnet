@@ -28,6 +28,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { designsOpen } from '@/lib/page-designs/store';
 import { LAST_COMMIT_TIME, nativeBuildLabel } from '@/lib/build-info';
 import { useSession, useSignOutAction } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
@@ -235,9 +236,9 @@ export default function SettingsScreen() {
               <SettingsRow
                 icon={Palette}
                 tint={SETTING_TINT.orange}
-                title="Profile design"
-                hint="Pick a look for each section"
-                onPress={() => router.push('/profile-design')}
+                title={designsOpen() ? 'Page designs' : 'Profile design'}
+                hint={designsOpen() ? 'Try a new look for your public page' : 'Pick a look for each section'}
+                onPress={() => router.push(designsOpen() ? '/page-designs' : '/profile-design')}
               />
             ) : null}
             {isCreator ? (

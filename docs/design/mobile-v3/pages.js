@@ -1,9 +1,91 @@
 // Written by scripts/prototype-pages.mjs. New ideas, not in the app yet; shown before the captured flows.
 window.FLOWS.unshift(...[
  {
+  "id": "new-folio",
+  "name": "New: portfolio website",
+  "role": "creator",
+  "section": "page",
+  "idea": true,
+  "screens": [
+   {
+    "id": "new-folio",
+    "title": "Arjun, scroll it",
+    "path": "/{username}",
+    "why": "It only needs the profile photo. The photo is one side of a coin. Scroll, and the coin flips over to show the level badge. Then badges, followers, star ratings, work, reels, links and rates. Drag the coin to spin it."
+   },
+   {
+    "id": "new-folio-laptop",
+    "title": "The same page on a laptop",
+    "path": "/{username}",
+    "why": "One page for every screen size. This is what a brand sees at a desk.",
+    "wide": true
+   },
+   {
+    "id": "new-folio-meera",
+    "title": "A small creator, 14K followers",
+    "path": "/{username}",
+    "why": "The colours come from the level badge, so this page is teal where Arjun is red and gold. A new creator with three badges and one rating still gets a full show, with no empty boxes."
+   },
+   {
+    "id": "new-folio-letter",
+    "title": "No photo at all",
+    "path": "/{username}",
+    "why": "If Instagram gives us no photo, the coin carries the first letter of the name."
+   },
+   {
+    "id": "new-folio-links",
+    "title": "Links, for the Instagram bio",
+    "path": "/{username}/links",
+    "why": "Followers who tap the link in the bio want the links, not the whole show. So the links also have their own short address. 10 links are free, more needs Pro."
+   },
+   {
+    "id": "new-folio-cut",
+    "title": "Extra: with a cut-out photo",
+    "path": "/{username}",
+    "why": "The opening you saw first. It needs a large photo with the background removed, so it is an extra for creators who have one."
+   }
+  ]
+ },
+ {
+  "id": "new-ideas",
+  "name": "New: two other ideas",
+  "role": "creator",
+  "section": "page",
+  "idea": true,
+  "screens": [
+   {
+    "id": "new-gallery",
+    "title": "Gallery, walk through it",
+    "path": "/{username}",
+    "why": "Scroll down and you walk sideways through a gallery. A frame makes any photo look good, even a small profile photo."
+   },
+   {
+    "id": "new-gallery-laptop",
+    "title": "Gallery on a laptop",
+    "path": "/{username}",
+    "why": "The same walk on a wide screen.",
+    "wide": true
+   },
+   {
+    "id": "new-story",
+    "title": "Story, it plays by itself",
+    "path": "/{username}",
+    "why": "Plays like Instagram stories. Tap the right side for next and the left side to go back. Hold to pause."
+   },
+   {
+    "id": "new-story-laptop",
+    "title": "Story on a laptop",
+    "path": "/{username}",
+    "why": "The arrow keys work too.",
+    "wide": true
+   }
+  ]
+ },
+ {
   "id": "new-page",
   "name": "New: public page",
   "role": "creator",
+  "section": "page",
   "idea": true,
   "screens": [
    {
@@ -61,6 +143,7 @@ window.FLOWS.unshift(...[
   "id": "new-build",
   "name": "New: build your page",
   "role": "creator",
+  "section": "page",
   "idea": true,
   "screens": [
    {
@@ -90,35 +173,10 @@ window.FLOWS.unshift(...[
   ]
  },
  {
-  "id": "new-templates",
-  "name": "New: templates and stars",
-  "role": "creator",
-  "idea": true,
-  "screens": [
-   {
-    "id": "new-templates",
-    "title": "Pick a template",
-    "path": "/page/templates",
-    "why": "Two free, three to unlock. Prices are a first guess: a new creator earns about 22 stars in week one (Instagram 10, five works 5, seven visits 7)."
-   },
-   {
-    "id": "new-template-unlock",
-    "title": "Unlock with stars",
-    "path": "/page/templates/bento",
-    "why": "Spending must come from a balance, not from the total ever earned, or the creator looks like they went backwards."
-   },
-   {
-    "id": "new-template-short",
-    "title": "Not enough stars yet",
-    "path": "/page/templates/postcard",
-    "why": "Uses the star rules that already exist. Buying stars with money is a separate decision: on iPhone and Android it has to go through the store."
-   }
-  ]
- },
- {
   "id": "new-links",
   "name": "New: links",
   "role": "creator",
+  "section": "page",
   "idea": true,
   "screens": [
    {

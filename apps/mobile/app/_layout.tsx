@@ -270,6 +270,8 @@ export default function RootLayout() {
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="social-analytics" options={{ title: 'Your socials' }} />
               <Stack.Screen name="profile-design" options={{ title: 'Customize profile' }} />
+              <Stack.Screen name="page-designs/index" options={{ title: 'Your public page' }} />
+              <Stack.Screen name="page-designs/[id]" options={{ headerShown: false, fullScreenGestureEnabled: false, ...whiteScreen }} />
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same
                   convention as projects/[id]/index above. */}

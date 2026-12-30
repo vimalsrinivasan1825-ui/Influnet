@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .brand img{width:26px;height:26px}
 .brand small{font-weight:600;color:var(--ink2);font-size:12px;margin-left:4px}
 .sp{flex:1}
-.seg{display:flex;background:var(--surface);border:1px solid var(--panel-line);border-radius:999px;padding:3px}
+.seg[hidden]{display:none}.seg{display:flex;background:var(--surface);border:1px solid var(--panel-line);border-radius:999px;padding:3px}
 .seg button,.pill{padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 .pill{border:1px solid var(--panel-line);background:var(--surface);padding:10px 16px}
@@ -173,6 +173,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <header class="top">
   <div class="brand"><img src="img/logo.png" alt="">Influnet <small>Mobile v3 · prototype</small></div>
   <div class="sp"></div>
+  <div class="seg" id="section" role="group" aria-label="Section"><button data-v="app">Whole app</button><button data-v="page">Public profile</button></div>
   <div class="seg" id="view" role="group" aria-label="View"><button data-v="flow">Flows</button><button data-v="walk">Walk through</button></div>
   <div class="seg" id="role" role="group" aria-label="Account"><button data-v="creator"><span class="dot" style="background:var(--pink)"></span>Creator</button><button data-v="brand"><span class="dot" style="background:var(--purple)"></span>Business</button></div>
   <button class="pill" id="edit" aria-pressed="false">Edit words</button>
@@ -222,7 +223,10 @@ let view = get('view') === 'flow' ? 'flow' : 'walk';
 let id = ALL.has(location.hash.slice(1)) ? location.hash.slice(1) : 'welcome';
 let editing = false;
 const trail = [];
-const mine = () => FLOWS.filter((f) => f.role === role || f.role === 'both');
+/** The public profile is a section of its own: what the app does today first, then the ideas. */
+const part = () => (ALL.get(id).flow.section === 'page' ? 'page' : 'app');
+const mine = () => FLOWS.filter((f) => (part() === 'page' ? f.section === 'page' : f.section !== 'page' && (f.role === role || f.role === 'both')))
+  .sort((a, b) => (part() === 'page' ? !!a.idea - !!b.idea : 0));
 const order = () => mine().flatMap((f) => f.screens.map((s) => s.id));
 const edits = (x) => { try { return JSON.parse(get('edit-' + x, 'null')); } catch { return null; } };
 const send = (frame, m) => frame?.contentWindow?.postMessage({ v3: true, ...m }, '*');
@@ -237,7 +241,7 @@ function show(next, how = 'in') {
   const s = ALL.get(id);
   if (s.flow.role !== 'both' && s.flow.role !== role) role = s.flow.role;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  document.documentElement.dataset.role = role; put('role', role); seg('role', role);
+  document.documentElement.dataset.role = role; put('role', role); seg('role', role); seg('section', part()); $('role').hidden = part() === 'page';
   document.body.classList.toggle('wideview', view === 'walk' && !!s.wide); fit();
   if (view === 'walk') {
     $('host').querySelectorAll('.wait').forEach((f) => f.remove());
@@ -275,6 +279,7 @@ function notes(links) {
   const s = ALL.get(id), changed = edits(id);
   $('notes').innerHTML = `<div class="eye">${esc(s.flow.name)}</div><h2>${esc(s.title)}</h2>
   ${s.flow.idea ? `<p>${esc(s.why)}</p><p style="margin-top:12px"><b>Not in the app yet.</b> It would live at <code>${esc(s.path)}</code></p>` : `<p>In the app: <code>${esc(s.path)}</code></p>`}<p style="margin-top:4px">File: <code>screens/${id}.html</code></p>
+  ${/^new-(folio|page|gallery|story)/.test(id) ? `<div class="row"><a class="pill" style="color:var(--ink);text-decoration:none;font-weight:700" target="_blank" href="screens/${id}.html">Open as a website</a></div>` : ''}
   <h3>Taps go to</h3>${links.length ? links.map((l) => `<button class="to" data-id="${l}">${esc(ALL.get(l).title)}</button>`).join('') : '<p>Nothing linked on this screen.</p>'}
   <h3>Words</h3><p>${changed ? `${Object.keys(changed).length} changed, kept in this browser. Save the file and put it in <code>screens/</code> to keep it for everyone.` : 'Turn on Edit words, then type on the phone.'}</p>
   <div class="row"><button class="pill" id="save">Save the file</button>${changed ? '<button class="pill" id="undo">Undo my changes</button>' : ''}</div>
@@ -309,6 +314,7 @@ addEventListener('message', ({ data, source }) => {
     if (editing) send(frame, { editing: true });
     notes([...new Set(data.links)].filter((l) => ALL.has(l) && l !== id));
   }
+  if (data.tone && frame === live) { $('sb').classList.toggle('light', data.tone === 'dark'); $('screen').classList.toggle('dim', data.tone === 'dark'); }
   if (data.go && frame === live) go(data.go);
   if (data.key) move(data.key === 'ArrowLeft' ? -1 : 1);
   if (data.edited) { put('edit-' + data.edited, Object.keys(data.words).length ? JSON.stringify(data.words) : null); nav(); }
@@ -322,6 +328,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'undo') { put('edit-' + id, null); send(live, { reset: true }); show(id, ''); }
 });
 $('view').onclick = (e) => e.target.dataset.v && setView(e.target.dataset.v);
+$('section').onclick = (e) => { const v = e.target.dataset.v; if (v && v !== part()) { trail.push(id); show(v === 'page' ? 'page-designs' : 'home', ''); } };
 $('theme').onclick = (e) => e.target.dataset.v && theme(e.target.dataset.v);
 $('role').onclick = (e) => {
   const v = e.target.closest('button')?.dataset.v; if (!v || v === role) return;

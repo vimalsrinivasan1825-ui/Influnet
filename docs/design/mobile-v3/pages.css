@@ -220,7 +220,7 @@ h1,h2,h3{letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
 .t-post .hero{padding:118px 34px 0}
 .t-post .hero .fw{background:#FFFCF5;padding:12px 12px 46px;box-shadow:var(--sh);transform:rotate(-2.2deg);position:relative}
 .t-post .hero .face{height:310px;object-position:50% 10%}
-.t-post .hero .fw:after{content:"Dehradun, Uttarakhand";position:absolute;left:0;right:0;bottom:13px;text-align:left;padding-left:16px;font:400 16px 'Young Serif',serif;color:#6B5A4C}
+.t-post .hero .fw:after{content:attr(data-city);position:absolute;left:0;right:0;bottom:13px;text-align:left;padding-left:16px;font:400 16px 'Young Serif',serif;color:#6B5A4C}
 .t-post .hero .stamp{display:block;position:absolute;right:14px;top:104px;z-index:2;width:92px;transform:rotate(7deg);filter:drop-shadow(0 6px 8px rgba(60,40,20,.3))}
 .t-post .who{padding:28px 0 0;margin:0 -14px}.t-post .who h1{font-size:42px;font-weight:400;letter-spacing:-.02em}
 .t-post h2{font-weight:400;font-size:27px}
