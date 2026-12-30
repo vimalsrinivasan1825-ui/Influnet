@@ -31,6 +31,7 @@ export const LINK_TYPES = [
   'twitter',
   'snapchat',
   'linkedin',
+  'threads',
   'website',
   'profile',
   'other',

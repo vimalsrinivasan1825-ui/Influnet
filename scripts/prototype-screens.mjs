@@ -53,7 +53,25 @@ const project = (prefix, who) => STEPS.map(([id, title, n, creator], i, all) => 
   { '*slide': all[i + 1] && `${prefix}p-${all[i + 1][0]}` },
 ]);
 
+/** Every look a public page can have, tried in the app. `creator.sourav#90a` is that account with 90 stars, on a phone of its own. */
+const LOOKS = [['studio', 'Studio, free'], ['cover', 'Cover, free'], ['bento', 'Bento, 40 stars'], ['night', 'Night, 80 stars'], ['story', 'Story, 100 stars'], ['post', 'Postcard, 120 stars'], ['gallery', 'Gallery, 150 stars'], ['spotlight', 'Spotlight, 200 stars']];
+
 export const FLOWS = [
+  {
+    id: 'page-designs', name: 'How it works in the app', role: 'creator', section: 'page', screens: [
+      ['page-settings', 'Where it is: Settings', `${C}#260a`, 'settings', ['wait:300'], { 'Page designs': 'page-designs' }],
+      ['page-designs', 'Your public page', `${C}#260a`, 'page-designs', [], Object.fromEntries(LOOKS.map(([k, n]) => [`${n.split(',')[0]}. `, `look-${k}`]))],
+      ['look-try', 'Try one with your own work', `${C}#260a`, 'page-designs/spotlight', ['wait:600'], { 'Get it': 'look-get', Close: 'page-designs' }],
+      ['look-get', 'Get it with stars', `${C}#260b`, 'page-designs/spotlight', ['wait:600', 'tap:^Get it, '], { 'Get it for': 'look-yours', '*sheet': 'look-try' }],
+      ['look-yours', 'It is yours', `${C}#260c`, 'page-designs/spotlight', ['wait:600', 'tap:^Get it, ', 'tap:^Get it for'], { 'Put it on my page': 'page-designs-done' }],
+      ['page-designs-done', 'On your page', `${C}#260d`, 'page-designs/spotlight', ['wait:600', 'tap:^Get it, ', 'tap:^Get it for', 'tap:^Put it on my page', 'wait:900'], { 'See it': 'look-mine', ...Object.fromEntries(LOOKS.map(([k, n]) => [`${n.split(',')[0]}. `, k === 'spotlight' ? 'look-mine' : `look-${k}`])) }],
+      ['look-mine', 'Your page, no name across it', `${C}#260e`, 'page-designs/spotlight', ['wait:600', 'tap:^Get it, ', 'tap:^Get it for', 'tap:^Put it on my page', 'wait:900', 'tap:^See it'], { Close: 'page-designs-done' }],
+      ['look-short', 'Not enough stars yet', `${C}#90a`, 'page-designs/gallery', ['wait:600', 'tap:^Get it, '], { 'See all the ways': 'level', '*sheet': 'look-gallery' }],
+    ],
+  },
+  {
+    id: 'page-looks', name: 'Try every look in the app', role: 'creator', section: 'page', screens: LOOKS.map(([k, n]) => [`look-${k}`, n, `${C}#90a`, `page-designs/${k}`, ['wait:600'], { 'Get it': k === 'gallery' ? 'look-short' : k === 'spotlight' ? 'look-get' : `look-${k}`, 'Use this look': 'page-designs', Close: 'page-designs' }]),
+  },
   {
     id: 'start', name: 'Open the app', role: 'both', screens: [
       ['splash', 'Opening', null, 'welcome', ['intro']],
@@ -305,7 +323,7 @@ export const LINKS = [
   [/^Portfolio$/, 'portfolio'], [/^Add past work|^Add portfolio/, 'portfolio-add'], [/^Contacts$/, 'contacts'], [/^Add client contact/, 'contact'],
   [/^Reminders$/, 'reminders'], [/^New shooting reminder|^Set a reminder/, 'reminder'], [/^Social accounts|^Add or change accounts|^Add more socials|^Link Facebook/, 'socials'],
   [/^Influnet Pro|^See my plan/, 'plan'], [/^Verify business email/, 'b-verify'], [/^\S+ Connections|^Unknown connections/, 'connections'],
-  [/^Settings/, 'settings'], [/^Switch account/, 'accounts'], [/^Edit profile/, 'edit-profile'], [/^Profile design/, 'profile-design'],
+  [/^Settings/, 'settings'], [/^Switch account/, 'accounts'], [/^Edit profile/, 'edit-profile'], [/^Profile design/, 'profile-design'], [/^Page designs/, 'page-designs'],
   [/^Email\. /, 'settings-email'], [/^Devices/, 'devices'], [/^Blocked accounts/, 'blocked'], [/^My activity/, 'activity'], [/^(How things work|Guides)/, 'guides'],
   [/^Influnet Support/, 'support'], [/^Send feedback\./, 'feedback'], [/^Legal|^Terms of Service$|^Privacy Policy$/, 'legal'], [/^Delete account/, 'delete-account'], [/^Sign out/, 'login'],
   [/^Watch (the guide|how)/, 'verification-guide'], [/^Get my link/, 'verification-guide'],

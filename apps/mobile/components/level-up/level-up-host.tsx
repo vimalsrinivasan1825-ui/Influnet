@@ -14,6 +14,7 @@ import { nextCelebration } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { STAR_ART } from '@/lib/level-up-art';
+import { noteGoodMoment } from '@/lib/app-rating';
 import { checkInLevelUp, markLevelUpSeen, setLevelUpUser, useLevelUp, useLevelUpPlayer, type StarToast } from '@/lib/level-up';
 import { shareLevelUp } from '@/lib/share-level';
 import { Txt } from '@/components/ui';
@@ -95,6 +96,7 @@ export function LevelUpHost({ enabled }: { enabled: boolean }) {
   const item = enabled && !guideOpen && CELEBRATE_ON.has(path) ? nextCelebration(levelUp) : null;
   const close = useCallback(() => {
     if (!item) return;
+    void noteGoodMoment();
     markLevelUpSeen({ level: item.kind === 'badge' ? undefined : item.level, badges: item.badges });
   }, [item]);
 

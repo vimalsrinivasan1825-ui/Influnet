@@ -13,7 +13,7 @@
  * self-added entries are labelled as the creator's own claim. Same rule the
  * public profile and the mobile grid enforce — see migration 087.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useEntitlements } from "@/lib/hooks/use-entitlements";
@@ -113,6 +113,14 @@ export function PortfolioEditor() {
     void load();
   }, [load]);
 
+  // "Add my work" in a message links to /dashboard/settings?add=work.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading || new URLSearchParams(window.location.search).get("add") !== "work") return;
+    box.current?.scrollIntoView({ block: "start" });
+    box.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [loading]);
+
   async function add() {
     if (!url.trim() || saving) return;
     setSaving(true);
@@ -171,6 +179,7 @@ export function PortfolioEditor() {
   const hint = platformHint(url);
 
   return (
+    <div ref={box} className="scroll-mt-20">
     <SectionCard title="Selected work">
       <div className="flex flex-col gap-5">
         <p className="-mt-1 text-sm text-content-muted">
@@ -348,5 +357,6 @@ export function PortfolioEditor() {
         )}
       </div>
     </SectionCard>
+    </div>
   );
 }

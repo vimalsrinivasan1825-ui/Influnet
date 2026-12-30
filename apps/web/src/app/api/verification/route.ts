@@ -6,8 +6,10 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { buildSignals } from '@/lib/verification-scraper';
 import { enrichWithLiveData } from '@/lib/verification-live';
 import { captureInstagramSnapshot } from '@/lib/social-snapshot';
+import { tellLostInstagram } from '@/lib/creator-setup';
 import { refreshYouTubeSnapshot } from '@/lib/youtube';
 import { normalizeHandle } from '@/lib/instagram';
+import { nextChecks, takeCheck, waitResponse } from '@/lib/paid-checks';
 import { originFromHeaders } from '@/lib/site';
 import { hasVerifiedInstagramClaim, syncOwnershipFromBio } from '@/lib/verification-ownership';
 import { decide, scoreBreakdown, AUTO_APPROVE_THRESHOLD, OWNERSHIP_KEY, VERIFICATION_NOTIFICATION, type Role, type VerificationSignals } from '@/lib/verification';
@@ -17,6 +19,13 @@ import { decide, scoreBreakdown, AUTO_APPROVE_THRESHOLD, OWNERSHIP_KEY, VERIFICA
 // fire-and-forget, so users never wait on this; the Settings button shows a
 // spinner. (For higher scale, move to the async verification_jobs queue.)
 export const maxDuration = 60;
+
+/**
+ * What one run is about. A new Instagram name, or a brand's email being confirmed, is
+ * something new to look at and does not wait for the last run.
+ */
+const runKind = (role: string, own: { instagram_handle?: unknown; email_verified?: unknown }) =>
+  `verify:${normalizeHandle(own.instagram_handle as string | null)?.toLowerCase() ?? 'none'}${role === 'business_owner' && own.email_verified ? ':email' : ''}`;
 
 // GET: the caller's current verification status + latest check (for the UI panel).
 export async function GET(req: Request) {
@@ -59,7 +68,17 @@ export async function GET(req: Request) {
       item.key === OWNERSHIP_KEY && ownershipVerified ? { ...item, met: true } : item,
     ) ?? null;
 
+    // One run every 24 hours: say when the next one opens, so the button can too.
+    const [own, next] = await Promise.all([
+      prof.role === 'business_owner'
+        ? supabase.rpc('get_own_business_profile')
+        : supabase.from('influencer_profiles').select('instagram_handle').eq('user_id', user.id).maybeSingle(),
+      nextChecks(user.id),
+    ]);
+
     return NextResponse.json({
+      next_check_at: next[runKind(prof.role, (own.data as Record<string, unknown> | null) ?? {})] ?? null,
+      next_refresh_at: next['count:instagram'] ?? null,
       status: prof?.verification_status ?? 'unverified',
       verified_badge: prof?.verified_badge ?? false,
       verified_at: prof?.verified_at ?? null,
@@ -94,7 +113,7 @@ export async function POST(req: Request) {
       return jsonError(400, 'Only business and creator accounts can be verified');
     }
 
-    // Each run spends a paid scrape (~$0.0026 + ~15s). Cap re-runs per user.
+    // Each run spends a paid scrape (~$0.0026 + ~15s). The daily rule is below.
     const limited = await enforceRateLimit(req, { bucket: 'verification:run', limit: 6, windowMs: 60_000, key: user.id });
     if (limited) return limited;
 
@@ -103,9 +122,11 @@ export async function POST(req: Request) {
     const phone = (baseProfile as any)?.phone ?? null;
 
     let input: Record<string, unknown>;
+    let kind: string;
     if (role === 'business_owner') {
       const { data: biz } = await supabase.rpc('get_own_business_profile');
       const b = (biz as any) ?? {};
+      kind = runKind(role, b);
       input = {
         company_name: b.company_name,
         website: b.website,
@@ -123,7 +144,10 @@ export async function POST(req: Request) {
         .single();
       const i = inf ?? {};
       input = { ...i, phone };
+      kind = runKind(role, i);
     }
+    const check = await takeCheck(user.id, kind);
+    if (!check.ok) return waitResponse('Your profile was checked less than 24 hours ago.', check.againAt);
 
     // 1) Structural signals from the user's own submission (pure, sync).
     const baseSignals = buildSignals(role as Role, input);
@@ -138,12 +162,15 @@ export async function POST(req: Request) {
       },
       baseSignals,
     );
+    // Nothing was read (no name to read, or Instagram did not answer), so it does not count.
+    if (signals.live?.status !== 'ok' && signals.live?.status !== 'not_found') await check.undo();
 
     // Reuse the paid scrape: persist a public-profile snapshot (followers, posts
     // count, engagement, recent posts + cached thumbnails). Best-effort — a
     // snapshot failure must never affect the verification outcome.
     if (role === 'influencer' && liveProfile) {
       await captureInstagramSnapshot(user.id, liveProfile);
+      await takeCheck(user.id, 'count:instagram');
     }
     // Same fallback as /api/profile/refresh: creators re-run verification to get
     // their public numbers updated, so a channel we have captured before must
@@ -183,6 +210,7 @@ export async function POST(req: Request) {
         links: (liveProfile as { externalUrls?: string[] | null } | null)?.externalUrls ?? null,
         origin: originFromHeaders(req.headers),
       });
+      if (signals.ownership_verified) await tellLostInstagram(igHandle);
     }
 
     // Email-domain proof lives in the DB, not the scrape: the bonus needs both a

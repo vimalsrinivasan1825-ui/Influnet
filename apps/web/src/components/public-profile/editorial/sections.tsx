@@ -115,7 +115,7 @@ function facts(ctx: ProfileContext): string[] {
   ].filter((f): f is string => !!f);
 }
 
-const PLATFORM_DOT: Record<string, string> = { instagram: '#d62976', youtube: '#ff0033', facebook: '#1877f2', twitter: '#111111', linkedin: '#0a66c2' };
+const PLATFORM_DOT: Record<string, string> = { instagram: '#d62976', youtube: '#ff0033', facebook: '#1877f2', twitter: '#111111', linkedin: '#0a66c2', threads: '#111111' };
 
 function platformChips(ctx: ProfileContext) {
   const { total, networks } = ctx.data.totalAudience;
@@ -599,8 +599,11 @@ export function LinksStrip({ ctx }: { ctx: ProfileContext }) {
     <nav className={cx(s.wrap, s.links)} aria-label={`${ctx.firstName}'s links`}>
       {links.map((l, i) => (
         <a key={`${l.url}-${i}`} href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={() => ctx.trackLink('website')}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {l.image && <img src={l.image.replace('/image/upload/', '/image/upload/c_fill,g_auto,w_144,h_144,q_auto,f_auto/')} alt="" loading="lazy" />}
           <span>
             <b>{l.title}</b>
+            {l.description && <em>{l.description}</em>}
             <small>{l.url.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0]}</small>
           </span>
           <i aria-hidden="true">↗</i>

@@ -47,6 +47,7 @@ import { SupportChatRow } from '@/components/support-chat-row';
 import { HOME_ART } from '@/lib/home-art';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pin, Search, X } from 'lucide-react-native';
+import { VerifyCard } from '@/components/verify-card';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -314,6 +315,7 @@ export default function MessagesScreen() {
         onRefresh={refresh}
         centerShort={!loading && !error && !hasAnything && !collab?.collab}
       >
+        {query.trim() ? null : <VerifyCard on="messages" />}
         {/* Its own pink card, never one of the chats: help is always in the same place. */}
         {!q || SUPPORT_NAME.toLowerCase().includes(q) ? <SupportChatRow /> : null}
         {query.trim() ? null : <CollabChatRow state={collab} />}

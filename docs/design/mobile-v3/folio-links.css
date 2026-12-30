@@ -1,0 +1,12 @@
+/* The links on their own page, for the link in an Instagram bio */
+body{background:#F2F2F4;color:#111114}
+.own .top{background:var(--hot);color:#fff;text-align:center;padding:84px 28px 78px;border-radius:0 0 40px 40px}
+.own .top .dp{width:132px;height:132px;margin:0 auto 18px;border:6px solid var(--glow);animation:flip 1.3s var(--gl)}
+@keyframes flip{from{transform:perspective(700px) rotateY(-360deg) scale(.6)}}
+.own h1{font-size:32px;font-weight:800;letter-spacing:-.035em;line-height:1.1}.own .top p{max-width:32ch;margin:8px auto 14px;text-wrap:balance}.own .sl{margin:0}
+.own .tr{margin-top:-32px}.own .tr>.dp,.own .tr>h2{display:none}.own .soc{margin:0}
+.own .lg{margin-top:20px}.own [data-up]{opacity:1;transform:none;animation:rise .9s var(--gl) backwards}
+.own .lk:nth-child(1){animation-delay:.1s}.own .lk:nth-child(2){animation-delay:.16s}.own .lk:nth-child(3){animation-delay:.22s}.own .lk:nth-child(n+4){animation-delay:.3s}
+@keyframes rise{from{opacity:0;transform:translateY(34px)}}
+.see{display:flex;margin:22px auto 0;width:100%;max-width:620px;background:#111114;color:#fff}
+.by2{display:flex;justify-content:center;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:26px 0 46px}.by2 img{width:20px}

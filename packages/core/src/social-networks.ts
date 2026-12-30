@@ -22,6 +22,11 @@ export interface SocialNetworkInfo {
   countColumn?: string;
   /** Hostnames whose links we accept, without www/m. */
   hosts: string[];
+  /**
+   * Shown as coming soon (owner, 2026-12-30): nobody can add or verify it. An
+   * account proven before that stays on its page.
+   */
+  soon?: boolean;
 }
 
 const ALL_NETWORKS: SocialNetworkInfo[] = [
@@ -29,10 +34,10 @@ const ALL_NETWORKS: SocialNetworkInfo[] = [
   { key: 'youtube', label: 'YouTube', unit: 'subscribers', placeholder: '@channel or link', counted: true, column: 'youtube_handle', countColumn: 'youtube_subscribers', hosts: ['youtube.com'] },
   { key: 'facebook', label: 'Facebook', unit: 'followers', placeholder: 'Page name or link', counted: true, column: 'facebook_handle', countColumn: 'facebook_followers', hosts: ['facebook.com', 'fb.com'] },
   { key: 'twitter', label: 'X', unit: 'followers', placeholder: '@username', counted: true, column: 'twitter_handle', countColumn: 'twitter_followers', hosts: ['x.com', 'twitter.com'] },
-  { key: 'linkedin', label: 'LinkedIn', unit: 'followers', placeholder: 'Profile name or link', counted: true, column: 'linkedin_handle', hosts: ['linkedin.com'] },
+  { key: 'threads', label: 'Threads', unit: 'followers', placeholder: '@username', counted: true, column: 'threads_handle', hosts: ['threads.net', 'threads.com'] },
+  { key: 'linkedin', label: 'LinkedIn', unit: 'followers', placeholder: 'Profile name or link', counted: true, column: 'linkedin_handle', hosts: ['linkedin.com'], soon: true },
   { key: 'tiktok', label: 'TikTok', unit: 'followers', placeholder: '@username', counted: false, column: 'tiktok_handle', hosts: ['tiktok.com'] },
   { key: 'snapchat', label: 'Snapchat', unit: 'subscribers', placeholder: 'username', counted: false, column: 'snapchat_handle', hosts: ['snapchat.com'] },
-  { key: 'threads', label: 'Threads', unit: 'followers', placeholder: '@username', counted: false, column: 'threads_handle', hosts: ['threads.net', 'threads.com'] },
   { key: 'pinterest', label: 'Pinterest', unit: 'followers', placeholder: 'username', counted: false, column: 'pinterest_handle', hosts: ['pinterest.com', 'in.pinterest.com', 'pin.it'] },
   { key: 'telegram', label: 'Telegram', unit: 'subscribers', placeholder: 'Channel name', counted: false, column: 'telegram_handle', hosts: ['t.me', 'telegram.me'] },
   { key: 'twitch', label: 'Twitch', unit: 'followers', placeholder: 'username', counted: false, column: 'twitch_handle', hosts: ['twitch.tv'] },
@@ -43,10 +48,15 @@ const ALL_NETWORKS: SocialNetworkInfo[] = [
  * They cannot be added and are not shown; a name saved earlier stays in the
  * database. Take one out of this set to bring it back.
  */
-const SWITCHED_OFF = new Set<SocialNetwork>(['tiktok', 'snapchat', 'threads', 'pinterest', 'telegram', 'twitch']);
+const SWITCHED_OFF = new Set<SocialNetwork>(['tiktok', 'snapchat', 'pinterest', 'telegram', 'twitch']);
 
-/** The networks a creator can add, in the order we show them. */
+/** Every network we show, in order, the coming ones included. */
 export const SOCIAL_NETWORKS = ALL_NETWORKS.filter((n) => !SWITCHED_OFF.has(n.key));
+
+/** What a creator can add today, plus any coming one they already have. */
+export function openNetworks(have: string[] = []): SocialNetworkInfo[] {
+  return SOCIAL_NETWORKS.filter((n) => !n.soon || have.includes(n.key));
+}
 
 /** Undefined for a network that is unknown or switched off. */
 export function socialNetwork(key: string): SocialNetworkInfo | undefined {
@@ -119,7 +129,7 @@ export function socialProfileUrl(key: SocialNetwork, stored: string | null | und
     case 'linkedin': return h.includes('/') ? `https://www.linkedin.com/${e}` : `https://www.linkedin.com/in/${e}`;
     case 'tiktok': return `https://www.tiktok.com/@${e}`;
     case 'snapchat': return `https://www.snapchat.com/add/${e}`;
-    case 'threads': return `https://www.threads.net/@${e}`;
+    case 'threads': return `https://www.threads.com/@${e}`;
     case 'pinterest': return `https://www.pinterest.com/${e}`;
     case 'telegram': return `https://t.me/${e}`;
     case 'twitch': return `https://www.twitch.tv/${e}`;

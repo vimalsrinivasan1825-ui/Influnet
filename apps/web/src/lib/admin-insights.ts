@@ -254,6 +254,17 @@ export const MODULES: Record<string, InsightModule> = {
     args: (q) => ({ p_search: strParam(q, 'search') }),
   },
   // ── Comms ────────────────────────────────────────────────────────────────
+  app_cards: {
+    rpc: 'admin_app_cards_report',
+    tier: 'admin',
+    args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+    csv: (d) => d?.cards ?? [],
+  },
+  instagram_links: {
+    rpc: 'admin_instagram_link_report',
+    tier: 'admin',
+    args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+  },
   push_devices: {
     rpc: 'admin_push_device_stats',
     tier: 'admin',

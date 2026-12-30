@@ -13,6 +13,8 @@
  * inside the public profile view.
  */
 
+import { setupStarReason } from './setup';
+
 export interface Level {
   level: number;
   key: string;
@@ -154,13 +156,13 @@ export function replyBand(minutes: number | null | undefined): string | null {
 
 // ── What the server sends ────────────────────────────────────────────────────
 
-export type StarAction = 'open' | 'reply' | 'verify' | 'portfolio' | 'rated';
+export type StarAction = 'open' | 'reply' | 'verify' | 'portfolio' | 'rated' | 'setup';
 
 export interface StarRow {
   id: number;
   action: StarAction;
   points: number;
-  detail: { brand?: string; minutes?: number; platform?: string; title?: string; rating?: number };
+  detail: { brand?: string; minutes?: number; platform?: string; title?: string; rating?: number; item?: string };
   earned_at?: string;
   revoked_at?: string | null;
 }
@@ -216,7 +218,7 @@ export interface PublicLevelUp {
   reply_minutes: number | null;
 }
 
-const NETWORK: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X', linkedin: 'LinkedIn' };
+const NETWORK: Record<string, string> = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', twitter: 'X', threads: 'Threads', linkedin: 'LinkedIn' };
 export const networkName = (p: string | undefined) => (p && NETWORK[p]) || 'account';
 
 /** Why a star was given, as the creator reads it. */
@@ -227,6 +229,7 @@ export function starReason(s: Pick<StarRow, 'action' | 'detail'>): string {
     case 'reply': return d.brand ? `Replied to ${d.brand}` : 'Replied to a brand';
     case 'verify': return `Verified your ${networkName(d.platform)}`;
     case 'portfolio': return 'Added work to your portfolio';
+    case 'setup': return setupStarReason(d.item);
     case 'rated': return d.brand ? `${d.brand} rated you ${d.rating} out of 5` : 'Rated by a brand';
   }
 }
@@ -253,12 +256,12 @@ export interface EarnRow {
 export const REPLIES_PAID_A_MONTH = 30;
 export const WORKS_PAID = 5;
 /** The networks a creator can prove today. */
-export const VERIFIABLE = ['instagram', 'youtube', 'facebook', 'twitter', 'linkedin'];
+export const VERIFIABLE = ['instagram', 'youtube', 'facebook', 'twitter', 'threads'];
 
 /** The six ways to earn, with where this creator stands on each. */
 export function earnRows(l: LevelUp): EarnRow[] {
   const ig = l.stars.verified.includes('instagram');
-  const others = l.stars.verified.filter((p) => p !== 'instagram').length;
+  const others = l.stars.verified.filter((p) => p !== 'instagram' && VERIFIABLE.includes(p)).length;
   const otherMax = VERIFIABLE.length - 1;
   const replies = l.stars.replies_this_month;
   const works = Math.min(l.stars.works, WORKS_PAID);
@@ -282,8 +285,8 @@ export function earnRows(l: LevelUp): EarnRow[] {
       done: ig, status: ig ? 'Done' : null, used: { done: ig ? 1 : 0, of: 1 },
     },
     {
-      action: 'verify', title: 'Verify another account', detail: 'YouTube, Facebook, X or LinkedIn', points: '+10 each',
-      about: 'YouTube, Facebook, X or LinkedIn. Each one gives you 10 stars.',
+      action: 'verify', title: 'Verify another account', detail: 'YouTube, Facebook, X or Threads', points: '+10 each',
+      about: 'YouTube, Facebook, X or Threads. Each one gives you 10 stars.',
       done: others >= otherMax, status: `${others} of ${otherMax} verified`, used: { done: others, of: otherMax },
     },
     {

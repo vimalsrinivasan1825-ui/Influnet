@@ -15,6 +15,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }));
 vi.mock('@/lib/account-sessions', () => ({
   claimSession: vi.fn(async () => null),
+  noteBuild: vi.fn(async () => {}),
   endedReason: vi.fn(async () => null),
   endedBody: () => ({ error: 'Unauthorized' }),
 }));

@@ -16,7 +16,6 @@
  */
 import { ActivityIndicator, Alert, Platform, Pressable, Share, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useRouter } from 'expo-router';
-import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import {
   BadgeCheck,
@@ -31,6 +30,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { appVersion } from '@/lib/build-info';
 import { publicProfileUrl } from '@/lib/site';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -792,7 +792,7 @@ export default function ProfileScreen() {
         <View style={{ alignItems: 'center', gap: t.spacing.xs, paddingTop: t.spacing.lg }}>
           <Logo size={26} />
           <Txt variant="caption" tone="muted">
-            Influnet {Constants.expoConfig?.version ?? ''}
+            Influnet {appVersion() ?? ''}
           </Txt>
         </View>
         </View>

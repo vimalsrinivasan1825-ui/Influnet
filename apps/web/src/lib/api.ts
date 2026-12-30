@@ -5,7 +5,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Database, UserRole } from '@/types';
 import { logger } from './logger';
 import { captureException } from './observability';
-import { claimSession, endedBody, endedReason } from './account-sessions';
+import { claimSession, endedBody, endedReason, noteBuild } from './account-sessions';
 import { localHit } from './local-limit';
 import { createTtlCache } from './ttl-cache';
 import {
@@ -582,6 +582,8 @@ export async function withAuth(
       identityCache.delete(authHeader);
       return { ok: false, res: NextResponse.json(endedBody(ended), { status: 401 }) };
     }
+
+    void noteBuild(supabase, req);
 
     if (opts?.role && userRole !== opts.role) {
       return { ok: false, res: jsonError(403, `Forbidden: Requires ${opts.role} role`) };

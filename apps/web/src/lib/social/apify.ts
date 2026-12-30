@@ -37,6 +37,7 @@ export const ACTORS = {
   facebookPosts: () => process.env.APIFY_FACEBOOK_POSTS_ACTOR?.trim() || 'apify~facebook-posts-scraper',
   linkedin: () => process.env.APIFY_LINKEDIN_ACTOR?.trim() || 'harvestapi~linkedin-profile-scraper',
   linkedinCompany: () => process.env.APIFY_LINKEDIN_COMPANY_ACTOR?.trim() || 'harvestapi~linkedin-company',
+  threads: () => process.env.APIFY_THREADS_ACTOR?.trim() || 'apify~threads-profile-api-scraper',
   twitter: () => process.env.APIFY_TWITTER_ACTOR?.trim() || 'apidojo~twitter-user-scraper',
 } as const;
 

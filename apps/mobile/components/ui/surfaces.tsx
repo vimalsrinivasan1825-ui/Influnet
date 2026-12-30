@@ -1,8 +1,9 @@
 /**
  * Screen / Card / SectionCard / Divider — the containers everything sits in.
  */
-import { useCallback, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import {
+  Animated,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -93,6 +94,7 @@ export function ScreenScroll({
   header,
   scroller,
   spinner,
+  offset,
   contentContainerStyle,
   ...rest
 }: ScrollViewProps & {
@@ -103,6 +105,11 @@ export function ScreenScroll({
   refreshing?: boolean;
   /** For a page whose top is coloured and runs under the status bar. */
   spinner?: { color: string; offset: number };
+  /**
+   * Kept at the scroll position by the native driver, for what moves with the page.
+   * Not a Reanimated value: that one made a new layout tree on every frame of a scroll.
+   */
+  offset?: Animated.Value;
   padded?: boolean;
   /**
    * Screen title rendered inside the scroll flow rather than pinned above it.
@@ -140,7 +147,17 @@ export function ScreenScroll({
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const bottomClearance = (tabBarHeight || insets.bottom) + t.spacing['4xl'];
 
-  const scrollRef = useRef<ScrollView>(null);
+  // Fixed for the life of the screen: swapping it would remount the page.
+  const Scroller = (offset ? Animated.ScrollView : ScrollView) as typeof ScrollView;
+  const scrollRef = useRef<ScrollView | null>(null);
+  // One function for life: a new one each render would let go of the page and take it again.
+  const attach = useCallback(
+    (node: ScrollView | null) => {
+      scrollRef.current = node;
+      if (scroller) scroller.current = node;
+    },
+    [scroller],
+  );
   const viewportRef = useRef<View>(null);
   // Live scroll position. Kept in a ref rather than state because the reveal
   // maths reads it from inside a measure callback, where a re-render would be
@@ -170,6 +187,13 @@ export function ScreenScroll({
     },
     [onScrollProp, inTabs],
   );
+  // The listener is looked up each time, so the native link is made once.
+  const heard = useRef(onScroll);
+  heard.current = onScroll;
+  const trackedScroll = useMemo(
+    () => (offset ? Animated.event<NativeScrollEvent>([{ nativeEvent: { contentOffset: { y: offset } } }], { useNativeDriver: true, listener: (e) => heard.current(e) }) : null),
+    [offset],
+  );
 
   return (
     <RevealFocusedInputProvider value={reveal}>
@@ -191,11 +215,8 @@ export function ScreenScroll({
           flattening it away, which would leave the reveal maths with no frame
           to measure against. */}
       <View ref={viewportRef} collapsable={false} style={{ flex: 1 }}>
-    <ScrollView
-      ref={(node) => {
-        scrollRef.current = node;
-        if (scroller) scroller.current = node;
-      }}
+    <Scroller
+      ref={attach}
       // Transparent so the Screen's brand wash shows through. The opaque
       // background lives on Screen (and on the Stack's contentStyle for pushed
       // routes), never on the scroller itself.
@@ -235,7 +256,7 @@ export function ScreenScroll({
       // After the spread: the scroll offset this tracks is what the reveal
       // maths scrolls relative to, so a caller's own `onScroll` composes with
       // it rather than replacing it.
-      onScroll={onScroll}
+      onScroll={trackedScroll ?? onScroll}
       scrollEventThrottle={16}
       onLayout={(e) => {
         viewportHeight.current = e.nativeEvent.layout.height;
@@ -254,7 +275,7 @@ export function ScreenScroll({
         <View style={{ marginHorizontal: padded ? -t.spacing.screen : 0 }}>{header}</View>
       ) : null}
       {children}
-        </ScrollView>
+        </Scroller>
       </View>
       </KeyboardAvoider>
     </RevealFocusedInputProvider>

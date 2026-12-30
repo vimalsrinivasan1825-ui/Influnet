@@ -182,7 +182,7 @@ export async function PATCH(req: Request) {
     }
 
     // Objectionable-content filter (Apple 1.2): refuse, naming the field.
-    const linkNames = (validatedData.profile_links ?? []).map((l: { title: string }) => l.title).join('\n');
+    const linkNames = (validatedData.profile_links ?? []).map((l: { title: string; description?: string }) => `${l.title}\n${l.description ?? ''}`).join('\n');
     const contentProblem = checkContent({ ...validatedData, link_names: linkNames }, ['link_names', 'name', 'bio', 'company_name', 'company_description', 'contact_name', 'location', 'city']);
     if (contentProblem) return NextResponse.json(contentProblemBody(contentProblem), { status: contentProblem.status });
 

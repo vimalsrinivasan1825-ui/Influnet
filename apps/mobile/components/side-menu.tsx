@@ -12,15 +12,18 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, type Href } from 'expo-router';
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, Eye, Images, Megaphone,
-  Search, Settings, Share2, Wallet, X, type LucideIcon,
+  Search, Settings, Share2, Star, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { formatCompactCurrency, formatCount } from '@/lib/format';
-import { HOME_CACHE_KEY } from '@/lib/home-data';
+import { campaignsKey, HOME_CACHE_KEY } from '@/lib/home-data';
 import type { HomeData } from '@/lib/home-model';
 import { peekFetchCache } from '@/lib/fetch-cache';
+import { levelByNumber } from '@influnet/core';
+import { useInstagramLocked } from '@/lib/app-cards';
+import { rateApp, useAppRated } from '@/lib/app-rating';
 import { useLevelUp } from '@/lib/level-up';
 import { useSession } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
@@ -32,7 +35,7 @@ import { Avatar, Txt, VerifiedBadge } from '@/components/ui';
 import { ProBar } from './pro-bar';
 import { ProChip } from './pro/gold';
 import { ProRing } from './pro/pro-ring';
-import { BusinessCard, LevelStrip, MenuGround, useMenuClock } from './side-menu-top';
+import { BusinessCard, LevelStrip, MenuGround, VerifyStrip, useMenuClock } from './side-menu-top';
 
 const PAD = 22;
 
@@ -151,6 +154,8 @@ const Inside = memo(function Inside({ width }: { width: number }) {
 
   const profile = useSession((s) => s.profile);
   const levelUp = useLevelUp((s) => s.levelUp);
+  const locked = useInstagramLocked();
+  const toVerify = locked || (!!levelUp && !levelByNumber(levelUp.level));
   const { isPro, enabled, entitlements } = useEntitlements();
   const isCreator = profile?.role === 'influencer';
   const name = (isCreator ? null : profile?.company_name) ?? profile?.name ?? 'Your profile';
@@ -159,7 +164,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const home = numbers?.home;
   const verified = !!profile?.verified_badge || !!home?.profile?.verified;
   const views = home?.attention?.profile_views;
-  const live = numbers?.campaigns?.filter((c) => c.status === 'live').length;
+  const live = peekFetchCache<{ campaigns?: { status?: string }[] }>(campaignsKey(!isCreator))?.campaigns?.filter((c) => c.status === 'live').length;
   const paid = home?.money?.settled_payments_exist ? home.money.earned : null;
 
   const go = (href: Href) => closeSideMenu(() => router.push(href));
@@ -174,8 +179,10 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const top = insets.top + 12;
   const foot = Math.max(insets.bottom, 8);
   const plans = enabled && entitlements?.billingApplies !== false;
-  const card = isCreator ? (levelUp ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
-  const rows = isCreator || paid ? 5 : 4;
+  const card = isCreator ? (levelUp || toVerify ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
+  // Gone once they have been to the store. Settings keeps it.
+  const askRating = useAppRated((s) => s.rated) === false;
+  const rows = (isCreator || paid ? 5 : 4) + (askRating ? 1 : 0);
   const taken = top + photo + 58 + (card + 20) + 11 + (plans ? 66 : 0) + 5 + foot;
   const row = Math.max(36, Math.min(50, Math.floor((height - taken) / (rows + 2))));
 
@@ -205,7 +212,8 @@ const Inside = memo(function Inside({ width }: { width: number }) {
 
         <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
           {isCreator ? (
-            levelUp ? <LevelStrip levelUp={levelUp} width={width - 32} height={strip} clock={clock} paused={!settled} onPress={seeLevel} /> : null
+            toVerify ? <VerifyStrip height={strip} onPress={() => go('/verification')} />
+            : levelUp ? <LevelStrip levelUp={levelUp} width={width - 32} height={strip} clock={clock} paused={!settled} onPress={seeLevel} /> : null
           ) : (
             <BusinessCard home={home} go={go} />
           )}
@@ -242,6 +250,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
       </ScrollView>
 
       <View style={{ borderTopWidth: 1, borderTopColor: t.color.hairlineStrong, paddingTop: 4, paddingBottom: foot }}>
+        {askRating ? <Row height={row} icon={Star} title="Rate Influnet" onPress={() => closeSideMenu(() => void rateApp())} /> : null}
         <Row height={row} icon={Settings} title="Settings and privacy" onPress={() => go('/settings')} />
         <Row height={row} icon={ArrowLeftRight} title="Switch account" onPress={() => closeSideMenu(() => useAccountSheet.getState().open())} />
       </View>

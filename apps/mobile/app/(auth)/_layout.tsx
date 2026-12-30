@@ -11,7 +11,7 @@ export default function AuthLayout() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: palette.surface },
         headerTintColor: palette.content,
-        headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
+        headerTitleStyle: { fontSize: 18, ...fontStyle('600'), color: palette.content },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surface },
       }}

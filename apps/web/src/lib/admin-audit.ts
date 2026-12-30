@@ -75,7 +75,15 @@ export type AdminAction =
   | 'level_up_disabled'
   | 'star_removed'
   | 'star_restored'
+  // Page designs (migration 255)
+  | 'page_designs_switched'
   // First collab and daily nudges (migration 224)
+  | 'app_card_saved'
+  | 'app_card_deleted'
+  | 'app_card_settings_updated'
+  | 'instagram_link_settings_updated'
+  | 'instagram_link_creator'
+  | 'page_design_priced'
   | 'first_collab_settings_updated'
   | 'first_collab_started'
   | 'first_collab_reset'

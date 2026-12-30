@@ -1,3 +1,4 @@
+import { lockedAmong } from '@/lib/creator-setup';
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { hiddenFromViewer } from '@/lib/test-accounts';
@@ -105,6 +106,8 @@ export async function GET(req: Request) {
     );
     // Test accounts (migration 212) never appear to a real user.
     const hidden = await hiddenFromViewer(user.id, matched.map((r) => r.user_id ?? r.id));
+    // Nor does a creator who has not verified their Instagram yet (migration 245).
+    for (const one of await lockedAmong(matched.map((r) => r.user_id ?? r.id))) hidden.add(one);
     const results = matched.filter((r) => !hidden.has(r.user_id ?? r.id));
 
     /**

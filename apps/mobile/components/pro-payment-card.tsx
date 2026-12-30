@@ -18,6 +18,7 @@ import { useLevelUp } from '@/lib/level-up';
 import { useNotificationToast } from '@/lib/notification-toast';
 import { GOLD_TINT } from '@/lib/pro-art';
 import { loadProRequest, openProPayment, resetProRequest, useProRequest, type ProRequest } from '@/lib/pro-request';
+import { PopupOpen } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { greets, useToday } from '@/lib/today';
@@ -181,11 +182,11 @@ export function ProPaymentHost({ waiting }: { waiting: boolean }) {
 
   // One card at a time is enough.
   if (!isCreator || waiting || todayCard || starCard || guideOpen) return null;
-  if (welcome.ent) return <WelcomeCard ent={welcome.ent} onClose={welcome.close} />;
+  if (welcome.ent) return <><PopupOpen /><WelcomeCard ent={welcome.ent} onClose={welcome.close} /></>;
 
   const pay = request?.payment;
   const key = pay ? pay.sent_at + (pay.problem ?? '') : null;
   // The Plan screen already shows it.
   if (pay?.step !== 'pay' || closed === key || path === '/billing') return null;
-  return <PayCard request={request!} onClose={() => setClosed(key)} />;
+  return <><PopupOpen /><PayCard request={request!} onClose={() => setClosed(key)} /></>;
 }

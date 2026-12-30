@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { projectMoment, sortByTurn, type ProjectMoment } from '@influnet/core';
 import { ART } from '@/lib/topic-art';
+import { VerifyCard } from '@/components/verify-card';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
@@ -40,6 +41,7 @@ export default function ProjectsScreen() {
   return (
     <Screen padded={false} style={{ backgroundColor: t.color.surfaceCard }}>
       <ScreenScroll header={<AppHeader title="Projects" />} refreshing={own.refreshing} onRefresh={own.refresh} contentContainerStyle={{ gap: t.spacing.lg }}>
+        <VerifyCard on="projects" />
         {isCreator ? (
           <SegmentedControl
             segments={[{ value: 'influnet', label: 'On Influnet' }, { value: 'other', label: 'External' }]}

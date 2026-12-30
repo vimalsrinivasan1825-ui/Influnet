@@ -22,7 +22,7 @@ describe('social accounts', () => {
     }
   });
   it('offers only the networks that are switched on', () => {
-    expect(SOCIAL_NETWORKS.map((n) => n.key)).toEqual(['instagram', 'youtube', 'facebook', 'twitter', 'linkedin']);
+    expect(SOCIAL_NETWORKS.map((n) => n.key)).toEqual(['instagram', 'youtube', 'facebook', 'twitter', 'threads', 'linkedin']);
     expect(socialNetwork('tiktok')).toBeUndefined();
   });
   it('parses and prints counts', () => {

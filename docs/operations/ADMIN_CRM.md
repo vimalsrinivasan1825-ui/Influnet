@@ -126,8 +126,11 @@ is applied. The screens say so rather than showing a misleading empty chart.
 1. **Broadcasts → New broadcast.** Pick the kind (announcement / promotion /
    tutorial / reminder / system), write a title (≤65 chars — what fits on a
    lock screen) and a message (≤240).
-2. **Pick channels.** Push, in-app, email. In-app has three styles: a small card
-   that slides in, a banner that stays until dismissed, or a pop-up.
+2. **Pick channels.** Push, in-app, email. In-app has three styles: a card in
+   the middle of the screen (the default), a text strip at the top, or a small
+   note that slides in. Only the card has room for a poster, so a broadcast
+   with an in-app poster is always the card. The app shows it on opening, on returning to it, and
+   when it arrives while the app is open.
 3. **Pick the audience.** The composer shows live counts as you choose: total,
    creators vs businesses, how many have the app installed, how many opted out.
 4. **Save as draft**, then open it and **Test on my phone** — it goes only to
@@ -135,6 +138,11 @@ is applied. The screens say so rather than showing a misleading empty chart.
 5. **Send now** or **Schedule** (once, daily, weekly or monthly at an IST time).
 6. Watch the **delivery log**: sent, delivered (Expo receipt), opened, skipped
    with a reason, failed with the provider's error code.
+
+**Use again** on any sent broadcast opens the form already filled in. Change what
+you like and send: it goes out as a new broadcast, so the first one keeps its
+results. A repeating one is copied as a single send. **Edit** does the same for a
+draft, but changes the draft itself.
 
 **The safety rules, all enforced server-side:**
 
@@ -151,6 +159,32 @@ is applied. The screens say so rather than showing a misleading empty chart.
 - `vendor_expo_push` (Vendors screen) is the kill switch for all push.
 - `BROADCAST_DRY_RUN=true` records everything and calls nothing. **Use it on
   dev, which holds real people's push tokens.**
+
+**One person** (migration 243): choose "One person", search by name, username or
+email, and pick them. It goes at once, at any hour, and the daily limit does not
+apply. An opt-out still does, and admin accounts are never found.
+
+**Groups** (migration 243): a send goes out in groups, 50 people every 30 minutes
+unless changed. Test accounts go first, then the most recently active. Pause stops
+the groups still waiting; Resume keeps the gaps. The database's own timer
+(`broadcast_tick()`, every 5 minutes) sends each group, so it does not depend on the
+GitHub schedule. A "Test accounts only" send skips the daily limit.
+
+**Pictures** (migration 244): three, each with its own switch, shrunk in the browser
+and kept in the `broadcast-images` bucket. Ready-made sets are in
+`docs/design/broadcast-posters/`.
+
+| Picture | Size | Where |
+|---|---|---|
+| Wide (`image_url`) | 1600 × 800 | The notification, pulled open |
+| Small (`icon_url`) | 512 × 512 | Right of a closed notification, **only while the wide one is off** |
+| In-app (`in_app_image_url`) | 1080 × 1350 | The card inside the app and website |
+
+A push carries one picture: Firebase draws it large when open and shows its middle
+square when closed. Two different ones need native Android code and a new app build.
+The rule lives in `claim_broadcast_deliveries()` and `lib/broadcast-pictures.ts`; the
+form's preview is drawn from the second. **Screens:** pick from the list in
+`apps/web/src/lib/broadcast-links.ts`; a test checks each exists on web and app.
 
 **Images:** shown on Android and in-app today. iOS needs a Notification Service
 Extension, which is native code and therefore a new store build.

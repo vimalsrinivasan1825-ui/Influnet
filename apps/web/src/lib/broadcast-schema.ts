@@ -29,8 +29,12 @@ export const AudienceSchema = z
     app_version_below: z.string().max(20).optional(),
     has_push_device: z.boolean().optional(),
     user_ids: z.array(z.string().uuid()).max(5000).optional(),
+    test_users: z.boolean().optional(),
+    works_below: z.number().int().min(1).max(50).optional(),
   })
   .strict();
+
+const picture = z.string().url().startsWith('https://').max(500).nullable().optional();
 
 const base = {
   name: z.string().min(1).max(120),
@@ -38,7 +42,13 @@ const base = {
   // Expo truncates long push titles; 65/240 match the DB CHECKs.
   title: z.string().min(1).max(65),
   body: z.string().min(1).max(240),
-  image_url: z.string().url().startsWith('https://').max(500).nullable().optional(),
+  // Migration 244: square and wide for the notification, tall for the card in the app.
+  icon_url: picture,
+  image_url: picture,
+  in_app_image_url: picture,
+  show_icon: z.boolean().optional(),
+  show_banner: z.boolean().optional(),
+  show_in_app_image: z.boolean().optional(),
   deep_link: z.string().regex(/^\/[A-Za-z0-9/_\-?=&.%]*$/, 'Must be an in-app path like /dashboard/projects').max(300).nullable().optional(),
   cta_label: z.string().max(30).nullable().optional(),
   guide_id: z.string().max(60).nullable().optional(),
@@ -53,6 +63,9 @@ const base = {
   starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   respect_quiet_hours: z.boolean().optional(),
+  // Null sends to everyone at once; a number sends that many people at a time.
+  group_size: z.number().int().min(1).max(5000).nullable().optional(),
+  group_minutes: z.number().int().min(5).max(1440).optional(),
 };
 
 export const BroadcastCreateSchema = z.object(base).superRefine(check);

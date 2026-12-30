@@ -21,11 +21,14 @@ import { useBootProgress } from '@/lib/use-boot-progress';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AppUpdateBanner } from '@/components/app-update-banner';
 import { NotificationToastHost } from '@/components/notification-toast-host';
+import { AppCardHost } from '@/components/app-card';
+import { AppRatingHost } from '@/components/app-rating-prompt';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
+import { LinkRemovedHost } from '@/components/link-removed';
 import { SCREEN_ENTER, SCREEN_SLIDE } from '@/lib/screen-motion';
 import { UndoHost } from '@/components/undo-host';
 import { identify, installGlobalErrorHandler, resetIdentity } from '@/lib/analytics';
@@ -209,7 +212,7 @@ export default function RootLayout() {
                 ...SCREEN_SLIDE,
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: palette.surface },
-                headerTitleStyle: { fontSize: 17, ...fontStyle('700'), color: palette.content },
+                headerTitleStyle: { fontSize: 18, ...fontStyle('600'), color: palette.content },
                 headerBackButtonDisplayMode: 'minimal',
                 headerTintColor: palette.content,
                 contentStyle: { ...SCREEN_ENTER, backgroundColor: palette.surface },
@@ -237,6 +240,9 @@ export default function RootLayout() {
               <Stack.Screen name="verification" options={{ title: 'Verify Instagram' }} />
               <Stack.Screen name="verification-guide" options={{ title: 'How to verify' }} />
               <Stack.Screen name="guides" options={{ title: 'How things work' }} />
+              <Stack.Screen name="ask" options={{ title: 'Search', ...whiteScreen }} />
+              <Stack.Screen name="links" options={{ title: 'Your links', ...whiteScreen }} />
+              <Stack.Screen name="bio-line" options={{ title: 'Instagram bio', ...whiteScreen }} />
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
               <Stack.Screen name="creator/[username]" options={{ headerShown: false, ...whiteScreen }} />
               <Stack.Screen name="creator/public/[username]" options={{ headerShown: false }} />
@@ -266,10 +272,13 @@ export default function RootLayout() {
               <Stack.Screen name="projects/[id]/files" options={{ title: 'Files and receipts', ...whiteScreen }} />
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted projects', ...whiteScreen }} />
               <Stack.Screen name="projects/finished" options={{ title: 'Finished', ...whiteScreen }} />
+              <Stack.Screen name="setup/[item]" options={{ title: '', ...whiteScreen }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="social-analytics" options={{ title: 'Your socials' }} />
               <Stack.Screen name="profile-design" options={{ title: 'Customize profile' }} />
+              <Stack.Screen name="page-designs/index" options={{ title: 'Your public page' }} />
+              <Stack.Screen name="page-designs/[id]" options={{ headerShown: false, fullScreenGestureEnabled: false, ...whiteScreen }} />
               {/* Directory route: the screen name is the file path, so
                   app/support/index.tsx registers as "support/index" — same
                   convention as projects/[id]/index above. */}
@@ -323,6 +332,9 @@ export default function RootLayout() {
               celebrations (migration 216). Under the notification card. */}
           <LevelUpHost enabled={introDone} />
 
+          {/* Their Influnet link is gone from Instagram. The others wait for it (migration 258). */}
+          <LinkRemovedHost enabled={introDone} />
+
           {/* What is waiting on them, each time the app is opened. After the star. */}
           <TodayHost enabled={introDone} />
 
@@ -336,7 +348,11 @@ export default function RootLayout() {
 
           {/* Admin broadcasts shown in-app: a banner under the header or a
               one-time pop-up (migration 157). */}
-          <AnnouncementHost />
+          <AnnouncementHost ready={introDone} />
+
+          {/* The console's own cards, last in line (migration 245). */}
+          <AppCardHost enabled={introDone} />
+          <AppRatingHost />
 
           {/* The explanation shown before the OS notification prompt, only after a
               meaningful action (lib/push-prompt.ts). Nothing asks on app open. */}

@@ -17,6 +17,7 @@ const RESERVED_USERNAMES = new Set([
   'root', 'settings', 'setup', 'signup', 'support', 'system', 'team', 'www',
   // Pages on influnet.io, where profiles are shared.
   'checkout', 'pay', 'creators', 'join', 'legal', 'privacy', 'refunds', 'terms',
+  'nodm', 'blog',
 ]);
 
 export const UsernameSchema = z
@@ -210,6 +211,8 @@ export const RegisterProfileSchema = z.object({
   priceNegotiable: z.boolean().optional(),
   /** Checks were down at signup: the handle is unproven and reminders follow. */
   instagramDeferred: z.boolean().optional(),
+  /** The short signup (migration 245): locked until Instagram is proven. */
+  shortSignup: z.boolean().optional(),
   instagramFollowers: z.number().optional(),
   facebookFollowers: z.number().optional(),
   twitterFollowers: z.number().optional(),
@@ -315,7 +318,7 @@ export const ProfileUpdateSchema = z.object({
   // The full list every time; the column is replaced, not merged.
   profile_links: z
     .array(
-      z.object({ title: z.string(), url: z.string() }).superRefine((link, ctx) => {
+      z.object({ title: z.string(), url: z.string(), description: z.string().optional(), image: z.string().optional() }).superRefine((link, ctx) => {
         const problem = profileLinkProblem(link);
         if (problem) ctx.addIssue({ code: 'custom', message: problem });
       }),

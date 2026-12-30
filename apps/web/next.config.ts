@@ -63,7 +63,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // The early-access (Founder Pass) page was taken down; old links land home.
-    return [{ source: "/early-access", destination: "/", permanent: false }];
+    return [
+      { source: "/early-access", destination: "/", permanent: false },
+      // Messages link to the app's verification screen. The website keeps that in settings.
+      { source: "/dashboard/verification", destination: "/dashboard/settings?show=bio", permanent: false },
+    ];
   },
   async rewrites() {
     return [

@@ -44,6 +44,7 @@ import {
   Users,
 } from "lucide-react";
 import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
+import { AppInstalls, type AppInstall } from "@/components/dashboard/admin/app-installs";
 import { UserReviewCard } from "@/components/dashboard/admin/verification-queue";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -258,6 +259,7 @@ interface UserPageData {
   reportsFiled: ReportRow[] | null;
   reportsAgainst: ReportRow[] | null;
   blocks: BlockRow[] | null;
+  appInstalls: AppInstall[] | null;
   devices: DeviceRow[] | null;
   socialClaims: SocialClaimRow[] | null;
   /** Creators only: every handle on the profile, unverified ones included. */
@@ -861,10 +863,19 @@ function DevicesTab({ data }: { data: UserPageData }) {
   return (
     <>
       <Section
-        title="Devices"
+        title="App on their phone"
         icon={<Smartphone className="size-4" />}
+        data={data.appInstalls ?? null}
+        emptyLabel="Not signed in to the app on any phone."
+      >
+        <AppInstalls installs={data.appInstalls ?? []} />
+      </Section>
+
+      <Section
+        title="Notifications on their phone"
+        icon={<BellRing className="size-4" />}
         data={data.devices}
-        emptyLabel="No app installs registered."
+        emptyLabel="No phone has allowed notifications."
       >
         <div className="flex flex-col divide-y divide-hairline">
           {(data.devices || []).map((d) => (

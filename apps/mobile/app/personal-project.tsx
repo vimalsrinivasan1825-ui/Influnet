@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFeatureSeen } from '@/lib/feature-seen';
 import { endpoints } from '@/lib/api';
 import { invalidateFetchCache } from '@/lib/use-fetch';
 import { DateField } from '@/components/date-field';
@@ -36,6 +37,7 @@ export interface PersonalProject {
 }
 
 export default function PersonalProjectScreen() {
+  useFeatureSeen('outside');
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [title, setTitle] = useState('');

@@ -3,6 +3,7 @@ import { adminJson, callerClient, isSuperAdmin, jsonError, withAdmin } from '@/l
 import { auditAdmin, type AdminAction } from '@/lib/admin-audit';
 import { BroadcastUpdateSchema, approvalThreshold } from '@/lib/broadcast-schema';
 import { runBroadcastCycle } from '@/lib/broadcasts';
+import { originFromHeaders } from '@/lib/site';
 import { intParam, strParam } from '@/lib/admin-insights';
 
 /**
@@ -34,7 +35,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       p_offset: intParam(q, 'offset', 0, 0, 100_000),
     });
     if (error) return jsonError(500, 'Could not load this broadcast', error);
-    return adminJson(req, { data });
+    const groups = await (auth.supabase.rpc as any)('broadcast_group_progress', { p_broadcast_id: id });
+    // Sent to one chosen person: say who.
+    const { data: row } = await auth.supabase.from('broadcasts').select('audience').eq('id', id).maybeSingle();
+    const ids = (row as any)?.audience?.user_ids;
+    const person = Array.isArray(ids) && ids.length === 1
+      ? (await auth.supabase.from('profiles').select('name, email').eq('id', ids[0]).maybeSingle()).data
+      : null;
+    return adminJson(req, { data: { ...(data as any), groups: groups.data ?? [], person } });
   } catch (error) {
     return jsonError(500, 'Could not load this broadcast', error);
   }
@@ -100,9 +108,17 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       return adminJson(req, { ok: true, approved: true });
     }
 
-    if (action === 'pause' || action === 'resume' || action === 'cancel') {
-      const status = action === 'pause' ? 'paused' : action === 'resume' ? 'scheduled' : 'cancelled';
-      if (action !== 'cancel' && !['scheduled', 'paused', 'sending'].includes(b.status)) {
+    if (action === 'resume') {
+      if (b.status !== 'paused') return jsonError(400, `A ${b.status} broadcast cannot be resumed.`);
+      const { data: status, error } = await (supabase.rpc as any)('resume_broadcast', { p_broadcast_id: id });
+      if (error) return jsonError(500, 'Could not resume this broadcast', error);
+      await audit('broadcast_scheduled', { resumed: true });
+      return adminJson(req, { ok: true, status });
+    }
+
+    if (action === 'pause' || action === 'cancel') {
+      const status = action === 'pause' ? 'paused' : 'cancelled';
+      if (action !== 'cancel' && !['scheduled', 'sending'].includes(b.status)) {
         return jsonError(400, `A ${b.status} broadcast cannot be ${action}d.`);
       }
       await supabase.from('broadcasts').update({ status }).eq('id', id);
@@ -114,7 +130,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
           .eq('broadcast_id', id)
           .in('status', ['queued', 'deferred']);
       }
-      await audit(action === 'pause' ? 'broadcast_paused' : action === 'cancel' ? 'broadcast_cancelled' : 'broadcast_scheduled');
+      await audit(action === 'pause' ? 'broadcast_paused' : 'broadcast_cancelled');
       return adminJson(req, { ok: true, status });
     }
 
@@ -134,6 +150,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     // schedule | send_now
     if (!['draft', 'scheduled', 'paused'].includes(b.status)) {
       return jsonError(400, `A ${b.status} broadcast cannot be scheduled again.`);
+    }
+
+    // A one-off that already started must not start again: everyone reached so
+    // far would get it twice. Resume carries on with the groups still waiting.
+    if (b.frequency === 'once') {
+      const { count } = await supabase.from('broadcast_runs')
+        .select('id', { count: 'exact', head: true }).eq('broadcast_id', id).eq('is_test', false);
+      if (count) return jsonError(400, 'This has already started. Use Resume to carry on.');
     }
 
     // Approval gate — count the real audience first.
@@ -163,6 +187,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (b.frequency === 'once' && !sendAt) {
       return jsonError(400, 'Pick when this should go out.');
     }
+
+    // The database's timer sends the later groups, so it has to know this address.
+    await supabase.from('nudge_settings').update({ base_url: originFromHeaders(req.headers) }).eq('id', true);
 
     await supabase
       .from('broadcasts')

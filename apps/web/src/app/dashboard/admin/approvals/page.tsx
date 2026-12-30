@@ -9,6 +9,7 @@ import { allows } from "@/lib/admin-access";
 import { adminDataChanged, useAdminData } from "@/lib/admin-store";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import { ago, ErrorBanner, nf } from "@/components/dashboard/admin/kit";
+import { LinkChecks } from "@/components/dashboard/admin/link-checks";
 import { Linked } from "@/components/dashboard/admin/linked";
 import { usePeek } from "@/components/dashboard/admin/person-peek";
 import { Avatar } from "@/components/ui/avatar";
@@ -21,7 +22,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedTabs } from "@/components/ui/tabs";
 
-type Tab = "businesses" | "creators" | "unasked" | "decided";
+type Tab = "businesses" | "creators" | "unasked" | "decided" | "links";
 type Decision = "approve" | "reject" | "info";
 
 interface Person {
@@ -86,6 +87,7 @@ const EMPTY: Record<Tab, string> = {
   creators: "No creator is waiting for verification.",
   unasked: "Every creator has asked or has been decided.",
   decided: "Nothing has been decided yet.",
+  links: "",
 };
 
 const STATUS: Record<string, [string, "success" | "warning" | "danger" | "neutral"]> = {
@@ -111,7 +113,7 @@ export default function AdminApprovalsPage() {
 
   const asked = useSearchParams().get("tab");
   useEffect(() => {
-    setTab(asked === "creators" ? "creators" : "businesses");
+    setTab(asked === "creators" || asked === "links" ? asked : "businesses");
   }, [asked]);
 
   const businesses = (biz.data?.businesses ?? []).map(business);
@@ -119,6 +121,7 @@ export default function AdminApprovalsPage() {
   const others = (ver.data?.creators ?? []).map((c) => creator(c));
 
   const groups: Record<Tab, Person[]> = {
+    links: [],
     // Longest wait first: the ones most likely to have been forgotten.
     businesses: businesses.filter((b) => b.status === "pending_review").sort((a, b) => a.since.localeCompare(b.since)),
     creators: queue.sort((a, b) => a.since.localeCompare(b.since)),
@@ -130,7 +133,7 @@ export default function AdminApprovalsPage() {
   const q = search.trim().toLowerCase();
   const shown = groups[tab].filter((p) => !q || [p.title, p.name, ...p.facts.map((f) => f[2])].some((v) => v?.toLowerCase().includes(q)));
   const chosen = shown.filter((p) => picked.has(p.id));
-  const selectable = canDecide && tab !== "decided";
+  const selectable = canDecide && tab !== "decided" && tab !== "links";
   const loading = tab === "businesses" ? biz.loading : ver.loading || (tab === "decided" && biz.loading);
   const error = biz.error || ver.error;
 
@@ -182,9 +185,11 @@ export default function AdminApprovalsPage() {
             <Button variant="surface" size="sm" onClick={() => { void biz.reload(); void ver.reload(); }}>
               <RefreshCw /> Refresh
             </Button>
-            <InputGroup icon={<Search />} className="w-full sm:w-64">
-              <Input aria-label="Search this list" placeholder="Name, email, website…" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </InputGroup>
+            {tab !== "links" && (
+              <InputGroup icon={<Search />} className="w-full sm:w-64">
+                <Input aria-label="Search this list" placeholder="Name, email, website…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </InputGroup>
+            )}
           </div>
         }
       />
@@ -199,6 +204,7 @@ export default function AdminApprovalsPage() {
             { value: "creators", label: "Creators waiting", count: groups.creators.length },
             { value: "unasked", label: "Creators not asked", count: groups.unasked.length },
             { value: "decided", label: "Decided", count: groups.decided.length },
+            { value: "links", label: "Link checks" },
           ]}
         />
       </div>
@@ -240,7 +246,9 @@ export default function AdminApprovalsPage() {
         </Card>
       )}
 
-      {loading ? (
+      {tab === "links" ? (
+        <LinkChecks />
+      ) : loading ? (
         <div className="grid gap-3 lg:grid-cols-2">
           {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-52 w-full rounded-2xl" />)}
         </div>

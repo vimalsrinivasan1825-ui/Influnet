@@ -190,7 +190,7 @@ export function useInstagramAvailability(handle: string, debounceMs = 600) {
         return;
       }
       setStatus(data.available ? 'available' : 'taken');
-      setMessage(data.available ? 'Handle is available' : 'This ID is already used');
+      setMessage(data.available ? 'Handle is available' : 'Already verified by its owner. Log in if it is yours.');
     }, debounceMs);
 
     return () => {
@@ -278,7 +278,9 @@ async function finishRegistration(payload: Record<string, unknown>, email: strin
   // away, as web does. Fire-and-forget: never blocks signup, and it can be
   // re-run from the verification screen if it fails.
   // Nothing to check yet for someone who signed up while checks were down.
-  if (payload.instagramDeferred !== true) void endpoints.startVerification({}).catch(() => {});
+  // Nor for the short signup: the link is not in their Instagram yet, and a
+  // check now would tell them "we are checking" when it is their turn.
+  if (payload.instagramDeferred !== true && payload.shortSignup !== true) void endpoints.startVerification({}).catch(() => {});
 
   try {
     await useSession.getState().loadProfile();

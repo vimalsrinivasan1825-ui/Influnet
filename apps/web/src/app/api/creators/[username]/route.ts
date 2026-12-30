@@ -1,3 +1,4 @@
+import { isInstagramLocked } from '@/lib/creator-setup';
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { withAuth, jsonError } from '@/lib/api';
@@ -46,7 +47,10 @@ export async function GET(
   // A test account (migration 212) is not there for a real user, unless the two
   // already have a chat: marking someone later must not close the page of a
   // creator the brand is working with (2026-12-28).
-  if ((await hiddenFromViewer(user.id, [profile.userId])).size > 0 && !(await shareAChat(supabase, user.id, profile.userId))) {
+  // A creator who has not verified their Instagram is not shown to brands either.
+  const hidden = (await hiddenFromViewer(user.id, [profile.userId])).size > 0
+    || (role === 'business_owner' && (await isInstagramLocked(profile.userId)));
+  if (hidden && !(await shareAChat(supabase, user.id, profile.userId))) {
     return jsonError(404, 'Creator not found');
   }
 

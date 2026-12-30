@@ -9,6 +9,7 @@ import { captureInstagramSnapshot, captureSocialSnapshot } from '@/lib/social-sn
 import { fetchChannelAbout, refreshYouTubeSnapshot } from '@/lib/youtube';
 import { serviceRoleClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { PROVE_TRIES, takeCheck, waitResponse } from '@/lib/paid-checks';
 import { originFromHeaders } from '@/lib/site';
 import {
   normalizeSocialHandle,
@@ -28,6 +29,8 @@ import {
   rescoreAfterOwnership,
 } from '@/lib/verification-ownership';
 import type { Role } from '@/lib/verification';
+import { linkForApp, linkIsBack } from '@/lib/instagram-link';
+import { tellLostInstagram } from '@/lib/creator-setup';
 
 // The confirm step scrapes the live bio (Apify actor ~15s).
 export const maxDuration = 60;
@@ -84,6 +87,13 @@ async function readLive(platform: SocialNetwork, handle: string): Promise<LivePr
     : null;
 }
 
+/** A few looks for the link in 24 hours. YouTube's page is free to read, so it has more. */
+const lookOnce = (net: { key: SocialNetwork }, userId: string) => takeCheck(userId, `prove:${net.key}`, net.key === 'youtube' ? 20 : PROVE_TRIES);
+const used = (net: { label: string }) => `You have used your ${net.label} checks for now. Make sure your link is saved there.`;
+/** Said with "we couldn't find it", so nobody spends the last one by accident. */
+const triesLeft = (left: number | null) =>
+  left == null || left >= PROVE_TRIES ? '' : left === 0 ? ' You can check again in 24 hours.' : ` You can check ${left} more ${left === 1 ? 'time' : 'times'} today.`;
+
 // GET: current ownership-claim status for the caller's handle (drives the UI).
 export async function GET(req: Request) {
   try {
@@ -105,7 +115,14 @@ export async function GET(req: Request) {
       .eq('handle', handle)
       .maybeSingle();
 
-    return NextResponse.json({ status: claim?.status ?? 'none', verified_at: claim?.verified_at ?? null });
+    // Proven once, but the link has since been taken off (migration 258). 'removed' is
+    // still verified and is asked for it; 'paused' has to add it again.
+    const link = platform === 'instagram' && claim?.status === 'verified' ? await linkForApp(user.id) : null;
+    return NextResponse.json({
+      status: link?.state === 'paused' ? 'none' : claim?.status ?? 'none',
+      verified_at: claim?.verified_at ?? null,
+      link,
+    });
   } catch (error: any) {
     return jsonError(500, 'Internal server error', error);
   }
@@ -127,6 +144,7 @@ export async function POST(req: Request) {
     const net = socialNetwork(platform);
     const guide = net && ownershipGuide(net.key);
     if (!net || !guide) return jsonError(400, `Ownership verification for ${platform} is not available yet`);
+    if (net.soon) return jsonError(409, `${net.label} is coming soon. You can't verify it yet.`);
     // Case kept for the lookup (a YouTube channel id is case-sensitive)...
     const handle = normalizeSocialHandle(net.key, body?.handle);
     if (!handle) return jsonError(400, 'A handle is required');
@@ -158,7 +176,7 @@ export async function POST(req: Request) {
         const already = /already verified/i.test(error.message || '');
         return jsonError(
           already ? 409 : 500,
-          already ? `This ${net.label} account is already verified by another Influnet account.` : 'Could not start verification',
+          already ? `@${normHandle} is already verified on another Influnet account. If that account is yours, log in to it. If not, add your own ${net.label}.` : 'Could not start verification',
           error,
         );
       }
@@ -199,7 +217,9 @@ export async function POST(req: Request) {
         display_url: marker.replace(/^https?:\/\//, ''),
         expires_in: TTL_SECONDS,
         already_verified: alreadyVerified,
-        instructions: `${guide.steps.join('. ')}. Then come back and tap Verify. Nothing is posted to your account, and you can leave the link there.`,
+        // Verified, but the link was taken off since: it has to go back on.
+        link_missing: alreadyVerified && net.key === 'instagram' && !!(await linkForApp(user.id)),
+        instructions: `${guide.steps.join('. ')}. Then come back and tap Verify. Nothing is posted to your account. Keep the link there: we look for it from time to time.`,
       });
     }
 
@@ -213,7 +233,28 @@ export async function POST(req: Request) {
         .eq('handle', normHandle)
         .maybeSingle();
       if (claimErr) return jsonError(500, 'Could not load your verification', claimErr);
-      if (claim?.status === 'verified') return NextResponse.json({ verified: true, profile_url: marker });
+      if (claim?.status === 'verified') {
+        // Proven, but the link was taken off since: look again before saying yes.
+        const missing = net.key === 'instagram' ? await linkForApp(user.id) : null;
+        if (!missing) return NextResponse.json({ verified: true, profile_url: marker });
+        const look = await lookOnce(net, user.id);
+        if (!look.ok) return waitResponse(used(net), look.againAt);
+        let profile: Awaited<ReturnType<typeof fetchInstagramProfile>>;
+        try {
+          profile = await fetchInstagramProfile(handle);
+        } catch (err) {
+          logger.warn('ownership: link re-check failed', { error: String(err) });
+          await look.undo();
+          return jsonError(503, `We couldn't check ${net.label} just now. Your link is fine where it is. Please try again in a minute.`);
+        }
+        if (await linkIsBack(user.id, profile)) return NextResponse.json({ verified: true, profile_url: marker, link_back: true });
+        return NextResponse.json({
+          verified: false,
+          message: profile?.isPrivate
+            ? `This ${net.label} account is private, so we can't see your link. Make it public, then try again.`
+            : `We couldn't find your Influnet link yet. ${guide.missing}${triesLeft(look.left)}`,
+        });
+      }
       if (!claim || claim.status !== 'pending' || new Date(claim.expires_at).getTime() < Date.now()) {
         return jsonError(400, 'This verification expired — start it again');
       }
@@ -227,13 +268,8 @@ export async function POST(req: Request) {
 
       // Each lookup is billed (YouTube's is not), and restarting a claim resets
       // its own attempt counter, so there is a daily ceiling as well.
-      const daily = await enforceRateLimit(req, {
-        bucket: `ownership:confirm:${net.key}`,
-        limit: net.key === 'youtube' ? 40 : 15,
-        windowMs: 24 * 60 * 60_000,
-        key: user.id,
-      });
-      if (daily) return jsonError(429, `That's a lot of checks for ${net.label} today. Please try again tomorrow.`);
+      const look = await lookOnce(net, user.id);
+      if (!look.ok) return waitResponse(used(net), look.againAt);
 
       // Server-side proof: read the LIVE profile and look for the profile link.
       // Match against the marker we would issue RIGHT NOW, not the one stored on
@@ -246,6 +282,7 @@ export async function POST(req: Request) {
         const kind = err instanceof InstagramProviderError || err instanceof SocialProviderError ? err.kind : 'unknown';
         logger.warn('ownership: live lookup failed', { platform: net.key, kind, error: String(err) });
         // Provider hiccup: it does not use up one of the creator's attempts.
+        await look.undo();
         return jsonError(503, `We couldn't check ${net.label} just now. Your link is fine where it is. Please try again in a minute.`);
       }
       if (!live) {
@@ -290,9 +327,12 @@ export async function POST(req: Request) {
           verified: false,
           message: live.isPrivate
             ? `This ${net.label} account is private, so we can't see your link. Make it public, then try again.`
-            : `We couldn't find your Influnet link yet. ${guide.missing}`,
+            : `We couldn't find your Influnet link yet. ${guide.missing}${triesLeft(look.left)}`,
         });
       }
+      if (net.key === 'instagram') after(() => tellLostInstagram(normHandle));
+      // Their numbers were read just now too, so the next update is a day away.
+      await takeCheck(user.id, `count:${net.key}`);
       if (auth.role === 'influencer') {
         const keep = live.capture;
         const admin = serviceRoleClient() as any;

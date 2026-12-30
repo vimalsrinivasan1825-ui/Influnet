@@ -10,6 +10,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
+      "version": "1.0.3",
       "supportsTablet": false,
       "bundleIdentifier": "com.influnet.app",
       "infoPlist": {

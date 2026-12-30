@@ -6,6 +6,7 @@ Every screen of the mobile app as it is today, for creators and businesses, laid
 - `screens/<id>.html` — one real app screen each, as plain HTML. This is what you edit.
 - `app.css`, `art/` — the app's own styles and pictures, shared by all the screens.
 - `flows.js` — the list of flows, written by the capture script.
+- `pages.js`, `pages.css`, `pages-screen.js`, `screens/new-*.html`, `img/pages/` — **new ideas, not in the app yet**: the new public page and its templates, links, and business checks. They sit at the top of the list and each says why it is there. `node scripts/prototype-pages.mjs` (from the repo root) writes the screens; change the words there and the look in `pages.css`. The refresh below leaves them alone.
 - `first-design.html`, `projects.html` — the hand-drawn designs that came before the app was built (Home, sign-up, Level Up, and the project directions). Kept for reference.
 
 ## Change something

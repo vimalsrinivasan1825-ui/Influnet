@@ -34,22 +34,11 @@ export async function loadHomeData<T>(): Promise<ApiResult<T>> {
 
   const creator = home.data.role === 'influencer';
 
-  /**
-   * Both follow-ups in parallel — they depend on `role`, not on each other.
-   *
-   * The campaign query differs by side and that is the whole point of it: a
-   * creator wants the open board (work they can apply for), while a brand
-   * wants THEIR campaigns (work they are running). Showing a brand other
-   * brands' listings on their own home screen is a competitor feed, not a
-   * feature.
-   */
-  const [dashboard, campaigns] = await Promise.all([
-    creator ? endpoints.influencerDashboard('month') : endpoints.businessDashboard('month'),
-    fetchShared(campaignsKey(!creator), () => endpoints.campaigns<{ campaigns: unknown[] }>({ mine: !creator })),
-  ]);
+  // The campaigns are not here: they are at the foot of Home, which asks for them
+  // when the reader gets there (components/home-campaigns-part.tsx).
+  const dashboard = await (creator ? endpoints.influencerDashboard('month') : endpoints.businessDashboard('month'));
 
-  // A failed dashboard costs the charts; a failed campaign list costs the
-  // rail. Neither costs the screen.
+  // A failed dashboard costs the charts, not the screen.
   return {
     ok: true,
     status: home.status,
@@ -57,9 +46,6 @@ export async function loadHomeData<T>(): Promise<ApiResult<T>> {
     data: {
       home: home.data,
       dashboard: dashboard.ok ? dashboard.data : null,
-      // `{campaigns}` — this route's own envelope, not a shared one. See the
-      // envelope note in AGENTS.md.
-      campaigns: campaigns.ok ? (campaigns.data?.campaigns ?? []) : null,
     } as T,
   };
 }

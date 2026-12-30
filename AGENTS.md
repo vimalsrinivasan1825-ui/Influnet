@@ -8,6 +8,12 @@ Going live, or handing this to someone else?
 what still blocks real users, how to run it month-to-month, and what a new owner
 needs before they can ship without you.
 
+## "Anything I need to look into?"
+
+When the owner asks this, open **[docs/READ_LATER.md](docs/READ_LATER.md)** and list
+its open rows in plain words. Add a row when they say to keep something for later;
+move it to Done when they say they have read it.
+
 ## Response envelopes differ per route
 
 There is no shared envelope. `/api/discover` returns `{results}`,
@@ -241,6 +247,15 @@ campaign**. Do not "tighten" the request rule to approved-only without asking. A
 new write path for either table needs no new check (the triggers cover it), but its
 route should still return a clear 403 rather than surface the trigger's error.
 
+## A paid lookup waits 24 hours
+
+Reading a social account costs money each time. Anything a person can press that does
+it must call `takeCheck()` in `apps/web/src/lib/paid-checks.ts` first (migration 262)
+and `undo()` it when the network never answered. Once per kind in 24 hours, counted
+from the last one, not from midnight; looking for their link before an account is
+proven has three tries. `enforceRateLimit` is not enough: it forgets on every deploy.
+Tell the app when the button opens again (`next_check_at` and friends) so it can say so.
+
 ## Payment gates open on a Razorpay capture, or on the creator's word
 
 When Razorpay is configured, the gate checklist items for `advance_payment`,
@@ -290,6 +305,73 @@ admin can change the UPI ID or bank details. Store builds
 appears among the conversations. The older `/api/support/tickets` routes stay for
 installed apps. An `internal` message is a note for the team: never notify the
 person about one, and never return one outside `/api/admin/support`.
+
+## Short signup, its lock, and the cards on opening
+
+Migration 245. In the app a creator's account is made from five steps, and
+Instagram is verified afterwards. Everything else signup used to ask is asked
+later, one screen each (`app/setup/[item].tsx`), and pays stars once.
+
+- **The flag only picks the signup. The database holds the lock.**
+  `instagram_locked()` is true for an account made by the short signup
+  (`creator_setup.short`) until its Instagram is proven. Turning `short_signup`
+  off does not unlock anyone, and older accounts are never locked.
+- A locked creator cannot apply or accept (triggers, plus 403s in the routes) and
+  brands cannot find them. **A brand may still send them a request**: it is a
+  reason to verify. The public page stays open, because its link is the proof.
+- `creator_setup_items()` in SQL and `packages/core/src/setup.ts` list the same
+  things; `tests/unit/short-signup.test.ts` compares them.
+- **Cards on opening** are chosen by `app_card_next()` only. The app shows what it
+  is given and reports `shown`. It goes last: after the daily star, and not at all
+  in an opening where Today, a broadcast or the Pro card showed
+  (`lib/popup-busy.ts`; a new pop-up that takes the screen must call it).
+- `SHORT_SIGNUP_ENABLED` and `APP_CARDS_DEFAULT` are what applies until a super
+  admin chooses in the console (App cards & signup). `deploy-dev.yml` sets both on
+  for dev; everywhere else they are off.
+
+**An Instagram name belongs to whoever proves it** (migration 246, asked for by the
+owner 2026-12-30). Any number of people may type the same one; only a *verified*
+claim makes it taken. When someone verifies, a trigger on `social_account_claims`
+takes the name, its numbers and its picture from every other creator who typed it and
+locks them (`creator_setup.lost_handle`) until they verify one of their own, old
+accounts included. Brands with the same name are left alone. `tellLostInstagram()`
+tells them once; call it after any new way of verifying.
+
+**The deadline** (migration 247, asked for by the owner 2026-12-30). A locked creator
+has `app_card_settings.verify_days` (7, set in the console) from joining, or from the
+day they changed or lost their Instagram. `instagram_deadline()` works it out;
+**"flagged" is that date having passed, never a stored value**. It refuses nothing
+extra and deletes nothing: the app and the daily `verify` reminder say it, and the
+console lists the accounts. Changing a verified Instagram takes the badge off by trigger.
+Cities, the bio guess and each state's landmark are in `packages/core/src/places.ts`;
+its picture keys must match `apps/mobile/lib/place-art.ts`.
+
+The "how to verify" guide is one HTML drawing, `packages/core/src/verify-guide.ts`,
+shown in a web view by the app and a frame by the website. When Instagram moves a
+button, change it there.
+
+## The Influnet link has to stay on Instagram
+
+Verified means the link is there now, not that it once was (migration 258, asked for by
+the owner 2026-12-30). A link that is taken off is asked for back, then the verification
+is paused until it returns. "Could not tell" never counts as removed.
+
+- **A paused creator still has a `verified` row in `social_account_claims`.** Ask
+  `has_verified_instagram_ownership()`, never the row, whether somebody is verified.
+- `instagram_link_record()` is the only place an answer changes anything, and
+  `instagram_link_restore()` gives back exactly what the pause took.
+- The mode is set in the console (Approvals, Instagram links): off, report, ask, ask
+  then end. In report only test accounts are acted on.
+- In the app the missing link is the first pop-up. A new pop-up that takes the screen
+  calls `usePopupOpen` and waits with `useHeldForLink()`.
+
+**A new feature people should hear about** needs three things: `useFeatureSeen('<key>')`
+in its screen, an `app_cards` row with `need = 'new_<key>'`, and that need added to the
+table's check, `app_need_open()` and the console's list. One is shown a day, never one
+that phone has opened.
+
+**Stars spent on a page design are never written to `creator_stars`.** What is left is
+earned minus `creator_page_designs.stars_paid`, so spending cannot lower a level.
 
 ## The admin CRM can message real people
 

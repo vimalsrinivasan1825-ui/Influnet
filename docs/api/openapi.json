@@ -33,6 +33,9 @@
       "name": "announcements"
     },
     {
+      "name": "app-cards"
+    },
+    {
       "name": "auth"
     },
     {
@@ -91,6 +94,9 @@
     },
     {
       "name": "notifications"
+    },
+    {
+      "name": "page-designs"
     },
     {
       "name": "pay"
@@ -544,6 +550,95 @@
         }
       }
     },
+    "/api/admin/app-cards": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/audit": {
       "get": {
         "tags": [
@@ -651,6 +746,68 @@
         "operationId": "delete_admin_broadcasts_by_id",
         "summary": "Delete a draft broadcast.",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/[id]/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/broadcasts/image": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_broadcasts_image",
+        "summary": "POST /api/admin/broadcasts/image (body: the JPEG itself) → { url } The composer shrinks the picture in the browser first (lib/broadcast-image.ts), because every phone downloads this file.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/image/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/broadcasts/people": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_broadcasts_people",
+        "summary": "GET /api/admin/broadcasts/people?q= → { people } GET /api/admin/broadcasts/people?id= → { people } that one person, for using a broadcast again Finds one person",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/broadcasts/people/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1860,6 +2017,66 @@
         }
       }
     },
+    "/api/admin/level-up/designs": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_level_up_designs",
+        "summary": "Page designs (migration 255), part of Level Up.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Level Up** (`level_up`).\n\n**Source:** `apps/web/src/app/api/admin/level-up/designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "level_up",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_level_up_designs",
+        "summary": "Page designs (migration 255), part of Level Up.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Level Up** (`level_up`).\n\n**Source:** `apps/web/src/app/api/admin/level-up/designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "level_up",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/level-up": {
       "get": {
         "tags": [
@@ -3021,6 +3238,64 @@
         }
       }
     },
+    "/api/admin/verifications/link-checks": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_verifications_link_checks",
+        "summary": "The Instagram link checks (migrations 253 and 258).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/verifications/link-checks/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_verifications_link_checks",
+        "summary": "The Instagram link checks (migrations 253 and 258).",
+        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/verifications/link-checks/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "superAdmin",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/verifications": {
       "get": {
         "tags": [
@@ -3126,6 +3401,78 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/app-cards": {
+      "get": {
+        "tags": [
+          "app-cards"
+        ],
+        "operationId": "get_app_cards",
+        "summary": "The card to show at this app opening, and a creator's setup and lock: { card, setup }.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `app-cards` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "app-cards",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "app-cards"
+        ],
+        "operationId": "post_app_cards",
+        "summary": "Record that a card was shown or tapped.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `app-cards` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "app-cards",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -3350,6 +3697,9 @@
                   "type": "object",
                   "properties": {
                     "phoneOtpEnabled": {
+                      "type": "boolean"
+                    },
+                    "shortSignup": {
                       "type": "boolean"
                     }
                   },
@@ -5308,6 +5658,33 @@
         }
       }
     },
+    "/api/cron/instagram-links": {
+      "post": {
+        "tags": [
+          "cron"
+        ],
+        "operationId": "post_cron_instagram_links",
+        "summary": "Collects the last paid batch of Instagram link checks and starts the next one (migration 253).",
+        "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/instagram-links/route.ts`",
+        "security": [
+          {
+            "cronSecret": []
+          }
+        ],
+        "x-access": "cron",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/cron/maintenance": {
       "post": {
         "tags": [
@@ -5998,6 +6375,125 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/page-designs/active": {
+      "put": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "put_page_designs_active",
+        "summary": "PUT { design } → { ok, active }: puts a design on the creator's public page, or takes it off with `null`.",
+        "description": "**Access:** Signed-in **influencer** only.\n\n**Rate limits:** `page-designs:use` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/active/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-role": "influencer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:use",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/page-designs/get": {
+      "post": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "post_page_designs_get",
+        "summary": "POST { design, stars } → { ok, paid, left }: gets a design with the creator's stars.",
+        "description": "**Access:** Signed-in **influencer** only.\n\n**Rate limits:** `page-designs:get` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/get/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-role": "influencer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:get",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/page-designs": {
+      "get": {
+        "tags": [
+          "page-designs"
+        ],
+        "operationId": "get_page_designs",
+        "summary": "GET → { enabled, instagram_verified, active, designs, stars }: the page designs as this creator sees them.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `page-designs:read` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/page-designs/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "page-designs:read",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -6710,6 +7206,43 @@
         }
       }
     },
+    "/api/profile/link-preview": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "post_profile_link_preview",
+        "summary": "POST: read a page's name, one line and picture, to fill in a creator's link.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:link-preview` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/link-preview/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "profile:link-preview",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/profile/mediakit-nudge": {
       "post": {
         "tags": [
@@ -6860,7 +7393,7 @@
         ],
         "operationId": "post_profile_refresh",
         "summary": "Re-fetch the caller's social stats from Apify (slow: 15–50 s).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:refresh` 1/0.005s, `profile:refresh:youtube` 4/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/refresh/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:refresh` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/refresh/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -6870,13 +7403,8 @@
         "x-rate-limits": [
           {
             "bucket": "profile:refresh",
-            "limit": 1,
-            "windowSeconds": 0.005
-          },
-          {
-            "bucket": "profile:refresh:youtube",
             "limit": 4,
-            "windowSeconds": 0.06
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7016,7 +7544,7 @@
         ],
         "operationId": "get_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7028,6 +7556,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7051,7 +7584,7 @@
         ],
         "operationId": "post_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7063,6 +7596,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7086,7 +7624,7 @@
         ],
         "operationId": "put_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7098,6 +7636,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {
@@ -7121,7 +7664,7 @@
         ],
         "operationId": "delete_profile_socials",
         "summary": "A creator's social accounts and their audience counts (migration 209).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `profile:socials` 30/60s, `profile:socials:count:${net.key}` 4/0.005s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/profile/socials/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -7133,6 +7676,11 @@
             "bucket": "profile:socials",
             "limit": 30,
             "windowSeconds": 60
+          },
+          {
+            "bucket": "profile:socials:count:${net.key}",
+            "limit": 4,
+            "windowSeconds": 0.005
           }
         ],
         "responses": {

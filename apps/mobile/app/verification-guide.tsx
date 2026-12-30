@@ -1,99 +1,32 @@
-/**
- * "How to verify" — the guide animation full-screen, with the two actions it
- * teaches wired to the real thing. Reached from the verification screen and
- * from Settings. Presented as a modal (see app/_layout.tsx).
- */
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+/** "How to verify", filling the screen, with the way back to the real thing under it. */
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Pause, Play, ShieldCheck } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
-import { openInstagramProfile } from '@/lib/instagram';
-import { GUIDE_STEPS, VerifyGuideAnimation } from '@/components/verification/verify-guide-animation';
-import { CopyForBio } from '@/components/copy-for-bio';
-import { Button, ScreenScroll, Txt } from '@/components/ui';
+import { useInstagramFound } from '@/lib/instagram-found';
+import { publicProfileUrl } from '@/lib/site';
+import { VerifyGuide } from '@/components/verification/verify-guide';
+import { Button } from '@/components/ui';
 
 export default function VerificationGuideScreen() {
   const t = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const profile = useSession((s) => s.profile);
-
-  const [playing, setPlaying] = useState(true);
-  const [step, setStep] = useState(0);
-
-  const username = profile?.username ?? '';
-  const profileUrl = username ? publicProfileUrl(username) : '';
-  const displayUrl = publicProfileUrlDisplay(username || 'yourname');
-  const handle = (profile?.instagram_handle ?? 'yourhandle').replace(/^@/, '');
-
+  const found = useInstagramFound(profile?.instagram_handle);
   return (
-    <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}>
-      <View style={{ gap: 4 }}>
-        <Txt variant="title2">How to verify</Txt>
-        <Txt variant="footnote" tone="muted">
-          Step {step + 1} of {GUIDE_STEPS.length} · {GUIDE_STEPS[step]?.label}
-        </Txt>
-      </View>
-
-      <VerifyGuideAnimation
-        displayUrl={displayUrl}
-        handle={handle}
-        name={profile?.name ?? 'Your name'}
-        playing={playing}
-        onStep={setStep}
-      />
-
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {GUIDE_STEPS.map((s, i) => (
-          <View
-            key={s.t}
-            style={{
-              height: 6,
-              borderRadius: 3,
-              width: i === step ? 24 : 6,
-              backgroundColor: i === step ? t.color.brand : t.color.hairlineStrong,
-            }}
-          />
-        ))}
-      </View>
-
-      <Pressable
-        onPress={() => setPlaying((v) => !v)}
-        style={{
-          flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
-          paddingVertical: 6,
-        }}
-      >
-        {playing ? (
-          <Pause size={15} color={t.color.contentSoft} />
-        ) : (
-          <Play size={15} color={t.color.contentSoft} />
-        )}
-        <Txt variant="footnote" tone="soft">{playing ? 'Pause' : 'Play'}</Txt>
-      </Pressable>
-
-      <View style={{ backgroundColor: t.color.surfaceMuted, borderRadius: t.radii.md, padding: t.spacing.md }}>
-        <Txt variant="footnote" tone="soft">
-          Your profile link is what proves the account is yours. Leave it in your links — it&apos;s
-          the page you want brands to land on, and we can re-check it later.
-        </Txt>
-      </View>
-
-      <View style={{ gap: t.spacing.sm }}>
-        {profileUrl ? <CopyForBio link={profileUrl} /> : null}
-        <Button
-          label="Open Instagram"
-          variant="secondary"
-          onPress={() => void openInstagramProfile(profile?.instagram_handle)}
-        />
-        <Button
-          label="Verify now"
-          icon={<ShieldCheck size={16} color={t.color.white} />}
-          onPress={() => router.replace('/verification')}
+    <View style={{ flex: 1, backgroundColor: t.color.surface, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: Math.max(insets.bottom, 12), gap: t.spacing.sm }}>
+      <View style={{ flex: 1 }}>
+        <VerifyGuide
+          link={publicProfileUrl(profile?.username || 'yourname')}
+          handle={profile?.instagram_handle}
+          name={profile?.name}
+          avatarUrl={found?.avatarUrl}
+          followers={found?.followers}
         />
       </View>
-    </ScreenScroll>
+      <Button label="I'm ready" onPress={() => (router.canGoBack() ? router.back() : router.replace('/verification'))} />
+    </View>
   );
 }

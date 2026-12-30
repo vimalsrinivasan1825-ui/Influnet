@@ -193,7 +193,7 @@ export function useInstagramAvailability(handle: string, debounceMs = 600): Avai
           setMessage('Handle is available');
         } else {
           setStatus('taken');
-          setMessage('This ID is already used');
+          setMessage('Already verified by its owner. Log in if it is yours.');
         }
       } catch {
         if (id !== requestId.current) return;

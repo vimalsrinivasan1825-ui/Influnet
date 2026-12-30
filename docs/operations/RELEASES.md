@@ -3,6 +3,29 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-30: app update for iPhone 1.0.3, published by hand
+
+- **Fixed:** iPhones on App Store 1.0.3 (live since 2026-12-28) received no app updates. The 1.0.3
+  build came from a branch, while `app.json` still said 1.0.2, so every update was labelled 1.0.2.
+- **Published:** the app code of `c124bd7e` (PR 130), labelled iPhone 1.0.3, group
+  `6ead3b81-7bd3-4f7c-8d5d-3116d91316d1`. Android and iPhone 1.0.2 were not touched.
+- **Lasting fix:** `ios.version` in `app.json` is 1.0.3 and Android stays on 1.0.2. It counts from the
+  next release to staging. From then on, iPhones on 1.0.2 must update from the App Store.
+- **Checked:** the update server gives 1.0.3 iPhones this update, and the bundle points at the same
+  servers as the previous one. Not checked: opening it on an iPhone.
+- **Way back:** roll back that group; those iPhones return to the code in their App Store build.
+
+## 2026-12-29: `c124bd7e` (PR 130)
+
+- **Changed:** activity email waits 10 minutes and is dropped if seen; sign-in, welcome and
+  payment mail go at once. Per-person and app-wide limits, and an Activity tab in Admin → Emails.
+- **Migrations:** `242_email_fallback_caps.sql`.
+- **Checked:** smoke tests, 30-minute watch (health, login, admin emails), 90 checks, none failed.
+  The sender was run end to end locally against a fake database. Not checked: the new admin page
+  signed in, a real delayed email, and the phone website tests (no working local database key).
+- **Way back:** tag `before-2026-12-29-6` (website `5e57783b`). Setting the wait to 0 in Admin →
+  Emails sends activity mail at once again without a rollback.
+
 ## 2026-12-29: `5e57783b` (PR 129)
 
 - **New:** in the admin console, a person opens in a floating card; Approvals is card based with bulk

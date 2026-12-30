@@ -8,8 +8,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Ban, Megaphone, Pause, Play, Send, Smartphone } from "lucide-react";
+import { ArrowLeft, Ban, Copy, Megaphone, Pause, Pencil, Play, Send, Smartphone } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { BroadcastPreview } from "@/components/dashboard/admin/broadcast-preview";
 import {
   AdminPage, Badge, Button, DataTable, KpiRow, SectionCard, StatRows,
   dateTime, nf, pct,
@@ -67,6 +68,8 @@ export default function BroadcastDetailPage() {
 
   const b = data?.broadcast ?? {};
   const runs = data?.runs ?? [];
+  const started = b.frequency === "once" && runs.some((r: any) => !r.is_test);
+  const groups = data?.groups ?? [];
   const totals = runs.filter((r: any) => !r.is_test).reduce(
     (acc: any, r: any) => ({
       targeted: acc.targeted + (r.targeted ?? 0),
@@ -94,12 +97,17 @@ export default function BroadcastDetailPage() {
           <Button variant="surface" size="sm" disabled={!!busy} onClick={() => act("test")}>
             <Smartphone /> Test on my phone
           </Button>
-          {(b.status === "draft" || b.status === "paused") && (
-            <Button variant="brand" size="sm" disabled={!!busy} onClick={() => act("send_now", "Send this to everyone in the audience now?")}>
+          {b.id && !b.system_owned && (
+            <Button variant={b.status === "draft" ? "surface" : "brand"} size="sm" onClick={() => router.push(`/dashboard/admin/broadcasts?from=${b.id}`)}>
+              {b.status === "draft" ? <><Pencil /> Edit</> : <><Copy /> Use again</>}
+            </Button>
+          )}
+          {(b.status === "draft" || (b.status === "paused" && !started)) && (
+            <Button variant="brand" size="sm" disabled={!!busy} onClick={() => act("send_now", data?.person ? `Send this to ${data.person.name} now?` : "Send this to everyone in the audience now?")}>
               <Send /> Send now
             </Button>
           )}
-          {b.status === "scheduled" && (
+          {["scheduled", "sending"].includes(b.status) && (
             <Button variant="surface" size="sm" disabled={!!busy} onClick={() => act("pause")}>
               <Pause /> Pause
             </Button>
@@ -134,12 +142,7 @@ export default function BroadcastDetailPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard eyebrow="Message" title="What people see" className="lg:col-span-2">
           <div className="rounded-2xl border border-hairline bg-surface-muted p-4">
-            <p className="text-sm font-bold text-content">{b.title}</p>
-            <p className="mt-1 text-sm text-content-soft">{b.body}</p>
-            {b.image_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.image_url} alt="" className="mt-3 max-h-48 w-full rounded-xl object-cover" />
-            )}
+            {b.id && <BroadcastPreview message={b} />}
             {b.deep_link && (
               <p className="mt-3 text-xs text-content-muted">
                 Opens <code className="rounded bg-surface-card px-1 py-0.5">{b.deep_link}</code>
@@ -155,6 +158,7 @@ export default function BroadcastDetailPage() {
             <Badge variant="neutral">
               {b.frequency === "once" ? (b.send_at ? dateTime(b.send_at) : "not scheduled") : `${b.frequency} at ${String(b.time_ist ?? "").slice(0, 5)} IST`}
             </Badge>
+            {data?.person && <Badge variant="info">Only to {data.person.name}</Badge>}
             {b.created_by_name && <span className="text-xs text-content-muted">Created by {b.created_by_name}</span>}
           </div>
         </SectionCard>
@@ -176,6 +180,23 @@ export default function BroadcastDetailPage() {
           )}
         </div>
       </div>
+
+      {groups.length > 1 && (
+        <SectionCard eyebrow={`${nf.format(groups.length)} groups`} title="Going out in groups" bodyClassName="px-0 sm:px-0">
+          <DataTable
+            loading={loading}
+            rows={groups}
+            columns={[
+              { key: "wave", label: "Group", render: (r: any) => (r.wave === 0 ? "1 (test accounts first)" : r.wave + 1) },
+              { key: "goes_at", label: "Goes out", render: (r: any) => dateTime(r.goes_at ?? r.started_at) },
+              { key: "people", label: "People", align: "right", render: (r: any) => nf.format(r.people) },
+              { key: "reached", label: "Reached", align: "right", render: (r: any) => nf.format(r.reached) },
+              { key: "opened", label: "Opened", align: "right", render: (r: any) => nf.format(r.opened) },
+              { key: "waiting", label: "Status", align: "right", render: (r: any) => (r.waiting > 0 ? <Badge size="sm" variant="neutral">Waiting</Badge> : <Badge size="sm" variant="success">Done</Badge>) },
+            ]}
+          />
+        </SectionCard>
+      )}
 
       <SectionCard eyebrow="Runs" title="Every send of this broadcast" bodyClassName="px-0 sm:px-0">
         <DataTable

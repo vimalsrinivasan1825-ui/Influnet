@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Check, ChevronDown, Loader2, ShieldCheck, X } from "lucide-react";
+import { waiting } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { CopyForBio } from "@/components/verification/copy-for-bio";
@@ -19,6 +20,8 @@ interface StatusResponse {
   verified_badge: boolean;
   verified_at: string | null;
   auto_approve_threshold: number;
+  /** One run every 24 hours. Null when open. */
+  next_check_at?: string | null;
   latest_check: {
     status: string;
     ai_score: number | null;
@@ -56,13 +59,13 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
 
   const status = data?.status ?? "unverified";
 
-  const showBio = !!bioLink && status === "verified";
+  // Messages link here with ?show=bio, whether or not the account is verified yet.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => setAsked(new URLSearchParams(window.location.search).get("show") === "bio"), []);
+  const showBio = !!bioLink && !loading && (asked || status === "verified");
   useEffect(() => {
-    // The bio-line reminder links here with ?show=bio.
-    if (showBio && new URLSearchParams(window.location.search).get("show") === "bio") {
-      bioRef.current?.scrollIntoView({ block: "center" });
-    }
-  }, [showBio]);
+    if (asked && !loading) bioRef.current?.scrollIntoView({ block: "center" });
+  }, [asked, loading]);
 
   const runVerification = async () => {
     setRunning(true);
@@ -82,7 +85,8 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
     }
   };
 
-  const canRun = !running && ["unverified", "needs_more_info", "rejected", "verified"].includes(status);
+  const wait = waiting(data?.next_check_at);
+  const canRun = !running && !wait && ["unverified", "needs_more_info", "rejected", "verified"].includes(status);
   const isBusy = status === "pending" || status === "in_review";
 
   return (
@@ -157,19 +161,22 @@ export function VerificationPanel({ bioLink }: { bioLink?: string }) {
         <div className="flex items-center gap-2">
           <Button variant="brand" size="sm" disabled={!canRun} onClick={runVerification}>
             {running ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-            {status === "verified" ? "Re-verify & Refresh Data" : isBusy ? "In progress…" : "Run verification"}
+            {isBusy ? "In progress…" : wait ? `Check again ${wait}` : status === "verified" ? "Check again" : "Run verification"}
           </Button>
           {isBusy && <span className="text-xs text-content-muted">Runs in the background — nothing is blocked.</span>}
         </div>
 
         {error && <p className="text-xs font-semibold text-danger">{error}</p>}
 
+        <div ref={bioRef} />
         {showBio && bioLink && (
-          <div ref={bioRef} className="flex flex-col gap-3 border-t border-hairline pt-4">
+          <div className="flex flex-col gap-3 border-t border-hairline pt-4">
             <div>
               <p className="text-sm font-bold text-content">Tell brands to reach you here</p>
               <p className="text-xs text-content-soft">
-                Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it.
+                {status === "verified"
+                  ? "Add this line to your Instagram bio. We look for it each time your follower count updates. Your badge does not depend on it."
+                  : "Add this to your Instagram bio, so brands can find all your work on one page."}
               </p>
             </div>
             <CopyForBio link={bioLink} />

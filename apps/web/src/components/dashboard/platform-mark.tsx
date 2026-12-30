@@ -13,6 +13,7 @@
  */
 import type { CSSProperties } from "react";
 import { Globe, Link2 } from "lucide-react";
+import { SOCIAL_LOGO_PATHS } from "@influnet/core";
 import { cn } from "@/lib/utils";
 
 export type PlatformKey =
@@ -20,6 +21,7 @@ export type PlatformKey =
   | "youtube"
   | "facebook"
   | "twitter"
+  | "threads"
   | "snapchat"
   | "linkedin"
   | "website"
@@ -33,6 +35,7 @@ const PLATFORM_META: Record<PlatformKey, { bg: string; label: string }> = {
   youtube: { bg: "#FF0000", label: "YouTube" },
   facebook: { bg: "#1877F2", label: "Facebook" },
   twitter: { bg: "#000000", label: "X" },
+  threads: { bg: "#000000", label: "Threads" },
   snapchat: { bg: "#FFFC00", label: "Snapchat" },
   linkedin: { bg: "#0A66C2", label: "LinkedIn" },
   website: { bg: "#475569", label: "Website" },
@@ -75,6 +78,12 @@ function Glyph({ platform, size }: { platform: PlatformKey; size: number }) {
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}>
           <path d="M18.9 2H22l-7.6 8.7L23 22h-6.9l-5.4-6.9L4.5 22H1.4l8.1-9.3L1 2h7l4.9 6.3zm-1.2 18h1.9L7.4 4H5.4z" />
+        </svg>
+      );
+    case "threads":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}>
+          <path d={SOCIAL_LOGO_PATHS.threads.path} />
         </svg>
       );
     case "snapchat":

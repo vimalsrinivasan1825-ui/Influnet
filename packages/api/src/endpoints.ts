@@ -47,6 +47,15 @@ export function createEndpoints(api: ApiClient) {
     dismissWelcome: <T = unknown>() => api.post<T>('/api/profile/welcome'),
     /** The creator's public-profile layout → `{ layout, username }` (migration 173). */
     profileLayout: <T = unknown>() => api.get<T>('/api/profile/layout'),
+    /**
+     * Page designs (migration 255) → `{ enabled, active, designs, … }`, or only
+     * `{ enabled: false }`. `preview` adds `person`, the creator's own data.
+     */
+    pageDesigns: <T = unknown>(preview = false) => api.get<T>(`/api/page-designs${preview ? '?preview=1' : ''}`),
+    /** Get one with stars. `stars` is the price that was shown; 409 with a `reason` when it cannot be had. */
+    getPageDesign: <T = unknown>(design: string, stars: number) => api.post<T>('/api/page-designs/get', { design, stars }),
+    /** Puts a design on the public page, or takes it off with `null`. A refusal carries `reason`. */
+    setPageDesign: <T = unknown>(design: string | null) => api.put<T>('/api/page-designs/active', { design }),
     /** Publish a layout → `{ layout }`, as it will render. */
     publishProfileLayout: <T = unknown>(layout: unknown) => api.put<T>('/api/profile/layout', layout),
     /**
@@ -70,6 +79,10 @@ export function createEndpoints(api: ApiClient) {
     /** A daily reminder was tapped (migration 224). */
     markNudgeOpened: <T = unknown>(nudgeId: number) => api.post<T>('/api/notifications/opened', { nudgeId }),
     /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
+    /** The card for this opening, and a creator's setup → `{ card, setup }` (migration 245). */
+    /** `seen`: the new features this phone has opened, so they are not shown again. */
+    appCards: <T = unknown>(seen: string[] = []) => api.get<T>(`/api/app-cards?seen=${seen.join(',')}`),
+    markAppCard: <T = unknown>(card: string, action: 'shown' | 'tapped') => api.post<T>('/api/app-cards', { card, action }),
     firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
     firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),
     /** In-app announcements (banners/pop-ups) the admin has broadcast. */
@@ -476,6 +489,8 @@ export function createEndpoints(api: ApiClient) {
     // ── Chat & uploads ─────────────────────────────────────────────
     streamToken: <T = unknown>() => api.post<T>('/api/stream/token'),
     streamChannel: <T = unknown>(body: unknown) => api.post<T>('/api/stream/channel', body),
+    /** Reads a page's name, one line and picture for a creator's link. */
+    previewLink: <T = unknown>(url: string) => api.post<T>('/api/profile/link-preview', { url }),
     signUpload: <T = unknown>(body: unknown) => api.post<T>('/api/uploads/sign', body),
 
     health: <T = unknown>() => api.get<T>('/api/health'),

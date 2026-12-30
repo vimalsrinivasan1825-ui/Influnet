@@ -15,6 +15,7 @@ import {
   shortCount,
   socialNetwork,
   socialProfileUrl,
+  waiting,
   type CreatorSocial,
   type SocialNetwork,
 } from "@influnet/core";
@@ -30,6 +31,9 @@ interface Envelope {
   socials: CreatorSocial[];
   total: number;
   counted?: boolean;
+  link_missing?: boolean;
+  /** When each count can be read again: once every 24 hours. */
+  next_count_at?: Record<string, string>;
 }
 
 const exact = new Intl.NumberFormat("en-IN");
@@ -132,7 +136,9 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
   };
 
   const connected = data?.socials ?? [];
-  const hidden = connected.filter((s) => !s.verified);
+  const hidden = connected.filter((s) => !s.verified && !socialNetwork(s.platform)?.soon);
+  /** Not proven yet, or proven and the link was taken off Instagram since. */
+  const toVerify = (s: CreatorSocial) => (!s.verified && !socialNetwork(s.platform)?.soon) || (s.platform === "instagram" && !!data?.link_missing);
   const available = SOCIAL_NETWORKS.filter((n) => !connected.some((s) => s.platform === n.key));
 
   const form = editing && (
@@ -216,16 +222,18 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
             <ul className="flex flex-col divide-y divide-hairline">
               {connected.map((s) => {
                 const net = socialNetwork(s.platform)!;
+                const wait = waiting(data.next_count_at?.[s.platform]);
                 const href = socialProfileUrl(s.platform, s.handle);
                 if (editing === s.platform) return <li key={s.platform} className="py-3">{form}</li>;
                 return (
                   <li key={s.platform} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                    <div className="flex items-center gap-3">
-                    <NetworkMark network={s.platform} size={32} className="shrink-0" />
+                    <NetworkMark network={s.platform} size={44} className="shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-content">
+                      <p className="flex items-center gap-1.5 text-base font-semibold text-content">
                         {net.label}
-                        {s.verified && (
+                        {net.soon && !s.verified && <span className="text-xs font-semibold text-content-muted">Coming soon</span>}
+                        {s.verified && !toVerify(s) && (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
                             <BadgeCheck className="size-3.5" /> Verified
                           </span>
@@ -236,20 +244,20 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex max-w-full items-center gap-1 text-xs text-content-muted hover:text-content"
+                          className="inline-flex max-w-full items-center gap-1 text-sm text-content-muted hover:text-content"
                         >
                           <span className="truncate">{s.handle}</span>
                           <ExternalLink className="size-3 shrink-0" />
                         </a>
                       ) : (
-                        <p className="truncate text-xs text-content-muted">{s.handle}</p>
+                        <p className="truncate text-sm text-content-muted">{s.handle}</p>
                       )}
                     </div>
                     <div className="shrink-0 text-right">
-                      {!s.verified ? (
+                      {toVerify(s) ? (
                         verifying !== s.platform && (
                           <Button variant="brand" size="sm" onClick={() => { setEditing(null); setVerifying(s.platform); }}>
-                            Verify
+                            {s.verified ? "Add my link" : "Verify"}
                           </Button>
                         )
                       ) : counting === s.platform ? (
@@ -258,7 +266,7 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                         </p>
                       ) : s.followers != null ? (
                         <>
-                          <p className="text-sm font-semibold tabular-nums text-content" title={exact.format(s.followers)}>
+                          <p className="text-base font-semibold tabular-nums text-content" title={exact.format(s.followers)}>
                             {shortCount(s.followers)}
                           </p>
                           <p className="text-xs text-content-muted">
@@ -266,6 +274,8 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                             {s.source === "self" && " · added by you"}
                           </p>
                         </>
+                      ) : net.soon || !s.verified ? null : wait ? (
+                        <p className="text-xs text-content-muted">Opens again {wait}</p>
                       ) : (
                         <button
                           type="button"
@@ -277,25 +287,26 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                       )}
                     </div>
                     <div className="flex shrink-0">
-                      {s.verified && s.followers != null && (
+                      {s.verified && s.followers != null && !net.soon && (
                         <Button
                           variant="ghost" size="icon" className="hidden sm:inline-flex"
-                          aria-label={`Refresh ${net.label} count`}
-                          disabled={counting !== null}
+                          aria-label={wait ? `${net.label} count can be refreshed ${wait}` : `Refresh ${net.label} count`}
+                          title={wait ? `You can refresh this again ${wait}` : "Refresh count"}
+                          disabled={counting !== null || !!wait}
                           onClick={() => void readCount(s.platform)}
                         >
                           <RefreshCw />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" aria-label={`Edit ${net.label}`} onClick={() => open(s.platform)}>
+                      {!net.soon && <Button variant="ghost" size="icon" aria-label={`Edit ${net.label}`} onClick={() => open(s.platform)}>
                         <Pencil />
-                      </Button>
+                      </Button>}
                       <Button variant="ghost" size="icon" aria-label={`Remove ${net.label}`} onClick={() => void remove(s.platform)}>
                         <Trash2 />
                       </Button>
                     </div>
                    </div>
-                   {verifying === s.platform && !s.verified && (
+                   {verifying === s.platform && toVerify(s) && (
                      <VerifyAccountSteps
                        platform={s.platform}
                        handle={s.handle}
@@ -322,10 +333,11 @@ export function SocialAccountsPanel({ onVerified }: { onVerified?: () => void } 
                     key={n.key}
                     type="button"
                     aria-pressed={editing === n.key}
+                    disabled={n.soon}
                     onClick={() => open(n.key)}
-                    className="inline-flex items-center gap-2 rounded-full border border-hairline-strong bg-surface-card py-1.5 pl-2 pr-3 text-sm font-semibold text-content-soft transition-colors hover:bg-surface-muted aria-pressed:border-brand aria-pressed:text-brand-strong"
+                    className="inline-flex items-center gap-2 rounded-full border border-hairline-strong bg-surface-card py-2 pl-2.5 pr-3.5 text-sm font-semibold text-content-soft transition-colors enabled:hover:bg-surface-muted disabled:opacity-60 aria-pressed:border-brand aria-pressed:text-brand-strong"
                   >
-                    <NetworkMark network={n.key} size={20} /> {n.label} <Plus className="size-3.5" />
+                    <NetworkMark network={n.key} size={26} /> {n.label} {n.soon ? <span className="text-xs font-medium text-content-muted">Coming soon</span> : <Plus className="size-3.5" />}
                   </button>
                 ))}
               </div>

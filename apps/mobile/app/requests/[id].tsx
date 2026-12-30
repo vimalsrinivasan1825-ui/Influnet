@@ -7,6 +7,7 @@ import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
 import { refreshLevelUp } from '@/lib/level-up';
+import { useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { formatCurrency, formatDate, timeAgo } from '@/lib/format';
 import { lookForProject } from '@/lib/project-icon';
@@ -61,6 +62,7 @@ const STATUS_LABEL: Record<string, string> = {
 export default function RequestDetail() {
   const t = useTheme();
   const router = useRouter();
+  const locked = useInstagramLocked();
   // `action` comes from the Accept / Decline buttons on the list card.
   const { id, action } = useLocalSearchParams<{ id: string; action?: 'accept' | 'decline' }>();
   const me = useSession((s) => s.profile?.id);
@@ -102,10 +104,11 @@ export default function RequestDetail() {
   useEffect(() => {
     if (!action || !canAct || asked.current) return;
     asked.current = true;
+    if (action === 'accept' && locked) return void router.push('/verification');
     // After the push animation, or the sheet opens against a moving screen.
     const timer = setTimeout(() => (action === 'accept' ? acceptSheet : declineSheet).current?.expand(), 350);
     return () => clearTimeout(timer);
-  }, [action, canAct]);
+  }, [action, canAct, locked, router]);
 
   /** `leave`: the request is answered, so the chat takes this screen's place. */
   async function openChat(leave = false) {
@@ -224,7 +227,7 @@ export default function RequestDetail() {
         <StickyFooter>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Decline" variant="secondary" style={{ flex: 1 }} onPress={() => declineSheet.current?.expand()} />
-            <Button label="Accept" variant="brand" style={{ flex: 1.4 }} onPress={() => acceptSheet.current?.expand()} />
+            <Button label={locked ? 'Verify to accept' : 'Accept'} variant="brand" style={{ flex: 1.4 }} onPress={() => (locked ? router.push('/verification') : acceptSheet.current?.expand())} />
           </View>
           <Button
             label={isHeld ? 'Take off hold' : 'Put on hold'}

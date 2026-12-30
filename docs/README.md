@@ -22,6 +22,8 @@ Before handing the app to testers or users: **[operations/PRE_LAUNCH_CHECKLIST.m
 
 Before signing the project off to real users, or handing the codebase to another developer: **[operations/HANDOVER.md](operations/HANDOVER.md)** — the go-live blockers that remain, how to run it for the first month, and what "handover complete" means.
 
+**Owner's reading list:** **[READ_LATER.md](READ_LATER.md)** — what the owner asked to keep and read when there is time.
+
 ---
 
 ## 📁 Doc map
@@ -31,6 +33,7 @@ Before signing the project off to real users, or handing the codebase to another
 |---|---|
 | [VISION.md](product/VISION.md) | The problem, the solution, value for each side, the mission. |
 | [ROADMAP.md](product/ROADMAP.md) | Feature status matrix, prioritized backlog, remaining work, build specs (reviews/payments), open decisions. |
+| [ADMIN_CONTROL_LIST.md](operations/ADMIN_CONTROL_LIST.md) | **What the admin page can change without an app update,** what we could add, and what always needs one. Written for the owner. |
 | [ADMIN_CRM_ANALYSIS_2026-09-17.md](product/ADMIN_CRM_ANALYSIS_2026-09-17.md) | **Admin CRM & analytics plan.** Client's reference consoles mapped to Influnet, what the admin has today, which signals are never recorded, module-by-module spec (founder dashboard, payments, deleted users, OTP/error logs, push/broadcasts/scheduled pushes, CRM, report builder), phased estimate, and issues found (Overview counts cap at 1000 rows). |
 | [PROJECTS_AND_VERIFICATION.md](product/PROJECTS_AND_VERIFICATION.md) | Product audit: pipeline-vs-Kanban model, the trust/verification badge system, and recommendations. |
 | [DECISIONS.md](product/DECISIONS.md) | Decision log (ADR-style): stack choice, OTP reuse, payments direction. Add new decisions at the top. |

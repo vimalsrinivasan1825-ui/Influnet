@@ -185,7 +185,6 @@ function InstagramVerifyStep({
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         profileUrl={profileUrl}
-        displayUrl={displayUrl}
         handle={handle}
         name={name}
       />
@@ -929,7 +928,7 @@ function InfluencerSignupContent() {
                   connect={instagramConnect}
                   blockingMessage={
                     instagramAvailStatus === "taken"
-                      ? "This handle is already claimed on Influnet"
+                      ? "Already verified by its owner. Log in if it is yours."
                       : instagramAvailStatus === "invalid"
                         ? instagramAvailMessage
                         : null

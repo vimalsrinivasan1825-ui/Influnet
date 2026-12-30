@@ -31,6 +31,7 @@ import {
 import { CampaignTile, budgetLabel, daysLeft } from '@/components/campaign-tile';
 import { CampaignRowCard } from '@/components/campaign-row';
 import { NowCard } from '@/components/project-now';
+import { VerifyCard } from '@/components/verify-card';
 import { TopicRail } from '@/components/topic-rail';
 import { AppHeader } from '@/components/app-header';
 import { PlatformMark } from '@/components/platform-mark';
@@ -75,6 +76,7 @@ export default function CampaignsScreen() {
         contentContainerStyle={{ gap: t.spacing.lg }}
       >
         <SegmentedControl segments={segments} value={now} onChange={(v) => setTab({ tab: v, side: order(v) > order(now) ? 'right' : 'left' })} />
+        <VerifyCard on="campaigns" />
         <Appear key={now} from={side} distance={32} style={{ gap: t.spacing.lg }}>
           {now === 'browse' ? <Browse creator={!isBrand} pull={pull} onDone={onDone} linked={linked} at={at} />
             : now === 'mine' ? <Mine pull={pull} onDone={onDone} />

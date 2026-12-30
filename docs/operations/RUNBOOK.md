@@ -79,6 +79,10 @@ migration, that is a deliberate, hand-written down-migration, not a rollback.
 
 Staging is what customers use, and merging also updates the live app for everyone.
 
+"Everyone" means phones whose app version matches `app.json`: `ios.version` for iPhone, `version` for
+Android. After a new store build goes live, set the matching one on `dev` the same day, or phones that
+install it receive no updates (this happened to iPhone 1.0.3 on 2026-12-28).
+
 1. **Before:** dev is green, `tests/e2e/phone-app-flow.mjs` and `tests/e2e/phone-app-keyboard.mjs`
    pass, and the live dev site has been opened. Write down what staging runs now and tag it:
    `git tag -a before-YYYY-MM-DD <sha of origin/staging>`, the container's image, and

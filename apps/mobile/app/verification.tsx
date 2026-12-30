@@ -15,22 +15,25 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { BadgeCheck, Check, ChevronDown, ExternalLink, PlayCircle, X } from 'lucide-react-native';
-import { WHY_VERIFY, ownershipGuide } from '@influnet/core';
+import { BadgeCheck, Check, ChevronDown, ChevronRight, ExternalLink, Play, X } from 'lucide-react-native';
+import { linkMissingWords, ownershipGuide, waiting } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
-import { refreshLevelUp } from '@/lib/level-up';
+import { refreshSetup, useAppCards, useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { CopyForBio } from '@/components/copy-for-bio';
+import { InstagramAccount } from '@/components/instagram-account';
+import { InstagramIcon } from '@/components/social-icons';
 import {
   Badge,
   Button,
   Card,
   ErrorState,
+  PressableScale,
   ScreenScroll,
   SkeletonCard,
   Txt,
@@ -66,6 +69,9 @@ interface PipelineState {
    * precisely when this screen is being looked at. Absent on an older backend.
    */
   ownership_verified?: boolean;
+  /** One run, and one refresh, every 24 hours. Null when open. */
+  next_check_at?: string | null;
+  next_refresh_at?: string | null;
   auto_approve_threshold: number;
   latest_check: {
     status: string;
@@ -113,6 +119,9 @@ export default function VerificationScreen() {
 
   // `verifyUrl` is now the creator's public profile link, not a one-time code.
   const isCreator = useIsCreator();
+  const locked = useInstagramLocked();
+  // Verified before, but their link was taken off Instagram (migration 258).
+  const missing = useAppCards((s) => s.setup?.link ?? null);
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -147,13 +156,16 @@ export default function VerificationScreen() {
 
   const pipelineStatus = pipeline?.status ?? 'unverified';
   // Re-running mid-flight would just queue a duplicate check.
+  const nextCheck = waiting(pipeline?.next_check_at);
+  const nextRefresh = waiting(pipeline?.next_refresh_at);
   const canRunPipeline =
     !pipelineBusy && pipelineStatus !== 'pending' && pipelineStatus !== 'in_review';
 
   async function runPipeline() {
     setPipelineBusy(true);
     try {
-      await endpoints.startVerification({});
+      const res = await endpoints.startVerification({});
+      if (!res.ok) Alert.alert('Not checked', res.error ?? 'Please try again in a moment.');
       await loadProfile();
       refreshPipeline();
     } finally {
@@ -177,8 +189,10 @@ export default function VerificationScreen() {
    * flow again as if nothing had happened, and anyone who did complete it was
    * congratulated with "the badge shows on your public profile" when it did not.
    */
-  const owned =
-    data?.status === 'verified' || pipeline?.ownership_verified === true;
+  const owned = !missing &&
+    (data?.status === 'verified' || pipeline?.ownership_verified === true);
+  // The same account they proved: its link is known, so there is nothing to ask for first.
+  const link = verifyUrl ?? (missing && missing.handle === igHandle.toLowerCase() && profile?.username ? publicProfileUrl(profile.username) : null);
   const badged = profile?.verified_badge || pipeline?.verified_badge === true;
 
   const initiate = useCallback(async () => {
@@ -207,7 +221,7 @@ export default function VerificationScreen() {
     // your code" branch — so even once the handle was being sent, the flow could
     // never report success. `message` carries the server's own wording for the
     // not-found case, which is more specific than the fallback below.
-    const res = await endpoints.checkOwnership<{ verified: boolean; message?: string }>({
+    const res = await endpoints.checkOwnership<{ verified: boolean; link_back?: boolean; message?: string }>({
       action: 'confirm',
       handle: igHandle,
     });
@@ -219,6 +233,12 @@ export default function VerificationScreen() {
     }
     if (res.data?.verified) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (res.data.link_back) {
+        await Promise.all([refreshSetup(), loadProfile()]);
+        refresh();
+        refreshPipeline();
+        return;
+      }
       setMessage(
         'Ownership confirmed. Leave the link where it is — it points brands at your profile. Running your verification…'
       );
@@ -229,10 +249,12 @@ export default function VerificationScreen() {
       // "unverified" with nothing queued and no indication anything was
       // outstanding. Fire-and-forget, exactly as web does.
       void endpoints.startVerification({}).catch(() => {});
-      void refreshLevelUp();
+      void refreshSetup();
       await loadProfile();
       refresh();
       refreshPipeline();
+      // Their photo and numbers are copied from Instagram just after the answer.
+      setTimeout(() => void loadProfile(), 8000);
     } else {
       setMessage(
         res.data?.message ??
@@ -240,6 +262,13 @@ export default function VerificationScreen() {
       );
     }
   }, [igHandle, loadProfile, refresh, refreshPipeline]);
+
+  const changed = () => {
+    setVerifyUrl(null);
+    setMessage(null);
+    refresh();
+    refreshPipeline();
+  };
 
   if (loading) {
     return (
@@ -262,6 +291,8 @@ export default function VerificationScreen() {
       {/* Profile verification — separate from the ownership claim below. Shown
           first because a `rejected` / `needs_more_info` result here is the one
           thing a creator would otherwise never see on mobile. */}
+      {/* Not for someone from the short signup who still has the link to add: one thing to do. */}
+      {(locked || missing) && !owned ? null : (
       <Card style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
           <Txt variant="footnote" tone="muted">
@@ -330,7 +361,8 @@ export default function VerificationScreen() {
 
         {canRunPipeline ? (
           <Button
-            label={pipelineStatus === 'unverified' ? 'Run verification' : 'Run it again'}
+            label={nextCheck ? `Check again ${nextCheck}` : pipelineStatus === 'unverified' ? 'Run verification' : 'Run it again'}
+            disabled={!!nextCheck}
             variant="secondary"
             size="md"
             onPress={runPipeline}
@@ -338,6 +370,9 @@ export default function VerificationScreen() {
           />
         ) : null}
       </Card>
+      )}
+
+      {owned && igHandle ? <InstagramAccount handle={igHandle} verified onChanged={changed} /> : null}
 
       {owned ? (
         <Card style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing['2xl'] }}>
@@ -363,7 +398,8 @@ export default function VerificationScreen() {
           </Txt>
           {badged ? <Button label="Play the celebration again" variant="secondary" size="md" onPress={() => setAgain(true)} /> : null}
           <Button
-            label={busy ? "Refreshing..." : "Re-verify & Refresh Data"}
+            label={busy ? 'Refreshing…' : nextRefresh ? `Refresh again ${nextRefresh}` : 'Refresh my numbers'}
+            disabled={!!nextRefresh}
             size="md"
             variant="secondary"
             loading={busy}
@@ -374,6 +410,7 @@ export default function VerificationScreen() {
                 if (!res.ok) return Alert.alert('Not refreshed', res.error ?? 'Please try again in a moment.');
                 await loadProfile();
                 refresh();
+                refreshPipeline();
               } finally {
                 setBusy(false);
               }
@@ -393,46 +430,37 @@ export default function VerificationScreen() {
         </Card>
       ) : (
         <>
-          <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing.sm }}>
-              <Txt variant="title1" style={{ flex: 1 }}>
-                Verify your Instagram
-              </Txt>
-              <Button
-                label="Watch the guide"
-                variant="ghost"
-                icon={<PlayCircle size={15} color={t.color.brand} />}
-                onPress={() => router.push('/verification-guide')}
-              />
-            </View>
-            <Txt variant="body" tone="soft">
-              Add your Influnet link to your Instagram links to show the account
-              is yours. It takes about a minute. {WHY_VERIFY.short}
+          <View style={{ gap: 6, alignItems: 'center' }}>
+            <InstagramIcon size={64} />
+            <Txt variant="title1" center style={{ marginTop: 6 }}>{missing ? linkMissingWords(missing).title : 'Verify your Instagram'}</Txt>
+            <Txt variant="body" tone="soft" center>
+              {missing ? linkMissingWords(missing).body : 'Add your Influnet link to your Instagram and keep it there. It takes about a minute, and we never ask for your password.'}
             </Txt>
+            {missing && linkMissingWords(missing).deadline ? <Txt variant="bodyStrong" tone="brand" center>{linkMissingWords(missing).deadline}</Txt> : null}
           </View>
 
-          {profile?.instagram_handle ? (
-            <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Txt variant="footnote" tone="muted">
-                Account
-              </Txt>
-              <Txt variant="bodyStrong">@{profile.instagram_handle}</Txt>
-            </Card>
-          ) : (
-            <Card>
-              <Txt variant="footnote" tone="warn">
-                Add your Instagram handle to your profile first — we need to know
-                which account to check.
-              </Txt>
-            </Card>
-          )}
+          <InstagramAccount handle={igHandle} onChanged={changed} />
 
-          {!verifyUrl ? (
+          {igHandle ? (
+            <PressableScale onPress={() => router.push('/verification-guide')} accessibilityRole="button" accessibilityLabel="Watch how to verify, 40 seconds">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.md, paddingRight: t.spacing.lg, borderRadius: t.radii.xl, backgroundColor: t.color.brandSoft }}>
+                <View style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brand }}>
+                  <Play size={24} color={t.color.white} fill={t.color.white} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt variant="bodyStrong">Watch how to do it</Txt>
+                  <Txt variant="footnote" tone="soft">40 seconds, on a phone like yours</Txt>
+                </View>
+                <ChevronRight size={18} color={t.color.brand} />
+              </View>
+            </PressableScale>
+          ) : null}
+
+          {!igHandle ? null : !link ? (
             <Button
               label="Get my link"
               onPress={initiate}
               loading={busy}
-              disabled={!profile?.instagram_handle}
             />
           ) : (
             <>
@@ -440,7 +468,7 @@ export default function VerificationScreen() {
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
                   Step 1: copy your bio text and link
                 </Txt>
-                <CopyForBio link={verifyUrl} />
+                <CopyForBio link={link} />
               </Card>
 
               <Card style={{ gap: t.spacing.md }}>
@@ -461,7 +489,7 @@ export default function VerificationScreen() {
 
               <Card style={{ gap: t.spacing.md }}>
                 <Txt variant="caption" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                  Step 3 — come back here
+                  Step 3: come back here
                 </Txt>
                 <Button label="I've added the link" onPress={confirm} loading={busy} />
               </Card>

@@ -6,3 +6,6 @@ export function usePushNotificationRouting(_router: unknown, _ready: boolean): v
 export async function getPushOsStatus(): Promise<'undetermined' | 'granted' | 'denied'> {
   return 'denied';
 }
+export async function pushSoundOn(): Promise<boolean> {
+  return true;
+}

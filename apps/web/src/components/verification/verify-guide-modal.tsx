@@ -7,17 +7,16 @@
  * button yourself is half a guide.
  */
 
-import { useEffect, useState } from "react";
-import { Pause, Play, ShieldCheck, X } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { ShieldCheck, X } from "lucide-react";
+import { verifyGuideHtml } from "@influnet/core";
 import { Button } from "@/components/ui/button";
 import { CopyForBio } from "./copy-for-bio";
-import { GUIDE_STEPS, VerifyGuideAnimation } from "./verify-guide-animation";
 
 export function VerifyGuideModal({
   open,
   onClose,
   profileUrl,
-  displayUrl,
   handle,
   name,
 }: {
@@ -25,13 +24,20 @@ export function VerifyGuideModal({
   onClose: () => void;
   /** Full link that goes in the bio. */
   profileUrl: string;
-  /** Same link, protocol stripped, for display. */
-  displayUrl: string;
   handle: string;
   name: string;
 }) {
-  const [playing, setPlaying] = useState(true);
-  const [step, setStep] = useState(0);
+  const html = useMemo(
+    () =>
+      verifyGuideHtml({
+        phone: typeof navigator !== "undefined" && /android/i.test(navigator.userAgent) ? "android" : "ios",
+        link: profileUrl,
+        handle,
+        name,
+        base: typeof window === "undefined" ? "" : window.location.origin,
+      }),
+    [profileUrl, handle, name],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -60,19 +66,8 @@ export function VerifyGuideModal({
         <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
           <div className="min-w-0">
             <p className="text-sm font-extrabold text-content">How to verify</p>
-            <p className="truncate text-xs text-content-muted">
-              Step {step + 1} of {GUIDE_STEPS.length} · {GUIDE_STEPS[step]?.label}
-            </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setPlaying((v) => !v)}
-              aria-label={playing ? "Pause" : "Play"}
-              className="rounded-lg p-2 text-content-muted transition-colors hover:bg-surface-muted hover:text-content"
-            >
-              {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-            </button>
             <button
               type="button"
               onClick={onClose}
@@ -85,26 +80,7 @@ export function VerifyGuideModal({
         </div>
 
         <div className="p-4">
-          <VerifyGuideAnimation
-            displayUrl={displayUrl}
-            handle={handle}
-            name={name}
-            playing={playing}
-            onStep={setStep}
-          />
-
-          <div className="mt-3 flex items-center gap-1.5">
-            {GUIDE_STEPS.map((s, i) => (
-              <span
-                key={s.t}
-                className={
-                  i === step
-                    ? "h-1.5 w-6 rounded-full bg-brand transition-all"
-                    : "h-1.5 w-1.5 rounded-full bg-hairline-strong transition-all"
-                }
-              />
-            ))}
-          </div>
+          <iframe title="How to verify your Instagram" srcDoc={html} className="block h-[min(520px,60vh)] w-full border-0" />
 
           <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 text-xs leading-relaxed text-content-soft">
             We never ask for your password. Your link is what proves the account is yours, so nobody

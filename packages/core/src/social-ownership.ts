@@ -60,6 +60,12 @@ const GUIDES: Partial<Record<SocialNetwork, OwnershipGuide>> = {
     missing: 'Put it in the Website field (Edit profile, then Website). Protected accounts cannot be checked.',
     editUrl: 'https://x.com/settings/profile',
   },
+  threads: {
+    place: 'Threads links or bio',
+    steps: ['Open Threads, go to your profile and tap Edit profile', 'Tap Links, then Add link, or tap Bio', 'Paste your Influnet link and save'],
+    missing: 'Put it in Links or in your Bio (your Threads profile, then Edit profile), and save.',
+    editUrl: 'https://www.threads.com/',
+  },
   linkedin: {
     place: 'LinkedIn About section',
     steps: ['Open your LinkedIn profile and edit the About section', 'Paste your Influnet link in the text and save', 'You can add it under Contact info, Website too'],

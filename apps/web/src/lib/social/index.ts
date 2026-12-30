@@ -9,6 +9,7 @@ import { fetchInstagramProfile, InstagramProviderError, normalizeHandle as norma
 import { getYouTubeChannel, normalizeYouTubeHandle } from '../youtube';
 import { facebookHandler } from './facebook';
 import { twitterHandler } from './twitter';
+import { threadsHandler } from './threads';
 import { linkedinHandler } from './linkedin';
 import {
   SocialProviderError,
@@ -20,6 +21,7 @@ import {
 export * from './types';
 export { facebookHandler } from './facebook';
 export { twitterHandler } from './twitter';
+export { threadsHandler } from './threads';
 export { linkedinHandler } from './linkedin';
 
 const instagramHandler: SocialHandler = {
@@ -110,6 +112,7 @@ const HANDLERS: Record<SocialPlatform, SocialHandler> = {
   youtube: youtubeHandler,
   facebook: facebookHandler,
   twitter: twitterHandler,
+  threads: threadsHandler,
   linkedin: linkedinHandler,
 };
 

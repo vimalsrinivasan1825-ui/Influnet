@@ -35,6 +35,8 @@ interface ToastState {
   dismiss: (id: string) => void;
   /** The phone's own notification for this was just tapped: no card for it too. */
   answered: (link: string) => void;
+  /** This broadcast is already open as a card, so the small one is not shown as well. */
+  covered: (title: string) => void;
   /** Sign-out: drop everything and forget what was shown. */
   clear: () => void;
 }
@@ -49,6 +51,9 @@ const MAX_QUEUE = 3;
  */
 const seen = new Set<string>();
 
+/** Titles of broadcasts already shown as a full card this session. */
+const coveredTitles = new Set<string>();
+
 /** A tapped notification opens the app, and its row is still unread for a moment. */
 const ANSWERED_MS = 30_000;
 let lastAnswered: { link: string; at: number } | null = null;
@@ -60,6 +65,7 @@ export const useNotificationToast = create<ToastState>((set) => ({
     if (seen.has(n.id)) return;
     seen.add(n.id);
     if (seen.size > 300) seen.clear();
+    if (n.type === 'announcement' && coveredTitles.has(n.title)) return;
     if (lastAnswered && n.link === lastAnswered.link && Date.now() - lastAnswered.at < ANSWERED_MS) return;
     set((s) => ({ queue: [...s.queue, n].slice(-MAX_QUEUE) }));
   },
@@ -71,7 +77,13 @@ export const useNotificationToast = create<ToastState>((set) => ({
     set((s) => ({ queue: s.queue.filter((t) => t.link !== link) }));
   },
 
+  covered: (title) => {
+    coveredTitles.add(title.trim());
+    set((s) => ({ queue: s.queue.filter((t) => t.type !== 'announcement' || t.title !== title.trim()) }));
+  },
+
   clear: () => {
+    coveredTitles.clear();
     lastAnswered = null;
     seen.clear();
     set({ queue: [] });

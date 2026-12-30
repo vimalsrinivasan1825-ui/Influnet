@@ -23,6 +23,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import type { BadgeKey } from '@influnet/core';
 import { BADGE_ART, BADGE_ART_LOCKED, LEVEL_ART, LEVEL_ART_LOCKED, STAR_ART } from '@/lib/level-up-art';
@@ -109,6 +110,40 @@ export function Glint({ x, y, size, delay, box }: (typeof GLINTS)[number] & { bo
         <Path d="M12 0C12.9 7.2 15.9 11.1 24 12 15.9 12.9 12.9 16.8 12 24 11.1 16.8 8.1 12.9 0 12 8.1 11.1 11.1 7.2 12 0Z" fill="#fff" />
       </Svg>
     </Animated.View>
+  );
+}
+
+/** A glint read off a clock: the same rhythm as Glint above. */
+function ClockGlint({ x, y, size, delay, box, clock }: (typeof GLINTS)[number] & { box: number; clock: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const at = (((clock.value * 1000 - delay) % 3440) + 3440) % 3440;
+    const v = at < 420 ? 1 - Math.pow(1 - at / 420, 2) : at < 1040 ? 1 - Math.pow((at - 420) / 620, 2) : 0;
+    return { opacity: v, transform: [{ scale: 0.3 + v * 0.7 }, { rotate: `${v * 45}deg` }] };
+  });
+  const s = box * size;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: box * x - s / 2, top: box * y - s / 2, width: s, height: s }, style]}>
+      <Svg width={s} height={s} viewBox="0 0 24 24">
+        <Path d="M12 0C12.9 7.2 15.9 11.1 24 12 15.9 12.9 12.9 16.8 12 24 11.1 16.8 8.1 12.9 0 12 8.1 11.1 11.1 7.2 12 0Z" fill="#fff" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** A level's medal moved by someone else's clock, so it holds still when that does (Home's top). */
+export function ClockMedal({ level, size, clock, still }: { level: string; size: number; clock: SharedValue<number>; still: boolean }) {
+  const turning = useAnimatedStyle(() => {
+    const sway = still ? 0 : Math.sin(clock.value * 1.43);
+    return { transform: [{ perspective: 700 }, { translateY: sway * size * 0.018 }, { rotateY: `${sway * 11}deg` }] };
+  });
+  // The box is for iOS: see the note on `collapsable` in Medal.
+  return (
+    <View collapsable={false} style={{ width: size, height: size }}>
+      <Animated.View style={turning}>
+        <Image source={LEVEL_ART[level]} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
+        {still ? null : GLINTS.map((g) => <ClockGlint key={g.delay} {...g} box={size} clock={clock} />)}
+      </Animated.View>
+    </View>
   );
 }
 

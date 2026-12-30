@@ -1,6 +1,102 @@
 // Written by scripts/capture-prototype.mjs from scripts/prototype-screens.mjs.
 window.FLOWS = [
  {
+  "id": "page-designs",
+  "name": "How it works in the app",
+  "role": "creator",
+  "section": "page",
+  "screens": [
+   {
+    "id": "page-settings",
+    "title": "Where it is: Settings",
+    "path": "/settings"
+   },
+   {
+    "id": "page-designs",
+    "title": "Your public page",
+    "path": "/page-designs"
+   },
+   {
+    "id": "look-try",
+    "title": "Try one with your own work",
+    "path": "/page-designs/spotlight"
+   },
+   {
+    "id": "look-get",
+    "title": "Get it with stars",
+    "path": "/page-designs/spotlight"
+   },
+   {
+    "id": "look-yours",
+    "title": "It is yours",
+    "path": "/page-designs/spotlight"
+   },
+   {
+    "id": "page-designs-done",
+    "title": "On your page",
+    "path": "/page-designs/spotlight"
+   },
+   {
+    "id": "look-mine",
+    "title": "Your page, no name across it",
+    "path": "/page-designs/spotlight"
+   },
+   {
+    "id": "look-short",
+    "title": "Not enough stars yet",
+    "path": "/page-designs/gallery"
+   }
+  ]
+ },
+ {
+  "id": "page-looks",
+  "name": "Try every look in the app",
+  "role": "creator",
+  "section": "page",
+  "screens": [
+   {
+    "id": "look-studio",
+    "title": "Studio, free",
+    "path": "/page-designs/studio"
+   },
+   {
+    "id": "look-cover",
+    "title": "Cover, free",
+    "path": "/page-designs/cover"
+   },
+   {
+    "id": "look-bento",
+    "title": "Bento, 40 stars",
+    "path": "/page-designs/bento"
+   },
+   {
+    "id": "look-night",
+    "title": "Night, 80 stars",
+    "path": "/page-designs/night"
+   },
+   {
+    "id": "look-story",
+    "title": "Story, 100 stars",
+    "path": "/page-designs/story"
+   },
+   {
+    "id": "look-post",
+    "title": "Postcard, 120 stars",
+    "path": "/page-designs/post"
+   },
+   {
+    "id": "look-gallery",
+    "title": "Gallery, 150 stars",
+    "path": "/page-designs/gallery"
+   },
+   {
+    "id": "look-spotlight",
+    "title": "Spotlight, 200 stars",
+    "path": "/page-designs/spotlight"
+   }
+  ]
+ },
+ {
   "id": "start",
   "name": "Open the app",
   "role": "both",

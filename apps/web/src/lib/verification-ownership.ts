@@ -259,6 +259,15 @@ export async function ownUsername(db: Db, userId: string, role: Role): Promise<s
 }
 
 /**
+ * Is a proven creator's verification on hold because the link was taken off
+ * (migration 258)? Unreadable counts as no: a hiccup must not take a badge away.
+ */
+async function linkPaused(db: Db, userId: string): Promise<boolean> {
+  const { data, error } = await db.rpc('has_verified_instagram_ownership', { p_user_id: userId });
+  return !error && data === false;
+}
+
+/**
  * Bring social_account_claims in line with what the live bio actually says,
  * and report whether this handle is proven.
  *
@@ -300,7 +309,8 @@ export async function syncOwnershipFromBio(
     // Already proven. Return early and, critically, do NOT re-initiate:
     // initiate_social_claim resets an existing row to 'pending', so calling it
     // here would un-verify someone every time their verification re-ran.
-    if ((claim as { status?: string } | null)?.status === 'verified') return true;
+    const proven = (claim as { status?: string } | null)?.status === 'verified';
+    if (proven && !(await linkPaused(db, userId))) return true;
 
     const username = await ownUsername(db, userId, role);
     if (!username) return false;
@@ -311,11 +321,14 @@ export async function syncOwnershipFromBio(
     // would keep waving through the exact thing this change exists to stop:
     // creators "verifying" with a link that sends nobody anywhere.
     //
-    // Nobody already verified is demoted by this. The early return above bails
-    // out while a claim reads 'verified', so an existing bio-proved claim is
-    // never re-examined; the stricter rule only applies to claims being made
-    // from here on.
+    // Nobody already verified is demoted by this. Whether the link is still there is
+    // watched elsewhere (lib/instagram-link.ts); only that can end a verification.
     if (!profileLinksToUsername(links, username)) return false;
+    // Verified before, the link went, and here it is again.
+    if (proven) {
+      const { error } = await (privileged(db) as Db).rpc('instagram_link_restore', { p_user: userId });
+      return !error;
+    }
 
     // Open a claim and close it in one go. Two calls rather than a direct
     // insert because these RPCs own the invariants: initiate refuses a handle
@@ -387,7 +400,7 @@ export async function hasVerifiedInstagramClaim(
       .eq('handle', handle)
       .eq('status', 'verified')
       .limit(1);
-    return Array.isArray(data) && data.length > 0;
+    return Array.isArray(data) && data.length > 0 && !(await linkPaused(db, userId));
   } catch {
     return false;
   }

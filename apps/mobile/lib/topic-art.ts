@@ -33,6 +33,17 @@ export const ART = {
   coin: require('@/assets/art/coin.webp'),
   badge: require('@/assets/art/badge.webp'),
   trophy: require('@/assets/art/trophy.webp'),
+  movie: require('@/assets/art/movie.webp'),
+  cricket: require('@/assets/art/cricket.webp'),
+  palette: require('@/assets/art/palette.webp'),
+  headphones: require('@/assets/art/headphones.webp'),
+  earth: require('@/assets/art/earth.webp'),
+  coffee: require('@/assets/art/coffee.webp'),
+  reel: require('@/assets/art/reel.webp'),
+  story: require('@/assets/art/story.webp'),
+  post: require('@/assets/art/post.webp'),
+  video: require('@/assets/art/video.webp'),
+  event: require('@/assets/art/event.webp'),
 } satisfies Record<string, ImageSourcePropType>;
 
 /** The one ground every object sits on. Colour comes from the object. */
@@ -50,16 +61,17 @@ const TOPICS: Record<string, ImageSourcePropType> = {
   'Fitness & Health': ART.fitness,
   Gaming: ART.gaming,
   Finance: ART.finance,
-  Lifestyle: ART.bag,
+  Lifestyle: ART.coffee,
   Education: ART.education,
-  Entertainment: ART.comedy,
-  Sports: ART.fitness,
+  Entertainment: ART.movie,
+  Sports: ART.cricket,
   Parenting: ART.parenting,
   'Home Decor': ART.home,
-  'Art & Design': ART.camera,
+  'Art & Design': ART.palette,
+  Music: ART.headphones,
   Comedy: ART.comedy,
   Business: ART.briefcase,
-  Environment: ART.home,
+  Environment: ART.earth,
   fashion: ART.bag,
   beauty: ART.makeup,
   tech: ART.tech,
@@ -88,6 +100,11 @@ const NEUTRAL: ImageSourcePropType[] = [
   ART.gift,
   ART.rocket,
 ];
+
+/** COLLAB_TYPES in @influnet/core. */
+export const FORMAT_ART: Record<string, ImageSourcePropType> = {
+  Reel: ART.reel, Story: ART.story, Post: ART.post, 'YouTube Video': ART.video, 'Event Appearance': ART.event,
+};
 
 export function topicArt(topic: string): ImageSourcePropType {
   return TOPICS[topic] ?? NEUTRAL[0];

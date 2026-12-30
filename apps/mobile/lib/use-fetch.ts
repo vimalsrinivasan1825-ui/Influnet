@@ -16,7 +16,7 @@
  * returning to one paints instantly. Whether it also asks the server again
  * depends on the key's freshness time there: inside it, no request is sent.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import type { ApiResult } from '@influnet/api';
 import { fetchShared, isFetchFresh, peekFetchCache, writeFetchCache } from './fetch-cache';
@@ -39,6 +39,9 @@ export interface FetchState<T> {
   /** Replace local data without a round trip, e.g. after a mutation. */
   setData: (updater: T | null | ((prev: T | null) => T | null)) => void;
 }
+
+/** The same answer again keeps the old object, so the screen is not redrawn for nothing. */
+const same = (a: unknown, b: unknown) => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
 
 export function useFetch<T>(
   fetcher: () => Promise<ApiResult<T>>,
@@ -105,8 +108,13 @@ export function useFetch<T>(
     if (!mounted.current || myGen !== generation.current) return;
 
     if (res.ok) {
-      setData(res.data);
-      setError(null);
+      const show = () => {
+        setData((prev) => (same(prev, res.data) ? prev : res.data));
+        setError(null);
+      };
+      // News nobody asked for gives way to a finger on the screen.
+      if (mode === 'silent' && hasData.current) startTransition(show);
+      else show();
     } else {
       // A failed background revalidate keeps the stale content on screen — the
       // user is reading something that was true a moment ago, which beats

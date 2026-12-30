@@ -78,6 +78,15 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 
+  // Creators get an account before verifying Instagram, and stay locked until
+  // they do (migration 245). Env fallback for feature_flags.short_signup.
+  SHORT_SIGNUP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Who gets the app-open cards until a super admin chooses in the console.
+  APP_CARDS_DEFAULT: z.enum(['off', 'test', 'everyone']).optional(),
+
   // Paid plans (migration 115). The master switch for the whole Free/Pro
   // split: false means the product has no paid tier at all — every gate is
   // open, and the UI shows no pricing, no upgrade prompt and no Pro badge.

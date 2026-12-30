@@ -13,6 +13,7 @@ import { logger } from './logger';
 import { vendorEnabled } from './feature-flags';
 import { isApifyConfigured, withApifyKey } from './apify-keys';
 import { isCircuitOpen, withBreaker } from './circuit-breaker';
+import { countPaidLookup } from './instagram-link-spend';
 import {
   HikerApiError,
   normalizeHandle,
@@ -50,6 +51,15 @@ function collectExternalUrls(u: any): string[] {
   return Array.from(new Set([...primary, ...fromArray]));
 }
 
+/**
+ * Did the actor give us every link? An empty array means "no links"; a missing
+ * field, or an entry whose address we cannot read, means we do not know.
+ */
+function allLinksReturned(u: any): boolean {
+  return Array.isArray(u.externalUrls)
+    && u.externalUrls.every((l: any) => typeof l?.url === 'string' && l.url.length > 0);
+}
+
 function daysSince(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const t = Date.parse(iso);
@@ -76,9 +86,11 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
   }
 
   try {
-    return await withBreaker('apify', () =>
+    const found = await withBreaker('apify', () =>
       withApifyKey((token) => getInstagramUserRequest(handle, token)),
     );
+    countPaidLookup();
+    return found;
   } catch (err) {
     // Callers only know HikerApiError. An open breaker escaping as its own class
     // was treated as a crash and answered with a 500.
@@ -132,6 +144,11 @@ async function getInstagramUserRequest(
     return null;
   }
 
+  return mapApifyProfile(u);
+}
+
+/** One dataset item from the actor, in the shared profile shape. */
+export function mapApifyProfile(u: any): HikerInstagramUser {
   const latest = Array.isArray(u.latestPosts) ? u.latestPosts.find((p: any) => p?.timestamp) : null;
 
   return {
@@ -147,6 +164,7 @@ async function getInstagramUserRequest(
     biography: u.biography ?? null,
     externalUrl: u.externalUrl ?? null,
     externalUrls: collectExternalUrls(u),
+    linksKnown: allLinksReturned(u),
     publicEmail: u.public_email ?? null, // not provided by this actor; kept for shape parity
     categoryName: u.businessCategoryName ?? null,
     lastPostDaysAgo: daysSince(latest?.timestamp),

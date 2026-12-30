@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .brand img{width:26px;height:26px}
 .brand small{font-weight:600;color:var(--ink2);font-size:12px;margin-left:4px}
 .sp{flex:1}
-.seg{display:flex;background:var(--surface);border:1px solid var(--panel-line);border-radius:999px;padding:3px}
+.seg[hidden]{display:none}.seg{display:flex;background:var(--surface);border:1px solid var(--panel-line);border-radius:999px;padding:3px}
 .seg button,.pill{padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 .pill{border:1px solid var(--panel-line);background:var(--surface);padding:10px 16px}
@@ -73,6 +73,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .card .ph{display:block;position:relative;width:206px;height:447px;border-radius:30px;overflow:hidden;background:#fff;box-shadow:0 0 0 5px #0C0C12,var(--shadow-lg);margin:5px 0}
 [data-theme=dark] .card .ph{box-shadow:0 0 0 5px #2C2C36,var(--shadow-lg)}
 .card iframe{width:393px;height:852px;border:0;transform:scale(.52417);transform-origin:0 0;pointer-events:none}
+.card.wide{grid-column:span 2}
+.card.wide .ph{width:434px;height:271px;border-radius:14px}
+.card.wide iframe{width:1280px;height:800px;transform:scale(.33907)}
 .card:hover .ph{box-shadow:0 0 0 5px var(--ac),var(--shadow-lg)}
 .card b{display:block;font-size:13.5px;margin-top:14px;line-height:1.35}
 .card small{color:var(--ink2);font-size:12px}
@@ -130,6 +133,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 @keyframes push{from{transform:translateX(30%);opacity:0}}
 @keyframes pop{from{transform:translateX(-24%);opacity:0}}
 @media (prefers-reduced-motion:reduce){#host iframe{animation:none!important}}
+/* A screen made for a laptop: a plain window in place of the phone. */
+@media (min-width:761px){
+  .wideview .hw,.wideview .ant,.wideview .island,.wideview .sb,.wideview .homebar,.wideview .screen:after{display:none}
+  .wideview .rim{padding:0;background:none;border-radius:16px;box-shadow:0 0 0 1px var(--panel-line),var(--shadow-lg)}
+  .wideview .bezel{padding:0;background:none;box-shadow:none;border-radius:16px}
+  .wideview .screen{width:1280px;height:800px;border-radius:16px}
+}
+.idea{font-size:11.5px;font-weight:700;color:var(--ac)}
 @media (max-width:1180px){.wrap{grid-template-columns:240px minmax(0,1fr)}.notes{display:none}.brand small{display:none}}
 /* On a phone: the screen itself, and the list behind a tab on the right edge. */
 @media (max-width:760px){
@@ -147,8 +158,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
   .flowview .walk{display:none}
   .flow{height:100%;padding:20px 16px 60px}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
-  .card .ph{width:100%;height:auto;aspect-ratio:393/852}
-  .card iframe{transform:scale(var(--s,.42))}
+  .card .ph,.card.wide .ph{width:100%;height:auto;aspect-ratio:393/852;border-radius:30px}
+  .card.wide{grid-column:auto}
+  .card iframe,.card.wide iframe{width:393px;height:852px;transform:scale(var(--s,.42))}
   .device{position:static;transform:none!important}
   .hw,.ant,.island,.sb,.homebar,.ctrl{display:none!important}
   .rim,.bezel{padding:0;background:none;box-shadow:none;border-radius:0}
@@ -161,6 +173,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <header class="top">
   <div class="brand"><img src="img/logo.png" alt="">Influnet <small>Mobile v3 · prototype</small></div>
   <div class="sp"></div>
+  <div class="seg" id="section" role="group" aria-label="Section"><button data-v="app">Whole app</button><button data-v="page">Public profile</button></div>
   <div class="seg" id="view" role="group" aria-label="View"><button data-v="flow">Flows</button><button data-v="walk">Walk through</button></div>
   <div class="seg" id="role" role="group" aria-label="Account"><button data-v="creator"><span class="dot" style="background:var(--pink)"></span>Creator</button><button data-v="brand"><span class="dot" style="background:var(--purple)"></span>Business</button></div>
   <button class="pill" id="edit" aria-pressed="false">Edit words</button>
@@ -197,6 +210,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 <button class="menu-tab" id="menuTab" aria-label="Open the screen list">‹</button>
 <div class="menu-dim" id="menuDim"></div>
 <script src="flows.js"></script>
+<script src="pages.js"></script>
 <script>
 const $ = (s) => document.getElementById(s);
 const get = (k, d) => { try { return localStorage.getItem('ifn-v3-' + k) ?? d; } catch { return d; } };
@@ -209,7 +223,10 @@ let view = get('view') === 'flow' ? 'flow' : 'walk';
 let id = ALL.has(location.hash.slice(1)) ? location.hash.slice(1) : 'welcome';
 let editing = false;
 const trail = [];
-const mine = () => FLOWS.filter((f) => f.role === role || f.role === 'both');
+/** The public profile is a section of its own: what the app does today first, then the ideas. */
+const part = () => (ALL.get(id).flow.section === 'page' ? 'page' : 'app');
+const mine = () => FLOWS.filter((f) => (part() === 'page' ? f.section === 'page' : f.section !== 'page' && (f.role === role || f.role === 'both')))
+  .sort((a, b) => (part() === 'page' ? !!a.idea - !!b.idea : 0));
 const order = () => mine().flatMap((f) => f.screens.map((s) => s.id));
 const edits = (x) => { try { return JSON.parse(get('edit-' + x, 'null')); } catch { return null; } };
 const send = (frame, m) => frame?.contentWindow?.postMessage({ v3: true, ...m }, '*');
@@ -224,7 +241,8 @@ function show(next, how = 'in') {
   const s = ALL.get(id);
   if (s.flow.role !== 'both' && s.flow.role !== role) role = s.flow.role;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  document.documentElement.dataset.role = role; put('role', role); seg('role', role);
+  document.documentElement.dataset.role = role; put('role', role); seg('role', role); seg('section', part()); $('role').hidden = part() === 'page';
+  document.body.classList.toggle('wideview', view === 'walk' && !!s.wide); fit();
   if (view === 'walk') {
     $('host').querySelectorAll('.wait').forEach((f) => f.remove());
     const f = document.createElement('iframe');
@@ -254,13 +272,14 @@ function flow() {
   const f = ALL.get(id).flow;
   if (drawn === f.id) return;
   drawn = f.id;
-  $('flow').innerHTML = `<h1>${esc(f.name)}</h1><p>${f.screens.length} screens. Open one to walk through it from there.</p><div class="cards">${f.screens.map((s) => `<button class="card" data-id="${s.id}"><span class="ph"><iframe loading="lazy" tabindex="-1" title="${esc(s.title)}" src="screens/${s.id}.html"></iframe></span><b>${esc(s.title)}</b><small>${esc(s.path)}</small></button>`).join('')}</div>`;
+  $('flow').innerHTML = `<h1>${esc(f.name)}</h1><p>${f.screens.length} screens. Open one to walk through it from there.</p><div class="cards">${f.screens.map((s) => `<button class="card ${s.wide ? 'wide' : ''}" data-id="${s.id}"><span class="ph"><iframe loading="lazy" tabindex="-1" title="${esc(s.title)}" src="screens/${s.id}.html"></iframe></span><b>${esc(s.title)}</b><small>${esc(s.path)}</small></button>`).join('')}</div>`;
   $('flow').scrollTop = 0; fit();
 }
 function notes(links) {
   const s = ALL.get(id), changed = edits(id);
   $('notes').innerHTML = `<div class="eye">${esc(s.flow.name)}</div><h2>${esc(s.title)}</h2>
-  <p>In the app: <code>${esc(s.path)}</code></p><p style="margin-top:4px">File: <code>screens/${id}.html</code></p>
+  ${s.flow.idea ? `<p>${esc(s.why)}</p><p style="margin-top:12px"><b>Not in the app yet.</b> It would live at <code>${esc(s.path)}</code></p>` : `<p>In the app: <code>${esc(s.path)}</code></p>`}<p style="margin-top:4px">File: <code>screens/${id}.html</code></p>
+  ${/^new-(folio|page|gallery|story)/.test(id) ? `<div class="row"><a class="pill" style="color:var(--ink);text-decoration:none;font-weight:700" target="_blank" href="screens/${id}.html">Open as a website</a></div>` : ''}
   <h3>Taps go to</h3>${links.length ? links.map((l) => `<button class="to" data-id="${l}">${esc(ALL.get(l).title)}</button>`).join('') : '<p>Nothing linked on this screen.</p>'}
   <h3>Words</h3><p>${changed ? `${Object.keys(changed).length} changed, kept in this browser. Save the file and put it in <code>screens/</code> to keep it for everyone.` : 'Turn on Edit words, then type on the phone.'}</p>
   <div class="row"><button class="pill" id="save">Save the file</button>${changed ? '<button class="pill" id="undo">Undo my changes</button>' : ''}</div>
@@ -275,7 +294,7 @@ function setView(v) {
 }
 function edit(on) { editing = on; $('edit').classList.toggle('on', on); $('edit').setAttribute('aria-pressed', on); $('edit').textContent = on ? 'Done' : 'Edit words'; send(live, { editing: on }); }
 function fit() {
-  if (wide.matches) $('device').style.transform = `scale(${Math.min(1, ($('walk').clientHeight - 84) / 878, ($('walk').clientWidth - 40) / 420)})`;
+  if (wide.matches) $('device').style.transform = `scale(${Math.min(1, ($('walk').clientHeight - 84) / (ALL.get(id).wide ? 802 : 878), ($('walk').clientWidth - 40) / (ALL.get(id).wide ? 1282 : 420))})`;
   const k = innerWidth / 393, r = document.documentElement.style;
   r.setProperty('--k', k); r.setProperty('--h', `${innerHeight / k}px`);
   const ph = document.querySelector('.card .ph'); if (ph && !wide.matches) r.setProperty('--s', ph.clientWidth / 393);
@@ -295,6 +314,7 @@ addEventListener('message', ({ data, source }) => {
     if (editing) send(frame, { editing: true });
     notes([...new Set(data.links)].filter((l) => ALL.has(l) && l !== id));
   }
+  if (data.tone && frame === live) { $('sb').classList.toggle('light', data.tone === 'dark'); $('screen').classList.toggle('dim', data.tone === 'dark'); }
   if (data.go && frame === live) go(data.go);
   if (data.key) move(data.key === 'ArrowLeft' ? -1 : 1);
   if (data.edited) { put('edit-' + data.edited, Object.keys(data.words).length ? JSON.stringify(data.words) : null); nav(); }
@@ -308,6 +328,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'undo') { put('edit-' + id, null); send(live, { reset: true }); show(id, ''); }
 });
 $('view').onclick = (e) => e.target.dataset.v && setView(e.target.dataset.v);
+$('section').onclick = (e) => { const v = e.target.dataset.v; if (v && v !== part()) { trail.push(id); show(v === 'page' ? 'page-designs' : 'home', ''); } };
 $('theme').onclick = (e) => e.target.dataset.v && theme(e.target.dataset.v);
 $('role').onclick = (e) => {
   const v = e.target.closest('button')?.dataset.v; if (!v || v === role) return;

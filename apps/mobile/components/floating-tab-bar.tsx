@@ -27,11 +27,9 @@
  *
  * ── MOTION ───────────────────────────────────────────────────────────
  *
- * Reanimated CSS transitions, the same curves as the approved web mock-up:
- * the focused tab's width grows over 450ms on cubic-bezier(.34,1.3,.64,1)
- * while the one it left shrinks on the same curve, so the row's total width
- * holds; the pink fills over 250ms; the label fades in 150ms after the tab
- * starts to open. Only width, colour, opacity and a 1.5pt nudge animate.
+ * Reanimated CSS transitions on `transform` and `opacity` only. The pink pill
+ * slides to the open tab, the ones it passes move aside, and the label fades in
+ * as it lands. Nothing animates a width: see the note at the layers below.
  *
  * Scrolling down slides the whole bar off the bottom; scrolling up, or reaching
  * the end of the page, slides it back (lib/tab-bar-visibility.ts). It only
@@ -59,12 +57,13 @@ import {
   createRef,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Animated as Native, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requireOptionalNativeModule } from 'expo';
@@ -74,6 +73,7 @@ import {
   BottomTabBarHeightCallbackContext,
   type BottomTabBarProps,
 } from 'expo-router/js-tabs';
+import { useIntro } from '@/lib/intro';
 import { useTheme } from '@/lib/theme';
 import { useTabBarVisibility } from '@/lib/tab-bar-visibility';
 import { Txt } from '@/components/ui';
@@ -99,7 +99,8 @@ const NARROW = 360;
 const LIQUID = Platform.OS === 'ios' && isLiquidGlassAvailable();
 const BLUR = requireOptionalNativeModule('ExpoBlur') != null;
 
-const GROW = cubicBezier(0.34, 1.3, 0.64, 1);
+const SLIDE = cubicBezier(0.22, 1, 0.36, 1);
+const SLIDE_MS = 320;
 /** Unselected tab circle: a neutral tint that reads on glass, not a solid grey. */
 const IDLE_FILL = 'rgba(255,255,255,0.72)';
 /** Idle icon: fully opaque so nothing scrolling underneath shows through it. */
@@ -200,13 +201,82 @@ function Glass({ routeKey }: { routeKey: string }) {
   return <View style={[fill, { backgroundColor: 'rgba(255,255,255,0.88)' }, web]} pointerEvents="none" />;
 }
 
+/**
+ * Puts the other tabs' empty shells in place (components/tab-shell.tsx) once the
+ * first is up and the phone is idle, so there is something to slide in at once. The
+ * screens themselves are built, and load, on their first visit.
+ */
+function usePreparedTabs(state: BottomTabBarProps['state'], navigation: BottomTabBarProps['navigation']) {
+  // Kept outside the effect: each tab built is a navigator change, and starting
+  // over on it would build the same one for ever.
+  const left = useRef(state.routes.map((r) => r.name));
+  const latest = useRef({ state, navigation });
+  useEffect(() => {
+    latest.current = { state, navigation };
+  });
+  const opening = useIntro((s) => s.playing);
+  useEffect(() => {
+    if (opening) return;
+    let idle: number | undefined;
+    let timer = setTimeout(function next() {
+      const name = left.current[0];
+      if (!name) return;
+      const build = () => {
+        left.current = left.current.slice(1);
+        const { state: now, navigation: nav } = latest.current;
+        if (now.routes[now.index].name !== name) nav.preload(name);
+        timer = setTimeout(next, 350);
+      };
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(build, { timeout: 2000 });
+      else build();
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [opening]);
+}
+
+/**
+ * Slides the bar away and back. It hides at the start of every scroll down, so it
+ * must cost that scroll nothing: no redraw of the bar (listened to, not read as
+ * state), and moved by the native driver, which does not touch the layout tree.
+ */
+function SlidingBar({ onHeight, style, children }: { onHeight?: (height: number) => void; style: ViewStyle; children: ReactNode }) {
+  const [away] = useState(() => new Native.Value(0));
+  const height = useRef(0);
+  useEffect(
+    () =>
+      useTabBarVisibility.subscribe(({ shown }) => {
+        // Its own height, plus room for the shadow above it.
+        Native.timing(away, {
+          toValue: shown ? 0 : height.current + 24,
+          duration: shown ? 320 : 240,
+          easing: shown ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }).start();
+      }),
+    [away],
+  );
+  return (
+    <Native.View
+      pointerEvents="box-none"
+      onLayout={(e) => {
+        height.current = e.nativeEvent.layout.height;
+        onHeight?.(height.current);
+      }}
+      style={[style, { transform: [{ translateY: away }] }]}
+    >
+      {children}
+    </Native.View>
+  );
+}
+
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const reportHeight = useContext(BottomTabBarHeightCallbackContext);
   const [innerW, setInnerW] = useState(0);
-  const [barH, setBarH] = useState(0);
-  const shown = useTabBarVisibility((s) => s.shown);
   // A tab always opens with its bar, wherever the last one was left.
   useEffect(() => {
     useTabBarVisibility.getState().setShown(true);
@@ -226,13 +296,20 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
     return () => cancelAnimationFrame(id);
   }, [innerW, animate]);
 
+  const edge = LIQUID ? 0 : 1;
+  /** Where a tab starts: those after the open one stand aside for its label. */
+  const at = (index: number) => index * (slot + GAP) + (index > state.index ? openW - slot : 0);
+  const slide = (x: number) => ({
+    transform: [{ translateX: x }],
+    transitionProperty: 'transform' as const,
+    transitionDuration: animate ? SLIDE_MS : 0,
+    transitionTimingFunction: SLIDE,
+  });
+  usePreparedTabs(state, navigation);
+
   return (
-    <Animated.View
-      pointerEvents={shown ? 'box-none' : 'none'}
-      onLayout={(e) => {
-        setBarH(e.nativeEvent.layout.height);
-        reportHeight?.(e.nativeEvent.layout.height);
-      }}
+    <SlidingBar
+      onHeight={reportHeight}
       style={{
         position: 'absolute',
         left: 0,
@@ -244,11 +321,6 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         // The home-indicator gap on a notched phone (a fixed cushion
         // elsewhere), plus the lift.
         paddingBottom: (insets.bottom > 0 ? insets.bottom : t.spacing.md) + LIFT,
-        // Its own height, plus room for the shadow above it.
-        transform: [{ translateY: shown ? 0 : barH + 24 }],
-        transitionProperty: 'transform',
-        transitionDuration: shown ? 320 : 240,
-        transitionTimingFunction: shown ? cubicBezier(0.22, 1, 0.36, 1) : 'ease-in',
       }}
     >
       <UpdateStrip />
@@ -268,6 +340,33 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
       >
         <Glass routeKey={state.routes[state.index].key} />
 
+        {/* Drawn in layers and moved with `transform` alone. The pink pill is one
+            view that slides; growing a tab's width laid the bar out again on every
+            frame, just while the page beside it was sliding. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: (BAR_H - SLOT) / 2 - edge, right: PAD, height: SLOT, borderRadius: SLOT / 2, overflow: 'hidden' }}>
+          {state.routes.map((route, index) => (
+            <Animated.View key={route.key} style={[{ position: 'absolute', width: slot, height: SLOT, borderRadius: SLOT / 2, backgroundColor: IDLE_FILL }, slide(at(index))]} />
+          ))}
+          <Animated.View style={[{ position: 'absolute', width: openW, height: SLOT, borderRadius: SLOT / 2, backgroundColor: t.color.brand }, slide(state.index * (slot + GAP))]} />
+          {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key];
+            const focused = state.index === index;
+            const badge = options.tabBarBadge;
+            return (
+              <Animated.View key={route.key} style={[{ position: 'absolute', width: openW, height: SLOT }, slide(at(index))]}>
+                <TabFace
+                  slot={slot}
+                  animate={animate}
+                  focused={focused}
+                  label={typeof options.title === 'string' ? options.title : route.name}
+                  badge={badge != null && badge !== '' ? String(badge) : null}
+                  renderIcon={(color) => options.tabBarIcon?.({ focused, color, size: ICON })}
+                />
+              </Animated.View>
+            );
+          })}
+        </View>
+
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -284,113 +383,85 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               navigation.navigate(route.name, route.params);
             }
           };
-          const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
 
           return (
-            <TabItem
+            <Pressable
               key={route.key}
-              slot={slot}
-              width={isFocused ? openW : slot}
-              animate={animate}
-              focused={isFocused}
-              label={label}
-              badge={badge != null && badge !== '' ? String(badge) : null}
-              renderIcon={(color) => options.tabBarIcon?.({ focused: isFocused, color, size: ICON })}
               onPress={onPress}
-              onLongPress={onLongPress}
+              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={badge != null && badge !== '' && !isFocused ? `${label}, ${badge} new` : label}
+              hitSlop={4}
+              style={{ width: isFocused ? openW : slot, height: SLOT }}
             />
           );
         })}
       </View>
-    </Animated.View>
+    </SlidingBar>
   );
 }
 
-function TabItem({
+/** A tab's icon, label and count. The bar puts it in place. */
+function TabFace({
   slot,
-  width,
   animate,
   focused,
   label,
   badge,
   renderIcon,
-  onPress,
-  onLongPress,
 }: {
   /** Width of a closed tab. */
   slot: number;
-  width: number;
   animate: boolean;
   focused: boolean;
   label: string;
   badge: string | null;
   renderIcon: (color: string) => ReactNode;
-  onPress: () => void;
-  onLongPress: () => void;
 }) {
   const t = useTheme();
   const on = focused ? 1 : 0;
   const ms = (d: number) => (animate ? d : 0);
 
   return (
-    <Animated.View
-      style={{
-        height: SLOT,
-        width,
-        borderRadius: SLOT / 2,
-        backgroundColor: focused ? t.color.brand : IDLE_FILL,
-        transitionProperty: ['width', 'backgroundColor'],
-        transitionDuration: [ms(450), ms(250)],
-        transitionTimingFunction: [GROW, 'ease'],
-      }}
-    >
-      <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        accessibilityRole="button"
-        accessibilityState={{ selected: focused }}
-        accessibilityLabel={badge ? `${label}, ${badge} new` : label}
-        hitSlop={4}
-        style={{ flex: 1, borderRadius: SLOT / 2, overflow: 'hidden' }}
+    <>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: (SLOT - ICON) / 2,
+          left: (slot - ICON) / 2,
+          width: ICON,
+          height: ICON,
+          transform: [{ translateX: on * (15 - (slot - ICON) / 2) }],
+          transitionProperty: 'transform',
+          transitionDuration: ms(SLIDE_MS),
+          transitionTimingFunction: SLIDE,
+        }}
       >
-        <Animated.View
-          style={{
-            position: 'absolute',
-            top: (SLOT - ICON) / 2,
-            left: (slot - ICON) / 2,
-            width: ICON,
-            height: ICON,
-            transform: [{ translateX: on * (15 - (slot - ICON) / 2) }],
-            transitionProperty: 'transform',
-            transitionDuration: ms(450),
-            transitionTimingFunction: GROW,
-          }}
-        >
-          <Animated.View style={{ position: 'absolute', opacity: 1 - on, transitionProperty: 'opacity', transitionDuration: ms(250) }}>
-            {renderIcon(IDLE_ICON)}
-          </Animated.View>
-          <Animated.View style={{ position: 'absolute', opacity: on, transitionProperty: 'opacity', transitionDuration: ms(250) }}>
-            {renderIcon(t.color.white)}
-          </Animated.View>
+        <Animated.View style={{ position: 'absolute', opacity: 1 - on, transitionProperty: 'opacity', transitionDuration: ms(180) }}>
+          {renderIcon(IDLE_ICON)}
         </Animated.View>
-        <Animated.View
-          style={{
-            position: 'absolute',
-            left: 15 + ICON + 8,
-            top: 0,
-            bottom: 0,
-            justifyContent: 'center',
-            opacity: on,
-            transitionProperty: 'opacity',
-            transitionDuration: ms(200),
-            transitionDelay: focused ? ms(150) : 0,
-          }}
-        >
-          <Txt numberOfLines={1} maxFontSizeMultiplier={1} style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: t.color.white }}>
-            {label}
-          </Txt>
+        <Animated.View style={{ position: 'absolute', opacity: on, transitionProperty: 'opacity', transitionDuration: ms(180) }}>
+          {renderIcon(t.color.white)}
         </Animated.View>
-      </Pressable>
+      </Animated.View>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: 15 + ICON + 8,
+          top: 0,
+          bottom: 0,
+          justifyContent: 'center',
+          opacity: on,
+          transitionProperty: 'opacity',
+          transitionDuration: ms(focused ? 180 : 80),
+          transitionDelay: focused ? ms(110) : 0,
+        }}
+      >
+        <Txt numberOfLines={1} maxFontSizeMultiplier={1} style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: t.color.white }}>
+          {label}
+        </Txt>
+      </Animated.View>
       {badge && !focused ? (
         <View
           pointerEvents="none"
@@ -412,6 +483,6 @@ function TabItem({
           <Txt style={{ color: t.color.white, fontSize: 9, lineHeight: 11, fontWeight: '800' }}>{badge}</Txt>
         </View>
       ) : null}
-    </Animated.View>
+    </>
   );
 }

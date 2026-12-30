@@ -73,8 +73,8 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'subscribers', label: 'Premium subscribers', group: 'Payments', description: 'Pro subscriptions and renewals.',
     pages: ['/dashboard/admin/subscribers'], api: ['subscriptions'], insights: ['subscribers'] },
   // ── Engagement ───────────────────────────────────────────────────────────
-  { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users.',
-    pages: ['/dashboard/admin/broadcasts'], api: ['broadcasts'], insights: ['push_devices'] },
+  { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users, and the cards shown when the app opens.',
+    pages: ['/dashboard/admin/broadcasts', '/dashboard/admin/app-cards'], api: ['broadcasts', 'app-cards'], insights: ['push_devices', 'app_cards'] },
   { key: 'leads', label: 'Leads', group: 'Engagement', description: 'Sales CRM leads and notes.',
     pages: ['/dashboard/admin/leads'], api: ['leads'], insights: ['leads'] },
   { key: 'early_access', label: 'Early access', group: 'Engagement', description: 'Waitlist and early-access sign-ups.',
@@ -87,7 +87,7 @@ export const ADMIN_MODULES: AdminModule[] = [
     pages: ['/dashboard/admin/first-collab'], api: ['first-collab'], insights: ['first_collab', 'first_collab_people'] },
   // ── People & support ─────────────────────────────────────────────────────
   { key: 'approvals', label: 'Approvals', group: 'People & support', description: 'Business approvals and creator verification.',
-    pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: [] },
+    pages: ['/dashboard/admin/approvals'], api: ['businesses', 'verifications'], insights: ['instagram_links'] },
   { key: 'users', label: 'Users', group: 'People & support', description: 'Every account: view, edit, delete.',
     pages: ['/dashboard/admin/users'], api: ['users'], insights: [] },
   { key: 'access', label: 'Login access', group: 'People & support', description: 'Phones and browsers per account, and special limits.',
