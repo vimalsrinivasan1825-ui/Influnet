@@ -13,6 +13,7 @@
 //  - SERVER-ONLY: uses the service-role key (bucket + table writes bypass RLS).
 
 import { noteBioLine } from '@/lib/bio-line';
+import { checkLinkForFree } from '@/lib/instagram-link';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 import type { HikerInstagramUser } from './hikerapi';
@@ -159,6 +160,10 @@ export async function captureInstagramSnapshot(
     }
     const handle = (user.username ?? '').toLowerCase();
     if (!handle) return false;
+
+    // Somebody paid to read this profile, so look for our link on it too. Not
+    // waited for and never throws: it writes only the report's own tables.
+    void checkLinkForFree(userId, user, 'snapshot');
 
     const metrics = computeInstagramMetrics(user);
     const posts = (user.recentPosts ?? []).slice(0, MAX_POSTS);

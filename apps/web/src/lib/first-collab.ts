@@ -5,6 +5,7 @@ import {
 import { serviceRoleClient } from '@/lib/service-client';
 import { captureException } from '@/lib/observability';
 import { fetchInstagramProfile, isInstagramProviderConfigured } from '@/lib/instagram';
+import { checkLinkForFree } from '@/lib/instagram-link';
 import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
@@ -184,6 +185,7 @@ export async function readReel(userId: string): Promise<void> {
         logger.warn('[first-collab] reel lookup failed', { err });
         return null;
       });
+      void checkLinkForFree(userId, user, 'reel');
       const post = user?.recentPosts?.find((p) => p.shortcode === c.reel_code);
       if (post) found = { owner: user?.username ?? handle, caption: post.caption, takenAt: post.takenAt };
     }

@@ -13,6 +13,7 @@ import { logger } from './logger';
 import { vendorEnabled } from './feature-flags';
 import { isApifyConfigured, withApifyKey } from './apify-keys';
 import { isCircuitOpen, withBreaker } from './circuit-breaker';
+import { countPaidLookup } from './instagram-link-spend';
 import {
   HikerApiError,
   normalizeHandle,
@@ -85,9 +86,11 @@ export async function getInstagramUser(username: string): Promise<HikerInstagram
   }
 
   try {
-    return await withBreaker('apify', () =>
+    const found = await withBreaker('apify', () =>
       withApifyKey((token) => getInstagramUserRequest(handle, token)),
     );
+    countPaidLookup();
+    return found;
   } catch (err) {
     // Callers only know HikerApiError. An open breaker escaping as its own class
     // was treated as a crash and answered with a 500.
