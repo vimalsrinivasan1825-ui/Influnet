@@ -86,6 +86,9 @@ export type AdminAction =
   | 'first_collab_help_done'
   | 'first_collab_reward_done'
   | 'nudge_sent_now'
+  // Scheduled jobs on the health page (migration 251)
+  | 'scheduled_job_timer_connected'
+  | 'scheduled_job_mode_changed'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
