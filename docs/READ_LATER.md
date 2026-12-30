@@ -16,6 +16,7 @@ Things the owner asked to keep and read when there is time.
 
 | Added | What | What is needed |
 |---|---|---|
+| 2026-12-30 | **When you can:** move Supabase and GitHub to the other account | Say which account. It can be done without breaking the app if you follow the [checklist](operations/ACCOUNT_MOVE_CHECKLIST.md) |
 | 2026-12-30 | Which admin controls to build first | Pick from list 2 in the file above |
 | 2026-12-30 | Paying for Pro inside the store apps | You said later. Google Play first (most of it is built), then Apple |
 | 2026-12-30 | Move broadcasts to the live app | First check READY? on your own phone, then send to test accounts |
