@@ -5,7 +5,7 @@ import { API_BASE_URL } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { designById } from '@/lib/page-designs/catalog';
 import { designDocument, stillsDocument, type StillBox } from '@/lib/page-designs/document';
-import type { DesignKind, DesignPerson } from '@/lib/page-designs/person';
+import type { DesignKind, DesignPerson } from '@influnet/core/page-designs';
 import { Txt } from '@/components/ui';
 
 // Native module: an old installed app may not have it. See profile-web-view.tsx.

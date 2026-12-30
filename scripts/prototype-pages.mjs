@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderDesign } from '../apps/mobile/lib/page-designs/render.ts';
+import { renderDesign } from '../packages/core/src/page-designs/render.ts';
 import { samplePerson } from '../apps/mobile/lib/page-designs/sample.ts';
 import { build } from 'esbuild';
 

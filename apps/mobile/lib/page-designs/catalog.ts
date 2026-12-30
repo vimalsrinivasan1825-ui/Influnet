@@ -1,6 +1,6 @@
 /** The looks a public page can have, and what each costs in stars. */
 import type { ImageSourcePropType } from 'react-native';
-import type { DesignKind } from './person';
+import type { DesignKind } from '@influnet/core/page-designs';
 
 export interface PageDesign {
   id: DesignKind;

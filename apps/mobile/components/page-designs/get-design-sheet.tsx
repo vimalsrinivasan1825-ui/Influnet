@@ -8,7 +8,7 @@ import { useLevelUp } from '@/lib/level-up';
 import { STAR_ICON } from '@/lib/level-up-art';
 import { useTheme } from '@/lib/theme';
 import type { PageDesign } from '@/lib/page-designs/catalog';
-import type { DesignPerson } from '@/lib/page-designs/person';
+import type { DesignPerson } from '@influnet/core/page-designs';
 import { Button, ProgressBar, Sheet, Txt, type SheetRef } from '@/components/ui';
 import { DesignStills } from './design-view';
 import { StarPrice } from './star-price';

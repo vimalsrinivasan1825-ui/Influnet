@@ -1,5 +1,5 @@
 /** The two made-up creators the designs were drawn with. `im` keys are pictures in docs/design/mobile-v3/img. */
-import type { DesignPerson } from './person';
+import type { DesignPerson } from '@influnet/core/page-designs';
 
 const ARJUN_JOBS: DesignPerson['jobs'] = [
   ['cv2', 'Brewlane Coffee', 'Seven mornings, one cold brew', [['41L', 'views'], ['38K', 'saves'], ['9,200', 'link taps']], 'done'],

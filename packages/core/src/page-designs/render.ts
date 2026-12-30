@@ -2,9 +2,10 @@
 /**
  * The designs of a creator's public page, as plain functions that write HTML.
  *
- * One copy for everybody: the app's preview, and the v3 prototype
- * (scripts/prototype-pages.mjs), so what a creator tries is what was designed.
- * No imports: the prototype script runs this file directly.
+ * One copy for everybody: the public page, the app's preview, and the v3
+ * prototype (scripts/prototype-pages.mjs), so what a creator tries is what
+ * visitors see. Types are its only imports: the prototype script runs this
+ * file directly.
  *
  * `@lv/…`, `@so/…` and `@logo` stand for our own pictures; the caller says where they are.
  * Every word that came from a person is escaped in `renderDesign`, and only there.

@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import { API_BASE_URL } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { designById, type PageDesign } from './catalog';
-import type { DesignKind } from './person';
+import type { DesignKind } from '@influnet/core/page-designs';
 
 export const designsOpen = () => /\/\/(dev\.influnet\.io|localhost|127\.0\.0\.1|192\.168\.)/.test(API_BASE_URL) || API_BASE_URL === '';
 

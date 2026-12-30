@@ -1,8 +1,8 @@
 /** A design as one complete HTML page, for the app's preview. */
-import { renderDesign } from './render';
+import { renderDesign } from '@influnet/core/page-designs';
 import { CSS, JS, PICTURES } from './runtime';
 import { samplePerson } from './sample';
-import type { DesignKind, DesignPerson } from './person';
+import type { DesignKind, DesignPerson } from '@influnet/core/page-designs';
 
 const LOGOS: Record<string, string> = { instagram: '/instagram-logo.png', youtube: '/youtube-logo.png', facebook: '/facebook-logo.png', x: '/X-logo.png' };
 const FONT: Partial<Record<DesignKind, string>> = { cover: '&family=Bodoni+Moda:opsz,wght@6..96,500', bento: '&family=Archivo:wdth,wght@62..125,400..900', post: '&family=Young+Serif' };

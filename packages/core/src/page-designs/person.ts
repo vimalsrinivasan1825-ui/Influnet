@@ -1,7 +1,9 @@
 /** What a public page design needs to know about a creator. Empty means "leave that part out". */
-import type { BadgeKey } from '@influnet/core';
+import type { BadgeKey } from '../level-up';
 
-export type DesignKind = 'studio' | 'cover' | 'bento' | 'night' | 'post' | 'story' | 'gallery' | 'spotlight';
+/** Every design there is. The keys match the `page_designs` table (migration 255). */
+export const DESIGN_KEYS = ['studio', 'cover', 'bento', 'night', 'post', 'story', 'gallery', 'spotlight'] as const;
+export type DesignKind = (typeof DESIGN_KEYS)[number];
 
 export interface DesignPerson {
   first: string; last: string; at: string;

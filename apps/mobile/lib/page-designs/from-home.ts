@@ -1,7 +1,7 @@
 /** The signed-in creator, as a page design needs them. Read from what the app already loads. */
 import { LEVELS, levelByNumber, replyBand, type LevelUp } from '@influnet/core';
 import type { PortfolioItem } from '@/components/portfolio-grid';
-import type { DesignPerson } from './person';
+import type { DesignPerson } from '@influnet/core/page-designs';
 
 /** Page, dark and glow colours for each level, taken from its badge. */
 const COLOURS: [string, string, string][] = [
