@@ -23,11 +23,17 @@ const apify = {
   },
 };
 
-function database(opts: { state?: object | null; signals?: object; signalsError?: Error } = {}) {
+const okJob = { job: 'cleanup', name: 'Daily clean-up', state: 'ok', reason: 'Working.' };
+
+function database(
+  opts: { state?: object | null; signals?: object; signalsError?: Error; jobs?: object[]; jobsError?: object } = {},
+) {
   const saved: Record<string, unknown>[] = [];
   const sb = {
     rpc: async (fn: string) =>
-      fn === 'watchdog_claim'
+      fn === 'job_health'
+        ? { data: opts.jobsError ? null : (opts.jobs ?? [okJob]), error: opts.jobsError ?? null }
+        : fn === 'watchdog_claim'
         ? { data: opts.state === null ? [] : [{ ...state, ...opts.state }], error: null }
         : { data: { ...quiet, ...opts.signals }, error: opts.signalsError ?? null },
     from: () => ({ update: (row: Record<string, unknown>) => ({ eq: async () => (saved.push(row), { error: null }) }) }),
@@ -101,6 +107,41 @@ describe('one watchdog pass', () => {
     });
     expect((await runWatchdog(sb)).alerts.map((a) => a.name)).toEqual(['instagram_credit_low']);
     expect(vi.mocked(fetch).mock.calls.every(([u]) => !String(u).includes('apify'))).toBe(true);
+  });
+
+  it('says the job check is not available once, and never that the jobs are fine', async () => {
+    const jobsError = { code: 'PGRST202', message: 'Could not find the function public.job_health' };
+    await runWatchdog(database({ jobsError }).sb);
+    await runWatchdog(database({ jobsError }).sb);
+    expect(said('[watchdog] the scheduled job check is not available here')).toHaveLength(1);
+    expect(said('[watchdog] ok').map((l) => (l.fields as { jobs: string }).jobs)).toEqual(['not_available', 'not_available']);
+  });
+
+  it('never writes ok when the job check exists but fails', async () => {
+    await runWatchdog(database({ jobsError: { code: '57014', message: 'timed out' } }).sb);
+    expect(said('[watchdog] ok')).toHaveLength(0);
+  });
+
+  it('raises a job that is late, failing or blocked, and no other', async () => {
+    const job = (id: string, state: string, reason: string) => ({ job: id, name: id, state, reason });
+    const { alerts } = await runWatchdog(
+      database({
+        jobs: [
+          job('a', 'ok', 'Working.'), job('b', 'off', 'Switched off.'), job('c', 'waiting', 'No run yet.'),
+          job('d', 'late', 'No good run today.'), job('e', 'failing', 'boom 42'), job('f', 'blocked', 'No address.'),
+        ],
+      }).sb,
+    );
+    expect(alerts.map((a) => a.text)).toEqual([
+      'Scheduled job "d" is late. No good run today.',
+      'Scheduled job "e" is failing.',
+      'Scheduled job "f" is blocked. No address.',
+    ]);
+  });
+
+  it('treats an empty job list as broken', async () => {
+    const { alerts } = await runWatchdog(database({ jobs: [] }).sb);
+    expect(alerts.map((a) => a.name)).toEqual(['jobs_unknown']);
   });
 
   it('never puts a key in a log line', async () => {

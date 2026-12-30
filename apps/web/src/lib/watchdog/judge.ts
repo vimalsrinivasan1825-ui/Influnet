@@ -20,6 +20,14 @@ export interface Signals {
   emails_day_cap: number;
 }
 
+/** One row of job_health(), the daily-jobs work's own verdict on each job. */
+export interface Job {
+  job: string;
+  name: string;
+  state: 'ok' | 'off' | 'waiting' | 'late' | 'failing' | 'blocked';
+  reason: string | null;
+}
+
 export interface Settings {
   /**
    * How many people in a row count as a fault. NULL is off: the right number
@@ -45,6 +53,8 @@ export function judge(
   settings: Settings,
   loginFailures: number,
   credit: Credit[] | null,
+  /** null = the check is not available here, which says nothing about the jobs. */
+  jobs: Job[] | null = null,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -96,6 +106,21 @@ export function judge(
       text: "Today's email limit is reached. Only account emails are going out.",
       counts: { sent: s.emails_day, limit: s.emails_day_cap },
     });
+  }
+
+  // The list is never empty when the jobs are set up, so empty is broken, not fine.
+  if (jobs?.length === 0) {
+    alerts.push({
+      name: 'jobs_unknown', severity: 'warning',
+      text: 'The list of scheduled jobs is empty, so none of them is being watched.',
+    });
+  }
+  for (const j of jobs ?? []) {
+    if (j.state !== 'late' && j.state !== 'failing' && j.state !== 'blocked') continue;
+    // A failure's reason is the error itself, which changes from run to run and
+    // would raise a new alert each time. It is on the admin health page.
+    const why = j.state === 'failing' || !j.reason ? '' : ` ${j.reason}`;
+    alerts.push({ name: `job_${j.job}`, severity: 'warning', text: `Scheduled job "${j.name}" is ${j.state}.${why}` });
   }
 
   if (credit?.length) {

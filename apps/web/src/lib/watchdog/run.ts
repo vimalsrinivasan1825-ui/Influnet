@@ -2,9 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../logger';
 import { raiseAlert, type Alert } from './alert';
 import { checkCredit, type Credit, type CreditHistory } from './apify-credit';
-import { judge, type Settings, type Signals } from './judge';
+import { judge, type Job, type Settings, type Signals } from './judge';
 
 const CREDIT_EVERY_MS = 60 * 60_000;
+/** PostgREST and Postgres for "there is no such function". */
+const NO_FUNCTION = new Set(['PGRST202', '42883']);
+
+let toldJobsMissing = false;
 
 interface State extends Settings {
   login_failures: number;
@@ -63,12 +67,28 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
     }
   }
 
-  const alerts = judge(signals as Signals, state, loginFailures, credit);
+  // job_health() arrives with the scheduled-jobs migration. Until then say so
+  // once, and never let its absence read as jobs that are fine.
+  let jobs: Job[] | null = null;
+  let jobsChecked: 'checked' | 'not_available' = 'not_available';
+  const { data: jobRows, error: jobsError } = await sb.rpc('job_health');
+  if (!jobsError) {
+    jobs = (jobRows ?? []) as Job[];
+    jobsChecked = 'checked';
+  } else if (NO_FUNCTION.has(jobsError.code)) {
+    if (!toldJobsMissing) logger.warn('[watchdog] the scheduled job check is not available here');
+    toldJobsMissing = true;
+  } else {
+    complete = false;
+    logger.warn('[watchdog] could not read the scheduled jobs', { reason: jobsError.message });
+  }
+
+  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs);
   alerts.forEach(raiseAlert);
 
   const { error: saveError } = await sb.from('watchdog_state').update(save).eq('id', true);
   if (saveError) throw saveError;
 
-  if (complete) logger.info('[watchdog] ok', { alerts: alerts.length });
+  if (complete) logger.info('[watchdog] ok', { alerts: alerts.length, jobs: jobsChecked });
   return { ran: true, alerts };
 }
