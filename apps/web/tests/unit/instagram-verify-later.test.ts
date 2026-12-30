@@ -30,8 +30,15 @@ describe('verify-later reminders', () => {
     lookup.mockRejectedValue(new Error('down'));
     const { rpc, client } = db(2, ['a', 'b']);
     expect(await sendVerifyLaterReminders(client)).toMatchObject({ due: 2, sent: 0 });
-    expect(rpc).not.toHaveBeenCalledWith('claim_instagram_verify_later');
+    expect(rpc).not.toHaveBeenCalledWith('claim_instagram_verify_later', expect.anything());
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('claims no more than it was allowed to send', async () => {
+    lookup.mockResolvedValue({ username: 'instagram' });
+    const { rpc, client } = db(2, ['a']);
+    await sendVerifyLaterReminders(client, 1);
+    expect(rpc).toHaveBeenCalledWith('claim_instagram_verify_later', { p_limit: 1 });
   });
 
   it('reminds everyone due once checks work', async () => {

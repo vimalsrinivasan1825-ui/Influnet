@@ -913,7 +913,7 @@ export const adminDigestEmail = define({
       body: [
         details([
           ['New signups', `${d.newSignups} (${d.newCreators} creators, ${d.newBusinesses} businesses)`],
-          ['GMV today', d.gmvRupees],
+          ['GMV that day', d.gmvRupees],
           ['Open tickets waiting > 24h', String(d.openTicketsOver24h)],
           ['Pending business approvals', String(d.pendingApprovals)],
           ['Pending creator verifications', String(d.pendingVerifications)],
