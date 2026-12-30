@@ -4,8 +4,8 @@
 -- IST. It messages no app user, so the people limit does not apply.
 --
 -- service_plans holds what no service tells us: price, renewal date, plan
--- limits. The owner types them in on System health; every value starts empty,
--- because the summary never guesses a number.
+-- limits. The owner edits them on System health. Only what was read from an
+-- account is filled in; the rest stays empty, because nothing is guessed.
 
 ALTER TABLE public.scheduled_jobs DROP CONSTRAINT IF EXISTS scheduled_jobs_switch;
 ALTER TABLE public.scheduled_jobs ADD CONSTRAINT scheduled_jobs_switch
@@ -33,8 +33,7 @@ CREATE TABLE IF NOT EXISTS public.service_plans (
 );
 
 INSERT INTO public.service_plans (key, name, sort) VALUES
-  ('apify',        'Instagram checks (Apify, main)',   10),
-  ('apify_backup', 'Instagram checks (Apify, spare)',  15),
+  ('apify',        'Instagram checks (Apify)',         10),
   ('azure',        'Servers (Azure)',                  20),
   ('supabase',     'Database and sign-in (Supabase)',  30),
   ('cloudinary',   'Pictures and video (Cloudinary)',  40),
@@ -46,6 +45,15 @@ INSERT INTO public.service_plans (key, name, sort) VALUES
   ('posthog',      'Visitor numbers (PostHog)',       100),
   ('expo',         'App updates and phone alerts (Expo)', 110)
 ON CONFLICT (key) DO NOTHING;
+
+-- Free plans and their limits, as each account showed them on 30 Dec 2026. Only
+-- where nothing has been typed in yet, so a later edit is never undone.
+UPDATE public.service_plans SET price = 0, currency = 'USD', cycle = 'monthly', monthly_limit = 3000, daily_limit = 100
+ WHERE key = 'resend' AND price IS NULL AND monthly_limit IS NULL AND daily_limit IS NULL;
+UPDATE public.service_plans SET price = 0, currency = 'USD', cycle = 'monthly', monthly_limit = 5000, renews_on = DATE '2026-12-14'
+ WHERE key = 'sentry' AND price IS NULL AND monthly_limit IS NULL AND renews_on IS NULL;
+UPDATE public.service_plans SET price = 0, currency = 'USD', cycle = 'monthly'
+ WHERE key = 'stream' AND price IS NULL;
 
 ALTER TABLE public.service_plans ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.service_plans FROM PUBLIC, anon, authenticated, service_role;

@@ -238,7 +238,11 @@ with no key shows "Not set up here", never a guessed figure.
 | `TEAMS_DAILY_WEBHOOK_URL` | where the card goes. A secret: anyone with it can post |
 | `AZURE_COST_TENANT_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SUBSCRIPTION_ID` | Azure costs. Make the read-only sign-in with `scripts/setup-azure-cost-reader.sh` |
 | `TWOFACTOR_API_KEY` | text message balance (the same key the `phone-otp` function holds) |
-| `SENTRY_API_TOKEN` + `SENTRY_ORG`, `POSTHOG_PERSONAL_API_KEY` + `POSTHOG_PROJECT_ID` | our own Sentry and PostHog accounts instead of their status pages |
+| `SENTRY_API_TOKEN` | Sentry reports used. A read-only key (`org:read`) is enough; `SENTRY_ORG` only if the key sees more than one |
+| `POSTHOG_PERSONAL_API_KEY` + `POSTHOG_PROJECT_ID` | our own PostHog account instead of "not set up" |
+
+The two Apify accounts are one row: the app moves to `APIFY_TOKEN_BACKUP` when
+`APIFY_TOKEN` refuses, so the advice is about what is left across both.
 
 Prices, renewal dates and plan limits are typed in on **System health → Service
 plans**. Expected by month end = spent ÷ days passed × days in that service's

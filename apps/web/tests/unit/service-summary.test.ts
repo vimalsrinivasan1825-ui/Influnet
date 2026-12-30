@@ -103,7 +103,7 @@ describe('the readers', () => {
   it('say "not set up" for every service this server has no key for, and ask nobody', async () => {
     const { ctx, asked } = context({});
     const rows = await readServices(ctx);
-    for (const key of ['apify', 'apify_backup', 'azure', 'supabase', 'cloudinary', 'resend', 'twofactor', 'stream', 'razorpay', 'posthog']) {
+    for (const key of ['apify', 'azure', 'supabase', 'cloudinary', 'resend', 'twofactor', 'stream', 'razorpay', 'posthog']) {
       expect(rows.find((r) => r.key === key)?.state, key).toBe('not_set_up');
     }
     // Only the two status pages, which need no key.
@@ -128,17 +128,37 @@ describe('the readers', () => {
     expect(card).not.toContain('no route');
   });
 
-  it('work out what is left of an Apify account and what the month will cost', async () => {
-    const { ctx } = context(apifyAnswers(10, 30), { env: { APIFY_TOKEN: 't' } });
-    expect(await row(ctx, 'apify')).toMatchObject({
-      state: 'working', left: '$20.00 of $30.00', spent: '$10.00', monthEnd: '$30.00', advice: 'soon',
-      cost: { amount: 30, currency: 'USD' },
+  // One account per key: the main one is free, the spare is paid.
+  const two = (mainUsed: number, spareUsed: number) => {
+    const { ctx } = context({}, {
+      env: { APIFY_TOKEN: 'main', APIFY_TOKEN_BACKUP: 'spare' },
+      fetch: (async (url: string, init: RequestInit) => {
+        const spare = String((init.headers as Record<string, string>)?.Authorization).includes('spare');
+        if (url.includes('/users/me/limits')) {
+          return Response.json({ data: { monthlyUsageCycle: { startAt: '2027-01-01T00:00:00Z', endAt: '2027-01-31T23:59:59Z' },
+            current: { monthlyUsageUsd: spare ? spareUsed : mainUsed }, limits: { maxMonthlyUsageUsd: spare ? 30 : 5 } } });
+        }
+        if (url.includes('/users/me')) return Response.json({ data: { plan: { monthlyBasePriceUsd: spare ? 19 : 0, monthlyUsageCreditsUsd: spare ? 19 : 5 } } });
+        return Response.json({});
+      }) as unknown as typeof fetch,
     });
+    return row(ctx, 'apify');
+  };
+
+  it('judge the two Apify accounts together', async () => {
+    // The main one is nearly out, which on its own would be "recharge now".
+    expect(await two(4.9, 0)).toMatchObject({
+      state: 'working', left: '$30.10 of $35.00', spent: '$4.90', monthEnd: '$15.19', advice: 'fine',
+      cost: { amount: 19, currency: 'USD' },
+    });
+    const out = await two(5, 0.5);
+    expect(out).toMatchObject({ state: 'working', advice: 'fine' });
+    expect(out.note).toContain('The spare account is doing the checks');
   });
 
-  it('call a used-up Apify account a problem', async () => {
-    const { ctx } = context(apifyAnswers(30, 30), { env: { APIFY_TOKEN: 't' } });
-    expect(await row(ctx, 'apify')).toMatchObject({ state: 'problem', advice: 'now', lasts: 'used up' });
+  it('warn when both together will not last, and call both used up a problem', async () => {
+    expect(await two(5, 20)).toMatchObject({ advice: 'soon', monthEnd: '$35.00' });
+    expect(await two(5, 30)).toMatchObject({ state: 'problem', advice: 'now', lasts: 'used up' });
   });
 
   it('do not read a missing number as zero', async () => {
@@ -186,7 +206,7 @@ describe('the readers', () => {
 
     const plans = new Map([['resend', plan({ key: 'resend', monthly_limit: 3000, daily_limit: 100 })]]);
     const near = await row(context(restricted, { env, plans, emailsSince: async (since) => (since.getUTCDate() === 10 ? 85 : 300) }).ctx, 'resend');
-    expect(near).toMatchObject({ left: '2,700 of 3,000 this month', advice: 'soon' });
+    expect(near).toMatchObject({ left: '15 of 100 a day, 2,700 of 3,000 this month', advice: 'soon' });
 
     const unread = await row(context(restricted, { env, emailsSince: async () => null }).ctx, 'resend');
     expect(unread.state).toBe('could_not_check');
@@ -211,6 +231,15 @@ describe('the readers', () => {
     expect(await row(ctx, 'sentry')).toMatchObject({ left: '4,000 of 5,000 reports', spent: '1,000 reports', monthEnd: 'about 3,100 reports', advice: 'fine' });
   });
 
+  it('find the Sentry organisation from the key when it is not set', async () => {
+    const { ctx, asked } = context(
+      { 'stats_v2': [200, { groups: [] }], '/api/0/organizations/': [200, [{ slug: 'only-one' }]] },
+      { env: { SENTRY_API_TOKEN: 't' } },
+    );
+    expect(await row(ctx, 'sentry')).toMatchObject({ state: 'working', spent: '0 reports' });
+    expect(asked.some((u) => u.includes('/only-one/stats_v2/'))).toBe(true);
+  });
+
   it('say a vendor we switched off is off', async () => {
     const { ctx } = context({ 'razorpay.com': [200, {}] }, { env: { RAZORPAY_KEY_ID: 'a', RAZORPAY_KEY_SECRET: 'b' }, vendorOn: () => false });
     expect((await row(ctx, 'razorpay')).state).toBe('off');
@@ -230,6 +259,12 @@ describe('the plans the owner typed in', () => {
     const yearly = plan({ key: 'supabase', price: 99, currency: 'USD', cycle: 'yearly', renews_on: '2026-03-01' });
     expect(withPlan(base, yearly, NOW).cost).toBeUndefined();
     expect(withPlan(base, yearly, at('2027-03-01T04:00:00Z')).cost).toEqual({ amount: 99, currency: 'USD' });
+  });
+
+  it('call a price of nothing a free plan', () => {
+    const out = withPlan(base, plan({ key: 'supabase', price: 0, currency: 'USD', renews_on: '2026-12-14' }), NOW);
+    expect(out.note).toBe('Free plan, resets 14 Jan (in 3 days).');
+    expect(out.cost).toEqual({ amount: 0, currency: 'USD' });
   });
 
   it('change nothing when nothing was entered', () => {

@@ -8,7 +8,7 @@
  */
 import { posthogApiBase, sentryApiBase } from '@/lib/observability-dashboard';
 import {
-  advise, billingPeriod, calendarMonth, daysUntilEnd, expectedByEnd, lastsDays,
+  advise, billingPeriod, calendarMonth, daysInPeriod, daysPassed, daysUntilEnd, expectedByEnd, lastsDays,
   money, nextRenewal, shortDate, todayIst, worst, DAY_MS,
   type Advice, type Currency, type Cycle, type Period,
 } from './math';
@@ -98,29 +98,65 @@ function lastsText(lasts: number | null, period: Period | null, now: Date): stri
   return lasts < 1 ? 'less than a day' : `about ${Math.floor(lasts)} days`;
 }
 
-async function apify(ctx: Context, key: string, name: string, token: string | undefined): Promise<Row> {
-  if (!token) return { key, name, state: 'not_set_up', note: 'No key on this server.' };
+interface ApifyAccount {
+  who: 'Main' | 'Spare';
+  used: number;
+  max: number;
+  period: Period;
+  base: number | null;
+  included: number | null;
+}
+
+async function apifyAccount(ctx: Context, who: ApifyAccount['who'], token: string): Promise<ApifyAccount> {
   const [limits, me] = await Promise.all([
     json(ctx, 'https://api.apify.com/v2/users/me/limits', bearer(token)),
     json(ctx, 'https://api.apify.com/v2/users/me', bearer(token)),
   ]);
-  const used = num(limits.data?.current?.monthlyUsageUsd);
-  const max = num(limits.data?.limits?.maxMonthlyUsageUsd);
   const cycle = limits.data?.monthlyUsageCycle;
   const start = new Date(String(cycle?.startAt));
   const end = new Date(String(cycle?.endAt));
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new ReadFailed();
-  const period = { start, end };
   const plan = me.data?.plan;
-  const base = typeof plan?.monthlyBasePriceUsd === 'number' ? plan.monthlyBasePriceUsd : null;
-  const prepaid = typeof plan?.monthlyUsageCreditsUsd === 'number' ? plan.monthlyUsageCreditsUsd : null;
-  const left = Math.max(max - used, 0);
-  const lasts = lastsDays(left, used, period, ctx.now);
-  // It stops at the limit, so it cannot spend past it.
-  const expected = Math.min(expectedByEnd(used, period, ctx.now), Math.max(max, used));
   return {
-    key,
-    name,
+    who,
+    used: num(limits.data?.current?.monthlyUsageUsd),
+    max: num(limits.data?.limits?.maxMonthlyUsageUsd),
+    period: { start, end },
+    base: typeof plan?.monthlyBasePriceUsd === 'number' ? plan.monthlyBasePriceUsd : null,
+    included: typeof plan?.monthlyUsageCreditsUsd === 'number' ? plan.monthlyUsageCreditsUsd : null,
+  };
+}
+
+/**
+ * The two accounts are one allowance: the app moves to the spare when the main
+ * one refuses (lib/apify-keys.ts), so the main one running out is expected and
+ * the advice is about what is left across both.
+ */
+async function apify(ctx: Context): Promise<Row> {
+  const base = { key: 'apify', name: 'Instagram checks (Apify)' };
+  const keys = ([['Main', ctx.env.APIFY_TOKEN], ['Spare', ctx.env.APIFY_TOKEN_BACKUP]] as const)
+    .filter((k): k is readonly ['Main' | 'Spare', string] => Boolean(k[1]));
+  if (!keys.length) return { ...base, state: 'not_set_up', note: 'No key on this server.' };
+  // If one cannot be read, the total is not known.
+  const accounts = await Promise.all(keys.map(([who, token]) => apifyAccount(ctx, who, token)));
+
+  const sum = (of: (a: ApifyAccount) => number) => accounts.reduce((n, a) => n + of(a), 0);
+  const leftIn = (a: ApifyAccount) => Math.max(a.max - a.used, 0);
+  const left = sum(leftIn);
+  const max = sum((a) => a.max);
+  const used = sum((a) => a.used);
+  const perDay = sum((a) => a.used / daysPassed(a.period, ctx.now));
+  const lasts = perDay > 0 ? left / perDay : null;
+  const period = accounts.reduce((p, a) => (a.period.end > p.end ? a.period : p), accounts[0].period);
+  // It stops at the limit, so it cannot spend past it.
+  const expected = Math.min(perDay * daysInPeriod(period), Math.max(max, used));
+  const priced = accounts.every((a) => a.base !== null && a.included !== null);
+  const each = accounts.map((a) => {
+    const plan = a.base ? `plan ${money(a.base, 'USD')} a month` : a.base === 0 ? 'free plan' : null;
+    return `${a.who}: ${money(leftIn(a), 'USD')} of ${money(a.max, 'USD')} left${plan ? ` (${plan})` : ''}.`;
+  });
+  return {
+    ...base,
     state: !ctx.vendorOn('vendor_apify') ? 'off' : left <= 0 ? 'problem' : 'working',
     left: `${money(left, 'USD')} of ${money(max, 'USD')}`,
     spent: money(used, 'USD'),
@@ -128,12 +164,13 @@ async function apify(ctx: Context, key: string, name: string, token: string | un
     lasts: left <= 0 ? 'used up' : lastsText(lasts, period, ctx.now),
     advice: advise({ left, limit: max, lasts, resetsIn: daysUntilEnd(period, ctx.now) }),
     note: [
-      base === 0 && prepaid !== null ? `Free plan, ${money(prepaid, 'USD')} of use a month.` : null,
-      base && prepaid !== null ? `Plan ${money(base, 'USD')} a month, ${money(prepaid, 'USD')} of use included.` : null,
-      `Resets ${shortDate(end)}.`,
-      left <= 0 ? 'Checks on this account are refused until then, or until it is topped up.' : null,
+      ...each,
+      accounts.length === 1 ? 'Only one key is on this server.' : null,
+      accounts.length > 1 && leftIn(accounts[0]) <= 0 && left > 0 ? 'The spare account is doing the checks, as planned.' : null,
+      `Resets ${shortDate(period.end)}.`,
+      left <= 0 ? 'Checks are refused until then, or until an account is topped up.' : null,
     ].filter(Boolean).join(' '),
-    ...(base !== null && prepaid !== null ? { cost: { amount: base + Math.max(expected - prepaid, 0), currency: 'USD' as const } } : {}),
+    ...(priced ? { cost: { amount: sum((a) => a.base!) + Math.max(expected - sum((a) => a.included!), 0), currency: 'USD' as const } } : {}),
   };
 }
 
@@ -267,7 +304,7 @@ async function resend(ctx: Context): Promise<Row> {
   const row: Row = {
     ...base,
     state: ctx.vendorOn('vendor_resend') ? 'working' : 'off',
-    note: "Counts this app's own emails only.",
+    note: "Counts this app's own emails only. Sign-in and password emails and the test server's are not in it, so the real number is higher.",
   };
   if (month === null || lastDay === null) return { ...row, state: 'could_not_check' };
   const monthly = plan?.monthly_limit ?? null;
@@ -280,13 +317,17 @@ async function resend(ctx: Context): Promise<Row> {
   if (daily !== null) advices.push(lastDay >= daily ? 'now' : lastDay >= daily * 0.8 ? 'soon' : 'fine');
   return {
     ...row,
-    left: left === null ? undefined : `${count(left)} of ${count(monthly!)} this month`,
+    // The daily limit is the one that bites, so it is said first.
+    left: [
+      daily === null ? null : `${count(Math.max(daily - lastDay, 0))} of ${count(daily)} a day`,
+      left === null ? null : `${count(left)} of ${count(monthly!)} this month`,
+    ].filter(Boolean).join(', ') || undefined,
     spent: `${count(month)} emails`,
     monthEnd: `about ${count(expected)} emails`,
     lasts: left === 0 ? 'used up' : lastsText(lasts, period, ctx.now),
     advice: advices.length ? worst(...advices) : undefined,
     note: [
-      daily !== null ? `${count(lastDay)} of ${count(daily)} a day used in the last day.` : null,
+      daily !== null ? `${count(lastDay)} sent in the last 24 hours.` : null,
       monthly === null && daily === null ? 'The plan limit has not been entered.' : null,
       row.note,
     ].filter(Boolean).join(' '),
@@ -342,15 +383,23 @@ async function razorpay(ctx: Context): Promise<Row> {
 
 async function sentry(ctx: Context): Promise<Row> {
   const row = { key: 'sentry', name: 'Error reports (Sentry)' };
-  const { SENTRY_API_TOKEN: token, SENTRY_ORG: org, SENTRY_DSN: dsn, SENTRY_API_URL: override } = ctx.env;
-  if (!token || !org) return statusPage(ctx, row, 'status.sentry.io');
+  const { SENTRY_API_TOKEN: token, SENTRY_DSN: dsn, SENTRY_API_URL: override } = ctx.env;
+  if (!token) return statusPage(ctx, row, 'status.sentry.io');
+  const api = `${sentryApiBase(dsn, override)}/api/0/organizations/`;
+  let org = ctx.env.SENTRY_ORG;
+  if (!org) {
+    // A key that sees one organisation needs no second setting.
+    const all = await json(ctx, api, bearer(token));
+    if (!Array.isArray(all) || all.length !== 1 || !all[0]?.slug) throw new ReadFailed();
+    org = String(all[0].slug);
+  }
   const plan = ctx.plans.get('sentry');
   const period = plan?.renews_on ? billingPeriod(plan.renews_on, 'monthly', ctx.now) : calendarMonth(ctx.now);
   const query = new URLSearchParams({
     groupBy: 'outcome', field: 'sum(quantity)', category: 'error', interval: '1d',
     start: period.start.toISOString(), end: ctx.now.toISOString(),
   });
-  const body = await json(ctx, `${sentryApiBase(dsn, override)}/api/0/organizations/${encodeURIComponent(org)}/stats_v2/?${query}`, bearer(token));
+  const body = await json(ctx, `${api}${encodeURIComponent(org)}/stats_v2/?${query}`, bearer(token));
   if (!Array.isArray(body.groups)) throw new ReadFailed();
   const accepted = body.groups.find((g: any) => g.by?.outcome === 'accepted');
   const used = accepted ? num(accepted.totals?.['sum(quantity)']) : 0;
@@ -388,9 +437,10 @@ export function withPlan(row: Row, plan: Plan | undefined, now: Date): Row {
   const next = plan.renews_on ? nextRenewal(plan.renews_on, cycle, now) : null;
   const days = next ? Math.round((next.getTime() - todayIst(now).getTime()) / DAY_MS) : null;
   const price = plan.price != null && plan.currency ? money(plan.price, plan.currency) : null;
+  const free = price !== null && plan.price === 0;
   const words = [
-    price ? `${price} ${cycle === 'yearly' ? 'a year' : 'a month'}` : null,
-    next ? `renews ${shortDate(next)}${days === 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ` (in ${days} days)`}` : null,
+    free ? (row.note?.includes('Free plan') ? null : 'free plan') : price ? `${price} ${cycle === 'yearly' ? 'a year' : 'a month'}` : null,
+    next ? `${free ? 'resets' : 'renews'} ${shortDate(next)}${days === 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ` (in ${days} days)`}` : null,
   ].filter(Boolean).join(', ');
   const month = calendarMonth(todayIst(now));
   // A yearly price belongs to the month it is paid in.
@@ -405,8 +455,7 @@ export function withPlan(row: Row, plan: Plan | undefined, now: Date): Row {
 /** Every service, in the order the card shows them. One failing does not stop the rest. */
 export async function readServices(ctx: Context): Promise<Row[]> {
   const readers: [string, string, () => Promise<Row>][] = [
-    ['apify', 'Instagram checks (Apify, main)', () => apify(ctx, 'apify', 'Instagram checks (Apify, main)', ctx.env.APIFY_TOKEN)],
-    ['apify_backup', 'Instagram checks (Apify, spare)', () => apify(ctx, 'apify_backup', 'Instagram checks (Apify, spare)', ctx.env.APIFY_TOKEN_BACKUP)],
+    ['apify', 'Instagram checks (Apify)', () => apify(ctx)],
     ['azure', 'Servers (Azure)', () => azure(ctx)],
     ['supabase', 'Database and sign-in (Supabase)', () => supabase(ctx)],
     ['cloudinary', 'Pictures and video (Cloudinary)', () => cloudinary(ctx)],
