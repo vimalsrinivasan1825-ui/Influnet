@@ -16,6 +16,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
+import { brandShowsVerified } from '@/lib/brand-badge';
 import { brandCampaigns, campaignForButton, connectionReason } from '@/lib/brand-campaigns';
 import { BusinessContactReveal } from '@/components/public-profile/business-contact-reveal';
 
@@ -117,8 +118,10 @@ export async function BusinessProfile({
   const displayName = profile.companyName || profile.name || 'Business';
   const location =
     profile.location || [profile.city, profile.state].filter(Boolean).join(', ') || null;
-  const isVerified =
-    profile.trustedPartner || profile.verificationStatus === 'verified';
+  const isVerified = brandShowsVerified({
+    badged: profile.trustedPartner || profile.verificationStatus === 'verified',
+    approvalStatus: profile.approvalStatus,
+  });
   const memberSince = formatMonthYear(profile.memberSince);
 
   const stats = [

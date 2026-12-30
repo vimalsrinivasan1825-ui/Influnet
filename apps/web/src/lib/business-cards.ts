@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
+import { brandShowsVerified } from '@/lib/brand-badge';
 
 /**
  * The display card for a set of businesses: name, logo, profile slug.
@@ -11,7 +12,8 @@ import { createServerClient } from '@/lib/supabase/server';
  * viewed your profile" showed every viewer anonymously and a brand's Home card
  * came back empty.
  *
- * The service-role read is deliberately narrow — three display columns, never
+ * The service-role read is deliberately narrow — display columns and the
+ * approval status creators are already told about, never
  * GST, address, contact or budget — and CALLERS MUST ONLY PASS IDS THE USER
  * ALREADY HAS A RELATIONSHIP WITH (a row they could read under RLS, or a
  * verified conversation partner). The slug is safe to hand out on those terms:
@@ -22,6 +24,7 @@ export interface BusinessCard {
   companyName: string | null;
   username: string | null;
   logoUrl: string | null;
+  approvalStatus: string | null;
 }
 
 export async function businessCards(ids: string[]): Promise<Map<string, BusinessCard>> {
@@ -31,7 +34,7 @@ export async function businessCards(ids: string[]): Promise<Map<string, Business
 
   const { data, error } = await createServerClient()
     .from('business_profiles')
-    .select('user_id, company_name, username, logo_url')
+    .select('user_id, company_name, username, logo_url, approval_status')
     .in('user_id', unique);
   if (error || !data) return out;
 
@@ -40,12 +43,14 @@ export async function businessCards(ids: string[]): Promise<Map<string, Business
     company_name: string | null;
     username: string | null;
     logo_url: string | null;
+    approval_status: string | null;
   }[]) {
     out.set(row.user_id, {
       userId: row.user_id,
       companyName: row.company_name,
       username: row.username,
       logoUrl: row.logo_url,
+      approvalStatus: row.approval_status,
     });
   }
   return out;
@@ -73,7 +78,7 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
   const [{ data, error }, { data: owner }] = await Promise.all([
     serviceClient
       .from('business_profiles')
-      .select('company_name, username, logo_url, industry, city, mission, brand_story, trusted_partner')
+      .select('company_name, username, logo_url, industry, city, mission, brand_story, trusted_partner, approval_status')
       .eq('user_id', businessUserId)
       .maybeSingle(),
     serviceClient.from('profiles').select('verification_status').eq('id', businessUserId).maybeSingle(),
@@ -82,6 +87,7 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
   const b = data as unknown as {
     company_name: string | null; username: string | null; logo_url: string | null; industry: string | null;
     city: string | null; mission: string | null; brand_story: string | null; trusted_partner: boolean | null;
+    approval_status: string | null;
   };
   return {
     name: b.company_name || fallbackName || 'Brand',
@@ -90,6 +96,9 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
     industry: b.industry,
     city: b.city,
     about: b.mission || b.brand_story,
-    verified: Boolean(b.trusted_partner) || (owner as { verification_status?: string } | null)?.verification_status === 'verified',
+    verified: brandShowsVerified({
+      badged: Boolean(b.trusted_partner) || (owner as { verification_status?: string } | null)?.verification_status === 'verified',
+      approvalStatus: b.approval_status,
+    }),
   };
 }
