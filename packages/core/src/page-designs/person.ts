@@ -13,16 +13,21 @@ export interface DesignPerson {
   big?: string; tall?: string; cut?: string;
   line: string; city?: string; reply?: string;
   hot: string; dk: string; glow: string;
+  /** 0 when they have no level yet: nothing about a level is drawn on the public page. */
   level: number; key: string; name: string; cap: string; range: string; badges: BadgeKey[];
-  score: string; brands: number; bars: [label: string, n: number][];
+  /** Their Instagram is proven theirs: the blue tick beside the name. */
+  verified?: boolean;
+  score: string; ratings: number; bars: [label: string, n: number][];
   said: [picture: string, brand: string, stars: number, words: string][];
   quote: string; by: [picture: string, brand: string, rated: string, stars: number] | null;
   short: string; total: string; totalSay: string; lines: [network: string, label: string, value: string][]; asof: string;
   ages: [label: string, percent: number][]; places: string;
-  jobs: [picture: string, brand: string, title: string, results: [value: string, label: string][], proof: 'done' | 'yes' | 'self'][];
-  reels: [picture: string, views: string][];
+  jobs: [picture: string, brand: string, title: string, results: [value: string, label: string][], proof: 'done' | 'yes' | 'self', url?: string][];
+  reels: [picture: string, views: string, url?: string][];
   socials: string[];
-  /** The last number is the size: 1 big card, 2 row, none half. */
-  links: [picture: string, title: string, words: string, size?: number][];
+  /** Where each account in `socials` lives. */
+  socialLinks?: Record<string, string>;
+  /** The number is the size: 1 big card, 2 row, none half. */
+  links: [picture: string, title: string, words: string, size?: number, url?: string][];
   rates: [what: string, price: string][];
 }

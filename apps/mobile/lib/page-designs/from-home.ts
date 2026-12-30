@@ -50,7 +50,7 @@ export function personFromHome(h: HomeForDesign, level: LevelUp | null, work: Po
     line: pp.bio?.trim() || (pp.niche?.length ? pp.niche.slice(0, 3).join(', ') : ''),
     city: h.profile.location ?? '', reply: reply && reply !== 'More than a day' ? reply.toLowerCase() : '',
     hot, dk, glow, level: l.level, key: l.key, name: l.name, cap: CAPS[l.level - 1], range: RANGES[l.level - 1], badges: level?.badges.map((b) => b.key) ?? [],
-    score: h.reviews?.average != null ? h.reviews.average.toFixed(1) : '', brands: h.reviews?.average != null ? h.reviews.count : 0,
+    score: h.reviews?.average != null ? h.reviews.average.toFixed(1) : '', ratings: h.reviews?.average != null ? h.reviews.count : 0,
     bars: every ? [['5 stars', count((n) => n === 5)], ['4 stars', count((n) => n === 4)], ['3 or fewer', count((n) => n <= 3)]] : [],
     said: told.length > 1 ? told.slice(0, 5).map((r) => ['', r.reviewerName, Math.round(r.rating), r.comment!.trim()]) : [],
     quote: best?.comment?.trim() ?? '', by: best ? ['', best.reviewerName, `Rated ${best.rating} out of 5`, Math.round(best.rating)] : null,
