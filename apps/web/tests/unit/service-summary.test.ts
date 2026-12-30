@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addMonths, advise, billingPeriod, calendarMonth, daysInPeriod, daysPassed, expectedByEnd, lastsDays, money, nextRenewal,
 } from '@/lib/service-summary/math';
@@ -156,6 +156,24 @@ describe('the readers', () => {
     const azure = await row(ctx, 'azure');
     expect(azure).toMatchObject({ state: 'working', spent: 'Rs 1,000', monthEnd: 'Rs 3,100', advice: 'none' });
     expect(azure.note).toContain('Container Apps Rs 900, Registry Rs 100');
+  });
+
+  it('sign in to Azure with the read-only account, and wait once when told to slow down', async () => {
+    vi.useFakeTimers();
+    const env = { AZURE_COST_TENANT_ID: 't', AZURE_COST_CLIENT_ID: 'c', AZURE_COST_CLIENT_SECRET: 's', AZURE_COST_SUBSCRIPTION_ID: 'sub' };
+    let queries = 0;
+    const costs = { properties: { columns: [{ name: 'Cost' }, { name: 'ServiceName' }, { name: 'Currency' }], rows: [[10, 'Registry', 'INR']] } };
+    const fetch = vi.fn(async (url: string) => {
+      if (url.includes('login.microsoftonline.com')) return Response.json({ access_token: 'tok' });
+      if (!url.includes('management.azure.com')) return Response.json({});
+      queries += 1;
+      return queries === 1 ? new Response('{}', { status: 429 }) : Response.json(costs);
+    });
+    const pending = row(context({}, { env, fetch: fetch as unknown as typeof globalThis.fetch }).ctx, 'azure');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await pending).toMatchObject({ state: 'working', spent: 'Rs 10' });
+    expect(queries).toBe(2);
+    vi.useRealTimers();
   });
 
   it('count our own email against the plan, and say when no limit was entered', async () => {
