@@ -3,9 +3,10 @@ import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
 /**
- * PATCH { mode?, paid_on?, daily_cap_usd?, resume? } → the Instagram link checks
- * (migration 253). Super admin only: it decides what is spent. The report itself
- * is /api/admin/insights/instagram_links.
+ * Changes the Instagram link checks: mode, paid checks, daily cap, resume (migration 253).
+ *
+ * PATCH { mode?, paid_on?, daily_cap_usd?, resume? }. Super admin only: it decides
+ * what is spent. The report itself is /api/admin/insights/instagram_links.
  *
  * There is no mode that acts on a creator: only 'off' and 'report' exist.
  */
