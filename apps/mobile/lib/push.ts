@@ -21,6 +21,7 @@ import * as Notifications from 'expo-notifications';
 import type { ImperativeRouter } from 'expo-router';
 import { checkAnnouncements } from './announcement-check';
 import { endpoints } from './api';
+import { appVersion } from './build-info';
 import { toMobileHref } from './notification-link';
 import { useNotificationToast } from './notification-toast';
 
@@ -104,7 +105,7 @@ let registeredToken: string | null = null;
 function deviceMeta() {
   return {
     platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined,
-    appVersion: Constants.expoConfig?.version ?? undefined,
+    appVersion: appVersion() ?? undefined,
     osVersion: Device.osVersion ?? undefined,
   } as const;
 }

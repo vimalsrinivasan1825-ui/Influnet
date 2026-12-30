@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import Constants from 'expo-constants';
 
 /**
  * Which commit this JS bundle was built from.
@@ -14,7 +15,7 @@ import { requireOptionalNativeModule } from 'expo';
  * The Update ID and OTA date shown beside it come from expo-updates at runtime
  * and need no maintenance.
  */
-export const LAST_COMMIT_TIME = '2026-12-30T10:02:32Z';
+export const LAST_COMMIT_TIME = '2026-12-30T10:17:04Z';
 
 /**
  * The INSTALLED binary's version and build number, e.g. "1.0.0 (8)", asked of
@@ -33,10 +34,28 @@ export const LAST_COMMIT_TIME = '2026-12-30T10:02:32Z';
  * it returns null rather than crashing if one ever lacks it.
  */
 export function nativeBuildLabel(): string | null {
-  const app = requireOptionalNativeModule<{
+  const app = nativeApp();
+  if (!app?.nativeBuildVersion) return null;
+  return `${app.nativeApplicationVersion ?? '?'} (${app.nativeBuildVersion})`;
+}
+
+function nativeApp() {
+  return requireOptionalNativeModule<{
     nativeApplicationVersion?: string | null;
     nativeBuildVersion?: string | null;
   }>('ExpoApplication');
-  if (!app?.nativeBuildVersion) return null;
-  return `${app.nativeApplicationVersion ?? '?'} (${app.nativeBuildVersion})`;
+}
+
+/** The store build's number, e.g. "17". */
+export function nativeBuildNumber(): string | null {
+  return nativeApp()?.nativeBuildVersion ?? null;
+}
+
+/**
+ * The installed app's version. Use this, never `Constants.expoConfig.version`:
+ * that is app.json's shared `version`, which is Android's since iPhone got its
+ * own `ios.version`, so an iPhone on 1.0.3 would call itself 1.0.2.
+ */
+export function appVersion(): string | null {
+  return nativeApp()?.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null;
 }

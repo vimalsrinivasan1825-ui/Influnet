@@ -69,6 +69,8 @@ export interface ApiClientOptions {
    * version, migration 152) — never as an authorisation input.
    */
   clientLabel?: string;
+  /** Sent as `X-Influnet-Build`: the store build and update a phone runs. Also only a label. */
+  clientBuild?: string;
   /**
    * Called after a request that may have changed something on the server (any
    * method but GET and HEAD), before its caller gets the answer, so saved copies
@@ -97,7 +99,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
  */
 const SLOW_TIMEOUT_MS = 65_000;
 
-export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel, onWrite }: ApiClientOptions) {
+export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel, clientBuild, onWrite }: ApiClientOptions) {
   async function request<T = unknown>(
     path: string,
     options: RequestInit = {},
@@ -116,6 +118,7 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
     if (token) headers['Authorization'] = `Bearer ${token}`;
     if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
     if (clientLabel && !headers['X-Influnet-Client']) headers['X-Influnet-Client'] = clientLabel;
+    if (clientBuild) headers['X-Influnet-Build'] = clientBuild;
 
     const isWrite = !/^(GET|HEAD)$/i.test(options.method ?? 'GET');
 

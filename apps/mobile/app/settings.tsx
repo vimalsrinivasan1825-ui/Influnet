@@ -30,7 +30,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { designsOpen } from '@/lib/page-designs/store';
-import { LAST_COMMIT_TIME, nativeBuildLabel } from '@/lib/build-info';
+import { appVersion, LAST_COMMIT_TIME, nativeBuildLabel } from '@/lib/build-info';
 import { useSession, useSignOutAction } from '@/lib/session';
 import { useAccountSheet } from '@/lib/use-account-sheet';
 import { markAllFetchStale } from '@/lib/fetch-cache';
@@ -334,7 +334,7 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <Txt variant="caption" tone="muted" center>
-          Influnet {nativeBuildLabel() ?? Constants.expoConfig?.version ?? ''}
+          Influnet {nativeBuildLabel() ?? appVersion() ?? ''}
         </Txt>
         <Txt variant="caption" tone="muted" center>
           {Updates.isEmbeddedLaunch

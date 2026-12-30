@@ -6,7 +6,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Platform, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ArrowUp, ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import { RoundButton } from '@/components/detail-screen';
 import { Button, Chip, ChipWrap, Field, KeyboardAvoider, Txt } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { endpoints } from '@/lib/api';
+import { appVersion } from '@/lib/build-info';
 import { formatDayLabel, formatMessageTime } from '@/lib/format';
 import { useNotificationSummary } from '@/lib/notification-summary';
 import { useNotificationToast } from '@/lib/notification-toast';
@@ -76,7 +76,7 @@ export default function SupportChatScreen() {
     const res = await endpoints.sendSupportMessage<{ message: SupportChatMessage }>({
       message,
       category: topic ?? undefined,
-      context: { route: 'support-chat', platform: Platform.OS, app_version: Constants.expoConfig?.version },
+      context: { route: 'support-chat', platform: Platform.OS, app_version: appVersion() ?? undefined },
     });
     setSending(null);
     if (!res.ok || !res.data) {

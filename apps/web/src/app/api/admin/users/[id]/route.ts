@@ -167,6 +167,17 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
           .order('last_seen_at', { ascending: false })
       : { data: null };
 
+    // Every phone signed in to the account, notifications on or off (210, 250).
+    const appInstalls = allows(auth.access, 'app_activity', 'view')
+      ? await supabase
+          .from('account_sessions')
+          .select('session_id, platform, app_version, build_number, os_version, update_id, update_created_at, code_built_at, build_reported_at, signed_in_at, last_seen_at, ended_at')
+          .eq('user_id', id)
+          .eq('surface', 'mobile')
+          .order('last_seen_at', { ascending: false })
+          .limit(10)
+      : { data: null };
+
     const socialClaims = allows(auth.access, 'approvals', 'view')
       ? await supabase
           .from('social_account_claims')
@@ -295,6 +306,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       reportsFiled: reportsFiled.data,
       reportsAgainst: reportsAgainst.data,
       blocks: blocks.data,
+      appInstalls: appInstalls.data,
       devices: devices.data,
       socialClaims: socialClaims.data,
       socials: socialsRes.data ?? null,

@@ -20,6 +20,7 @@
  */
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { appVersion } from './build-info';
 import { forwardToMeta } from './meta';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
@@ -29,7 +30,7 @@ const POSTHOG_HOST =
   process.env.EXPO_PUBLIC_POSTHOG_HOST ?? extra.posthogHost ?? 'https://us.i.posthog.com';
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? extra.sentryDsn;
 
-const APP_VERSION = Constants.expoConfig?.version ?? 'unknown';
+const APP_VERSION = appVersion() ?? 'unknown';
 
 export const analyticsEnabled = Boolean(POSTHOG_KEY);
 export const crashReportingEnabled = Boolean(SENTRY_DSN);

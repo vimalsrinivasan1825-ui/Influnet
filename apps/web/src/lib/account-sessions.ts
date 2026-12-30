@@ -89,6 +89,75 @@ export async function claimSession(
   return null;
 }
 
+// ── Which build and update a phone runs (migration 250) ──────────────────────
+export interface ClientBuild {
+  version: string | null;
+  build: string | null;
+  os: string | null;
+  update: string | null;
+  updatedAt: string | null;
+  codeBuiltAt: string | null;
+}
+
+/** Reads `X-Influnet-Build` (apps/mobile/lib/client-build.ts). Bad parts become null. */
+export function parseBuildHeader(raw: string | null): ClientBuild | null {
+  if (!raw || raw.length > 400) return null;
+  const q = new URLSearchParams(raw);
+  const word = (key: string, max: number) => {
+    const v = q.get(key)?.trim();
+    return v && v.length <= max && /^[0-9A-Za-z.\-+ ]+$/.test(v) ? v : null;
+  };
+  const time = (key: string) => {
+    const at = Date.parse(q.get(key) ?? '');
+    return Number.isNaN(at) ? null : new Date(at).toISOString();
+  };
+  const id = q.get('u') ?? '';
+  const build: ClientBuild = {
+    version: word('v', 32),
+    build: word('b', 16),
+    os: word('os', 32),
+    update: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null,
+    updatedAt: time('ut'),
+    codeBuiltAt: time('c'),
+  };
+  return build.version || build.build ? build : null;
+}
+
+const RENOTE_MS = 6 * 60 * 60_000;
+const noted = new Map<string, { raw: string; until: number }>();
+
+/**
+ * Saves what the phone says it runs: once when it changes, then a few times a
+ * day. Call after claimSession(), which makes the row. Never throws and never
+ * holds a request up.
+ */
+export async function noteBuild(supabase: SupabaseClient, req: Request): Promise<void> {
+  const raw = req.headers.get('x-influnet-build');
+  const build = parseBuildHeader(raw);
+  const claims = build && readClaims(req.headers.get('Authorization'));
+  if (!raw || !build || !claims) return;
+  const now = Date.now();
+  const last = noted.get(claims.sessionId);
+  if (last && last.raw === raw && last.until > now) return;
+  if (noted.size > 5000) noted.clear();
+  // Written before asking, so a burst of requests asks once.
+  noted.set(claims.sessionId, { raw, until: now + RETRY_MS });
+  try {
+    const { data, error } = await (supabase.rpc as any)('note_session_build', {
+      p_version: build.version,
+      p_build: build.build,
+      p_os: build.os,
+      p_update: build.update,
+      p_updated_at: build.updatedAt,
+      p_code_built: build.codeBuiltAt,
+    });
+    if (error) logger.warn('app build could not be saved', { error: error.message });
+    else if (data === true) noted.set(claims.sessionId, { raw, until: now + RENOTE_MS });
+  } catch (err) {
+    logger.warn('app build could not be saved', { error: String(err) });
+  }
+}
+
 /** For a token auth has already refused: did WE end that session, and why? */
 export async function endedReason(req: Request): Promise<EndReason | null> {
   const claims = readClaims(req.headers.get('Authorization'));
