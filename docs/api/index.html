@@ -5728,7 +5728,7 @@ const spec = {
           "cron"
         ],
         "operationId": "post_cron_services",
-        "summary": "POST /api/cron/services → { status, counts } The morning summary of every service the app depends on, posted to the team's Teams channel (migration 257).",
+        "summary": "POST /api/cron/services → { status, counts } The morning summary of every service the app depends on (migration 257), to the team's Teams channel and to the addresses in SERVICE_SUMMARY_EMAILS.",
         "description": "**Access:** Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.\n\n**Source:** `apps/web/src/app/api/cron/services/route.ts`",
         "security": [
           {
