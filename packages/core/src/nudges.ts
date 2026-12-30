@@ -6,6 +6,7 @@
  * number, never a guilt trip, and keep the title under 45 characters or phones cut it.
  */
 import { followersShort, reelIdea } from './first-collab';
+import { isSetupKey, SETUP } from './setup';
 
 export interface NudgeText {
   title: string;
@@ -116,10 +117,21 @@ const REASONS: Record<string, { link: string | ((d: Detail) => string); lines: (
   },
   verify: {
     link: '/dashboard/verification',
-    lines: (d) => [
+    lines: (d) => (d.locked ? [
+      ['Brands cannot see you yet', 'Verify your Instagram and your profile opens up.'],
+      ['One step before you can apply', 'Verify your Instagram. It takes about a minute.'],
+      ['Verify to unlock campaigns', d.stars ? 'You also get 10 stars for it.' : 'Your link goes in your Instagram, and you are done.'],
+    ] : [
       ['Verify your Instagram', d.stars ? 'It takes about a minute and gives you 10 stars.' : 'It takes about a minute. Brands look for it.'],
       ['Open your first collab', 'Creators with 10K followers or more get one when they verify.'],
       ['Let brands see your Instagram', 'It stays hidden on your profile until you verify it.'],
+    ]),
+  },
+  setup: {
+    link: (d) => `/dashboard/settings?setup=${isSetupKey(d.item) ? d.item : 'price'}`,
+    lines: (d) => [
+      [`${plural(d.count, 'thing')} left on your profile`, num(d.stars) ? `Finish and collect ${plural(d.stars, 'star')}.` : 'Finished profiles are easier for brands to say yes to.'],
+      [isSetupKey(d.item) ? SETUP[d.item].title : 'Finish your profile', 'It takes less than a minute.'],
     ],
   },
   portfolio: {

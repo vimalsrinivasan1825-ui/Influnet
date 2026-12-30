@@ -43,6 +43,9 @@
               "properties": {
                 "phoneOtpEnabled": {
                   "type": "boolean"
+                },
+                "shortSignup": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -279,7 +282,16 @@
   "GET /api/collabs": {
     "summary": "The caller's collaboration requests, sent and received, newest first. Returns `{collabs, has_more}`.",
     "parameters": [
-      { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 500 }, "description": "How many to return. Requests still waiting for an answer always come as well." }
+      {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "default": 200,
+          "maximum": 500
+        },
+        "description": "How many to return. Requests still waiting for an answer always come as well."
+      }
     ],
     "responses": {
       "200": {
@@ -467,8 +479,25 @@
   "GET /api/conversations": {
     "summary": "The caller's conversations, newest activity first, their projects (with `status`) and the terms waiting for an answer. Returns `{conversations, projects, proposals, has_more}`. `messages` holds the newest message only; each participant's `profile` is `{name, role, username}`, where `username` opens their page or is null.",
     "parameters": [
-      { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 500 }, "description": "How many conversations to return. Pinned ones always come as well." },
-      { "name": "include", "in": "query", "schema": { "type": "string", "format": "uuid" }, "description": "Also return this conversation when it is older than the page." }
+      {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "default": 200,
+          "maximum": 500
+        },
+        "description": "How many conversations to return. Pinned ones always come as well."
+      },
+      {
+        "name": "include",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Also return this conversation when it is older than the page."
+      }
     ],
     "responses": {
       "200": {
@@ -909,5 +938,11 @@
   },
   "DELETE /api/projects/{id}/cards/{cardId}": {
     "summary": "Delete one task card."
+  },
+  "GET /api/app-cards": {
+    "summary": "The card to show at this app opening, and a creator's setup and lock: { card, setup }."
+  },
+  "POST /api/app-cards": {
+    "summary": "Record that a card was shown or tapped."
   }
 }

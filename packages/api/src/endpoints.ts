@@ -70,6 +70,9 @@ export function createEndpoints(api: ApiClient) {
     /** A daily reminder was tapped (migration 224). */
     markNudgeOpened: <T = unknown>(nudgeId: number) => api.post<T>('/api/notifications/opened', { nudgeId }),
     /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
+    /** The card for this opening, and a creator's setup → `{ card, setup }` (migration 245). */
+    appCards: <T = unknown>() => api.get<T>('/api/app-cards'),
+    markAppCard: <T = unknown>(card: string, action: 'shown' | 'tapped') => api.post<T>('/api/app-cards', { card, action }),
     firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
     firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),
     /** In-app announcements (banners/pop-ups) the admin has broadcast. */

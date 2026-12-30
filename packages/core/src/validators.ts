@@ -210,6 +210,8 @@ export const RegisterProfileSchema = z.object({
   priceNegotiable: z.boolean().optional(),
   /** Checks were down at signup: the handle is unproven and reminders follow. */
   instagramDeferred: z.boolean().optional(),
+  /** The short signup (migration 245): locked until Instagram is proven. */
+  shortSignup: z.boolean().optional(),
   instagramFollowers: z.number().optional(),
   facebookFollowers: z.number().optional(),
   twitterFollowers: z.number().optional(),

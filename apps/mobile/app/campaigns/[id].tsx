@@ -17,6 +17,7 @@ import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { endpoints } from '@/lib/api';
+import { useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { hasFetchCache, peekFetchCache } from '@/lib/fetch-cache';
 import { APPLIED_KEY } from '@/lib/use-campaign-work';
@@ -54,6 +55,7 @@ const ORDER: Record<string, number> = { applied: 0, shortlisted: 1, accepted: 2 
 export default function CampaignDetailScreen() {
   const t = useTheme();
   const router = useRouter();
+  const locked = useInstagramLocked();
   const { id, apply } = useLocalSearchParams<{ id: string; apply?: string }>();
   const me = useSession((s) => s.session?.user.id);
   const role = useSession((s) => s.profile?.role ?? null);
@@ -287,7 +289,8 @@ export default function CampaignDetailScreen() {
       ) : undefined}
       footer={canApply ? (
         <StickyFooter>
-          <Button label="Apply" variant="brand" icon={<ArrowRight size={18} color={t.color.white} />} iconPosition="right" onPress={() => applySheet.current?.expand()} />
+          {locked ? <Button label="Verify Instagram to apply" variant="brand" onPress={() => router.push('/verification')} /> :
+          <Button label="Apply" variant="brand" icon={<ArrowRight size={18} color={t.color.white} />} iconPosition="right" onPress={() => applySheet.current?.expand()} />}
         </StickyFooter>
       ) : undefined}
     >

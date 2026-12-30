@@ -50,6 +50,7 @@ import { publicProfileUrl } from '@/lib/site';
 import { ART } from '@/lib/topic-art';
 import { HOME_ART, SUBJECT } from '@/lib/home-art';
 import { heroLook, useHeroScroll, useHeroSize } from '@/lib/home-hero';
+import { setupOpen, useAppCards } from '@/lib/app-cards';
 import { greets, offerToday, useToday } from '@/lib/today';
 import type { Waitlist } from '@/lib/today-seen';
 import { useVerificationNudge } from '@/lib/use-verification-nudge';
@@ -73,6 +74,7 @@ import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
 import { HomeProjectsRail, type RailProject } from '@/components/home-projects-rail';
 import { platformLabel } from '@/components/platform-mark';
+import { SetupList } from '@/components/setup-list';
 import { SocialStack } from '@/components/social-stack';
 import { useRequestCounts } from '@/lib/use-request-counts';
 import { HomeRequestsCard } from '@/components/home-requests-card';
@@ -346,7 +348,9 @@ export default function HomeScreen() {
     approved: (pub?.approval_status ?? 'approved') === 'approved',
     hasActivity: hasAnyActivity,
   });
-  const showSetup = firstRun && setupSteps.some((s) => !s.done);
+  const newSetup = useAppCards((s) => s.setup);
+  // The short signup has its own list, so the older one stays away.
+  const showSetup = firstRun && !setupOpen(newSetup) && setupSteps.some((s) => !s.done);
 
   /**
    * The 0 → first transition, announced once. See lib/use-first-milestone.ts.
@@ -590,6 +594,13 @@ export default function HomeScreen() {
           <ErrorState message={error} onRetry={refresh} />
         ) : (
           <>
+            {/* The one section above the tiles: a locked creator can do nothing else. */}
+            {isCreator && newSetup && setupOpen(newSetup) ? (
+              <Appear index={nextStep()}>
+                <SetupList setup={newSetup} />
+              </Appear>
+            ) : null}
+
             {isCreator ? (
               <Appear index={nextStep()}>
                 <HomeTiles tiles={[viewsTile, socialsTile]} />
@@ -632,7 +643,7 @@ export default function HomeScreen() {
               </Appear>
             ) : null}
 
-            {verifyItems.length > 0 && !showSetup ? (
+            {verifyItems.length > 0 && !showSetup && !newSetup?.locked ? (
               <Appear index={nextStep()}>
                 <View style={[{ paddingHorizontal: 16, borderRadius: t.radii.xl, backgroundColor: t.color.surfaceCard }, t.shadows.card]}>
                   <HomeInbox items={verifyItems} />

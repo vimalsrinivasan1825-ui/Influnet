@@ -11,6 +11,8 @@ import { creatorsLevelUp } from '@/lib/level-up';
 import { applicantCards } from '@/lib/campaign-applicants';
 import { notifyUser } from '@/lib/notify';
 import { z } from 'zod';
+import { LOCKED_MESSAGE } from '@influnet/core';
+import { isInstagramLocked } from '@/lib/creator-setup';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { requireWeeklyQuota, releaseWeeklyQuota } from '@/lib/entitlements';
@@ -120,6 +122,9 @@ export async function POST(
     // Cannot apply to own campaign
     if (campaign.business_user_id === user.id) {
       return jsonError(400, 'You cannot apply to your own campaign');
+    }
+    if (await isInstagramLocked(user.id)) {
+      return NextResponse.json({ error: LOCKED_MESSAGE, reason: 'instagram_locked' }, { status: 403 });
     }
 
     const parsed = ApplySchema.safeParse(await req.json().catch(() => ({})));

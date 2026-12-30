@@ -22,6 +22,7 @@ import { Button, Card, Txt } from '@/components/ui';
 import { endpoints } from '@/lib/api';
 import { useAnnouncementCheck } from '@/lib/announcement-check';
 import { useNotificationToast } from '@/lib/notification-toast';
+import { usePopupOpen } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { toMobileHref } from '@/lib/notification-link';
 import { ProPaymentHost } from '@/components/pro-payment-card';
@@ -109,6 +110,7 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
   );
 
   const modal = items.find((a) => a.style === 'modal' || a.image_url);
+  usePopupOpen(!!modal);
   // The card narrows on short phones so a poster is always shown whole: it
   // carries its own words, so nothing may be cut off.
   const ratio = shape && shape.url === modal?.image_url ? shape.ratio : 0.8;

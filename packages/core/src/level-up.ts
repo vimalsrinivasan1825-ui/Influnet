@@ -13,6 +13,8 @@
  * inside the public profile view.
  */
 
+import { setupStarReason } from './setup';
+
 export interface Level {
   level: number;
   key: string;
@@ -154,13 +156,13 @@ export function replyBand(minutes: number | null | undefined): string | null {
 
 // ── What the server sends ────────────────────────────────────────────────────
 
-export type StarAction = 'open' | 'reply' | 'verify' | 'portfolio' | 'rated';
+export type StarAction = 'open' | 'reply' | 'verify' | 'portfolio' | 'rated' | 'setup';
 
 export interface StarRow {
   id: number;
   action: StarAction;
   points: number;
-  detail: { brand?: string; minutes?: number; platform?: string; title?: string; rating?: number };
+  detail: { brand?: string; minutes?: number; platform?: string; title?: string; rating?: number; item?: string };
   earned_at?: string;
   revoked_at?: string | null;
 }
@@ -227,6 +229,7 @@ export function starReason(s: Pick<StarRow, 'action' | 'detail'>): string {
     case 'reply': return d.brand ? `Replied to ${d.brand}` : 'Replied to a brand';
     case 'verify': return `Verified your ${networkName(d.platform)}`;
     case 'portfolio': return 'Added work to your portfolio';
+    case 'setup': return setupStarReason(d.item);
     case 'rated': return d.brand ? `${d.brand} rated you ${d.rating} out of 5` : 'Rated by a brand';
   }
 }

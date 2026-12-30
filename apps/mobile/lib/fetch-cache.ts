@@ -127,6 +127,7 @@ const HARMLESS_WRITES = [
   '/api/notifications',
   '/api/announcements',
   '/api/level-up',
+  '/api/app-cards',
   '/api/stream/',
   '/api/uploads/',
   '/api/auth/',

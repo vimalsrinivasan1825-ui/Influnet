@@ -15,25 +15,28 @@ import { endpoints } from './api';
  *
  * `null` means "still loading"; wizards should not decide anything yet.
  */
-export function useOtpRequirement(): boolean | null {
-  const [required, setRequired] = useState<boolean | null>(null);
+export const useOtpRequirement = (): boolean | null => useSignupConfig().otpRequired;
+
+/** `short`: the account is made first and Instagram is verified after (migration 245). */
+export function useSignupConfig(): { otpRequired: boolean | null; short: boolean } {
+  const [config, setConfig] = useState<{ otpRequired: boolean | null; short: boolean }>({ otpRequired: null, short: false });
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const res = await endpoints.getAuthConfig<{ phoneOtpEnabled?: boolean }>();
+      const res = await endpoints.getAuthConfig<{ phoneOtpEnabled?: boolean; shortSignup?: boolean }>();
       if (cancelled) return;
       // Unreachable config → assume OFF. Assuming ON would strand the user on a
       // step they cannot complete; the server gate still refuses an unverified
       // number, so this cannot let anyone through that shouldn't be.
-      setRequired(res.ok ? res.data?.phoneOtpEnabled === true : false);
+      setConfig({ otpRequired: res.ok && res.data?.phoneOtpEnabled === true, short: res.ok && res.data?.shortSignup === true });
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return required;
+  return config;
 }
 
 export interface PhoneOtpState {

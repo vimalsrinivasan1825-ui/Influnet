@@ -33,6 +33,9 @@
       "name": "announcements"
     },
     {
+      "name": "app-cards"
+    },
+    {
       "name": "auth"
     },
     {
@@ -528,6 +531,95 @@
         ],
         "x-access": "admin",
         "x-admin-section": "analytics",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/app-cards": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_app_cards",
+        "summary": "The cards that come up when the app opens (migration 245).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Broadcasts** (`broadcasts`).\n\n**Source:** `apps/web/src/app/api/admin/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "broadcasts",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -3195,6 +3287,78 @@
         }
       }
     },
+    "/api/app-cards": {
+      "get": {
+        "tags": [
+          "app-cards"
+        ],
+        "operationId": "get_app_cards",
+        "summary": "The card to show at this app opening, and a creator's setup and lock: { card, setup }.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `app-cards` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "app-cards",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "app-cards"
+        ],
+        "operationId": "post_app_cards",
+        "summary": "Record that a card was shown or tapped.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `app-cards` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/app-cards/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "app-cards",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/auth/check-email": {
       "get": {
         "tags": [
@@ -3412,6 +3576,9 @@
                   "type": "object",
                   "properties": {
                     "phoneOtpEnabled": {
+                      "type": "boolean"
+                    },
+                    "shortSignup": {
                       "type": "boolean"
                     }
                   },

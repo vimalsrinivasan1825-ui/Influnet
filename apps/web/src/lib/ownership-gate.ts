@@ -13,6 +13,8 @@
 import type { NextResponse } from 'next/server';
 import { jsonError } from './api';
 import { flag } from './feature-flags';
+import { LOCKED_MESSAGE } from '@influnet/core';
+import { isInstagramLocked } from './creator-setup';
 
 /**
  * Resolved from the `feature_flags` table (migration 137), falling back to the
@@ -32,8 +34,11 @@ export async function requireVerifiedOwnership(
   user: { id: string },
   role: string | null | undefined,
 ): Promise<NextResponse | null> {
-  if (!ownershipGateEnabled()) return null;
   if (role !== 'influencer') return null;
+  // Made by the short signup, which promised exactly this. No switch: the same
+  // rule is a trigger in the database (migration 245).
+  if (await isInstagramLocked(user.id)) return jsonError(403, LOCKED_MESSAGE);
+  if (!ownershipGateEnabled()) return null;
 
   const { data: verified, error } = await supabase.rpc('has_verified_instagram_ownership', {
     p_user_id: user.id,

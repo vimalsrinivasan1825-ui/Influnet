@@ -52,7 +52,8 @@ export function toMobileHref(link: string | null | undefined): Href | null {
     }
 
     case 'campaigns':
-      return id && id !== 'new' ? { pathname: '/campaigns/[id]', params: { id } } : '/campaigns';
+      if (id === 'new') return '/campaigns/new';
+      return id ? { pathname: '/campaigns/[id]', params: { id } } : '/campaigns';
 
     case 'first-collab':
       return '/first-collab';
@@ -72,6 +73,8 @@ export function toMobileHref(link: string | null | undefined): Href | null {
     case 'settings':
       // "Add my work": the web keeps that form in settings, the app has its own screen.
       if (query.get('add') === 'work') return '/portfolio/add';
+      // One thing left from the short signup (migration 245).
+      if (query.get('setup')) return { pathname: '/setup/[item]', params: { item: query.get('setup')! } };
       // The bio-line reminder: the text to copy is on the verification screen here.
       return query.get('show') === 'bio' ? '/verification' : '/settings';
     case 'verification':

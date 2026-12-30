@@ -21,6 +21,7 @@ import { useBootProgress } from '@/lib/use-boot-progress';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AppUpdateBanner } from '@/components/app-update-banner';
 import { NotificationToastHost } from '@/components/notification-toast-host';
+import { AppCardHost } from '@/components/app-card';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
@@ -266,6 +267,7 @@ export default function RootLayout() {
               <Stack.Screen name="projects/[id]/files" options={{ title: 'Files and receipts', ...whiteScreen }} />
               <Stack.Screen name="projects/deleted" options={{ title: 'Deleted projects', ...whiteScreen }} />
               <Stack.Screen name="projects/finished" options={{ title: 'Finished', ...whiteScreen }} />
+              <Stack.Screen name="setup/[item]" options={{ title: '', ...whiteScreen }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
               <Stack.Screen name="social-accounts" options={{ title: 'Social accounts' }} />
               <Stack.Screen name="social-analytics" options={{ title: 'Your socials' }} />
@@ -339,6 +341,9 @@ export default function RootLayout() {
           {/* Admin broadcasts shown in-app: a banner under the header or a
               one-time pop-up (migration 157). */}
           <AnnouncementHost ready={introDone} />
+
+          {/* The console's own cards, last in line (migration 245). */}
+          <AppCardHost enabled={introDone} />
 
           {/* The explanation shown before the OS notification prompt, only after a
               meaningful action (lib/push-prompt.ts). Nothing asks on app open. */}

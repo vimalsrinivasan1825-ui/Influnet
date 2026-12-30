@@ -31,13 +31,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 
-export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate';
+/** `short_signup`: the app makes a creator's account before Instagram is verified (migration 245). */
+export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate' | 'short_signup';
 
 export const FLAG_KEYS: readonly FlagKey[] = [
   'phone_otp',
   'notify_emails',
   'subscriptions',
   'ownership_gate',
+  'short_signup',
 ] as const;
 
 /**
@@ -89,6 +91,7 @@ const ENV_FALLBACK: Record<FlagKey, () => boolean> = {
   notify_emails: () => (process.env.NOTIFY_EMAILS_ENABLED || '').trim().split(/\s+/)[0] === 'true',
   subscriptions: () => process.env.SUBSCRIPTIONS_ENABLED === 'true',
   ownership_gate: () => process.env.OWNERSHIP_GATE_ENABLED === 'true',
+  short_signup: () => process.env.SHORT_SIGNUP_ENABLED === 'true',
 };
 
 interface Row {
@@ -177,6 +180,7 @@ export function allFlags(): Record<FlagKey, boolean> {
     notify_emails: flag('notify_emails'),
     subscriptions: flag('subscriptions'),
     ownership_gate: flag('ownership_gate'),
+    short_signup: flag('short_signup'),
   };
 }
 

@@ -76,6 +76,9 @@ export type AdminAction =
   | 'star_removed'
   | 'star_restored'
   // First collab and daily nudges (migration 224)
+  | 'app_card_saved'
+  | 'app_card_deleted'
+  | 'app_card_settings_updated'
   | 'first_collab_settings_updated'
   | 'first_collab_started'
   | 'first_collab_reset'

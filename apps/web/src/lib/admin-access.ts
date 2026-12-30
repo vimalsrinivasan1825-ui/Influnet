@@ -73,8 +73,8 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'subscribers', label: 'Premium subscribers', group: 'Payments', description: 'Pro subscriptions and renewals.',
     pages: ['/dashboard/admin/subscribers'], api: ['subscriptions'], insights: ['subscribers'] },
   // ── Engagement ───────────────────────────────────────────────────────────
-  { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users.',
-    pages: ['/dashboard/admin/broadcasts'], api: ['broadcasts'], insights: ['push_devices'] },
+  { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users, and the cards shown when the app opens.',
+    pages: ['/dashboard/admin/broadcasts', '/dashboard/admin/app-cards'], api: ['broadcasts', 'app-cards'], insights: ['push_devices', 'app_cards'] },
   { key: 'leads', label: 'Leads', group: 'Engagement', description: 'Sales CRM leads and notes.',
     pages: ['/dashboard/admin/leads'], api: ['leads'], insights: ['leads'] },
   { key: 'early_access', label: 'Early access', group: 'Engagement', description: 'Waitlist and early-access sign-ups.',

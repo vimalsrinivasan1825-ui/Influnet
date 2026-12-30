@@ -31,7 +31,7 @@ const SENT: Record<string, string> = {
   collab_offer: "The first request", collab_offered: "Request still open", collab_accepted: "Pick an idea", collab_tomorrow: "Reel day is tomorrow", collab_today: "Reel day",
   collab_late: "Send the link", collab_counting: "Send your views", collab_final: "Final views", result_won: "Won", result_missed: "Missed", views_updated: "Views updated",
   views_rejected: "New screenshot needed", request: "A brand is waiting", turn: "Your move on a project", unread: "Unread messages", applicants: "Creators applied",
-  streak: "Keep your streak", star: "Today's star", viewed: "Profile views", campaigns: "Open campaigns", verify: "Verify Instagram", portfolio: "Add a work",
+  streak: "Keep your streak", star: "Today's star", viewed: "Profile views", campaigns: "Open campaigns", verify: "Verify Instagram", setup: "Finish your profile", portfolio: "Add a work",
 };
 
 export default function FirstCollabAdminPage() {

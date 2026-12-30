@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -14,7 +14,7 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { completeSignup, useUsernameAvailability, useEmailAvailability, useUsernameSuggestions, useInstagramAvailability } from '@/lib/use-signup';
-import { usePhoneOtp, useOtpRequirement } from '@/lib/use-phone-otp';
+import { usePhoneOtp, useSignupConfig } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
 import { useSocialConnect } from '@/lib/use-social-connect';
 import { WizardStep } from '@/components/wizard';
@@ -71,11 +71,13 @@ function artFor(title: string) {
   if (title.startsWith('First')) return ART.name;
   if (title.startsWith('Claim')) return ART.link;
   if (title.startsWith('Create')) return ART.login;
-  if (title.startsWith('Connect') || title.startsWith('Confirm')) return ART.social;
+  if (title.startsWith('Connect') || title.startsWith('Add') || title.startsWith('Confirm')) return ART.social;
   if (title.startsWith('What')) return ART.name;
   if (title.startsWith('Your rate')) return ART.login;
   return ART.phone;
 }
+
+interface Step { title: string; accent: string; subtitle: string; valid: boolean; body: ReactNode; preview?: ReactNode; key?: string }
 
 /** Where the phone is confirmed; an expired code comes back here. */
 const PHONE_STEP = 3;
@@ -125,7 +127,7 @@ export default function CreatorSignup() {
   const emailAvailability = useEmailAvailability(email);
   const instagramAvailability = useInstagramAvailability(instagram);
   const otp = usePhoneOtp({ email, name, role: 'influencer' });
-  const otpRequired = useOtpRequirement();
+  const { otpRequired, short } = useSignupConfig();
 
   // Lookups now run on an explicit Connect tap instead of a typing debounce.
   // The debounce spent a billed provider call on every pause mid-handle —
@@ -212,6 +214,8 @@ export default function CreatorSignup() {
         username: username.trim().toLowerCase(),
         instagramHandle: instagram.trim().replace(/^@/, '') || undefined,
         instagramDeferred: igDeferred || undefined,
+        // The account comes first; it stays locked until Instagram is verified.
+        shortSignup: short || undefined,
         // Only sent when the scrape actually returned one, matching web. Without
         // it a mobile signup landed with instagram_followers NULL and ranked
         // below equivalent web signups in discovery until the first refresh.
@@ -301,7 +305,7 @@ export default function CreatorSignup() {
     return () => clearTimeout(timer);
   }, [step, otp.token, otpRequired]);
 
-  const steps = [
+  const phoneAndBefore = [
     {
       title: 'First, what should',
       accent: 'we call you?',
@@ -455,6 +459,43 @@ export default function CreatorSignup() {
       valid: otpRequired === null ? false : otpRequired ? !!otp.token : true,
       body: <PhoneOtpStep otp={otp} required={otpRequired === true} note="If you stop halfway, we may email you to help you finish." />,
     },
+  ];
+
+  // Everything else is asked once they are in (app/setup/[item].tsx).
+  const shortEnd = [
+    {
+      title: 'Add your',
+      accent: 'Instagram.',
+      subtitle: 'We fill in your profile from it. You verify it once your account is made.',
+      valid:
+        instagram.trim().length > 1 &&
+        // A private account can still join: it has to be public to be verified.
+        ['connected', 'private', 'error'].includes(igConnect.status) &&
+        instagramAvailability.status !== 'taken' &&
+        instagramAvailability.status !== 'invalid' &&
+        consentComplete(consent),
+      body: (
+        <View style={{ gap: t.spacing.lg }}>
+          <SocialConnectField
+            platform="instagram"
+            label="Instagram handle"
+            value={instagram}
+            onChangeText={setInstagram}
+            connect={igConnect}
+            privateOk
+            error={
+              instagramAvailability.status === 'taken' || instagramAvailability.status === 'invalid'
+                ? instagramAvailability.message
+                : null
+            }
+          />
+          <ConsentFields value={consent} onChange={setConsent} />
+        </View>
+      ),
+    },
+  ];
+
+  const longEnd = [
     {
       title: 'Connect where',
       accent: 'you post.',
@@ -711,6 +752,8 @@ export default function CreatorSignup() {
       ),
     },
   ];
+
+  const steps: Step[] = [...phoneAndBefore, ...(short ? shortEnd : longEnd)];
 
   // Clamped because the step list is now dynamic: clearing the Instagram
   // handle removes the ownership step, and an index left pointing past the end

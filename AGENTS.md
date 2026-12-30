@@ -291,6 +291,29 @@ appears among the conversations. The older `/api/support/tickets` routes stay fo
 installed apps. An `internal` message is a note for the team: never notify the
 person about one, and never return one outside `/api/admin/support`.
 
+## Short signup, its lock, and the cards on opening
+
+Migration 245. In the app a creator's account is made from five steps, and
+Instagram is verified afterwards. Everything else signup used to ask is asked
+later, one screen each (`app/setup/[item].tsx`), and pays stars once.
+
+- **The flag only picks the signup. The database holds the lock.**
+  `instagram_locked()` is true for an account made by the short signup
+  (`creator_setup.short`) until its Instagram is proven. Turning `short_signup`
+  off does not unlock anyone, and older accounts are never locked.
+- A locked creator cannot apply or accept (triggers, plus 403s in the routes) and
+  brands cannot find them. **A brand may still send them a request**: it is a
+  reason to verify. The public page stays open, because its link is the proof.
+- `creator_setup_items()` in SQL and `packages/core/src/setup.ts` list the same
+  things; `tests/unit/short-signup.test.ts` compares them.
+- **Cards on opening** are chosen by `app_card_next()` only. The app shows what it
+  is given and reports `shown`. It goes last: after the daily star, and not at all
+  in an opening where Today, a broadcast or the Pro card showed
+  (`lib/popup-busy.ts`; a new pop-up that takes the screen must call it).
+- `SHORT_SIGNUP_ENABLED` and `APP_CARDS_DEFAULT` are what applies until a super
+  admin chooses in the console (App cards & signup). `deploy-dev.yml` sets both on
+  for dev; everywhere else they are off.
+
 ## The admin CRM can message real people
 
 `/dashboard/admin/broadcasts` sends real push notifications, in-app pop-ups and

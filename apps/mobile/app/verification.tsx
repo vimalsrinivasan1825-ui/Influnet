@@ -22,7 +22,7 @@ import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
 import { endpoints } from '@/lib/api';
-import { refreshLevelUp } from '@/lib/level-up';
+import { refreshSetup, useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { CopyForBio } from '@/components/copy-for-bio';
@@ -113,6 +113,7 @@ export default function VerificationScreen() {
 
   // `verifyUrl` is now the creator's public profile link, not a one-time code.
   const isCreator = useIsCreator();
+  const locked = useInstagramLocked();
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -229,7 +230,7 @@ export default function VerificationScreen() {
       // "unverified" with nothing queued and no indication anything was
       // outstanding. Fire-and-forget, exactly as web does.
       void endpoints.startVerification({}).catch(() => {});
-      void refreshLevelUp();
+      void refreshSetup();
       await loadProfile();
       refresh();
       refreshPipeline();
@@ -262,6 +263,8 @@ export default function VerificationScreen() {
       {/* Profile verification — separate from the ownership claim below. Shown
           first because a `rejected` / `needs_more_info` result here is the one
           thing a creator would otherwise never see on mobile. */}
+      {/* Not for someone from the short signup who still has the link to add: one thing to do. */}
+      {locked && !owned ? null : (
       <Card style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm }}>
           <Txt variant="footnote" tone="muted">
@@ -338,6 +341,7 @@ export default function VerificationScreen() {
           />
         ) : null}
       </Card>
+      )}
 
       {owned ? (
         <Card style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing['2xl'] }}>

@@ -39,6 +39,8 @@ export interface SocialConnectFieldProps {
   linkOnly?: boolean;
   /** Checks are down: stands in for Connect and its error, except while one runs. */
   outage?: React.ReactNode;
+  /** A private account does not stop them here; say what it means for later. */
+  privateOk?: boolean;
 }
 
 export function SocialConnectField({
@@ -52,6 +54,7 @@ export function SocialConnectField({
   error,
   linkOnly,
   outage,
+  privateOk,
 }: SocialConnectFieldProps) {
   const t = useTheme();
   const Icon = SOCIAL_ICONS[platform];
@@ -133,15 +136,16 @@ export function SocialConnectField({
       )}
 
       {status === 'private' && (
-        <Shell tone="danger">
-          <Lock size={20} color={t.color.danger} />
+        <Shell tone={privateOk ? 'neutral' : 'danger'}>
+          <Lock size={20} color={privateOk ? t.color.contentMuted : t.color.danger} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="footnote" tone="danger">
+            <Txt variant="footnote" tone={privateOk ? undefined : 'danger'}>
               @{clean} is private
             </Txt>
             <Txt variant="footnote" tone="muted">
-              We can&apos;t read follower numbers or verify ownership on a private account.
-              Switch it to public, or use a different handle, to continue.
+              {privateOk
+                ? 'You can go on. Make it public before you verify it, so we can read it.'
+                : "We can't read follower numbers or verify ownership on a private account. Switch it to public, or use a different handle, to continue."}
             </Txt>
           </View>
         </Shell>

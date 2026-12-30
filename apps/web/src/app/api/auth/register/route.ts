@@ -9,6 +9,7 @@ import { deliverEmail } from '@/lib/email/policy';
 import { consentProblem, consentVersion, stripConsentFields } from '@/lib/signup-consent';
 import { captureServer } from '@/lib/analytics-server';
 import { rememberVerifyLater } from '@/lib/instagram-verify-later';
+import { beginShortSignup } from '@/lib/creator-setup';
 import { forgetSignupStart } from '@/lib/signup-starts';
 
 export async function POST(req: Request) {
@@ -176,6 +177,8 @@ export async function POST(req: Request) {
     // with an unverified number.
     const instagramDeferred = payload.instagramDeferred === true;
     delete payload.instagramDeferred;
+    const shortSignup = payload.shortSignup === true && payload.role === 'influencer';
+    delete payload.shortSignup;
 
     const phoneToken = (payload as Record<string, unknown>).phoneVerificationToken;
     delete (payload as Record<string, unknown>).phoneVerificationToken;
@@ -277,12 +280,13 @@ export async function POST(req: Request) {
       const userId = userData?.user?.id;
       if (userId) {
         // The funnel's first fact: a profile now exists for this account.
-        captureServer('signup_completed', userId, { role: payload.role, reconstructed }, req);
+        captureServer('signup_completed', userId, { role: payload.role, reconstructed, short: shortSignup }, req);
         // register_profile persists the FULL profile (bio/niche/handles/collab
         // types) in one RPC — unlike the funnel's intended web wizard, there is
         // no separate "complete your profile" step after account creation, so
         // this fires at the same instant rather than never firing at all.
         captureServer('profile_completed', userId, { role: payload.role }, req);
+        if (shortSignup) await beginShortSignup(userId);
         if (instagramDeferred && payload.role === 'influencer' && payload.instagramHandle) {
           await rememberVerifyLater(userId);
         }
