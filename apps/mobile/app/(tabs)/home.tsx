@@ -53,7 +53,8 @@ import { useVerificationNudge } from '@/lib/use-verification-nudge';
 import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { collabNewsId, useFirstCollab } from '@/lib/first-collab';
 import { collabArt, FirstCollabCard } from '@/components/first-collab/card';
-import { BioLineCard, useBioLineDue } from '@/components/bio-line-card';
+import { BioLineCard } from '@/components/bio-line-card';
+import { useBioLineDue } from '@/lib/bio-line';
 import { RankCard } from '@/components/rank-card';
 import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
 import { HomeHeader } from '@/components/home-header';
@@ -420,7 +421,7 @@ export default function HomeScreen() {
     label: 'Your page',
     figure: attention ? formatCount(views) : 'Views',
     unit: attention ? (views === 1 ? 'view' : 'views') : undefined,
-    note: !views ? 'Share your link' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention?.window_days ?? 30} days`,
+    note: !views ? 'Share it' : viewDelta != null && viewDelta !== 0 ? `${viewDelta > 0 ? 'Up' : 'Down'} ${Math.abs(viewDelta)}%` : `Last ${attention?.window_days ?? 30} days`,
     onPress: insight('profile'),
   };
 
@@ -470,22 +471,22 @@ export default function HomeScreen() {
   const mainCards: Square[] = [
     { key: 'views', title: 'Link views', figure: attention ? formatCount(views) : '–', lines: [{ text: viewsTile.note }], art: CARD_ART.views, onPress: insight('profile') },
     {
-      key: 'socials', title: 'Socials', ground: 'pink', art: CARD_ART.socials,
+      key: 'socials', title: 'Socials', ground: 'pink', socials,
       figure: String(socials.length), unit: `of ${SOCIAL_NETWORKS.length}`,
-      lines: [{ text: socials.length ? 'Connected' : 'Add accounts' }],
+      lines: [{ text: socials.length ? 'Added' : 'Add' }],
       onPress: () => router.push(socials.length ? '/social-analytics' : '/social-accounts'),
     },
     {
       key: 'projects', title: 'Projects', art: CARD_ART.projects, figure: String(active), unit: 'active',
       lines: active
         ? [
-            ...(yourMove.length ? [{ text: `${yourMove.length} waiting for you`, mine: true }] : []),
-            ...(theirs ? [{ text: `${theirs} with the brand` }] : []),
+            ...(yourMove.length ? [{ text: `${yourMove.length} waiting for you`, short: `${yourMove.length} waiting`, mine: true }] : []),
+            ...(theirs ? [{ text: `${theirs} with the brand`, short: `${theirs} with brand` }] : []),
           ]
         : [{ text: counts?.completed ? `${counts.completed} finished` : 'None yet' }],
       onPress: () => router.push('/projects'),
     },
-    { key: 'taps', title: 'Link taps', figure: formatCount(reach?.clicks ?? 0), lines: [{ text: channels[0] ? platformLabel(channels[0].link_type) : 'From your page' }], art: CARD_ART.taps, onPress: insight('visitors') },
+    { key: 'taps', title: 'Link taps', figure: formatCount(reach?.clicks ?? 0), lines: [{ text: channels[0] ? platformLabel(channels[0].link_type) : 'None yet' }], art: CARD_ART.taps, onPress: insight('visitors') },
   ];
   const placeCards: Square[] = [
     { key: 'reminders', title: 'Reminders', lines: [{ text: 'Plan your shoots' }], ground: 'white', art: CARD_ART.calendar, onPress: () => router.push('/reminders') },
@@ -720,7 +721,6 @@ export default function HomeScreen() {
                 />
                 <HomeProjectsRail
                   projects={railProjects}
-                  flat={isCreator}
                   onOpen={(id) => router.push(`/projects/${id}`)}
                 />
               </Appear>

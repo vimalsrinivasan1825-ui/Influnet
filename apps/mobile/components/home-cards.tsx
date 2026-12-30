@@ -5,11 +5,12 @@
  */
 import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View, type ImageSourcePropType, type TextStyle, type ViewStyle } from 'react-native';
-import { Image, type ImageStyle } from 'expo-image';
+import { Image } from 'expo-image';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react-native';
 import { CARD_ART } from '@/lib/home-art';
 import { useTheme } from '@/lib/theme';
 import type { RequestCounts } from '@/lib/use-request-counts';
+import { NetworkStack, stackOrder } from '@/components/network-stack';
 import { PressableScale, Txt } from '@/components/ui';
 
 type Ground = 'grey' | 'pink' | 'white' | 'brand';
@@ -61,38 +62,45 @@ export interface Square {
   figure?: string;
   unit?: string;
   /** Under it, one line each. `mine` is said in pink: it is waiting for them. */
-  lines: { text: string; mine?: boolean }[];
-  art: ImageSourcePropType;
+  lines: { text: string; short?: string; mine?: boolean }[];
+  art?: ImageSourcePropType;
+  /** Instead of a picture: every network, these ones in colour. */
+  socials?: string[];
   ground?: Ground;
   onPress: () => void;
 }
 
 /**
- * Title at the top, the number low in the card with a little room under it. With
- * two lines under the number the words need the whole width, so the picture moves
- * up beside the number instead of sitting in the corner under them.
+ * Title at the top, the number low in the card with a little room under it, the
+ * picture in the bottom right corner of every one. Two lines under the number need
+ * more width, so there the picture runs further off the right edge.
  */
 function SquareCard({ card, width }: { card: Square; width: number }) {
-  const t = useTheme();
+  const ground = useGround(card.ground);
   const small = width < 150;
   const pad = small ? 13 : 16;
-  const lifted = card.lines.length > 1;
-  const art = Math.round(width * (lifted ? (small ? 0.38 : 0.43) : card.figure ? (small ? 0.48 : 0.56) : 0.62));
-  const place: ImageStyle = lifted
-    ? { right: 0, top: width * (small ? 0.27 : 0.23) }
-    : { right: -width * 0.07, bottom: -width * 0.06 };
+  const two = card.lines.length > 1;
+  const art = Math.round(width * (card.figure ? (small ? 0.48 : 0.56) : 0.62));
   const lines = card.lines.map((l) => (
-    <Txt key={l.text} variant="footnote" tone={l.mine ? 'brand' : 'muted'} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontWeight: l.mine ? '600' : '500' }}>{l.text}</Txt>
+    <Txt key={l.text} variant="footnote" tone={l.mine ? 'brand' : 'muted'} maxFontSizeMultiplier={1} numberOfLines={1} style={{ fontWeight: l.mine ? '600' : '500' }}>{small ? l.short ?? l.text : l.text}</Txt>
   ));
+  const stack = card.socials ? stackOrder(card.socials) : null;
+  const missing = stack?.filter((n) => !n.on).map((n) => n.label) ?? [];
   return (
     <PressableScale
       onPress={card.onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${card.title}: ${[card.figure && `${card.figure} ${card.unit ?? ''}`.trim(), ...card.lines.map((l) => l.text)].filter(Boolean).join('. ')}`}
+      accessibilityLabel={`${card.title}: ${[card.figure && `${card.figure} ${card.unit ?? ''}`.trim(), ...card.lines.map((l) => l.text), missing.length && `Not added yet: ${missing.join(', ')}`].filter(Boolean).join('. ')}`}
       style={{ width, height: width }}
     >
-      <View style={[useGround(card.ground), { flex: 1, padding: pad, paddingBottom: pad + 4 }]}>
-        <Image source={card.art} contentFit="contain" accessible={false} style={{ position: 'absolute', width: art, height: art, ...place }} />
+      <View style={[ground, { flex: 1, padding: pad, paddingBottom: pad + 4 }]}>
+        {card.socials ? (
+          <View style={{ position: 'absolute', right: small ? 6 : 8, bottom: pad }}>
+            <NetworkStack connected={card.socials} width={width * (small ? 0.5 : 0.54)} />
+          </View>
+        ) : (
+          <Image source={card.art} contentFit="contain" accessible={false} style={{ position: 'absolute', width: art, height: art, right: -width * (two ? (small ? 0.14 : 0.25) : 0.07), bottom: -width * 0.06 }} />
+        )}
         <Txt maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[card.figure || small ? CARD_TITLE : BIG_TITLE, { marginRight: 28 }]}>{card.title}</Txt>
         {card.figure ? (
           <View style={{ marginTop: 'auto' }}>

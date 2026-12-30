@@ -11,7 +11,6 @@ import { View } from 'react-native';
 // gesture-handler's ScrollView, so a horizontal drag beats the tab swipe.
 import { ScrollView } from 'react-native-gesture-handler';
 import { useTheme } from '@/lib/theme';
-import { useGround } from '@/components/home-cards';
 import { ProjectIcon } from '@/components/project-cover';
 import { PressableScale, ProgressBar, Txt } from '@/components/ui';
 
@@ -32,15 +31,11 @@ const CARD_WIDTH = 236;
 export function HomeProjectsRail({
   projects,
   onOpen,
-  flat,
 }: {
   projects: RailProject[];
   onOpen: (id: string) => void;
-  /** On a creator's Home, where the cards have a ground and no shadow. */
-  flat?: boolean;
 }) {
   const t = useTheme();
-  const ground = useGround();
   return (
     <ScrollView
       horizontal
@@ -65,7 +60,7 @@ export function HomeProjectsRail({
             style={{ width: CARD_WIDTH }}
           >
             <View
-              style={[{ flex: 1, backgroundColor: t.color.surfaceCard, borderRadius: t.radii.lg, padding: 16, gap: 14 }, flat ? ground : t.shadows.card]}
+              style={[{ flex: 1, backgroundColor: t.color.surfaceCard, borderRadius: t.radii.lg, padding: 16, gap: 14 }, t.shadows.card]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <ProjectIcon title={p.title} seed={p.id} size={42} />
@@ -83,7 +78,7 @@ export function HomeProjectsRail({
                 {p.nextAction}
               </Txt>
               <View style={{ gap: 8 }}>
-                <ProgressBar progress={(p.stageIndex + 1) / p.stageTotal} color={t.color.content} style={{ backgroundColor: flat ? t.color.hairlineStrong : t.color.hairline }} />
+                <ProgressBar progress={(p.stageIndex + 1) / p.stageTotal} color={t.color.content} style={{ backgroundColor: t.color.hairline }} />
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Txt variant="caption" style={{ color: status.color }}>
                     {status.label}
