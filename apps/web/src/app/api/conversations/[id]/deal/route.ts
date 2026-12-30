@@ -2,7 +2,6 @@ import { checkContent, contentProblemBody } from '@/lib/content-filter';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
-import { brandShowsVerified } from '@/lib/brand-badge';
 import { businessCards } from '@/lib/business-cards';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { notifyUser } from '@/lib/notify';
@@ -62,16 +61,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     // The other side's profile slug, so either person can open the other's page
     // straight from the chat: it is where both land once a request is accepted.
     let partnerSlug: string | null = null;
-    // A creator's tick is their badge; a brand's also needs approval.
-    let partnerVerified = Boolean(partner?.verified_badge);
     if (partner?.role === 'business_owner') {
       // The caller's client cannot read business_profiles.username (column
       // grants, migration 053) — the query failed and the link never showed.
       // Safe to resolve server-side: otherUserId is this conversation's
       // verified partner, and /b/<slug> enforces its own relationship gate.
-      const card = (await businessCards([otherUserId])).get(otherUserId);
-      partnerSlug = card?.username ?? null;
-      partnerVerified = brandShowsVerified({ badged: partnerVerified, approvalStatus: card?.approvalStatus });
+      partnerSlug = (await businessCards([otherUserId])).get(otherUserId)?.username ?? null;
     } else if (partner?.role === 'influencer') {
       const { data: creator } = await supabase
         .from('influencer_profiles')
@@ -153,7 +148,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     return NextResponse.json({
       other_user_id: otherUserId,
-      partner: partner ? { ...partner, slug: partnerSlug, verified_badge: partnerVerified } : null,
+      partner: partner ? { ...partner, slug: partnerSlug } : null,
       request: latest,
       requests: requests ?? [],
       projects: liveProjects,

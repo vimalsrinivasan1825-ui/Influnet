@@ -12,8 +12,7 @@ import { brandShowsVerified } from '@/lib/brand-badge';
  * viewed your profile" showed every viewer anonymously and a brand's Home card
  * came back empty.
  *
- * The service-role read is deliberately narrow — display columns and the
- * approval status creators are already told about, never
+ * The service-role read is deliberately narrow — three display columns, never
  * GST, address, contact or budget — and CALLERS MUST ONLY PASS IDS THE USER
  * ALREADY HAS A RELATIONSHIP WITH (a row they could read under RLS, or a
  * verified conversation partner). The slug is safe to hand out on those terms:
@@ -24,7 +23,6 @@ export interface BusinessCard {
   companyName: string | null;
   username: string | null;
   logoUrl: string | null;
-  approvalStatus: string | null;
 }
 
 export async function businessCards(ids: string[]): Promise<Map<string, BusinessCard>> {
@@ -34,7 +32,7 @@ export async function businessCards(ids: string[]): Promise<Map<string, Business
 
   const { data, error } = await createServerClient()
     .from('business_profiles')
-    .select('user_id, company_name, username, logo_url, approval_status')
+    .select('user_id, company_name, username, logo_url')
     .in('user_id', unique);
   if (error || !data) return out;
 
@@ -43,14 +41,12 @@ export async function businessCards(ids: string[]): Promise<Map<string, Business
     company_name: string | null;
     username: string | null;
     logo_url: string | null;
-    approval_status: string | null;
   }[]) {
     out.set(row.user_id, {
       userId: row.user_id,
       companyName: row.company_name,
       username: row.username,
       logoUrl: row.logo_url,
-      approvalStatus: row.approval_status,
     });
   }
   return out;
