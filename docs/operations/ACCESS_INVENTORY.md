@@ -66,7 +66,7 @@ addresses are kept in Azure only; this file is public. Set them with
 | Contact | Told about | Last test received |
 |---|---|---|
 | Founder, email | Everything | |
-| Teams channel | Everything | |
+| Teams channel | Everything | 2026-12-30 (live test sent) |
 | Second person | Everything | |
 | Phone (SMS and call) | Critical only, if set up | |
 

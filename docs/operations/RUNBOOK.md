@@ -28,8 +28,10 @@ Azure ingress and DNS.
 Azure watches the live app and writes to the people and the Teams channel in its
 contact groups (`influnet-live-critical`, `influnet-live-warning`). The rules are
 made by `scripts/setup-azure-alerts.sh`; change them there, not in the portal.
-**On 2026-12-30 they were not yet switched on for live**, and the every-minute
-check was not yet released. Run the script with `--with-watchdog` only after it is.
+**Switched on for live on 2026-12-30** (the two failed-request rules,
+`live-provider-refused` and `live-still-failing`), to the Teams channel only. The
+every-minute check was not yet released: run the script with `--with-watchdog`
+only after it is.
 
 | Alert | It means | First move |
 |---|---|---|
