@@ -98,6 +98,7 @@ export async function validatePhoneVerification(
   const sb = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
   );
 
   const { data, error } = await sb.rpc('validate_phone_verification_token', {

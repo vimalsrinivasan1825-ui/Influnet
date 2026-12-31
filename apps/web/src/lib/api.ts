@@ -402,6 +402,7 @@ export function callerClient(req: Request) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      auth: { persistSession: false, autoRefreshToken: false },
       global: {
         headers: { Authorization: req.headers.get('Authorization') ?? '' },
         fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' }),
@@ -556,6 +557,10 @@ export async function withAuth(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
+        // Without this every request leaves a 30-second timer running that keeps
+        // the client and the request in memory until the server crashes
+        // (2026-12-30). tests/unit/server-memory.test.ts guards every client.
+        auth: { persistSession: false, autoRefreshToken: false },
         global: {
           headers: {
             Authorization: authHeader,

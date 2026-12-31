@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureStreamChannel, ensureStreamUser } from '@/lib/stream';
+import { logger } from '@/lib/logger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { global: { headers: { Authorization: authHeader } } }
+      { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authHeader } } }
     );
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -72,7 +73,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, channelId: `conv_${conversationId}` });
   } catch (err) {
-    console.error('[Stream Channel] Error:', err);
+    // Through the logger: printed whole, a Stream error shows our Stream token.
+    logger.error('[Stream Channel] failed', { err });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

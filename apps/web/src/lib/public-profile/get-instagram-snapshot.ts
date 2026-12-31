@@ -11,6 +11,7 @@ import type { InstagramSnapshotView } from './creator-profile';
 const supabaseAnon = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
 const socialCacheUrl = (path: string) =>
