@@ -2493,6 +2493,46 @@
         }
       }
     },
+    "/api/admin/mac": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_mac",
+        "summary": "POST /api/admin/mac: open the developer login with this Mac's fingerprint (lib/owner-door.ts).",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `admin:mac` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mac/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "x-rate-limits": [
+          {
+            "bucket": "admin:mac",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/manual-payments": {
       "post": {
         "tags": [

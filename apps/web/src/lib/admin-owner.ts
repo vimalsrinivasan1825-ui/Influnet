@@ -11,9 +11,13 @@ interface NavGroup {
   items: Array<{ label: string; href: string; icon: string }>;
 }
 
+/** Sent by the server to the owner only, so no other admin's browser holds these words. */
+export const OWNER_TITLE = 'Developer console';
+export const OWNER_STEP = { label: 'Developer', body: 'You alone, above everyone. Opens only on your Mac. Nobody else can see this login.' };
+
 export const OWNER_NAV: NavGroup[] = [
   {
-    label: 'Owner',
+    label: 'Developer',
     items: [
       { label: 'Control room', href: '/dashboard/admin/control', icon: 'MonitorCog' },
       { label: 'Claude', href: '/dashboard/admin/claude', icon: 'Bot' },
@@ -34,7 +38,7 @@ export const OWNER_NAV: NavGroup[] = [
 ];
 
 /** /api/admin/<prefix> routes. */
-const OWNER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'errors', 'mcp', 'control'];
+const OWNER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'errors', 'mcp', 'control', 'mac'];
 
 export function isOwnerApi(pathname: string): boolean {
   const first = pathname.replace(/^\/api\/admin\/?/, '').split('/')[0];

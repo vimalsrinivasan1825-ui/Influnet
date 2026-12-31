@@ -120,6 +120,8 @@ export type AdminAction =
   | 'mcp_action_declined'
   // The owner's control room (migration 266)
   | 'admin_sessions_ended'
+  | 'developer_mac_registered'
+  | 'developer_opened'
   // Scheduled jobs on the health page (migration 251)
   | 'scheduled_job_timer_connected'
   | 'scheduled_job_mode_changed'

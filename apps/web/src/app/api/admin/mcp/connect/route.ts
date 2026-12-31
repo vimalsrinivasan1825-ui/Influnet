@@ -3,16 +3,17 @@
  *      the request is not a real one. The connect screen shows this.
  * POST /api/admin/mcp/connect → { redirect }
  *
- * The person pressed Allow on the connect screen. Needs a code from the
- * authenticator app typed within the last 5 minutes, so an open laptop, a stolen
+ * The person pressed Allow on the connect screen. Needs the Mac's fingerprint
+ * within the last 5 minutes, so an open laptop, a stolen
  * session or a click that was tricked out of someone is not enough.
  */
-import { adminJson, adminNoRoute, jsonError, secondFactorAt, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, sessionIdOf, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
+import { readDoor } from '@/lib/owner-door';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { issuer, newToken, readConnectParams, sha256 } from '@/lib/mcp/oauth';
 
-const RECENT_SECONDS = 5 * 60;
+const RECENT_MS = 5 * 60_000;
 
 export async function GET(req: Request) {
   try {
@@ -34,7 +35,8 @@ export async function POST(req: Request) {
     if (!auth.ok) return auth.res;
     const limited = await enforceRateLimit(req, { bucket: 'mcp:connect', key: auth.user.id, limit: 10, windowMs: 60_000 });
     if (limited) return limited;
-    if (Date.now() / 1000 - secondFactorAt(req) > RECENT_SECONDS) return jsonError(403, 'Enter a new code from your authenticator app.');
+    const { openedAt } = await readDoor(auth.supabase, auth.user.id, sessionIdOf(req));
+    if (Date.now() - openedAt > RECENT_MS) return jsonError(403, 'Use your fingerprint again to connect Claude.');
 
     const p = readConnectParams((await req.json().catch(() => null)) ?? {});
     if ('problem' in p) return jsonError(400, p.problem);

@@ -23,6 +23,7 @@ import {
   type AdminAccess,
   type AdminLevel,
 } from './admin-access';
+import { DOOR_MESSAGES, readDoor, type Door, type DoorProblem } from './owner-door';
 import { isConsoleOwner, isOwnerApi, withoutOwner, type OwnerIdentity } from './admin-owner';
 
 /**
@@ -327,7 +328,6 @@ export async function withAdmin(
     return mfa && NextResponse.json({ error: ADMIN_MFA_MESSAGES[mfa], code: mfa }, { status: 403 });
   };
   const early = mfaRefusal(process.env.ADMIN_REQUIRE_MFA === 'true');
-  if (early) return { ok: false, res: early };
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) {
@@ -345,6 +345,12 @@ export async function withAdmin(
     }
   );
 
+  // The owner's second step is the Mac, checked below, so only their request goes on.
+  if (early) {
+    const who = await consoleOwner(supabase);
+    if (who === 'unknown' || who?.id !== auth.user.id) return { ok: false, res: early };
+  }
+
   const resolved = await resolveAdminAccess(supabase, auth.user.id);
   if (resolved.status === 'disabled') {
     return { ok: false, res: jsonError(403, 'Your team account has been disabled. Ask the person who added you to re-enable it.') };
@@ -361,8 +367,8 @@ export async function withAdmin(
   }
   const isOwner = resolved.access.tier === 'super' && owner?.id === auth.user.id;
   const access: AdminAccess = isOwner ? { ...resolved.access, isOwner } : resolved.access;
-  // The owner holds everything, so the second factor is not optional for them.
-  const late = isOwner ? mfaRefusal(true) : null;
+  // The owner holds everything, so for them the Mac is not optional.
+  const late = isOwner ? await doorRefusal(req, supabase, auth.user) : early;
   if (late) return { ok: false, res: late };
 
   let pathname = '';
@@ -504,24 +510,49 @@ async function consoleOwner(serviceClient: any): Promise<OwnerIdentity | null | 
 }
 
 /**
+ * What still stands between the owner and the console, or null when the door is open.
+ * No Mac yet: the authenticator code first, then the registering screen, nothing else.
+ */
+async function doorRefusal(req: Request, supabase: any, user: User): Promise<NextResponse | null> {
+  const refuse = (code: DoorProblem | AdminMfaProblem, message: string) => NextResponse.json({ error: message, code }, { status: 403 });
+  let door: Door;
+  try {
+    door = await readDoor(supabase, user.id, sessionIdOf(req));
+  } catch (err) {
+    return jsonError(503, 'Could not check your sign-in. Please try again.', err);
+  }
+  if (door.mac) return door.open ? null : refuse('fingerprint_required', DOOR_MESSAGES.fingerprint_required);
+  const mfa = adminMfaProblem({ aal: tokenAal(req), hasVerifiedFactor: hasVerifiedFactor(user), required: true });
+  return mfa ? refuse(mfa, ADMIN_MFA_MESSAGES[mfa]) : refuse('fingerprint_setup_required', DOOR_MESSAGES.fingerprint_setup_required);
+}
+
+/** For /api/admin/mac alone: the owner, signed in, whether or not the door is open yet. */
+export async function withOwnerAtTheDoor(req: Request): Promise<
+  | { ok: true; supabase: any; user: User; door: Door; secondFactor: boolean }
+  | { ok: false; res: NextResponse }
+> {
+  const auth = await withAuth(req, { role: 'admin' as UserRole });
+  if (!auth.ok) return auth;
+  const supabase = serviceRoleClient();
+  if (!supabase) return { ok: false, res: jsonError(500, 'Server misconfigured: missing service role key') };
+  if (!(await isConsoleOwner(supabase, auth.user.id)) || !(await isSuperAdmin(supabase, auth.user.id))) {
+    return { ok: false, res: adminNotFound() };
+  }
+  return { ok: true, supabase, user: auth.user, door: await readDoor(supabase, auth.user.id, sessionIdOf(req)), secondFactor: tokenAal(req) === 'aal2' };
+}
+
+/**
  * The owner only: the control room and Claude. Everyone else gets a 404, and the
- * owner is refused without the authenticator app, whatever ADMIN_REQUIRE_MFA says.
+ * owner is refused until this sign-in was opened with their Mac (lib/owner-door.ts).
  */
 export async function withOwner(req: Request): ReturnType<typeof withSuperAdmin> {
   const auth = await withAdmin(req);
   if (!auth.ok) return auth;
   // Asked again, not from the 15-second copy.
   if (!(await isConsoleOwner(auth.supabase, auth.user.id))) return { ok: false, res: adminNotFound() };
-  // Claude has no sign-in of its own here: mcp_who() has already asked for the factor.
-  if (!mcpReaders.has(req) && !secondFactorAt(req)) {
-    return {
-      ok: false,
-      res: NextResponse.json(
-        { error: 'Set up two-factor sign-in first: this page opens only with your authenticator app.', code: 'mfa_enroll_required' },
-        { status: 403 },
-      ),
-    };
-  }
+  // Claude has no sign-in of its own here: mcp_who() has already checked the connection.
+  const refused = mcpReaders.has(req) ? null : await doorRefusal(req, auth.supabase, auth.user);
+  if (refused) return { ok: false, res: refused };
   return auth;
 }
 

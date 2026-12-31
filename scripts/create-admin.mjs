@@ -50,6 +50,11 @@
  *                                see this login. Use an address that belongs to
  *                                no customer account.
  *
+ *   --forget-mac                 for a lost or replaced Mac: the owner's login opens on
+ *                                no Mac until the owner registers one again, which
+ *                                needs the password and the authenticator code. Changes
+ *                                nothing else. Confirm the request is really theirs.
+ *
  * ── Team (migration 176) ──────────────────────────────────────────────────
  *   A plain admin made here gets every non-developer section. Narrower admins
  *   and staff are created from the console (Team & roles), where a super admin
@@ -146,6 +151,23 @@ async function main() {
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     console.error('✗ Pass a valid --email.');
     process.exit(1);
+  }
+
+  if (flag('forget-mac')) {
+    const { data: owner, error } = await sb.rpc('console_owner_identity');
+    if (error) throw new Error(error.message);
+    const who = Array.isArray(owner) ? owner[0] : owner;
+    if (who?.email?.toLowerCase() !== email) throw new Error(`${email} is not the console owner on ${new URL(URL_).hostname}.`);
+    const { data: mac } = await sb.from('owner_devices').select('name, created_at').eq('user_id', who.id).maybeSingle();
+    if (!mac) return console.log('No Mac is registered. Nothing to forget.');
+    console.log(`Registered: ${mac.name}, since ${mac.created_at.slice(0, 10)} (${new URL(URL_).hostname})`);
+    if (!flag('confirm')) return console.log('Re-run with --confirm to forget it.');
+    const { error: gone } = await sb.from('owner_devices').delete().eq('user_id', who.id);
+    if (gone) throw new Error(gone.message);
+    await sb.from('admin_audit_log').insert({
+      actor_id: null, actor_email: 'scripts/create-admin.mjs', action: 'developer_mac_forgotten', target_type: 'admin_session', metadata: {},
+    });
+    return console.log('Forgotten. Every sign-in it had opened is closed.');
   }
 
   if (!flag('confirm')) {

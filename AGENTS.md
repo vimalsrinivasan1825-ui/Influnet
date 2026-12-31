@@ -495,8 +495,12 @@ Migration 265, `apps/web/src/lib/mcp/`, guide in
 
 Migrations 266, 272 and 273, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
 `console_owner` holds one row. No page can change who the owner is; only
-`scripts/create-admin.mjs --owner` can. The owner always needs the authenticator.
+`scripts/create-admin.mjs --owner` can.
 
+- **The owner's login opens on one Mac, with its fingerprint** (migration 275,
+  `lib/owner-door.ts`). A password and an authenticator code lead only to registering
+  that Mac. `is_admin()` and `withAdmin` both check it, so a script that signs in as the
+  owner is refused: use another super admin, or `tests/e2e/verify-275-one-mac.mjs`.
 - **The technical pages are the owner's alone** (`lib/admin-owner.ts`): health, vendors,
   errors, observability, rate limits, email, issues, Claude, control room. To every other
   admin, super admins included, the page and the API answer exactly like an address that

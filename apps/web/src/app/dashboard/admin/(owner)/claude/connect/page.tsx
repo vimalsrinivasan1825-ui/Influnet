@@ -1,26 +1,24 @@
 "use client";
 
 /**
- * "Let Claude in?" The page Claude opens when a super admin presses Connect
- * there. It always asks for a new code from the authenticator app: the server
- * refuses a code older than 5 minutes (api/admin/mcp/connect).
+ * "Let Claude in?" The page Claude opens when the owner presses Connect there. It
+ * always asks for the fingerprint again: the server refuses one older than 5 minutes
+ * (api/admin/mcp/connect).
  */
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { Fingerprint, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
-import { createClient } from "@/lib/supabase/client";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CodeForm } from "@/components/dashboard/admin/mfa-gate";
+import { askThisMac } from "@/components/dashboard/admin/mac-gate";
 
 type App = "claude" | "this_computer";
 
 function Connect() {
   const query = useSearchParams().toString();
   const [asked, setAsked] = useState<{ app: App; enabled: boolean } | null>(null);
-  const [factorId, setFactorId] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,30 +26,25 @@ function Connect() {
   useEffect(() => {
     let gone = false;
     (async () => {
-      const [res, factors] = await Promise.all([
-        apiFetch<{ app: App; enabled: boolean }>(`/api/admin/mcp/connect?${query}`, { cache: "no-store" }),
-        createClient().auth.mfa.listFactors(),
-      ]);
+      const res = await apiFetch<{ app: App; enabled: boolean }>(`/api/admin/mcp/connect?${query}`, { cache: "no-store" });
       if (gone) return;
       if (!res.ok || !res.data) return setProblem(res.error || "This request could not be checked.");
-      const factor = factors.data?.totp?.find((f) => f.status === "verified");
       setAsked(res.data);
       if (!res.data.enabled) setProblem("Claude access is off. Turn it on first, then press Connect in Claude again.");
-      else if (!factor) setProblem("Set up two-factor sign-in for your account first, then press Connect in Claude again.");
-      else setFactorId(factor.id);
     })().catch(() => !gone && setProblem("This request could not be checked. Please try again."));
     return () => {
       gone = true;
     };
   }, [query]);
 
-  const allow = async (code: string) => {
+  const allow = async () => {
     setBusy(true);
     setError("");
-    const { error: wrong } = await createClient().auth.mfa.challengeAndVerify({ factorId: factorId!, code });
-    if (wrong) {
+    try {
+      await askThisMac();
+    } catch (e) {
       setBusy(false);
-      return setError("That code didn't match. Codes change every 30 seconds, so try the current one.");
+      return setError((e as Error).message);
     }
     const res = await apiFetch<{ redirect: string }>("/api/admin/mcp/connect", {
       method: "POST",
@@ -75,7 +68,7 @@ function Connect() {
       </Card>
     );
   }
-  if (!asked || !factorId) return <p className="text-center text-sm text-content-muted">Checking this request…</p>;
+  if (!asked) return <p className="text-center text-sm text-content-muted">Checking this request…</p>;
 
   return (
     <Card className="p-6">
@@ -95,7 +88,11 @@ function Connect() {
         now. If someone sent you this link, close this page.
       </p>
       <div className="mt-5">
-        <CodeForm onSubmit={allow} busy={busy} error={error} submitLabel="Allow" />
+        <Button variant="brand" className="w-full" disabled={busy} onClick={allow}>
+          <Fingerprint className="size-4" />
+          {busy ? "Waiting for your fingerprint…" : "Allow with fingerprint"}
+        </Button>
+        {error && <p role="alert" className="mt-3 text-center text-sm text-danger">{error}</p>}
       </div>
     </Card>
   );

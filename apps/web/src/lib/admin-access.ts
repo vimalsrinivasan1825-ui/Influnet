@@ -154,6 +154,8 @@ export interface AdminAccess {
   /** The console owner (migration 266). Set by withAdmin, never sent to a browser. */
   isOwner?: boolean;
   /** Menu groups the server adds for this one person, icons by name. */
+  /** What the console calls itself, when the server says so. Same rule as moreNav. */
+  title?: string;
   moreNav?: Array<{ label: string; items: Array<{ label: string; href: string; icon: string }> }>;
 }
 

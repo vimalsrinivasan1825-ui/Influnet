@@ -10,7 +10,7 @@ console. It can ask for a change; a person approves it on an Influnet page. It s
 2. Open **Owner, Claude** and press **Turn on**.
 3. In Claude: Settings, Connectors, Add custom connector, paste the address from that page.
    In Claude Code: `claude mcp add --transport http influnet <address>`, then `/mcp`.
-4. Claude opens an Influnet page. Type a new authenticator code and press **Allow**.
+4. Claude opens an Influnet page. Press **Allow with fingerprint**.
 
 **Turn off** stops everything on the next request. **Remove** ends one connection. A
 connection has to be allowed again after 90 days.
@@ -46,7 +46,7 @@ sign-in through the same route as the console button.
   and nothing else. The app, the admin API and the database refuse them.
 - **Every request asks the database again**: switch on, connection alive, still the
   owner, not banned, authenticator still set up.
-- **Sign-in**: PKCE, one-use codes of 60 seconds, a new authenticator code each time. Codes
+- **Sign-in**: PKCE, one-use codes of 60 seconds, the owner's fingerprint each time. Codes
   are only sent to `https://claude.ai/api/mcp/auth_callback` or to this computer. A code or
   refresh token used twice ends the connection.
 - **Reading reuses the console's own GET routes** inside the server (`mcpReadRequest` in

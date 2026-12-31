@@ -169,7 +169,7 @@ function Panel({
           {!narrow && (
             <span className="min-w-0">
               <b>influnet</b>
-              <small>{access ? TIER_LABEL[access.tier] : "Console"}</small>
+              <small>{access ? (access.title ?? TIER_LABEL[access.tier]) : "Console"}</small>
             </span>
           )}
         </Link>

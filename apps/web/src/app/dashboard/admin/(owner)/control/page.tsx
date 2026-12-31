@@ -42,7 +42,7 @@ const KINDS: [string, string][] = [
   ["claude", "Claude"],
   ["api_other", "Other"],
 ];
-const TIER: Record<string, string> = { owner: "Owner", super: "Super admin", admin: "Admin", staff: "Staff" };
+const TIER: Record<string, string> = { owner: "Developer", super: "Super admin", admin: "Admin", staff: "Staff" };
 
 interface Session {
   session_id: string;

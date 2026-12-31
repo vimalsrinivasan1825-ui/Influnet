@@ -1,6 +1,6 @@
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { creatableTiers } from '@/lib/admin-access';
-import { OWNER_NAV } from '@/lib/admin-owner';
+import { OWNER_NAV, OWNER_TITLE } from '@/lib/admin-owner';
 
 /**
  * GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers } }
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
           hiddenFields: access.hiddenFields,
           creatableTiers: creatableTiers(access),
           // Sent to nobody else, not even as `false`.
-          ...(access.isOwner ? { moreNav: OWNER_NAV } : {}),
+          ...(access.isOwner ? { moreNav: OWNER_NAV, title: OWNER_TITLE } : {}),
         },
       },
       { headers: { 'Cache-Control': 'no-store' } },

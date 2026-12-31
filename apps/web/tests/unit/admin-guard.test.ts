@@ -16,7 +16,8 @@ const state: {
   owner: { id: string; email: string } | null;
   ownerError: { code?: string; message?: string } | null;
   factor: boolean;
-} = { role: 'admin', isSuper: false, member: null, memberError: null, owner: null, ownerError: null, factor: false };
+  door: { mac: boolean; open: boolean } | null;
+} = { role: 'admin', isSuper: false, member: null, memberError: null, owner: null, ownerError: null, factor: false, door: { mac: false, open: false } };
 
 function builder(table: string, cols: string) {
   const result = () => {
@@ -40,6 +41,7 @@ vi.mock('@supabase/supabase-js', () => ({
     rpc: async (fn: string) => {
       if (fn === 'console_owner_identity') return { data: state.owner ? [state.owner] : [], error: state.ownerError };
       if (fn === 'is_console_owner') return { data: state.owner?.id === 'u1', error: null };
+      if (fn === 'owner_door') return state.door ? { data: state.door, error: null } : { data: null, error: { code: '57014' } };
       return { data: null, error: null };
     },
   }),
@@ -70,6 +72,7 @@ beforeEach(() => {
   state.owner = null;
   state.ownerError = null;
   state.factor = false;
+  state.door = { mac: false, open: false };
   forgetConsoleOwner();
 });
 
@@ -139,7 +142,7 @@ describe('withAdmin — section gate', () => {
 });
 
 describe('the owner (migration 272)', () => {
-  const OWNED = ['health', 'health/jobs', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'errors', 'mcp', 'control'];
+  const OWNED = ['health', 'health/jobs', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'errors', 'mcp', 'control', 'mac'];
 
   it('another super admin gets the answer of an address that does not exist', async () => {
     state.isSuper = true;
@@ -167,7 +170,7 @@ describe('the owner (migration 272)', () => {
     expect(adminRows(r, [{ id: 'own-1' }, { id: 'u2' }])).toEqual([{ id: 'u2' }]);
   });
 
-  it('opens everything, once the authenticator has been used', async () => {
+  it('opens everything, once this sign-in was opened with the Mac', async () => {
     state.isSuper = true;
     state.owner = { id: 'u1', email: 'u1@test.com' };
     const code = async (bearer: string) => {
@@ -177,7 +180,17 @@ describe('the owner (migration 272)', () => {
     expect(await code(token('aal1'))).toBe('mfa_enroll_required');
     state.factor = true;
     expect(await code(token('aal1'))).toBe('mfa_required');
-    expect(await code(token('aal2'))).toBe('ok');
+    // The code alone leads only to registering the Mac.
+    expect(await code(token('aal2'))).toBe('fingerprint_setup_required');
+    // With a Mac registered, password and code on another computer are not enough.
+    state.door = { mac: true, open: false };
+    expect(await code(token('aal2'))).toBe('fingerprint_required');
+    const shut = await withOwner(req('/api/admin/control', 'GET', token('aal2')));
+    expect(!shut.ok && shut.res.status).toBe(403);
+    state.door = null;
+    expect((await withAdmin(req('/api/admin/users', 'GET', token('aal2')))).ok, 'a door that cannot be read is shut').toBe(false);
+    state.door = { mac: true, open: true };
+    expect(await code(token('aal1'))).toBe('ok');
     for (const p of OWNED) {
       const r = await withOwner(req(`/api/admin/${p}`, 'GET', token('aal2')));
       expect(r.ok, p).toBe(true);

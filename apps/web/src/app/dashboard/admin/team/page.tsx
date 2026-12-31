@@ -47,6 +47,8 @@ interface TeamResponse {
     permissions: Record<string, AdminLevel>;
     hidden_fields: string[];
     creatable_tiers: Tier[];
+    /** The step above super admin. The server sends it to that one person only. */
+    above?: { label: string; body: string };
   };
   members: Member[];
   supers: Array<{ user_id: string; email: string | null; name: string | null }>;
@@ -192,7 +194,7 @@ export default function TeamPage() {
         <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm font-semibold text-content-soft">{notice}</p>
       )}
 
-      <HierarchyNote tier={data?.me.tier ?? null} />
+      <HierarchyNote tier={data?.me.tier ?? null} above={data?.me.above} />
 
       {data && data.me.tier !== "super" && <YourAccess me={data.me} />}
 
@@ -266,14 +268,15 @@ export default function TeamPage() {
   );
 }
 
-function HierarchyNote({ tier }: { tier: AdminAccess["tier"] | null }) {
+function HierarchyNote({ tier, above }: { tier: AdminAccess["tier"] | null; above?: { label: string; body: string } }) {
   const steps = [
-    { label: "Super admin", body: "Every section, with nothing hidden. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" },
+    ...(above ? [{ ...above, icon: <Terminal className="size-4" />, me: true }] : []),
+    { label: "Super admin", body: "Every section, with nothing hidden. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" && !above },
     { label: "Admin", body: "Only the sections given. With Team access, adds staff — never admins.", icon: <ShieldCheck className="size-4" />, me: tier === "admin" },
     { label: "Staff", body: "Only the sections given. Can't add anyone.", icon: <UserCog className="size-4" />, me: tier === "staff" },
   ];
   return (
-    <ol className="grid gap-2 sm:grid-cols-3">
+    <ol className="grid gap-2 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
       {steps.map((s, i) => (
         <li
           key={s.label}

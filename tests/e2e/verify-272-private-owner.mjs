@@ -74,7 +74,7 @@ const API_DIR = new URL('../../apps/web/src/app/api/admin/', import.meta.url).pa
 const routes = readdirSync(API_DIR, { recursive: true }).filter((f) => f.endsWith('route.ts') && !f.startsWith('[')).map((f) => f.replace(/\/?route\.ts$/, ''));
 const owned = routes.filter((r) => readFileSync(`${API_DIR}/${r}/route.ts`, 'utf8').includes('adminNoRoute as'));
 const insights = [...readFileSync(new URL('../../apps/web/src/lib/admin-insights.ts', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z][a-z_-]+)'?: \{$/gm)].map((m) => m[1]);
-check(`found the routes (${routes.length}, ${owned.length} of them the owner's) and ${insights.length} reports`, owned.length === 15 && insights.length > 20 && sections.length > 20, { owned, insights: insights.length, sections: sections.length });
+check(`found the routes (${routes.length}, ${owned.length} of them the owner's) and ${insights.length} reports`, owned.length === 16 && insights.length > 20 && sections.length > 20, { owned, insights: insights.length, sections: sections.length });
 
 for (const p of [...people, { tier: 'signed out', token: 'none' }]) {
   let same = 0;

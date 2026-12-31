@@ -4,7 +4,8 @@ Built 2026-12-31. `/dashboard/admin/control`: one page for one person, the **own
 
 ## Who can open it
 
-Only the owner, signed in with password **and** authenticator app. The same goes for every
+Only the owner (shown as **Developer**), with the password **and** the fingerprint of one
+registered Mac. The same goes for every
 technical page: system health, vendors, error log, observability, rate limits, email, issues
 and Claude. For other super admins, admins and staff these addresses do not exist, and
 nothing in the console tells them this login does: not the menu, the team list, the user
@@ -20,10 +21,16 @@ list, the counts, the audit log or a report.
   entries. Where the team has to see that something was done, it says "Influnet team".
 - Use an address that belongs to no customer account. **The repository is public: never
   write the live address in it.**
-- Sign in with a password kept in a password manager and an authenticator app. Fingerprint
-  sign-in (passkeys) is not offered: Supabase still marks it as experimental.
-- Lost the authenticator? Someone with the service key removes the factor in Supabase
-  (Authentication, Users), then the next sign-in asks for a new one.
+- **First time:** sign in with the password, set up the authenticator app, then press
+  **Register this Mac** in Chrome. From then on the password and the fingerprint open it,
+  and only there. The fingerprint is asked again after 12 hours, and to connect Claude.
+- The key stays in the Mac's chip. A key that iCloud Keychain or Google Password Manager
+  would copy to other devices is refused. It belongs to the browser that made it: use the
+  same Chrome profile. Clearing Chrome's passkeys removes it.
+- **Lost or replaced Mac:** `node scripts/create-admin.mjs --email <address> --forget-mac
+  --confirm` with the service key, then register the new one with the password and the
+  authenticator code. Keep the authenticator somewhere other than that Mac.
+- Lost the authenticator? `scripts/reset-admin-mfa.mjs`, with the service key.
 
 ## What can still be found out
 

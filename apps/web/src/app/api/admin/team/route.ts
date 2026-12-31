@@ -1,3 +1,4 @@
+import { OWNER_STEP } from '@/lib/admin-owner';
 import { z } from 'zod';
 import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 import { creatableTiers, grantProblem } from '@/lib/admin-access';
@@ -48,7 +49,8 @@ export async function GET(req: Request) {
         .eq('role', 'admin')
         .eq('is_super_admin', true)
         .order('created_at', { ascending: true });
-      supers = (s ?? []).map((r: any) => ({ user_id: r.id, email: r.email, name: r.name }));
+      // The developer is above them, not one of them (nobody else is sent that row at all).
+      supers = (s ?? []).filter((r: any) => !(access.isOwner && r.id === user.id)).map((r: any) => ({ user_id: r.id, email: r.email, name: r.name }));
     }
 
     const hidden = hiddenAdminFor(req)?.id;
@@ -77,6 +79,8 @@ export async function GET(req: Request) {
           permissions: access.permissions,
           hidden_fields: access.hiddenFields,
           creatable_tiers: creatableTiers(access),
+          // Sent to nobody else, not even as `false`.
+          ...(access.isOwner ? { above: OWNER_STEP } : {}),
         },
         members,
         supers,
