@@ -1,19 +1,23 @@
 import { z } from 'zod';
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, jsonError, withAdmin, withSuperAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { fetchInstagramProfile } from '@/lib/instagram';
-import { checkLinkForFree, tellCreator } from '@/lib/instagram-link';
+import { lookForAdmin, tellCreator, type AdminLook } from '@/lib/instagram-link';
 
 /**
- * The Instagram link checks (migrations 253 and 258). Super admin only: it decides what
- * is spent and what happens to creators. The report is /api/admin/insights/instagram_links.
+ * The Instagram link checks (migrations 253, 258 and 263). Changing anything is super admin
+ * only: it decides what is spent and what happens to creators. The report is
+ * /api/admin/insights/instagram_links.
  *
+ * GET ?q=&gone=1 → { total, gone, people }: creators with a verified Instagram, or, with
+ *   something typed, every creator whose name, username or Instagram contains it.
  * PATCH { mode?, grace_days?, paid_on?, daily_cap_usd?, resume? }
  *   mode: off | report (only write it down) | remind (ask for the link back) |
  *   pause (ask, then end the verification after grace_days). The first time pause is
  *   chosen nobody is paused for two weeks.
  * POST { username, action } for one creator:
- *   check   read their Instagram now (one paid lookup) and act on the answer
+ *   check   read their Instagram now (one paid lookup) and act on the answer. It works
+ *           while the checks are off too, and then the answer is only written down.
  *   extend  a week more; restore: give the verification back
  *   remove, pause  pretend, to see the screens. Test accounts only.
  */
@@ -24,6 +28,22 @@ const Change = z.object({
   daily_cap_usd: z.number().min(0).max(5),
   resume: z.boolean(),
 }).partial().strict().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
+
+export async function GET(req: Request) {
+  try {
+    const auth = await withAdmin(req);
+    if (!auth.ok) return auth.res;
+    const params = new URL(req.url).searchParams;
+    const { data, error } = await auth.supabase.rpc('instagram_link_people', {
+      p_q: (params.get('q') ?? '').trim().slice(0, 60) || null,
+      p_gone: params.get('gone') === '1',
+    });
+    if (error) return jsonError(500, 'Could not load the creators', error);
+    return adminJson(req, data);
+  } catch (error) {
+    return jsonError(500, 'Could not load the creators', error);
+  }
+}
 
 export async function PATCH(req: Request) {
   try {
@@ -55,7 +75,7 @@ const One = z.object({
 
 const REFUSED: Record<string, [number, string]> = {
   not_found: [404, 'No creator has that Influnet username.'],
-  off: [409, 'The link checks are off.'],
+  off: [409, 'Turn the link checks on first. Report is enough.'],
   test_only: [403, 'Only test accounts can be used to try this.'],
   not_verified: [409, 'They have no verified Instagram.'],
   nothing_to_do: [409, 'They have not been asked for their link.'],
@@ -76,19 +96,22 @@ export async function POST(req: Request) {
       return jsonError(status, message);
     }
     const userId = done.user_id;
+    let found: AdminLook | null = null;
     if (action === 'check') {
-      const { data: expected } = await auth.supabase.rpc('instagram_link_expect', { p_user: userId });
-      const handle = (expected as { handle?: string } | null)?.handle;
-      if (!handle) return jsonError(409, 'There is nothing to check: the checks are off, or they have no verified Instagram.');
-      const profile = await fetchInstagramProfile(handle).catch(() => null);
-      if (!profile) return jsonError(503, 'Instagram could not be read just now. Nothing was changed.');
-      await checkLinkForFree(userId, profile, 'admin');
+      const look = await lookForAdmin(auth.supabase, userId, fetchInstagramProfile);
+      if (look === 'not_verified') return jsonError(...REFUSED.not_verified);
+      if (look === 'unreadable') return jsonError(503, 'Instagram could not be read just now. Nothing was changed.');
+      found = look;
     } else if (action === 'remove' || action === 'pause') {
       await tellCreator(auth.supabase, userId);
     }
     const { data: link } = await auth.supabase.rpc('instagram_link_for_app', { p_user: userId });
-    await auditAdmin({ actorId: auth.user.id, actorEmail: auth.user.email, action: 'instagram_link_creator', targetType: 'instagram_link', targetId: userId, metadata: { action }, req });
-    return adminJson(req, { ok: true, link: link ?? null });
+    await auditAdmin({ actorId: auth.user.id, actorEmail: auth.user.email, action: 'instagram_link_creator', targetType: 'instagram_link', targetId: userId, metadata: { action, ...(found && { result: found.result }) }, req });
+    return adminJson(req, {
+      ok: true,
+      link: link ?? null,
+      found: found && { result: found.result, reason: found.reason, links: found.links },
+    });
   } catch (error) {
     return jsonError(500, 'Could not do that', error);
   }

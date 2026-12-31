@@ -24,7 +24,7 @@ import { NotificationToastHost } from '@/components/notification-toast-host';
 import { AppCardHost } from '@/components/app-card';
 import { AppRatingHost } from '@/components/app-rating-prompt';
 import { AnnouncementHost } from '@/components/announcement-host';
-import { PushPrompt } from '@/components/push-prompt';
+import { PushAskHost, PushPrompt } from '@/components/push-prompt';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
@@ -101,7 +101,7 @@ export default function RootLayout() {
   // becomes active — covers first sign-in, a later app open with a stored
   // session, and switching accounts on the same device. SILENT: it registers only
   // if the person already allowed notifications and never shows the OS prompt;
-  // asking happens later, after a meaningful action (lib/push-prompt.ts).
+  // asking is the notifications card's job (components/push-prompt.tsx).
   useEffect(() => {
     if (session) void syncPushToken();
   }, [session]);
@@ -354,8 +354,9 @@ export default function RootLayout() {
           <AppCardHost enabled={introDone} />
           <AppRatingHost />
 
-          {/* The explanation shown before the OS notification prompt, only after a
-              meaningful action (lib/push-prompt.ts). Nothing asks on app open. */}
+          {/* The explanation shown before the OS notification prompt: after a meaningful
+              action, and to a creator at each opening until they are on (lib/push-prompt.ts). */}
+          <PushAskHost enabled={introDone} />
           <PushPrompt />
 
           {/* Contextual guide auto-run + the guide modal. No-ops while signed

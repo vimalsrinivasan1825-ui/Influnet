@@ -23,7 +23,7 @@ import { endpoints } from '@/lib/api';
 import { useAnnouncementCheck } from '@/lib/announcement-check';
 import { useNotificationToast } from '@/lib/notification-toast';
 import { useHeldForLink } from '@/lib/link-removed';
-import { usePopupOpen } from '@/lib/popup-busy';
+import { usePopupBusy, usePopupOpen } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { toMobileHref } from '@/lib/notification-link';
 import { ProPaymentHost } from '@/components/pro-payment-card';
@@ -111,6 +111,7 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
   );
 
   const held = useHeldForLink();
+  const asking = usePopupBusy((s) => s.asking);
   const modal = held ? undefined : items.find((a) => a.style === 'modal' || a.image_url);
   usePopupOpen(!!modal);
   // The card narrows on short phones so a poster is always shown whole: it
@@ -202,7 +203,7 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
         ) : null}
       </Modal>
       {/* Two pop-ups at once would fight over the screen: the broadcast goes first. */}
-      <ProPaymentHost waiting={!!modal} />
+      <ProPaymentHost waiting={!!modal || asking} />
     </>
   );
 }

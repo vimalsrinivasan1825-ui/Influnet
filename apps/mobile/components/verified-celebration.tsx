@@ -14,6 +14,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, ty
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
+import { usePopupOpen } from '@/lib/popup-busy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, {
@@ -276,6 +277,7 @@ export function VerifiedCelebration({ visible, name, onDashboard, onSeeProfile }
   onDashboard: () => void;
   onSeeProfile: () => void;
 }) {
+  usePopupOpen(visible);
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onDashboard}>
       {visible ? <Moment name={name} onDashboard={onDashboard} onSeeProfile={onSeeProfile} /> : null}

@@ -3,6 +3,31 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31: `9f35a0fa` (PR 131)
+
+- **New:** Threads accounts, with LinkedIn "coming soon"; reading a social account again waits 24
+  hours; new Home search and bigger social cards; the Rate Influnet card, also in the side menu;
+  links with a picture; an Instagram name belongs to whoever verifies it; admin console: broadcasts
+  in groups with pictures, app builds per phone, link checks, revenue fix. Next.js 16.5.3.
+- **Shipped but off on live:** account first and Instagram after, cards when the app opens, page
+  designs, the rule that the Influnet link must stay on Instagram.
+- **Migrations:** 243 to 250, 253, 255, 258 to 262. All add; none removes data.
+- **Before merging:** three open CodeQL comments blocked the merge. They were fixed (`fc0b841f`), not
+  dismissed. The other alerts are in docs, scripts and tests, or needed by Cloudinary.
+- **Checked:** smoke tests; 30-minute watch (health, login, settings), 135 checks, none failed; the four switches read as off; welcome, sign-up and login
+  opened at phone size. The update was downloaded the way a new App Store iPhone (1.0.3) and a new Play
+  Android (1.0.2) ask for it: every file arrived whole and it points at the live servers.
+- **Not checked:** a real phone, signed-in screens on live (they were opened on dev), a full Threads
+  verification, dark mode. `phone-app-flow.mjs` and `phone-app-keyboard.mjs` need a local server and
+  were not run; the main app screens were opened on dev as a creator and a brand instead.
+- **iPhones on 1.0.2** get no more updates until they update from the App Store.
+- **Way back:** tag `before-2026-12-31` (website `c124bd7e`). For the app, roll back groups
+  `ddb7e457-59d7-4195-9649-32d4611edb6c` (Android) and `5a7131fc-1991-41cc-9d47-7b0b41b4c24a`
+  (iPhone); the ones before were `3f389d7d-6824-4707-841e-eca269bdfc81` and
+  `6ead3b81-7bd3-4f7c-8d5d-3116d91316d1`.
+- **Known:** the server's start-up note says "Stream Chat disabled". It looks for a build-time name;
+  the chat keys are set.
+
 ## 2026-12-30: app update for iPhone 1.0.3, published by hand
 
 - **Fixed:** iPhones on App Store 1.0.3 (live since 2026-12-28) received no app updates. The 1.0.3

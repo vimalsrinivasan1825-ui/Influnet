@@ -4,7 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
-import { ago, dateOnly, defaultRange, ErrorBanner, KpiRow, nf, useInsight, DataTable } from "@/components/dashboard/admin/kit";
+import { ago, dateOnly, defaultRange, ErrorBanner, KpiRow, nf, useInsight } from "@/components/dashboard/admin/kit";
+import { LinkPeople } from "@/components/dashboard/admin/link-check-people";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/ui/section-card";
@@ -30,26 +31,11 @@ const SKIPS: Record<string, string> = {
 };
 
 const MODES: { key: string; label: string; say: string; ask?: string }[] = [
-  { key: "off", label: "Off", say: "Nothing is checked." },
+  { key: "off", label: "Off", say: "Nobody is checked by itself and nobody is told. You can still check one creator above." },
   { key: "report", label: "Report", say: "Only written down here. Creators are told nothing; test accounts get everything, so you can try it." },
   { key: "remind", label: "Ask", say: "Creators see a pop-up in the app asking for the link back. Nobody loses their verification.", ask: "Creators whose link is gone will now see the pop-up and get one notification. Go on?" },
   { key: "pause", label: "Ask, then end", say: "As Ask, and the verification ends if the link is still gone when the days run out. It returns as soon as the link does.", ask: "Creators who do not put their link back will lose their badge, and cannot apply or be found until they do. The first time, nobody loses it for two weeks. Go on?" },
 ];
-
-const TRY = [
-  { key: "check", label: "Check now" },
-  { key: "extend", label: "A week more" },
-  { key: "restore", label: "Give it back" },
-  { key: "remove", label: "Try: link gone" },
-  { key: "pause", label: "Try: ended" },
-];
-
-const STATES: Record<string, string> = {
-  missing_once: "Missing once",
-  missing: "Missing, confirmed",
-  would_pause: "Missing over a week",
-  old_link: "Old link",
-};
 
 export function LinkChecks() {
   const [range] = useState(() => defaultRange(30));
@@ -58,7 +44,6 @@ export function LinkChecks() {
   const isSuper = access?.tier === "super";
   const [cap, setCap] = useState("");
   const [days, setDays] = useState("");
-  const [who, setWho] = useState("");
   const [saving, setSaving] = useState(false);
 
   const s = data?.settings;
@@ -77,24 +62,11 @@ export function LinkChecks() {
     toast.success("Saved.");
   }
 
-  async function one(action: string) {
-    if (action === "check" && !window.confirm("This reads their Instagram once, which is paid for. Go on?")) return;
-    setSaving(true);
-    const res = await apiFetch<{ link: { state: string; days_left: number | null } | null }>("/api/admin/verifications/link-checks", {
-      method: "POST",
-      body: JSON.stringify({ username: who.trim().replace(/^@/, ""), action }),
-    });
-    setSaving(false);
-    if (!res.ok) return void toast.error(res.error ?? "Could not do that");
-    reload();
-    const link = res.data?.link;
-    toast.success(!link ? "Done. They are not being asked for anything." : link.state === "paused" ? "Done. Their verification is on hold." : "Done. They are being asked for their link.");
-  }
-
-  if (error) return <ErrorBanner message={error} />;
-
   return (
     <div className="flex flex-col gap-4">
+      <LinkPeople mode={s?.mode} isSuper={isSuper} onChanged={() => void reload()} />
+
+      {error && <ErrorBanner message={error} />}
       <p className="text-sm text-content-soft">
         A creator is asked only after two clear looks a day apart. A lookup that fails or is unclear never counts as removed.
       </p>
@@ -176,33 +148,6 @@ export function LinkChecks() {
           </ul>
         </SectionCard>
       </div>
-
-      {isSuper && (
-        <SectionCard title="One creator">
-          <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label="Influnet username" placeholder="username" className="w-44" value={who} onChange={(e) => setWho(e.target.value)} />
-            {TRY.map((a) => (
-              <Button key={a.key} size="sm" variant="surface" disabled={saving || !who.trim()} onClick={() => one(a.key)}>{a.label}</Button>
-            ))}
-          </div>
-          <p className="mt-2 text-sm text-content-soft">The two Try buttons work on test accounts only. They show the app&apos;s screens without touching Instagram.</p>
-        </SectionCard>
-      )}
-
-      <DataTable
-        loading={loading}
-        rows={data?.people ?? []}
-        empty="Nobody is missing their link."
-        columns={[
-          { key: "username", label: "Creator", render: (r: any) => `@${r.username ?? "—"}` },
-          { key: "instagram_handle", label: "Instagram", render: (r: any) => r.instagram_handle },
-          { key: "state", label: "State", render: (r: any) => (r.paused_at ? "On hold" : STATES[r.state] ?? r.state) },
-          { key: "pause_on", label: "Ends", render: (r: any) => (r.paused_at ? `Ended ${dateOnly(r.paused_at)}` : r.pause_on && s?.mode === "pause" ? dateOnly(r.pause_on) : "—") },
-          { key: "missing_since", label: "First missing", render: (r: any) => (r.missing_since ? dateOnly(r.missing_since) : "—") },
-          { key: "last_checked_at", label: "Last check", render: (r: any) => ago(r.last_checked_at) },
-          { key: "paid_project", label: "Paid project running", render: (r: any) => (r.paid_project ? "Yes" : "No") },
-        ]}
-      />
     </div>
   );
 }

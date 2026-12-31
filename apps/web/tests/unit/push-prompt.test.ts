@@ -5,6 +5,7 @@ import {
   PUSH_REASK_AFTER_DAYS,
   afterPushDismissed,
   parsePushPromptState,
+  pushAskOnOpening,
   pushPromptLead,
   shouldAskForPush,
   type PushMoment,
@@ -49,6 +50,19 @@ describe('shouldAskForPush', () => {
   });
 });
 
+describe('pushAskOnOpening (a creator, at every opening until they are on)', () => {
+  it('asks with the phone\'s own question while it still can', () => {
+    expect(pushAskOnOpening({ osStatus: 'undetermined', isPhysicalDevice: true })).toBe('ask');
+  });
+  it('leads to the phone\'s Settings after a no', () => {
+    expect(pushAskOnOpening({ osStatus: 'denied', isPhysicalDevice: true })).toBe('settings');
+  });
+  it('stops once they are on, and never asks where there is no push', () => {
+    expect(pushAskOnOpening({ osStatus: 'granted', isPhysicalDevice: true })).toBeNull();
+    expect(pushAskOnOpening({ osStatus: 'undetermined', isPhysicalDevice: false })).toBeNull();
+  });
+});
+
 describe('afterPushDismissed', () => {
   it('counts and stamps without mutating the input', () => {
     const before = { dismissCount: 1, lastDismissedAt: 5 };
@@ -73,7 +87,7 @@ describe('parsePushPromptState', () => {
 });
 
 describe('pushPromptLead', () => {
-  it.each<PushMoment>(['request_sent', 'request_received', 'request_accepted', 'project_started'])(
+  it.each<PushMoment>(['request_sent', 'request_received', 'request_accepted', 'project_started', 'opened', 'verified'])(
     'has a line for %s that says why, not just "allow notifications"',
     (moment) => {
       const line = pushPromptLead(moment);

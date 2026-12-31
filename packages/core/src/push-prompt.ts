@@ -8,12 +8,17 @@
  * sent, a request received, a request accepted, a project started), first shows
  * its own short explanation, and only then triggers the OS prompt.
  *
+ * Creators are also asked each time they open the app until notifications are on
+ * (`pushAskOnOpening`, asked for by the owner 2026-12-31): a creator who only
+ * signs up and verifies meets none of those moments, so most could not be reached. Once
+ * the phone has been told no, that card leads to the phone's own Settings.
+ *
  * This file is the rules, kept pure so they can be tested. The mobile app
  * (apps/mobile/lib/push-prompt.ts) supplies the inputs and does the asking.
  */
 
 /** The moments that count as "meaningful". Each one is a first-hand experience of why push matters. */
-export type PushMoment = 'request_sent' | 'request_received' | 'request_accepted' | 'project_started';
+export type PushMoment = 'request_sent' | 'request_received' | 'request_accepted' | 'project_started' | 'opened' | 'verified';
 
 /** Mirrors expo-notifications' permission status, reduced to what the rules need. */
 export type PushOsStatus = 'undetermined' | 'granted' | 'denied';
@@ -52,6 +57,15 @@ export function shouldAskForPush(input: {
   return true;
 }
 
+/** What can turn notifications on: the phone's own question, or only its Settings. */
+export type PushAsk = 'ask' | 'settings';
+
+/** For a creator opening the app. "Not now" counts for that opening only. Null: nothing to ask. */
+export function pushAskOnOpening(input: { osStatus: PushOsStatus; isPhysicalDevice: boolean }): PushAsk | null {
+  if (!input.isPhysicalDevice || input.osStatus === 'granted') return null;
+  return input.osStatus === 'denied' ? 'settings' : 'ask';
+}
+
 /** The state after a "Not now". */
 export function afterPushDismissed(state: PushPromptState, now: number): PushPromptState {
   return { dismissCount: state.dismissCount + 1, lastDismissedAt: now };
@@ -81,5 +95,12 @@ export function pushPromptLead(moment: PushMoment): string {
       return "You're connected. We'll tell you when they message you or the next step is yours.";
     case 'project_started':
       return 'Your project has started. Each step needs both of you, so we can tell you when it is your move.';
+    case 'opened':
+      return 'Notifications are off on this phone, so you could miss a brand that writes to you. Turn them on to hear right away.';
+    case 'verified':
+      return "Your Instagram is verified, so brands can find you now. We'll tell you the moment one writes.";
   }
 }
+
+/** Under the lead when only the phone's Settings can turn them on. */
+export const PUSH_SETTINGS_STEP = 'In Settings, tap Notifications, then turn on Allow notifications.';

@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HikerInstagramUser } from './hikerapi';
 import { activeProvider } from './instagram';
 import { logger } from './logger';
+import { deliverEmail } from './email/policy';
 import { notifyUser } from './notify';
 import { serviceRoleClient } from './service-client';
 import { bioLinksToUsername, profileLinksToUsername } from './verification-ownership';
@@ -110,6 +111,10 @@ interface ExpectRow {
 export async function expectationFor(db: SupabaseClient, userId: string): Promise<LinkExpectation | null> {
   const { data, error } = await db.rpc('instagram_link_expect', { p_user: userId });
   if (error) throw new Error(error.message);
+  return asExpectation(data);
+}
+
+function asExpectation(data: unknown): LinkExpectation | null {
   const row = data as ExpectRow | null;
   if (!row?.handle) return null;
   return {
@@ -153,15 +158,58 @@ const NEWS = {
   },
 } as const;
 
-/** One notification when they are asked for it, one if the verification ends. Never throws. */
+/**
+ * One notification when they are asked for it, one if the verification ends; an email
+ * instead when no phone of theirs could be reached. Never throws.
+ */
 export async function tellCreator(db: SupabaseClient, userId: string): Promise<void> {
   try {
     const { data } = await db.rpc('instagram_link_take_news', { p_user: userId });
     const news = NEWS[data as keyof typeof NEWS] as (typeof NEWS)[keyof typeof NEWS] | undefined;
-    if (news) await notifyUser({ userId, type: 'verification', ...news, link: '/dashboard/verification', inline: true });
+    if (!news) return;
+    const link = '/dashboard/verification';
+    let reached = false;
+    await notifyUser({
+      userId, type: 'verification', ...news, link, inline: true,
+      onPush: (sent) => { reached = !!sent?.some((s) => s.ticket?.status === 'ok'); },
+    });
+    if (!reached) {
+      await deliverEmail({
+        userId, templateId: 'generic', categoryOverride: 'account',
+        data: { ...news, link, ctaLabel: 'Put my link back' },
+        dedupeKey: `instagram-link:${userId}:${String(data)}:${new Date().toISOString().slice(0, 10)}`,
+      });
+    }
   } catch (error) {
     logger.warn('[instagram-link] could not tell the creator', { err: error instanceof Error ? error.message : String(error) });
   }
+}
+
+/** What an admin's look found: the answer, and the links that are on the profile. */
+export interface AdminLook extends LinkAnswer {
+  links: string[];
+}
+
+/**
+ * One creator, because an admin asked: it works while the checks are off too, and is
+ * then only written down (migration 263). `not_verified` when there is no proven
+ * Instagram, `unreadable` when Instagram gave nothing; neither changes anything.
+ */
+export async function lookForAdmin(
+  db: SupabaseClient,
+  userId: string,
+  read: (handle: string) => Promise<HikerInstagramUser | null>,
+): Promise<AdminLook | 'not_verified' | 'unreadable'> {
+  const { data, error } = await db.rpc('instagram_link_look', { p_user: userId });
+  if (error) throw new Error(error.message);
+  const expected = asExpectation(data);
+  if (!expected) return 'not_verified';
+  const profile = await read(expected.handle).catch(() => null);
+  if (!profile) return 'unreadable';
+  const answer = judgeLink(profile, expected);
+  await recordLinkAnswer(db, userId, answer, { source: 'free', caller: 'admin', provider: activeProvider() });
+  // Links of an account that is not theirs would only mislead.
+  return { ...answer, links: answer.reason === 'wrong_account' ? [] : (profile.externalUrls ?? []).slice(0, 10) };
 }
 
 export interface LinkForApp {
@@ -202,7 +250,7 @@ export async function linkIsBack(userId: string, profile: HikerInstagramUser | n
 export async function checkLinkForFree(
   userId: string,
   profile: HikerInstagramUser | null,
-  caller: 'snapshot' | 'reel' | 'admin',
+  caller: 'snapshot' | 'reel',
 ): Promise<void> {
   try {
     if (!profile) return;
