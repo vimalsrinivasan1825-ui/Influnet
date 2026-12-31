@@ -3,6 +3,7 @@ import { logger } from '../logger';
 import { raiseAlert, type Alert } from './alert';
 import { checkCredit, type Credit, type CreditHistory } from './apify-credit';
 import { judge, type Database, type Job, type Settings, type Signals } from './judge';
+import { tellProblems, type Told } from './problem-cards';
 import { notWatching, runSentryWatch, type WatchState } from './sentry-watch';
 
 const CREDIT_EVERY_MS = 60 * 60_000;
@@ -18,6 +19,8 @@ interface State extends Settings {
   credit_history: CreditHistory;
   credit_last: { key: Credit['key']; days_left: number | null }[] | null;
   sentry_watch: WatchState | null;
+  /** Absent before migration 268: without a memory the same card would go out every minute. */
+  problems_told?: Told;
 }
 
 /** Login goes from the phone straight to Supabase, so our own server never sees it fail. */
@@ -107,6 +110,19 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
   if (saveError) throw saveError;
 
   if (complete) logger.info('[watchdog] ok', { alerts: alerts.length, jobs: jobsChecked });
+
+  // On its own: a card that fails must not make the check look stopped.
+  if (state.problems_told) {
+    try {
+      const told = await tellProblems(state.problems_told, alerts, complete);
+      if (JSON.stringify(told) !== JSON.stringify(state.problems_told)) {
+        const { error } = await sb.from('watchdog_state').update({ problems_told: told }).eq('id', true);
+        if (error) throw error;
+      }
+    } catch (err) {
+      logger.warn('[watchdog] the problem cards failed', { reason: err instanceof Error ? err.message : 'unknown' });
+    }
+  }
 
   // Last, and on its own: telling people about bugs is not a health check, and
   // Sentry being down must not make the watchdog look stopped.

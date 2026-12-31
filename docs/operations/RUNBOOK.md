@@ -69,6 +69,11 @@ per problem. All limits are in `lib/watchdog/judge.ts`.
 | `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
 | `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |
 
+Each problem also gets its own Teams card from the app (`lib/watchdog/problem-cards.ts`):
+one when it starts, saying what is wrong and what to do first, and one when it has
+been gone for ten minutes. Azure's message for the same problem names only the rule;
+it is the backup if the card cannot be sent.
+
 **Two checks are off** because the right limit depends on how many people
 normally finish signing up. Read that from the live database:
 
