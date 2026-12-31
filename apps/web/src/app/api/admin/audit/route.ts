@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, callerClient, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 
 /**
  * The admin audit trail (migration 070).
@@ -43,6 +43,9 @@ export async function GET(req: Request) {
     const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
     const { supabase } = auth;
+    // Read with the caller's own sign-in when there are entries they are not shown:
+    // the policy on the table (272) leaves those out, so the pages stay full.
+    const trail = hiddenAdminFor(req) ? callerClient(req) : supabase;
 
     const url = new URL(req.url);
     const actionFilter = url.searchParams.get('action');
@@ -54,7 +57,7 @@ export async function GET(req: Request) {
     const limitRaw = Number(url.searchParams.get('limit') ?? 100);
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 500) : 100;
 
-    let query = supabase
+    let query = trail
       .from('admin_audit_log')
       .select('id, actor_id, actor_email, action, target_id, target_type, metadata, ip_address, created_at')
       .order('id', { ascending: false })
@@ -74,7 +77,7 @@ export async function GET(req: Request) {
 
     // Admins for the filter, from the latest 1000 rows: enough to cover
     // everyone currently active without reading a table that only grows.
-    const { data: actorRows } = await supabase
+    const { data: actorRows } = await trail
       .from('admin_audit_log')
       .select('actor_id, actor_email')
       .not('actor_id', 'is', null)

@@ -13,7 +13,6 @@ import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { CodeForm } from "@/components/dashboard/admin/mfa-gate";
 
 type App = "claude" | "this_computer";
@@ -104,12 +103,12 @@ function Connect() {
 
 export default function ConnectClaudePage() {
   return (
-    <DeveloperGate owner>
+    <>
       <div className="mx-auto max-w-md px-4 py-10">
         <Suspense>
           <Connect />
         </Suspense>
       </div>
-    </DeveloperGate>
+    </>
   );
 }

@@ -35,6 +35,18 @@ const GRANTED: Record<string, Set<string>> = {
   business_profiles: new Set(['approval_status', 'company_name', 'industry', 'user_id']),
 };
 
+/** Granted except this column, which says which team member did it (migration 272). */
+const WITHHELD: Record<string, string> = {
+  support_tickets: 'assigned_to',
+  ticket_messages: 'author_id',
+  subscriptions: 'granted_by',
+  subscription_requests: 'handled_by',
+  verification_checks: 'decided_by',
+};
+
+const refused = (table: string, column: string) =>
+  WITHHELD[table] ? column === '*' || column === WITHHELD[table] : column === '*' || !GRANTED[table].has(column);
+
 /**
  * Files that read these tables with the SERVICE-ROLE key, where column grants
  * do not apply. Adding a file here is a claim that every such query in it uses
@@ -107,10 +119,9 @@ describe('column-level SELECT grants', () => {
 
       const source = readFileSync(file, 'utf8');
       for (const m of source.matchAll(SELECT_RE)) {
-        const granted = GRANTED[m[1]];
-        if (!granted) continue;
+        if (!GRANTED[m[1]] && !WITHHELD[m[1]]) continue;
         if (SERVICE_RECEIVER.test(source.slice(Math.max(0, m.index! - 80), m.index))) continue;
-        const bad = columnsOf(m[2]).filter((c) => c === '*' || !granted.has(c));
+        const bad = columnsOf(m[2]).filter((c) => refused(m[1], c));
         if (bad.length > 0) {
           const line = source.slice(0, m.index).split('\n').length;
           violations.push(`${rel}:${line} ${m[1]} → ${bad.join(', ')}`);

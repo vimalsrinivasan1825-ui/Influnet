@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 
 /**
  * GET /api/admin/dashboard → { stats: AdminHomeData }
@@ -20,8 +20,9 @@ export async function GET(req: Request) {
     const count = (table: string) =>
       supabase.from(table).select('*', { count: 'exact', head: true });
 
+    const hidden = hiddenAdminFor(req)?.id;
     const queries = {
-      total_users: count('profiles'),
+      total_users: hidden ? count('profiles').neq('id', hidden) : count('profiles'),
       total_businesses: count('profiles').eq('role', 'business_owner'),
       total_influencers: count('profiles').eq('role', 'influencer'),
       pending_approvals: count('business_profiles').eq('approval_status', 'pending_review'),

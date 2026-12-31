@@ -5,7 +5,7 @@
  * the pages it opened, and the server that answered. `current` is the sign-in
  * asking, so the page can mark it.
  */
-import { adminJson, jsonError, sessionIdOf, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, sessionIdOf, withOwner } from '@/lib/api';
 
 export async function GET(req: Request) {
   try {
@@ -33,3 +33,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not read what is going on', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

@@ -105,12 +105,12 @@ const ask = (over = {}) => ({
 const connect = (token, over) => post('/api/admin/mcp/connect', ask(over), token ? bearer(token) : {});
 check('connect is refused while the switch is off', (await connect(me)).status === 409);
 check('turning on needs the authenticator', (await post('/api/admin/mcp', { enabled: true }, bearer(passwordOnly), 'PATCH')).status === 403);
-check('turning on is refused for staff', (await post('/api/admin/mcp', { enabled: true }, bearer(await staff.token()), 'PATCH')).status === 403);
+check('turning on is refused for staff', (await post('/api/admin/mcp', { enabled: true }, bearer(await staff.token()), 'PATCH')).status === 404);
 check('turning on works for the owner', (await post('/api/admin/mcp', { enabled: true }, bearer(me), 'PATCH')).status === 200);
 check('connect: signed out', (await connect(null)).status === 401);
 check('connect: a creator', (await connect(await creator.token())).status === 403);
-check('connect: staff', (await connect(await staff.token())).status === 403);
-check('connect: another super admin', (await connect(await second.token())).status === 403);
+check('connect: staff', (await connect(await staff.token())).status === 404);
+check('connect: another super admin', (await connect(await second.token())).status === 404);
 check('connect: the password without the code', (await connect(passwordOnly)).status === 403);
 check('connect: another website', (await connect(me, { redirect_uri: 'https://evil.example/cb' })).status === 400);
 check('connect: no PKCE', (await connect(me, { code_challenge: undefined })).status === 400);
@@ -250,8 +250,8 @@ check('Claude can ask', !!askId && wants.data.approve_here.startsWith(WEB), want
 check('and nothing has changed', (await status()) === 'pending_review');
 check('Claude cannot approve it', (await decide(askId, true, session.access_token)).status === 401);
 check('the password without the code cannot', (await decide(askId, true, passwordOnly)).status === 403);
-check('another super admin cannot', (await decide(askId, true, await second.token())).status === 403);
-check('staff cannot', (await decide(askId, true, await staff.token())).status === 403);
+check('another super admin cannot', (await decide(askId, true, await second.token())).status === 404);
+check('staff cannot', (await decide(askId, true, await staff.token())).status === 404);
 check('a creator cannot', (await decide(askId, true, await creator.token())).status === 403);
 const changed = await svc.from('mcp_action_requests').update({ params: { user_id: creator.id, decision: 'approved' } }).eq('id', askId);
 check('what was asked cannot be edited afterwards', !!changed.error);
@@ -334,22 +334,22 @@ for (const fn of ['owner_admin_sessions', 'owner_traffic', 'owner_end_admin_sess
 }
 const sidOf = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).session_id;
 // Something for the second admin to have opened, then one write interval.
-await post('/api/admin/health', undefined, { ...bearer(await second.token()), referer: `${WEB}/dashboard/admin/health?x=secret` }, 'GET');
+await post('/api/admin/users', undefined, { ...bearer(await second.token()), referer: `${WEB}/dashboard/admin/users?x=secret` }, 'GET');
 await room(me);
 await new Promise((done) => setTimeout(done, 17_000));
 const seen = (await room(me)).json;
 const secondSession = sidOf(await second.token());
 const theirs = seen?.sessions?.find((x) => x.session_id === secondSession);
-check("another super admin cannot change the owner's email", (await post(`/api/admin/users/${owner.id}`, { email: `taken-${Date.now()}@scratch.test` }, bearer(await second.token()), 'PATCH')).status === 403);
+check("another super admin cannot change the owner's email", (await post(`/api/admin/users/${owner.id}`, { email: `taken-${Date.now()}@scratch.test` }, bearer(await second.token()), 'PATCH')).status === 404);
 check('it lists every admin signed in, and no customer', !!theirs && seen.sessions.some((x) => x.session_id === seen.current) && !seen.sessions.some((x) => [creator.id, brand.id].includes(x.user_id)), seen);
-check('with the page they opened, without its query', theirs?.pages?.some((x) => x.page === '/dashboard/admin/health'), theirs);
+check('with the page they opened, without its query', theirs?.pages?.some((x) => x.page === '/dashboard/admin/users'), theirs);
 check('it counts requests', seen?.traffic?.kinds?.admin > 0 && seen.traffic.series.reduce((sum, x) => sum + x.requests, 0) > 0, seen?.traffic?.kinds);
 check('before: the second admin can read reports in the database', !(await second.sb.rpc('admin_customer_tracking', {})).error);
 const heldToken = await second.token();
 check('a customer cannot be signed out from here', (await room(me, 'DELETE', { session_ids: [sidOf(await creator.token())] })).json?.ended === 0);
 check('nor yourself by accident', (await room(me, 'DELETE', { session_ids: [sidOf(me)] })).status === 400);
 check('sign the second admin out', (await room(me, 'DELETE', { session_ids: [sidOf(heldToken)] })).json?.ended === 1);
-check('their next request is refused', (await post('/api/admin/health', undefined, bearer(heldToken), 'GET')).status === 401);
+check('their next request is refused', (await post('/api/admin/users', undefined, bearer(heldToken), 'GET')).status === 401);
 const held = createClient(API_URL, ANON_KEY, { ...options, global: { headers: bearer(heldToken) } });
 check('and so is the key they still hold, in the database', !!(await held.rpc('admin_customer_tracking', {})).error);
 

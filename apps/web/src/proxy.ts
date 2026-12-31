@@ -196,8 +196,9 @@ async function updateSession(request: NextRequest, headers: Headers) {
   if (!user && requiresAuth) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    // Connecting Claude, and opening what it asked for, carry their request in the address.
-    const keep = /^\/dashboard\/admin\/(claude|control)(\/|$)/.test(pathname) ? url.search : '';
+    // Console pages carry what to open in the address. All of them alike, so the
+    // answer does not tell one admin page from another.
+    const keep = pathname.startsWith('/dashboard/admin/') ? url.search : '';
     if (keep) url.search = '';
     url.searchParams.set('next', pathname + keep);
     return NextResponse.redirect(url);

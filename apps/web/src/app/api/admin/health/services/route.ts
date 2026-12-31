@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withSuperAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
 /**
@@ -57,3 +57,6 @@ export async function PATCH(req: Request) {
     return jsonError(500, 'Could not save', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as DELETE };
