@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
 import {
@@ -20,6 +20,7 @@ import { completeSignup, useUsernameAvailability, useEmailAvailability, useUsern
 import { usePhoneOtp, useOtpRequirement } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
 import { WizardStep } from '@/components/wizard';
+import { NotifyStep, useNotifyStep } from '@/components/notify-step';
 import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { Chip, ChipWrap, Field, OptionRow, Txt } from '@/components/ui';
 import { BrandPreview } from '@/components/signup-preview';
@@ -175,6 +176,7 @@ export default function BusinessSignup() {
   // Only from the step on screen, so a double tap cannot skip one.
   const next = () => (step === steps.length - 1 ? void submit() : setStep((s) => (s === step ? s + 1 : s)));
   const back = () => setStep((s) => Math.max(0, s - 1));
+  const notify = useNotifyStep(useCallback(() => setStep((s) => (s === step ? s + 1 : s)), [step]));
 
   // See the creator wizard: keeps back inside the wizard so nothing is lost,
   // and hands back the exemption submit() needs to actually leave on success.
@@ -309,6 +311,18 @@ export default function BusinessSignup() {
       valid: otpRequired === null ? false : otpRequired ? !!otp.token : true,
       body: <PhoneOtpStep otp={otp} required={otpRequired === true} note="If you stop halfway, we may email you to help you finish." />,
     },
+    ...(Platform.OS === 'web'
+      ? []
+      : [
+          {
+            key: 'notify',
+            title: 'Never miss',
+            accent: 'a creator.',
+            subtitle: 'We tell you on your phone when:',
+            valid: true,
+            body: <NotifyStep who="brand" status={notify.status} />,
+          },
+        ]),
     {
       title: 'What does',
       accent: 'your brand do?',
@@ -438,6 +452,7 @@ export default function BusinessSignup() {
   ];
 
   const current = steps[step];
+  const isNotifyStep = 'key' in current && current.key === 'notify';
 
   return (
     <WizardStep
@@ -448,12 +463,13 @@ export default function BusinessSignup() {
       subtitle={'subtitle' in current ? current.subtitle : undefined}
       preview={'preview' in current ? current.preview : undefined}
       previewLabel={'previewLabel' in current ? current.previewLabel : undefined}
-      onNext={next}
+      onNext={isNotifyStep ? notify.next : next}
       onBack={step > 0 ? back : undefined}
       isLastStep={step === steps.length - 1}
-      nextLabel={step === steps.length - 1 ? 'Create account' : 'Continue'}
+      nextLabel={isNotifyStep ? notify.label : step === steps.length - 1 ? 'Create account' : 'Continue'}
       nextDisabled={!current.valid || busy}
-      busy={busy}
+      busy={busy || (isNotifyStep && notify.busy)}
+      footer={isNotifyStep ? notify.footer : undefined}
       error={error}
       onSignIn={() => {
         allowLeave();

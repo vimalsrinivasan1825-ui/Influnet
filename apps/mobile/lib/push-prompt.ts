@@ -9,9 +9,9 @@
  * which shows components/push-prompt.tsx: a short explanation, then the OS
  * prompt only if the person says yes.
  *
- * Creators and brands are also asked each time they open the app (so right after
- * signing up too), and creators once they verify their Instagram, until notifications
- * are on: `due` says so, and PushAskHost in components/push-prompt.tsx shows it once no
+ * Creators and brands are also asked while signing up (components/notify-step.tsx),
+ * each time they open the app after that, and creators once they verify their
+ * Instagram, until notifications are on: `due` says so, and PushAskHost in components/push-prompt.tsx shows it once no
  * other pop-up has the screen.
  *
  * The decision rules are pure and tested in packages/core/src/push-prompt.ts;
@@ -86,6 +86,21 @@ export async function maybeAskForPush(moment: PushMoment): Promise<void> {
   } catch {
     // A prompt that fails to appear must never break the action that triggered it.
   }
+}
+
+/** They answered on the sign-up step: the card does not ask again until the next opening. */
+let signupAnswer = false;
+export function answeredInSignup() {
+  signupAnswer = true;
+  askedThisRun = true;
+}
+/** Somebody is signed in: ask them for this opening, unless signing up just did. */
+export function askOnOpening(signedIn: boolean) {
+  if (signedIn && signupAnswer) {
+    signupAnswer = false;
+    return usePushPromptStore.setState({ due: null });
+  }
+  askForPushSoon('opened');
 }
 
 /** Ask at the next quiet moment on a tab, whatever they answered before. */
