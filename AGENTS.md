@@ -508,6 +508,18 @@ per real run, and `job_health()` is what the health page and alerting read.
   registered in `cleanup_steps`. Count only is the default.
 - Run records hold counts only, never a name, email or phone.
 
+## Reminders: one picker, one a day
+
+Migration 285, guide in [docs/operations/REMINDERS.md](docs/operations/REMINDERS.md).
+`pickNudge()` in core is the only thing that chooses a daily message; the timer, the
+console's dry run and the tests all call it. Do not send a daily reminder any other way.
+
+- A new message needs three things: a row in `NUDGE_MESSAGES`, its rows in
+  `notify_people()`, its goal in `nudge_goal_met()`. It stays off until switched on.
+- Words may only say what the database knows. Nothing invented to bring people in.
+- Anything new that reaches people the same day must show up in `told_today` in
+  `notify_people()`, or they get two.
+
 ## Testing
 
 `tests/e2e/` holds an API-level multi-account harness — far faster than the

@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   BadgeIndianRupee,
   BarChart3,
+  BellRing,
   Bug,
   CalendarDays,
   ClipboardList,
@@ -109,6 +110,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     label: "Engagement",
     items: [
       { label: "Broadcasts", href: "/dashboard/admin/broadcasts", icon: Megaphone },
+      { label: "Reminders", href: "/dashboard/admin/reminders", icon: BellRing },
       { label: "App cards & signup", href: "/dashboard/admin/app-cards", icon: Layers },
       { label: "Leads", href: "/dashboard/admin/leads", icon: ContactRound },
       { label: "Early access", href: "/dashboard/admin/early-access", icon: Sparkles },

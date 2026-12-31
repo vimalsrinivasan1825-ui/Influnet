@@ -61,6 +61,8 @@ export function toMobileHref(link: string | null | undefined): Href | null {
       return '/first-collab';
     case 'support':
       return id ? { pathname: '/support/[id]', params: { id } } : '/support';
+    case 'find-creator':
+      return '/search';
     case 'profile-viewers':
       return '/profile-viewers';
     case 'billing':
