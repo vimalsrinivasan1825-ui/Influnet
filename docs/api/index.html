@@ -3061,6 +3061,66 @@ const spec = {
         }
       }
     },
+    "/api/admin/subscriptions/offer": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_subscriptions_offer",
+        "summary": "The special price for Pro: one payment for a longer time, for the first so many customers (migration 280).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/offer/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_admin_subscriptions_offer",
+        "summary": "The special price for Pro: one payment for a longer time, for the first so many customers (migration 280).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Premium subscribers** (`subscribers`).\n\n**Source:** `apps/web/src/app/api/admin/subscriptions/offer/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "subscribers",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/subscriptions/payment-details": {
       "get": {
         "tags": [

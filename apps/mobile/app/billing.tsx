@@ -22,11 +22,13 @@ import { useTheme } from '@/lib/theme';
 import { useEntitlements, waitForPro } from '@/lib/use-entitlements';
 import { usePlayBilling } from '@/lib/use-play-billing';
 import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
+import { useSession } from '@/lib/session';
 import { TintGround } from '@/components/level-up/tint-ground';
 import { MemberCard, planDates } from '@/components/pro/member-card';
+import { OfferPrice } from '@/components/pro/offer-price';
 import { day, FloatingCrown, PerkRow, StateLine } from '@/components/pro/parts';
 import { RequestCard } from '@/components/pro/request-card';
-import { WaysSheet, waysToPay, type WaysRef } from '@/components/pro/ways';
+import { offerShown, WaysSheet, waysToPay, type WaysRef } from '@/components/pro/ways';
 import { Button, Card, EmptyState, ErrorState, ProgressBar, ScreenScroll, SectionLabel, Sheet, SkeletonCard, Txt, type SheetRef } from '@/components/ui';
 
 function LinkRow({ art, title, hint, first, onPress }: { art?: number; title: string; hint?: string; first?: boolean; onPress: () => void }) {
@@ -127,6 +129,7 @@ export default function BillingScreen() {
   const ways = useRef<WaysRef>(null);
   const compare = useRef<SheetRef>(null);
   const details = useRef<SheetRef>(null);
+  const name = useSession((s) => s.profile?.name)?.trim().split(/\s+/)[0] || undefined;
   const [refreshing, setRefreshing] = useState(false);
   const [restored, setRestored] = useState<string | null>(null);
 
@@ -167,6 +170,7 @@ export default function BillingScreen() {
   }
 
   const perks = planPerks(ent.freeLimits);
+  const offer = offerShown(ent, play.available);
   const open = !!request && (request.status === 'pending' || request.status === 'contacted');
 
   const onRestore = async () => {
@@ -204,7 +208,8 @@ export default function BillingScreen() {
                 <FloatingCrown size={184} />
                 <Txt variant="display" center accessibilityRole="header" style={{ marginTop: 14 }}>Influnet Pro</Txt>
                 <Txt variant="callout" tone="soft" center style={{ marginTop: 4 }}>Apply more, reach more brands and wear the gold.</Txt>
-                {HIDE_PRO_PURCHASE ? null : (
+                {/* No price and no offer in the store apps: see HIDE_PRO_PURCHASE. */}
+                {offer ? <OfferPrice price={ent.price} offer={offer} name={name} /> : HIDE_PRO_PURCHASE ? null : (
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 14 }}>
                     <Txt variant="title1">{formatPrice(ent.price.paise, ent.price.currency)}</Txt>
                     <Txt variant="callout" tone="soft">a month</Txt>

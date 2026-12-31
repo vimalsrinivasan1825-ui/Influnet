@@ -29,7 +29,8 @@ Rate limit: 120 requests a minute per key. Without Upstash the limit is per serv
 - `preferred_language`: creators only, and it is a content language, not an app language.
 - `state`: only full state names picked at signup.
 - `last_active_at`: accurate to about 30 minutes.
-- `plan.monthly_value` and `payment_due.amount`: today's list price, not the price a subscriber signed up at.
+- `plan.monthly_value`: what they paid, per month of what it bought (a year for ₹999 is 83.25; given free is null).
+- `payment_due.amount`: today's list price, which is what paying again costs.
 
 ## How `updated_at` works
 

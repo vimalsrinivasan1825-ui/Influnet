@@ -141,6 +141,7 @@ const facts: CustomerFacts = {
   },
   price_paise: 99900,
   price_currency: 'INR',
+  plan_monthly_paise: 99900,
   open_tickets: [{ id: 't1', subject: 'Help', status: 'open', created_at: '2026-10-22T09:15:00+00:00' }],
   payment_failed_at: null,
 };
@@ -162,6 +163,13 @@ describe('customer record', () => {
     for (const word of ['password', 'token', 'otp', 'aadhaar', 'pan_number', 'upi', 'razorpay', 'address']) {
       expect(json).not.toContain(word);
     }
+  });
+
+  it('says what a plan is worth a month: a year for Rs 999 is Rs 83.25, a gift is nothing', () => {
+    expect(toCustomer({ ...facts, plan_monthly_paise: 8325 }).plan.monthly_value).toEqual({ amount: 83.25, currency: 'INR' });
+    expect(toCustomer({ ...facts, plan_monthly_paise: 0 }).plan.monthly_value).toBeNull();
+    // What is due next is the normal price either way.
+    expect(toCustomer({ ...facts, plan_monthly_paise: 8325 }).payment_due?.amount).toEqual({ amount: 999, currency: 'INR' });
   });
 
   it('converts paise to rupees and reports the furthest onboarding step', () => {

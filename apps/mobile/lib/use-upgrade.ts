@@ -23,7 +23,9 @@ export type UpgradeOutcome =
   | { status: 'cancelled' }
   | { status: 'failed'; message: string }
   | { status: 'unavailable'; message: string }
-  | { status: 'already_pro' };
+  | { status: 'already_pro' }
+  /** The offer ended while they were looking. The new price is on screen now. */
+  | { status: 'price_changed'; message: string };
 
 async function pollForPro(attempts = 6, delayMs = 2500): Promise<void> {
   const { load } = useEntitlementsStore.getState();
@@ -45,15 +47,19 @@ export const HIDE_PRO_PURCHASE = process.env.EXPO_PUBLIC_HIDE_PRO_PURCHASE === '
 export function useUpgrade() {
   const [busy, setBusy] = useState(false);
 
-  const upgrade = useCallback(async (): Promise<UpgradeOutcome> => {
+  const upgrade = useCallback(async (shown: { paise: number; days: number }): Promise<UpgradeOutcome> => {
     if (HIDE_PRO_PURCHASE) {
       return { status: 'unavailable', message: 'Plan changes are not available in the app.' };
     }
     if (busy) return { status: 'cancelled' };
     setBusy(true);
     try {
-      const res = await endpoints.startProCheckout<CheckoutOrder>();
+      const res = await endpoints.startProCheckout<CheckoutOrder>({ shown });
 
+      if (res.status === 409 && (res.payload as { code?: string } | null)?.code === 'price_changed') {
+        await useEntitlementsStore.getState().load({ force: true });
+        return { status: 'price_changed', message: res.error ?? 'The price has changed. Please look at it again before you pay.' };
+      }
       if (res.status === 409) return { status: 'already_pro' };
       if (res.status === 404) {
         return { status: 'unavailable', message: 'Pro is not available in this app yet.' };

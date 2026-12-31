@@ -75,13 +75,14 @@ export interface Entitlements {
   /** Razorpay's own status string, passed through unmapped. */
   status: string;
   currentPeriodEnd: string | null;
-  /** True for an admin-granted plan (migration 208) — it has a real start date. */
+  /** True for an admin-granted plan (migration 208). */
   manual?: boolean;
+  /** When this period began, where that is known. */
   startsAt?: string | null;
   /**
-   * Where the current plan came from (migration 212): `google_play` and
-   * `razorpay` renew by themselves, `manual` is a grant or a request the team
-   * approved. Null on Free.
+   * Where the current plan came from (migration 212): `google_play` renews by
+   * itself, `razorpay` was paid once online, `manual` is a grant or a request the
+   * team approved. Null on Free.
    */
   provider?: 'razorpay' | 'google_play' | 'manual' | null;
   /** True while the store will charge again at the period end. */
@@ -168,6 +169,12 @@ export interface Entitlements {
     paise: number;
     currency: string;
   };
+  /**
+   * A special price that is open to this person now: one payment of `paise` for
+   * `days` of Pro (migration 280). Null or missing: the normal price. Only from
+   * GET /api/billing/entitlements.
+   */
+  offer?: { paise: number; currency: string; days: number } | null;
   /**
    * Whether the paid product exists at all in this environment
    * (SUBSCRIPTIONS_ENABLED). When false every gate is open and the UI must not
@@ -284,6 +291,23 @@ export function formatPrice(paise: number, currency = 'INR'): string {
     maximumFractionDigits: 2,
   });
   return currency === 'INR' ? `₹${formatted}` : `${formatted} ${currency}`;
+}
+
+/** One word for a length when it has one ("month", "year"), else "45 days". */
+export function periodWord(days: number): string {
+  if (days >= 28 && days <= 31) return 'month';
+  if (days === 365 || days === 366) return 'year';
+  return `${days} days`;
+}
+
+/** The same length as an amount: "30 days", "1 year". */
+export function periodLength(days: number): string {
+  return periodWord(days) === 'year' ? '1 year' : `${days} days`;
+}
+
+/** What one payment buys this person right now, for every plan screen. */
+export function proTerms(ent: Pick<Entitlements, 'price' | 'offer'>): { paise: number; currency: string; days: number } {
+  return ent.offer ?? { ...ent.price, days: 30 };
 }
 
 /**

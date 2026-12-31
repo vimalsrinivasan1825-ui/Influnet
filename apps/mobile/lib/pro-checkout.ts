@@ -11,6 +11,8 @@ export interface CheckoutOrder {
   orderId: string;
   amount: number;
   currency: string;
+  /** Days of Pro it buys. Missing from an older server. */
+  days?: number;
   keyId: string | null;
   prefillEmail: string | null;
 }
@@ -22,6 +24,7 @@ export async function takeProPayment(order: CheckoutOrder): Promise<CheckoutOutc
     order: order.orderId,
     amount: String(order.amount),
     currency: order.currency,
+    days: String(order.days ?? 30),
     key: order.keyId ?? '',
     return: returnUrl,
   });

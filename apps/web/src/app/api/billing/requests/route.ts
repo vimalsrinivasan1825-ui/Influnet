@@ -4,7 +4,8 @@ import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { serviceRoleClient } from '@/lib/supabase/service';
 import { subscriptionsEnabled } from '@/lib/entitlements';
-import { monthsText, payPath, proPaymentStep, tellProTeam } from '@/lib/payments/pro-payment';
+import { logger } from '@/lib/logger';
+import { monthsText, payPath, proPaymentStep, rupeesText, tellProTeam } from '@/lib/payments/pro-payment';
 
 /**
  * Manual subscription requests (migration 212).
@@ -16,7 +17,10 @@ import { monthsText, payPath, proPaymentStep, tellProTeam } from '@/lib/payments
  * GET    → { request }  the caller's latest request, or null. `request.payment` is
  *          { step, amount_paise, message, problem, sent_at, pay_path } once the
  *          team has sent a payment card (migration 236), else null
- * POST   { months?, contactPhone?, note? } → { request }
+ * POST   { months?, contactPhone?, note?, offer? } → { request }  while the special
+ *          price is open to them, up to a year asked for becomes that offer
+ *          (migration 280). `offer: true` says the screen showed it: if it is gone
+ *          the answer is 409 `code: 'price_changed'` and nothing is sent
  * DELETE → { ok }       withdraw the caller's open request
  *
  * Users only ever READ their own rows through RLS; writes go through here with
@@ -26,7 +30,10 @@ const Body = z.object({
   months: z.number().int().min(1).max(24).optional(),
   contactPhone: z.string().trim().max(40).optional(),
   note: z.string().trim().max(1000).optional(),
+  offer: z.boolean().optional(),
 });
+/** Somebody who asks for longer than the offer lasts wants something else. */
+const OFFER_UP_TO_MONTHS = 12;
 
 const COLUMNS = 'id, months, contact_phone, note, status, created_at, updated_at, handled_at';
 const PAYMENT_COLUMNS = 'amount_paise, pay_token, payment_sent_at, payment_message, receipt_at, receipt_problem';
@@ -102,8 +109,26 @@ export async function POST(req: Request) {
       }
       return jsonError(500, 'Could not send your request', error);
     }
+    let price = '';
+    if (parsed.data.offer || data.months <= OFFER_UP_TO_MONTHS) {
+      const { data: got, error: offerErr } = await (admin.rpc as any)('claim_pro_offer', { p_request: data.id });
+      if (got) {
+        data.months = got.months;
+        price = ` for ${rupeesText(got.paise)}, the special offer`;
+      } else {
+        const over = offerErr?.message?.includes('offer_over');
+        if (!over) logger.error('could not give the Pro offer to a request', { request: data.id, err: offerErr?.message });
+        if (parsed.data.offer) {
+          // They pressed a button that named a price. Do not send a different one.
+          await admin.from('subscription_requests').delete().eq('id', data.id);
+          return over
+            ? NextResponse.json({ error: 'The price has changed. Please look at it again.', code: 'price_changed' }, { status: 409 })
+            : jsonError(500, 'Could not send your request');
+        }
+      }
+    }
     const { data: person } = await admin.from('profiles').select('name').eq('id', user.id).maybeSingle();
-    await tellProTeam(`${person?.name || 'A creator'} asked for Pro`, `They want ${monthsText(data.months)}. Send them a payment card.`);
+    await tellProTeam(`${person?.name || 'A creator'} asked for Pro`, `They want ${monthsText(data.months)}${price}. Send them a payment card.`);
     return NextResponse.json({ request: { ...data, payment: null } }, { status: 201 });
   } catch (error) {
     return jsonError(500, 'Could not send your request', error);

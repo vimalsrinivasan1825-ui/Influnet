@@ -203,17 +203,18 @@ export function createEndpoints(api: ApiClient) {
     getEntitlements: <T = unknown>() => api.get<T>('/api/billing/entitlements'),
     /**
      * Opens a Pro purchase. Server decides the amount and currency from
-     * `billing_settings`; the client sends nothing. Returns the Razorpay order
+     * `billing_settings` and the offer; `shown` is only compared with it, and a
+     * different price is a 409 with `code: 'price_changed'`. Returns the Razorpay order
      * the checkout sheet needs. Never grants anything — the tier changes only
      * when the signed webhook confirms the capture.
      */
-    startProCheckout: <T = unknown>() => api.post<T>('/api/billing/checkout'),
+    startProCheckout: <T = unknown>(body?: { shown: { paise: number; days: number } }) => api.post<T>('/api/billing/checkout', body),
     /** Android: confirm a Google Play subscription purchase (migration 212). */
     verifyPlayPurchase: <T = unknown>(body: { purchaseToken: string; productId: string }) =>
       api.post<T>('/api/billing/google-play/verify', body),
     /** Manual subscription request: `{ request }` (null when there is none). */
     getSubscriptionRequest: <T = unknown>() => api.get<T>('/api/billing/requests'),
-    createSubscriptionRequest: <T = unknown>(body: { months?: number; contactPhone?: string; note?: string }) =>
+    createSubscriptionRequest: <T = unknown>(body: { months?: number; offer?: boolean; contactPhone?: string; note?: string }) =>
       api.post<T>('/api/billing/requests', body),
     cancelSubscriptionRequest: <T = unknown>() => api.del<T>('/api/billing/requests'),
 

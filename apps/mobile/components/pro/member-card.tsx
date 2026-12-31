@@ -13,9 +13,8 @@ const DAY = 86_400_000;
 /** The dates of the plan and whether it goes on by itself. */
 export function planDates(ent: Entitlements, now = Date.now()) {
   const end = ent.currentPeriodEnd ? new Date(ent.currentPeriodEnd).getTime() : null;
-  // Only a plan the team gave has a start of its own. Any other payment buys a
-  // fixed 30 days (PRO_PERIOD_DAYS in lib/payments/subscription.ts).
-  const start = ent.manual && ent.startsAt ? new Date(ent.startsAt).getTime() : end ? end - 30 * DAY : null;
+  // Without a start of its own it is a month from Google Play.
+  const start = ent.startsAt ? new Date(ent.startsAt).getTime() : end ? end - 30 * DAY : null;
   const inGrace = !!ent.graceUntil && new Date(ent.graceUntil).getTime() > now && (!end || end <= now);
   const renews = !ent.manual && ent.provider !== 'manual' && !ent.cancelAtPeriodEnd && ent.autoRenewing !== false;
   const daysLeft = end ? Math.max(0, Math.ceil((end - now) / DAY)) : null;
