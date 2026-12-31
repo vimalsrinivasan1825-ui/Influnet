@@ -3,6 +3,27 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, fifth: `e8f88960` (PR 138, with all of PR 137)
+
+- **New in the app:** the sign-up step for notifications shows an example, and "Not now" asks once more;
+  "How it works"; clearer wording about what Influnet does; the new verified moment.
+- **New in the console:** the owner's private login (nobody has it on live until one is chosen), account
+  controls, Reminders, scheduled jobs, service summary, watchdog, First collab screens that can be edited,
+  automatic support answers, how people answer the notifications question. Somebody with an app account
+  can be on the team with the same email.
+- **Arrive off:** Claude access, the Pro year offer, the scheduled jobs, reminder emails, quiet iPhone notifications.
+- **Reminders:** live was on for everyone. Set to test accounts just before the merge, so nobody real gets
+  the new rhythm (their own morning, a second one if ignored) until the owner says so.
+- **Migrations:** 23 (251, 252, 257, 264 to 269, 272, 273, 275, 280, 281, 285 to 287, 290 to 295).
+- **What went wrong:** 292 stopped on a temporary function 287 had left in the same session. It undid
+  itself, and two reruns of the job finished 292 to 295. For about 15 minutes phones could have the new
+  app with the old website. 292 and 293 now drop the function first, and a unit test looks for this.
+- **Checked:** 1,917 unit tests, the private login on dev, the phone journeys and 54 keyboard fields,
+  the main pages on live.
+- **Not checked:** the new sign-up step on a real phone, quiet notifications on a real iPhone.
+- **Way back:** tag `before-2026-12-31-5` (website `fc739db0`). The migrations can stay. For the app, roll back
+  groups `bcf88399-ca1e-4198-a6f7-8748c3f01c06` (Android) and `7a7dfc2a-733d-46c4-8bc3-f7cebf27729e` (iPhone 1.0.3).
+
 ## 2026-12-31, fourth: `fc739db0` (PR 136)
 
 - **New in the app:** notifications are asked for inside sign-up, for creators and brands; brands are

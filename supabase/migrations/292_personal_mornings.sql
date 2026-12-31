@@ -70,6 +70,8 @@ $$;
 -- ── 4. The facts about each person ───────────────────────────────────────────
 -- notify_people() is patched in place, as in 287: a piece that is not there exactly once
 -- stops the migration.
+-- An earlier file may have left its own in this session (it stopped the release of 2026-12-31).
+DROP FUNCTION IF EXISTS pg_temp.change(TEXT, TEXT, TEXT);
 CREATE FUNCTION pg_temp.change(p_fn TEXT, p_find TEXT, p_with TEXT)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE def TEXT := pg_get_functiondef(('public.' || p_fn)::regproc);
