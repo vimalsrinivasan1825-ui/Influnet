@@ -13,7 +13,10 @@ const state: {
   isSuper: boolean;
   member: Record<string, unknown> | null;
   memberError: { code?: string; message?: string } | null;
-} = { role: 'admin', isSuper: false, member: null, memberError: null };
+  owner: { id: string; email: string } | null;
+  ownerError: { code?: string; message?: string } | null;
+  factor: boolean;
+} = { role: 'admin', isSuper: false, member: null, memberError: null, owner: null, ownerError: null, factor: false };
 
 function builder(table: string, cols: string) {
   const result = () => {
@@ -32,9 +35,13 @@ function builder(table: string, cols: string) {
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'u1@test.com' } }, error: null }) },
+    auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'u1@test.com', factors: state.factor ? [{ status: 'verified' }] : [] } }, error: null }) },
     from: (table: string) => ({ select: (cols: string) => builder(table, cols) }),
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (fn: string) => {
+      if (fn === 'console_owner_identity') return { data: state.owner ? [state.owner] : [], error: state.ownerError };
+      if (fn === 'is_console_owner') return { data: state.owner?.id === 'u1', error: null };
+      return { data: null, error: null };
+    },
   }),
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -44,10 +51,11 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'service';
 
-const { withAdmin, withSuperAdmin, adminAccessFor, adminJson, adminRows } = await import('@/lib/api');
+const { withAdmin, withOwner, withSuperAdmin, adminAccessFor, adminJson, adminRows, forgetConsoleOwner } = await import('@/lib/api');
 
-const req = (path: string, method = 'GET') =>
-  new Request(`https://app.test${path}`, { method, headers: { Authorization: 'Bearer t' } });
+const token = (aal: string) => `h.${Buffer.from(JSON.stringify({ aal, amr: aal === 'aal2' ? [{ method: 'totp', timestamp: 1 }] : [] })).toString('base64url')}.s`;
+const req = (path: string, method = 'GET', bearer = 't') =>
+  new Request(`https://app.test${path}`, { method, headers: { Authorization: `Bearer ${bearer}` } });
 
 async function status(path: string, method = 'GET') {
   const r = await withAdmin(req(path, method));
@@ -59,13 +67,16 @@ beforeEach(() => {
   state.isSuper = false;
   state.member = null;
   state.memberError = null;
+  state.owner = null;
+  state.ownerError = null;
+  state.factor = false;
+  forgetConsoleOwner();
 });
 
 describe('withAdmin — section gate', () => {
-  it('a super admin passes everything, developer routes included', async () => {
+  it('a super admin passes every section', async () => {
     state.isSuper = true;
-    expect(await status('/api/admin/payments-anything')).toBe(200); // unmapped → super only
-    expect(await status('/api/admin/health')).toBe(200);
+    expect(await status('/api/admin/payments')).toBe(404); // no section of that name
     expect(await status('/api/admin/users/1', 'DELETE')).toBe(200);
   });
 
@@ -76,7 +87,7 @@ describe('withAdmin — section gate', () => {
     expect(await status('/api/admin/leads/1', 'PATCH')).toBe(200);
     expect(await status('/api/admin/insights/payments')).toBe(403);
     expect(await status('/api/admin/insights/leads')).toBe(200);
-    expect(await status('/api/admin/health')).toBe(403);
+    expect(await status('/api/admin/health')).toBe(404);
     expect(await status('/api/admin/tier')).toBe(200);
   });
 
@@ -88,9 +99,9 @@ describe('withAdmin — section gate', () => {
     expect(!none.ok && (await none.res.json()).error).toBe('Your account does not have access to Support.');
   });
 
-  it('an unmapped route is super-admin-only', async () => {
+  it('an unmapped route does not exist for the team', async () => {
     state.member = { tier: 'admin', permissions: { users: 'manage' }, hidden_fields: [], disabled_at: null };
-    expect(await status('/api/admin/something-new')).toBe(403);
+    expect(await status('/api/admin/something-new')).toBe(404);
   });
 
   it('a disabled member is refused', async () => {
@@ -105,7 +116,7 @@ describe('withAdmin — section gate', () => {
   it('a missing admin_members table keeps pre-176 behaviour (all but developer)', async () => {
     state.memberError = { code: 'PGRST205', message: "Could not find the table 'public.admin_members' in the schema cache" };
     expect(await status('/api/admin/users/1', 'DELETE')).toBe(200);
-    expect(await status('/api/admin/health')).toBe(403);
+    expect(await status('/api/admin/health')).toBe(404);
   });
 
   it('any other read error is a 503, not access', async () => {
@@ -124,6 +135,64 @@ describe('withAdmin — section gate', () => {
     const r = req('/api/admin/users');
     await withAdmin(r);
     expect(adminAccessFor(r)?.hiddenFields).toEqual(['email']);
+  });
+});
+
+describe('the owner (migration 272)', () => {
+  const OWNED = ['health', 'health/jobs', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'errors', 'mcp', 'control'];
+
+  it('another super admin gets the answer of an address that does not exist', async () => {
+    state.isSuper = true;
+    state.owner = { id: 'own-1', email: 'own@test.com' };
+    const missing = await withAdmin(req('/api/admin/zzz'));
+    const expected = !missing.ok && [missing.res.status, await missing.res.text()];
+    expect(expected).toEqual([404, '{"error":"Not found"}']);
+    for (const p of [...OWNED, 'users/own-1', 'team/OWN-1', 'users/%6fwn-1', 'audit?actorId=own-1']) {
+      for (const m of ['GET', 'POST']) {
+        const r = await withAdmin(req(`/api/admin/${p}`, m));
+        expect(!r.ok && [r.res.status, await r.res.text()], `${m} ${p}`).toEqual(expected);
+      }
+    }
+    const asOwner = await withOwner(req('/api/admin/users'));
+    expect(!asOwner.ok && asOwner.res.status).toBe(404);
+  });
+
+  it('and never receives the owner in an answer', async () => {
+    state.isSuper = true;
+    state.owner = { id: 'own-1', email: 'own@test.com' };
+    const r = req('/api/admin/users');
+    await withAdmin(r);
+    const text = await adminJson(r, { users: [{ id: 'own-1' }, { id: 'u2', by: 'own-1', mail: 'OWN@test.com' }] }).text();
+    expect(text).toBe('{"users":[{"id":"u2","by":null,"mail":null}]}');
+    expect(adminRows(r, [{ id: 'own-1' }, { id: 'u2' }])).toEqual([{ id: 'u2' }]);
+  });
+
+  it('opens everything, once the authenticator has been used', async () => {
+    state.isSuper = true;
+    state.owner = { id: 'u1', email: 'u1@test.com' };
+    const code = async (bearer: string) => {
+      const r = await withAdmin(req('/api/admin/users', 'GET', bearer));
+      return r.ok ? 'ok' : (await r.res.json()).code;
+    };
+    expect(await code(token('aal1'))).toBe('mfa_enroll_required');
+    state.factor = true;
+    expect(await code(token('aal1'))).toBe('mfa_required');
+    expect(await code(token('aal2'))).toBe('ok');
+    for (const p of OWNED) {
+      const r = await withOwner(req(`/api/admin/${p}`, 'GET', token('aal2')));
+      expect(r.ok, p).toBe(true);
+    }
+    const r = req('/api/admin/users', 'GET', token('aal2'));
+    await withAdmin(r);
+    expect(await adminJson(r, { id: 'u1' }).json()).toEqual({ id: 'u1' });
+  });
+
+  it('refuses the request when it cannot tell who to hide, but works before 272', async () => {
+    state.isSuper = true;
+    state.ownerError = { code: '57014' };
+    expect(await status('/api/admin/users')).toBe(503);
+    state.ownerError = { code: 'PGRST202' };
+    expect(await status('/api/admin/users')).toBe(200);
   });
 });
 

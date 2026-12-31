@@ -20,7 +20,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 
 interface Caller {
   identity: string;
@@ -72,7 +71,7 @@ export default function AdminRateLimitsPage() {
   const totalLimited = buckets.reduce((sum, b) => sum + b.limitedCount, 0);
 
   return (
-    <DeveloperGate>
+    <>
       <div className="admin-page">
       <PageHeader
         eyebrow="Traffic"
@@ -205,6 +204,6 @@ export default function AdminRateLimitsPage() {
         </Card>
       )}
     </div>
-    </DeveloperGate>
+    </>
   );
 }

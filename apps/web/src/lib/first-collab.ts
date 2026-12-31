@@ -8,8 +8,9 @@ import { fetchInstagramProfile, isInstagramProviderConfigured } from '@/lib/inst
 import { checkLinkForFree } from '@/lib/instagram-link';
 import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
-import { deliverEmail, type SkipReason } from '@/lib/email';
+import { deliverEmail } from '@/lib/email';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
+import { NOT_SENT, readReceipts, recordOnly, sendReminders, type OnPush } from '@/lib/reminders';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
 import { logger } from '@/lib/logger';
 
@@ -39,9 +40,6 @@ const must = <T>({ data, error }: { data: T; error: unknown }): T => {
   if (error) throw error;
   return data;
 };
-
-/** Nothing may be sent, only recorded: the same switch the broadcasts obey. */
-const dryRun = () => (process.env.BROADCAST_DRY_RUN || '').trim() === 'true';
 
 async function settings(): Promise<FirstCollabTerms & { mode: string }> {
   return must(await db().from('first_collab_settings').select('mode, min_followers, post_days, count_days, reward_months, consolation_months, help_open').single());
@@ -83,12 +81,10 @@ export async function firstCollabState(userId: string): Promise<FirstCollabState
   };
 }
 
-type OnPush = (sent: PushAttempt[] | null, nudgeId: number) => void;
-
 /** Send news about their own collab now. Outside the one-a-day limit. */
 async function news(userId: string, reason: string, title: string, body: string, onPush?: OnPush) {
   const row = must(await db().from('nudge_log').insert({ user_id: userId, reason, title, news: true }).select('id').single()) as { id: number };
-  if (dryRun()) return;
+  if (recordOnly()) return;
   await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), onPush: onPush && ((sent) => onPush(sent, row.id)) });
 }
 
@@ -277,12 +273,12 @@ export async function startCollabFor(userId: string): Promise<SentByHand | null>
 /** What an admin sent, and whether a phone took it. */
 export interface SentByHand { title: string; push: string }
 
-async function byHand(send: (onPush: OnPush) => Promise<string | null>): Promise<SentByHand | null> {
+export async function byHand(send: (onPush: OnPush) => Promise<string | null>): Promise<SentByHand | null> {
   let sent: PushAttempt[] | null = null;
   let nudgeId: number | null = null;
   const title = await send((s, id) => { sent = s; nudgeId = id; });
   if (!title) return null;
-  if (dryRun()) return { title, push: 'Nothing was sent: this server only records messages.' };
+  if (recordOnly()) return { title, push: 'Nothing was sent: this server only records messages.' };
   const push = await pushOutcome(sent);
   // Kept with the message, for the creator's history. The message itself has gone.
   if (nudgeId) {
@@ -301,7 +297,7 @@ async function sendOffer(userId: string, followers = 0, onPush?: OnPush) {
 
 /** Today's reminder for one person, now. Null when there is nothing to say to them. */
 export function nudgeNow(userId: string): Promise<SentByHand | null> {
-  return byHand(async (onPush) => (await sendNudges(userId, 1, onPush)).titles[0] ?? null);
+  return byHand(async (onPush) => (await sendReminders(userId, 1, onPush)).titles[0] ?? null);
 }
 
 /** The reminder about their Influnet collab, even when something else is more urgent. */
@@ -326,21 +322,6 @@ export function remindCollab(userId: string): Promise<SentByHand | null> {
   });
 }
 
-const NOT_SENT: Record<SkipReason, string> = {
-  disabled: 'emails are switched off on this server',
-  template_disabled: 'this kind of email is switched off',
-  no_recipient: 'they have no email address',
-  unverified: 'they never confirmed their email address',
-  suppressed: 'emails to them came back or were marked as spam',
-  opted_out: 'they turned these emails off',
-  daily_cap: 'they already got enough emails today',
-  monthly_cap: 'they already got enough emails this month',
-  global_cap: 'Influnet reached its email limit for today',
-  duplicate: 'they already got this email today',
-  unknown_template: 'the email could not be built',
-  send_failed: 'the email service refused it',
-};
-
 /**
  * Email creators about their collab, each about the step they are on, or with the
  * words a team member wrote. One a day each; opt-outs and limits hold as always.
@@ -357,7 +338,7 @@ export async function emailCollab(userIds: string[], by: string, words?: { title
       out.failed.push({ user_id: id, why: c ? 'their collab is finished' : 'they do not have the collab' });
       continue;
     }
-    if (dryRun()) {
+    if (recordOnly()) {
       out.failed.push({ user_id: id, why: 'this server only records messages' });
       continue;
     }
@@ -375,22 +356,6 @@ export async function emailCollab(userIds: string[], by: string, words?: { title
     if (error) captureException(error, { tags: { feature: 'first_collab', step: 'email' } });
   }
   return out;
-}
-
-async function sendNudges(userId: string | null, limit: number, onPush?: OnPush): Promise<{ sent: number; titles: string[] }> {
-  const sb = db();
-  const rows = must(await sb.rpc('nudge_claim', { p_limit: limit, p_user: userId })) as { id: number; user_id: string; reason: string; variant: number; detail: Record<string, unknown> | null }[];
-  const titles: string[] = [];
-  for (let i = 0; i < rows.length; i += 10) {
-    await Promise.all(rows.slice(i, i + 10).map(async (r) => {
-      const t = nudgeText(r.reason, r.variant, r.detail);
-      if (!t) return;
-      await sb.from('nudge_log').update({ title: t.title }).eq('id', r.id);
-      if (!dryRun()) await notifyUser({ userId: r.user_id, type: 'nudge', ...t, inline: true, nudgeId: r.id, onPush: onPush && ((sent) => onPush(sent, r.id)) });
-      titles.push(t.title);
-    }));
-  }
-  return { sent: titles.length, titles };
 }
 
 /** One run of the timer: new offers first, then today's reminders. */
@@ -412,7 +377,13 @@ export async function engage(): Promise<Record<string, number>> {
     for (const o of offers) if (!o.opted_out) await sendOffer(o.user_id, Number(o.followers));
     return offers.length;
   });
-  await step('nudges', async () => (await sendNudges(null, 200)).sent);
+  await step('nudges', async () => {
+    const run = await sendReminders(null);
+    Object.assign(result, { emailed: run.emailed, held: run.held });
+    return run.sent;
+  });
+  await step('delivered', readReceipts);
+  await step('acted', async () => must(await sb.rpc('nudge_mark_goals')) as number);
   await sb.from('nudge_settings').update({ last_run_at: new Date().toISOString(), last_result: result }).eq('id', true);
   return result;
 }

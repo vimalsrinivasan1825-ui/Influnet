@@ -7,7 +7,7 @@
  * DELETE { connection_id} → { ok }: ends one connection at once.
  */
 import { z } from 'zod';
-import { adminJson, jsonError, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { ACTIONS } from '@/lib/mcp/actions';
 import { resourceUrl } from '@/lib/mcp/oauth';
@@ -69,3 +69,6 @@ export async function DELETE(req: Request) {
     return jsonError(500, 'Could not end this connection', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT };

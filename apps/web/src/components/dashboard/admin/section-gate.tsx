@@ -76,12 +76,8 @@ export function AdminSectionGate({ children }: { children: React.ReactNode }) {
       section.kind === "module" ? ADMIN_MODULES.find((m) => m.key === section.module)?.label : null;
     return (
       <Refusal
-        title={section.kind === "developer" ? "Developer access required" : "You don't have access to this section"}
-        body={
-          section.kind === "developer"
-            ? "Technical infrastructure is limited to super administrators and cannot be delegated."
-            : `${label ?? "This section"} was not included in your access. Ask the person who added you to the team if you need it.`
-        }
+        title="You don't have access to this section"
+        body={`${label ?? "This section"} was not included in your access. Ask the person who added you to the team if you need it.`}
         backHref={fallback}
       />
     );

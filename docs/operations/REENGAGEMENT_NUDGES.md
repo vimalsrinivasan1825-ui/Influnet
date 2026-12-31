@@ -4,8 +4,8 @@ The once-a-day "you've been away" job (`/api/cron/nudges` and its GitHub
 workflow) was removed on 2026-12-30. It had never run: its address was never
 set. The daily engine (migration 224, `/api/cron/engage`) covers the same
 reasons and more, chosen per person, one reminder a day. **Do not bring the old
-job back to "turn reminders on"**: use the First collab screen's reminder mode,
-starting with test accounts.
+job back to "turn reminders on"**: use the Reminders screen, starting with test
+accounts. See [REMINDERS.md](REMINDERS.md).
 
 What is left of it:
 

@@ -116,7 +116,8 @@ describe('reminders', () => {
         expect(`${l.title}${l.body}${l.link}`, reason).not.toMatch(/undefined|null|NaN/);
         expect(l.link.startsWith('/dashboard/')).toBe(true);
       }
-      if (!['collab_tomorrow'].includes(reason)) expect(lines[0].title, reason).not.toBe(lines[1].title);
+      // The deadline's title is the days left, which change by themselves.
+      if (!['collab_tomorrow', 'verify_deadline'].includes(reason)) expect(lines[0].title, reason).not.toBe(lines[1].title);
     }
   });
   it('says nothing for a reason it does not know', () => expect(nudgeText('later_reason', 0, null)).toBeNull());

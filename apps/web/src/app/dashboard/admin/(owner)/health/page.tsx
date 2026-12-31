@@ -30,7 +30,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { ScheduledJobs } from "@/components/dashboard/admin/scheduled-jobs";
 import { ServicePlans } from "@/components/dashboard/admin/service-plans";
 
@@ -75,7 +74,7 @@ export default function AdminHealthPage() {
   const pendingMigrations = health?.features.filter((f) => !f.applied) ?? [];
 
   return (
-    <DeveloperGate>
+    <>
       <div className="admin-page">
       <PageHeader
         eyebrow="Operations"
@@ -215,6 +214,6 @@ export default function AdminHealthPage() {
         </>
       )}
     </div>
-    </DeveloperGate>
+    </>
   );
 }

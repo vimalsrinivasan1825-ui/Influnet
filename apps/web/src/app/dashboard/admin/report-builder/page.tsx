@@ -124,7 +124,7 @@ export default function ReportBuilderPage() {
         />
         <p className="px-5 pt-3 text-xs text-content-muted">
           Showing the first columns of each row; the CSV export has every column. Phone numbers are left out
-          unless you are a developer admin, and every export is recorded in the audit log.
+          unless you are a super admin, and every export is recorded in the audit log.
         </p>
       </SectionCard>
 
