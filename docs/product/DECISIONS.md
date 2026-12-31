@@ -5,6 +5,24 @@
 
 ---
 
+## D-005 · One live database, on Supabase Pro (2026-12-31)
+
+**Decision (owner):** the live database moves from the Free plan to Pro. Users are not shared between a
+free and a paid Supabase project.
+
+**Why:** two projects are two separate databases. People in one could not see brands, chats or payments
+in the other, and the paid one cannot take over for a full free one because it does not have that data.
+Pro also adds daily backups, which Free does not have, and does not pause when idle.
+
+**Suggested way:** a new organisation on Pro, then transfer the live project into it. Supabase says the
+address, keys, users and files stay the same, with no downtime. Dev stays on Free. Take a backup first
+and do it in the quiet hours (2 to 7 AM IST). Server size stays as it is: load is low, and the crashes of
+2026-12-30 were a bug.
+
+**Status:** decided, not done.
+
+---
+
 ## D-004 · Admin-controlled runtime settings: agreed in principle, DEFERRED (2026-08-08)
 
 **Decision:** We *will* move operational switches (email kill switches, per-template

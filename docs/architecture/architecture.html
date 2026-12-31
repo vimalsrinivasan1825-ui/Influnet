@@ -1396,6 +1396,11 @@
       </thead>
       <tbody>
         <tr>
+          <td class="mono" style="white-space:nowrap">2026-12-31</td>
+          <td><strong>Live server memory leak found and fixed</strong> (PR 133). The server ran out of memory twice on 2026-12-30: every signed-in request left a Supabase refresh timer running, which kept the request in memory. Built server after 4,000 requests: 197 MB before, 57 MB after. Details: <span class="mono">docs/operations/RELEASES.md</span>. Next: the live database moves to Supabase Pro.</td>
+          <td>API · Server · Supabase · Chat</td>
+        </tr>
+        <tr>
           <td class="mono" style="white-space:nowrap">2026-09-21</td>
           <td><strong>Creator Intake Flow &amp; Admin CRM Integration</strong>: Implemented mobile-first 7-step creator application flow at <span class="mono">/join</span> with confetti celebration, authentic Influnet logo/branding, and real-time validation replicating Google Forms intake; created PostgreSQL migration 168 with <span class="mono">creator_join_applications</span> table and <span class="mono">admin_creator_applications_report</span> SQL aggregation RPC; built public API route <span class="mono">/api/join</span> with CORS support and rate limiting; created admin management console at <span class="mono">/dashboard/admin/creator-applications</span> with KPIs, instant WhatsApp outreach links, live search, and CSV export. <b>Lint ✅ Typecheck web &amp; landing ✅</b></td>
           <td>Creator Flow · Landing · Admin · DB · API</td>
