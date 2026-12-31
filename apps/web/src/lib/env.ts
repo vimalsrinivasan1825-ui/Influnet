@@ -152,6 +152,20 @@ const envSchema = z.object({
   APIFY_TOKEN: z.string().optional(),
   // Second account, used when the first one refuses (lib/apify-keys.ts).
   APIFY_TOKEN_BACKUP: z.string().optional(),
+
+  // The daily service summary (lib/service-summary). The webhook is a secret.
+  // The Azure four are a sign-in that may only read costs; 2Factor's key is
+  // otherwise held by the phone-otp function alone.
+  TEAMS_DAILY_WEBHOOK_URL: z.string().url().optional(),
+  // Who also gets the summary by email, comma-separated.
+  SERVICE_SUMMARY_EMAILS: z.string().optional(),
+  AZURE_COST_TENANT_ID: z.string().optional(),
+  AZURE_COST_CLIENT_ID: z.string().optional(),
+  AZURE_COST_CLIENT_SECRET: z.string().optional(),
+  AZURE_COST_SUBSCRIPTION_ID: z.string().optional(),
+  // The servers "check now" reads, as Azure resource ids, comma-separated.
+  AZURE_SERVERS: z.string().optional(),
+  TWOFACTOR_API_KEY: z.string().optional(),
   HIKERAPI_ACCESS_KEY: z.string().optional(),
   HIKERAPI_BASE_URL: z.string().url().optional(),
 });

@@ -63,7 +63,7 @@ export default function BillingPage() {
       )}
 
       {!loading && entitlements && entitlements.subscriptionsEnabled && entitlements.tier !== "pro" && (
-        <SubscriptionRequestCard onPaid={refresh} />
+        <SubscriptionRequestCard offer={entitlements.offer} onPaid={refresh} />
       )}
     </div>
   );

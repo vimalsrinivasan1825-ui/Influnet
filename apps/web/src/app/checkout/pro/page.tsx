@@ -11,7 +11,7 @@
  *
  * ── What is safe to pass in the URL ──────────────────────────────────────
  * `order` is an opaque Razorpay id already bound to the buyer server-side
- * (`notes.user_id`, set from the authenticated session in createProOrder), so
+ * (`notes.user_id`, set from the authenticated session in openProOrder), so
  * it cannot be pointed at another account. `amount`/`currency`/`key` are not
  * secret — the key id is the publishable one and Razorpay validates the amount
  * against the order regardless. No email or token goes in the URL.
@@ -24,6 +24,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { periodLength } from '@influnet/core';
 
 const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
 const DEFAULT_RETURN = 'influnet://billing-return';
@@ -73,6 +74,8 @@ function ProCheckoutInner() {
   const orderId = params.get('order');
   const amount = Number(params.get('amount'));
   const currency = params.get('currency') || 'INR';
+  // Only words on the sheet. What a payment gives is written on the order.
+  const days = Number(params.get('days')) || 30;
   const keyId = params.get('key');
   const returnUrl = safeReturn(params.get('return'));
 
@@ -105,7 +108,7 @@ function ProCheckoutInner() {
         amount,
         currency,
         name: 'Influnet Pro',
-        description: 'Influnet Pro — 30 days',
+        description: `Influnet Pro, ${periodLength(days)}`,
         theme: { color: '#E0A526' },
         handler: (resp: any) => {
           bounce(
@@ -122,7 +125,7 @@ function ProCheckoutInner() {
       });
       rz.open();
     })();
-  }, [orderId, keyId, amount, currency, returnUrl]);
+  }, [orderId, keyId, amount, currency, days, returnUrl]);
 
   return (
     <main

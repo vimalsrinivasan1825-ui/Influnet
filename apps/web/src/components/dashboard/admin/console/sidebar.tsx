@@ -41,7 +41,7 @@ export function isActivePage(pathname: string, href: string) {
   return pathname === href || (href !== "/dashboard/admin" && pathname.startsWith(href + "/"));
 }
 
-const TIER_LABEL = { super: "Developer console", admin: "Admin console", staff: "Staff console" } as const;
+const TIER_LABEL = { super: "Admin console", admin: "Admin console", staff: "Staff console" } as const;
 
 function Panel({
   access,
@@ -169,7 +169,7 @@ function Panel({
           {!narrow && (
             <span className="min-w-0">
               <b>influnet</b>
-              <small>{access ? TIER_LABEL[access.tier] : "Console"}</small>
+              <small>{access ? (access.title ?? TIER_LABEL[access.tier]) : "Console"}</small>
             </span>
           )}
         </Link>

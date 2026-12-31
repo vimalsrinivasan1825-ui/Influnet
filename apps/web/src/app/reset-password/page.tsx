@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
+import { inboxOf, isTeamEmail, teamEmail } from '@/lib/team-email';
 import { Loader2, AlertTriangle, CheckCircle, Mail, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
@@ -22,6 +23,8 @@ export default function ResetPasswordPage() {
   // One-time token from the reset or invite email (?token_hash=…&type=recovery|invite).
   const [tokenHash, setTokenHash] = useState<string | null>(null);
   const [tokenType, setTokenType] = useState<'recovery' | 'invite'>('recovery');
+  // ?team=1: a console password is being reset (lib/team-email.ts).
+  const [team, setTeam] = useState(false);
   const invite = tokenType === 'invite';
 
   useEffect(() => {
@@ -33,6 +36,7 @@ export default function ResetPasswordPage() {
     // only spent when the form is submitted, so a mail scanner opening the link
     // cannot burn it. The token is dropped from the address bar straight away.
     const search = new URLSearchParams(window.location.search);
+    if (search.get('team') === '1') setTeam(true);
     // Invites use the same form: the invitee has no password yet and picks one.
     const th = search.get('token_hash');
     const type = search.get('type');
@@ -80,10 +84,13 @@ export default function ResetPasswordPage() {
     setIsLoading(true);
     try {
       const sb = createClient();
-      const { error: err } = await sb.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (err) throw err;
+      // Nobody is told which of these exists. Older team accounts have the plain address.
+      for (const to of team ? [teamEmail(email), inboxOf(email)] : [email]) {
+        const { error: err } = await sb.auth.resetPasswordForEmail(to, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (err) throw err;
+      }
       setMode('sent');
     } catch (err: any) {
       setError(err.message || 'Failed to send reset email. Please try again.');
@@ -121,10 +128,11 @@ export default function ResetPasswordPage() {
         // Spent — a retry after a rejected password reuses the session instead.
         setTokenHash(null);
       }
-      const { error: err } = await sb.auth.updateUser({ password });
+      const { data, error: err } = await sb.auth.updateUser({ password });
       if (err) throw err;
       setMode('done');
-      setTimeout(() => router.push('/login'), 2500);
+      const signIn = isTeamEmail(data.user?.email) ? '/login?team=1' : '/login';
+      setTimeout(() => router.push(signIn), 2500);
     } catch (err: any) {
       setError(err.message || 'Failed to update password. The link may have expired — request a new one.');
     } finally {
@@ -217,6 +225,7 @@ export default function ResetPasswordPage() {
               <p className="text-sm font-semibold" style={{ color: 'var(--color-text-muted)' }}>
                 If an account exists for <span className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{email}</span>,
                 you&apos;ll receive a password reset link shortly. The link expires after a short time.
+                {team && ' If you also use the Influnet app with this email you get two: the one sent to “+influnet-team” is for the console.'}
               </p>
             </div>
           )}
@@ -274,7 +283,7 @@ export default function ResetPasswordPage() {
         {/* Footer link */}
         <p className="mt-8 text-center text-sm font-semibold" style={{ color: 'var(--color-text-muted)' }}>
           Remembered it?{' '}
-          <Link href="/login"
+          <Link href={team ? "/login?team=1" : "/login"}
             className="font-semibold transition-colors hover:opacity-80"
             style={{ color: 'var(--color-brand)' }}>
             Back to sign in

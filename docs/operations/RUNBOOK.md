@@ -23,6 +23,116 @@ Azure ingress and DNS.
 
 ---
 
+## Alerts: what each one means
+
+Azure watches the live app and writes to the people and the Teams channel in its
+contact groups (`influnet-live-critical`, `influnet-live-warning`). The rules are
+made by `scripts/setup-azure-alerts.sh`; change them there, not in the portal.
+**Switched on for live on 2026-12-30** (the two failed-request rules,
+`live-provider-refused` and `live-still-failing`), to the Teams channel only. `live-memory-high`
+and `live-server-crashed` followed on 2026-12-31. The
+every-minute check was not yet released: run the script with `--with-watchdog`
+only after it is.
+
+| Alert | It means | First move |
+|---|---|---|
+| `live-5xx-critical` | 20 or more requests failed in 5 minutes | `/dashboard/admin/vendors`, then Sentry. A deploy just before it? Roll back. |
+| `live-5xx-warning` | 10 or more | The same, less urgent. Often clears by itself. |
+| `live-provider-refused` | An outside service is refusing us; the message says which | Apify: is the credit used up? The app has already moved to the backup account, and signup stops when that one is empty too. |
+| `live-still-failing` | Errors have gone on for 15 minutes. **Repeats every 15 minutes** | You are still in the incident above. |
+| `live-memory-high` | The server went over 450 MB in the last 15 minutes; it dies at about 620 MB | Restarting the revision buys half a day. Then look for a leak: what changed in the last release? |
+| `live-server-crashed` | The server process ended by itself and was started again | Look for `FATAL ERROR` in the container logs just before it |
+| `live-watchdog-critical`, `-warning` | The every-minute check found something; the message says what | See the next table. |
+| `live-watchdog-silent` | The every-minute check has stopped | Is the site up? Then look for `[watchdog]` in the container logs. |
+
+**To silence one while you work on it:** Azure Portal → Monitor → Alerts → Alert
+rules → tick the rule → Disable. Turn it back on afterwards.
+
+### What the every-minute check looks for
+
+The app checks these itself (`lib/watchdog`, migration 252) and writes one line
+per problem. All limits are in `lib/watchdog/judge.ts`.
+
+| Name in the log | Limit | First move |
+|---|---|---|
+| `login_down` | 3 failed checks in a row | status.supabase.com |
+| `phone_codes_refused` | 3 people in 15 minutes | 2Factor: balance, then template name |
+| `phone_codes_not_arriving` | Off until set | Ask for a code yourself. A phone call instead of an SMS means the template name is wrong |
+| `signups_stuck` | Off until set | Sign up yourself on a test phone |
+| `signups_stopped` | None in 6 hours when 6 or more are usual | The same |
+| `instagram_credit_low` / `_out` | Under 3 days on the main Apify account / under 1 day on every account | Raise the spending limit in Apify |
+| `email_failing` | 5 failed, and over half, in 30 minutes | Resend dashboard |
+| `email_daily_limit` | The limit in Admin → Emails is reached | Raise it if the Resend plan allows |
+| `database_filling` / `database_full` | 80% / 95% of the space typed in for Supabase on System health | A bigger Supabase plan, or clear old data. A full free database refuses every write |
+| `database_busy` | 80% of the connections the database allows | Supabase → Reports → Database: what is holding them? |
+| `sentry_watch_failing` | The app has not been able to read Sentry for an hour, so bug cards have stopped | Look for `[watchdog] could not read Sentry` in the logs: usually a revoked token, or a wrong `SENTRY_ORG` or `SENTRY_PROJECT` |
+| `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
+| `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |
+
+Each problem also gets its own Teams card from the app (`lib/watchdog/problem-cards.ts`):
+one when it starts, saying what is wrong and what to do first, and one when it has
+been gone for ten minutes. Azure's message for the same problem names only the rule;
+it is the backup if the card cannot be sent.
+
+**Two checks are off** because the right limit depends on how many people
+normally finish signing up. Read that from the live database:
+
+```sql
+SELECT count(*) AS confirmed,
+       count(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM profiles p WHERE normalize_indian_phone(p.phone) = s.phone_e164)) AS got_account
+FROM (SELECT DISTINCT phone_e164 FROM phone_otp_sessions
+       WHERE purpose = 'signup' AND verified_at > now() - interval '30 days'
+         AND (verified_at AT TIME ZONE 'Asia/Kolkata')::date <> '2026-12-28') s;
+```
+
+If a share `p` finish, pick the smallest N where `(1 - p)^N` is under 0.001: 6 when
+70% finish, 10 when half do. Then switch it on, with no release:
+
+```sql
+UPDATE watchdog_state SET stuck_signups_limit = 6 WHERE id;
+```
+
+`unused_codes_limit` works the same way, from the share of sent codes that get used.
+
+### Rehearsing it (dev only)
+
+Contacts, monthly: Azure Portal → Monitor → Alerts → Action groups → the group →
+Test. Every person and the Teams channel must get it.
+
+A real fake outage, on `influnet-dev`:
+
+1. Note the running version: `az containerapp show -g influnet-rg -n influnet-dev --query properties.latestRevisionName -o tsv`
+2. Put a wrong value in both `APIFY_TOKEN` and `APIFY_TOKEN_BACKUP`. Refused keys cost nothing.
+   (Dev and live use the **same two Apify accounts**, so a real lookup on dev spends live's credit.)
+3. Ask `/api/auth/social-preview?platform=instagram&handle=<made-up name>` 6 times a minute for 5 minutes, with several names.
+4. Put it back: `az containerapp revision copy -g influnet-rg -n influnet-dev --from-revision <the version from step 1>`
+
+Measured on 2026-12-30, from the first failure: provider refused 1 minute, 5xx
+warning 4½ minutes, 5xx critical 5½ minutes, still failing 6 minutes.
+
+---
+
+## Bug cards in Teams
+
+Every ten minutes the live app reads Sentry and posts a card to the alerts
+channel for a bug that is new, that came back after being fixed, or that is
+suddenly happening far more (20 or more in an hour and 5 times its usual hour,
+or Sentry itself calls it escalating). At most 5 cards an hour, then one "and N
+more". What was already open on the first run is not posted.
+
+It needs, as settings on the live app: `SENTRY_API_TOKEN` (a Sentry *user* token
+with `event:read` only), `SENTRY_ORG`, `SENTRY_PROJECT` and
+`TEAMS_ALERTS_WEBHOOK_URL` (a secret). Without them it logs what is missing and
+does nothing. The webhook comes from the Teams channel: Workflows, "post to a
+channel when a webhook request is received".
+
+A card carries the kind of error, the source file or page, counts and a link. The
+message itself appears only when it is a wording our software wrote in full
+(`FIXED_WORDINGS` in `lib/watchdog/sentry-watch.ts`), because a name in an error
+message cannot be recognised. Scripts injected by the Instagram and Facebook
+in-app browsers, and the bare "Script error.", never make a card (`isNoise`).
+
 ## Symptom → first move
 
 | Symptom | First move |
@@ -41,6 +151,13 @@ Azure ingress and DNS.
 | **Everything is slow, nothing is erroring** | A vendor is hanging rather than failing. `/dashboard/admin/vendors` for breaker state; App Insights for which endpoint. Every outbound call has a deadline now, so this should be self-limiting — if it isn't, something added a `fetch` without one. |
 
 ---
+
+## A daily job or a broadcast is not going out
+
+Admin → System health → **Scheduled jobs** says why in words. `blocked` with "address
+not set": press **Connect timer**. `blocked` over the people limit: check who is
+due before raising `scheduled_jobs.max_people`. To stop one job, switch it Off.
+Details: [ADMIN_CRM.md](ADMIN_CRM.md), section 4.
 
 ## Break-glass: taking a vendor out of the request path
 

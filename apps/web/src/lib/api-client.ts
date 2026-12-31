@@ -28,7 +28,8 @@ async function leaveEndedSession(token: string, code: string) {
     await clearSavedChats();
     removeWebActive();
     localStorage.removeItem('influnet_user');
-    window.location.assign(`/login?ended=${code === 'session_removed' ? 'removed' : 'replaced'}`);
+    const why = code === 'session_removed' ? 'removed' : code === 'account_suspended' ? 'suspended' : 'replaced';
+    window.location.assign(`/login?ended=${why}`);
   }
 }
 
@@ -42,6 +43,8 @@ export async function apiFetch<T = any>(
   status: number;
   data: T | null;
   error: string | null;
+  /** Why the server refused, for code to act on ("mfa_required"). `data` is null on a refusal. */
+  code: string | null;
   /** Correlation id from middleware. Present on every response; the thing to
    *  quote when reporting a failure — it maps to a log line and a Sentry event. */
   requestId: string | null;
@@ -71,6 +74,11 @@ export async function apiFetch<T = any>(
     void leaveEndedSession(token, data.code);
   }
 
+  // Suspended by the team (269): say so on the way out.
+  if (res.status === 403 && token && data?.code === 'account_suspended') {
+    void leaveEndedSession(token, data.code);
+  }
+
   // A 5xx is a server fault the user cannot act on and nobody would otherwise
   // hear about — the server logs it, but only if the request reached a handler.
   // Reporting from the browser covers the gap and carries the request id, so
@@ -87,6 +95,7 @@ export async function apiFetch<T = any>(
     status: res.status,
     data: res.ok ? (data as T) : null,
     error: res.ok ? null : data?.error || `Request failed (${res.status})`,
+    code: res.ok ? null : (data?.code ?? null),
     requestId,
   };
 }

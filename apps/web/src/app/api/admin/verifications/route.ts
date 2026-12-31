@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin, withAuth } from '@/lib/api';
+import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { VERIFICATION_NOTIFICATION } from '@/lib/verification';
 import { cached } from '@/lib/admin-cache';
 import { chunk, fetchAllRows } from '@/lib/paginate';
@@ -179,9 +179,12 @@ const VALID = ['verified', 'rejected', 'needs_more_info'] as const;
 // only because they go through a plain table update on a different route.
 export async function PATCH(req: Request) {
   try {
-    const auth = await withAuth(req, { role: 'admin' });
+    // withAdmin, not withAuth: this must ask for the second factor and the
+    // Approvals section like every other admin write.
+    const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
-    const { supabase, user } = auth;
+    const { user } = auth;
+    const supabase = callerClient(req);
 
     const body = await req.json();
     const { user_id, status, notes } = body as { user_id?: string; status?: string; notes?: string };
@@ -192,6 +195,16 @@ export async function PATCH(req: Request) {
     if (!VALID.includes(status as (typeof VALID)[number])) {
       return adminJson(req, { error: `status must be one of ${VALID.join(', ')}` }, { status: 400 });
     }
+
+    if (status === 'verified') {
+      // The database would keep the badge off and still send "you are verified".
+      const { data: hold } = await auth.supabase.from('verified_holds').select('user_id').eq('user_id', user_id).maybeSingle();
+      if (hold) {
+        return adminJson(req, { error: 'An admin removed this badge. Use “Give Verified back” on their page.' }, { status: 409 });
+      }
+    }
+
+    const { data: was } = await auth.supabase.from('profiles').select('verification_status').eq('id', user_id).maybeSingle();
 
     const notif = VERIFICATION_NOTIFICATION[status as keyof typeof VERIFICATION_NOTIFICATION];
     const { data, error } = await supabase.rpc('admin_decide_verification', {
@@ -204,10 +217,16 @@ export async function PATCH(req: Request) {
     });
     if (error) throw error;
 
+    // A decision that is not "verified" must also take the creator's tick: the
+    // badge is stored in two places and the database function changes one.
+    if (status !== 'verified') {
+      await auth.supabase.from('influencer_profiles').update({ is_verified: false }).eq('user_id', user_id).eq('is_verified', true);
+    }
+
     await auditAdmin({
       actorId: user.id, actorEmail: user.email, action: 'verification_decided',
       targetId: user_id, targetType: 'profile',
-      metadata: { status, notes: notes ?? null }, req,
+      metadata: { status, before: was?.verification_status ?? null, notes: notes ?? null }, req,
     });
 
     // Attributed to the CREATOR, not the admin: it is their funnel step. No

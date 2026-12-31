@@ -30,6 +30,8 @@ import { invalidateAdminAccess } from "@/lib/hooks/use-admin-tier";
 interface Member {
   user_id: string;
   email: string | null;
+  /** They also have a creator or brand account with this email. */
+  uses_app: boolean;
   name: string | null;
   tier: Tier;
   permissions: Record<string, AdminLevel>;
@@ -47,6 +49,8 @@ interface TeamResponse {
     permissions: Record<string, AdminLevel>;
     hidden_fields: string[];
     creatable_tiers: Tier[];
+    /** The step above super admin. The server sends it to that one person only. */
+    above?: { label: string; body: string };
   };
   members: Member[];
   supers: Array<{ user_id: string; email: string | null; name: string | null }>;
@@ -192,7 +196,7 @@ export default function TeamPage() {
         <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm font-semibold text-content-soft">{notice}</p>
       )}
 
-      <HierarchyNote tier={data?.me.tier ?? null} />
+      <HierarchyNote tier={data?.me.tier ?? null} above={data?.me.above} />
 
       {data && data.me.tier !== "super" && <YourAccess me={data.me} />}
 
@@ -221,7 +225,7 @@ export default function TeamPage() {
       </SectionCard>
 
       {data && data.me.tier === "super" && data.supers.length > 0 && (
-        <SectionCard eyebrow="Developer" title="Super admins">
+        <SectionCard eyebrow="Full access" title="Super admins">
           <ul className="-mx-5 divide-y divide-hairline sm:-mx-6">
             {data.supers.map((s) => (
               <li key={s.user_id} className="flex items-center gap-3 px-5 py-3 sm:px-6">
@@ -266,14 +270,15 @@ export default function TeamPage() {
   );
 }
 
-function HierarchyNote({ tier }: { tier: AdminAccess["tier"] | null }) {
+function HierarchyNote({ tier, above }: { tier: AdminAccess["tier"] | null; above?: { label: string; body: string } }) {
   const steps = [
-    { label: "Super admin", body: "Everything, including developer tools. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" },
+    ...(above ? [{ ...above, icon: <Terminal className="size-4" />, me: true }] : []),
+    { label: "Super admin", body: "Every section, with nothing hidden. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" && !above },
     { label: "Admin", body: "Only the sections given. With Team access, adds staff — never admins.", icon: <ShieldCheck className="size-4" />, me: tier === "admin" },
     { label: "Staff", body: "Only the sections given. Can't add anyone.", icon: <UserCog className="size-4" />, me: tier === "staff" },
   ];
   return (
-    <ol className="grid gap-2 sm:grid-cols-3">
+    <ol className="grid gap-2 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
       {steps.map((s, i) => (
         <li
           key={s.label}
@@ -335,6 +340,7 @@ function MemberRow({
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-bold text-content">{m.name ?? "Unnamed"}</p>
           <Badge variant={m.tier === "admin" ? "brand" : "info"} size="sm">{m.tier === "admin" ? "Admin" : "Staff"}</Badge>
+          {m.uses_app && <Badge variant="outline" size="sm">Also uses the app</Badge>}
           {m.disabled && <Badge variant="danger" size="sm">Disabled</Badge>}
         </div>
         <p className="truncate text-xs text-content-muted">

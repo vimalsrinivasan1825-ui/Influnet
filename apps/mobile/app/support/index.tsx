@@ -6,10 +6,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Platform, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { ArrowUp, ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SUPPORT_LINE, SUPPORT_NAME, SUPPORT_TOPICS, supportWelcome, type SupportChatMessage } from '@influnet/core';
+import { showsAnswerButtons, SUPPORT_LINE, SUPPORT_NAME, SUPPORT_TOPICS, SUPPORT_WAITING, supportAnswerPlace, supportWelcome, type SupportChatMessage, type SupportWait } from '@influnet/core';
 import { RoundButton } from '@/components/detail-screen';
 import { Button, Chip, ChipWrap, Field, KeyboardAvoider, Txt } from '@/components/ui';
 import { track } from '@/lib/analytics';
@@ -27,6 +27,7 @@ const LINK = '/dashboard/support';
 const LOOK_AGAIN_MS = 8000;
 
 type Row = SupportChatMessage & { sending?: boolean };
+interface Chat { messages: SupportChatMessage[]; unread: number; solved: boolean; wait?: SupportWait }
 
 export default function SupportChatScreen() {
   const t = useTheme();
@@ -37,9 +38,10 @@ export default function SupportChatScreen() {
   const [topic, setTopic] = useState<string | null>(null);
   const [sending, setSending] = useState<Row | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<'helped' | 'person' | null>(null);
 
   const { data, error, loading, revalidate, refresh, setData } = useFetch(
-    () => endpoints.getSupportChat<{ messages: SupportChatMessage[]; unread: number; solved: boolean }>({ read: true }),
+    () => endpoints.getSupportChat<Chat>({ read: true }),
     { cacheKey: 'support-chat' },
   );
 
@@ -73,7 +75,7 @@ export default function SupportChatScreen() {
     setText('');
     setFailed(null);
     setSending({ id: 'sending', body: message, from_admin: false, created_at: new Date().toISOString(), sending: true });
-    const res = await endpoints.sendSupportMessage<{ message: SupportChatMessage }>({
+    const res = await endpoints.sendSupportMessage<{ message: SupportChatMessage; reply?: SupportChatMessage | null }>({
       message,
       category: topic ?? undefined,
       context: { route: 'support-chat', platform: Platform.OS, app_version: appVersion() ?? undefined },
@@ -85,10 +87,25 @@ export default function SupportChatScreen() {
       setFailed(res.error ?? 'Your message was not sent. Please try again.');
       return;
     }
-    const sent = res.data.message;
+    const { message: sent, reply } = res.data;
     if (!messages?.length) track('support_ticket_opened', { category: topic ?? 'other' });
-    setData((now) => ({ unread: 0, solved: false, messages: [...(now?.messages ?? []).filter((m) => m.id !== sent.id), sent] }));
+    const fresh = reply ? [sent, reply] : [sent];
+    setData((now) => ({ unread: 0, solved: false, wait: reply ? null : 'person', messages: [...(now?.messages ?? []).filter((m) => !fresh.some((f) => f.id === m.id)), ...fresh] }));
   }
+
+  async function press(action: 'helped' | 'person') {
+    if (pressed) return;
+    setPressed(action);
+    setFailed(null);
+    const res = await endpoints.answerSupport<Chat>(action);
+    setPressed(null);
+    if (!res.ok || !res.data) return setFailed(res.error ?? 'That did not work. Please try again.');
+    setData(() => res.data!);
+  }
+
+  const last = messages?.[messages.length - 1];
+  const place = supportAnswerPlace(last?.auto_key);
+  const buttons = !sending && showsAnswerButtons(last, data);
 
   const ready = !!text.trim() && !sending;
 
@@ -127,7 +144,7 @@ export default function SupportChatScreen() {
               return (
                 <View style={{ gap: t.spacing.sm }}>
                   {!older || formatDayLabel(older.created_at) !== day ? <Txt variant="caption" tone="muted" center>{day}</Txt> : null}
-                  <Bubble team={item.from_admin} body={item.body} when={item.sending ? 'Sending…' : formatMessageTime(item.created_at)} />
+                  <Bubble team={item.from_admin} auto={!!item.auto_key} body={item.body} when={item.sending ? 'Sending…' : formatMessageTime(item.created_at)} />
                 </View>
               );
             }}
@@ -145,8 +162,16 @@ export default function SupportChatScreen() {
               </View>
             }
             ListHeaderComponent={
-              data?.solved && !sending ? (
-                <Txt variant="caption" tone="muted" center style={{ paddingTop: t.spacing.sm }}>Marked as solved. Still need help? Just write again.</Txt>
+              sending ? null : buttons ? (
+                <View style={{ gap: t.spacing.sm, paddingTop: 4, alignItems: 'flex-start' }}>
+                  {place ? <Button size="md" variant="brand" label={place.label} onPress={() => router.push(place.href as Href)} /> : null}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+                    <Button size="md" variant="secondary" label="That helped" loading={pressed === 'helped'} disabled={!!pressed} onPress={() => void press('helped')} />
+                    <Button size="md" variant="secondary" label="Talk to a person" loading={pressed === 'person'} disabled={!!pressed} onPress={() => void press('person')} />
+                  </View>
+                </View>
+              ) : data?.solved || data?.wait === 'person' ? (
+                <Txt variant="caption" tone="muted" center style={{ paddingTop: t.spacing.sm }}>{data.solved ? 'Marked as solved. Still need help? Just write again.' : SUPPORT_WAITING}</Txt>
               ) : null
             }
           />
@@ -160,7 +185,7 @@ export default function SupportChatScreen() {
               value={text}
               onChangeText={setText}
               maxLength={5000}
-              placeholder="Write to our team"
+              placeholder="Ask us anything"
               accessibilityLabel="Message to Influnet Support"
               multiline
               style={{ minHeight: 44, maxHeight: 120 }}
@@ -181,7 +206,7 @@ export default function SupportChatScreen() {
   );
 }
 
-function Bubble({ team, body, when }: { team: boolean; body: string; when?: string }) {
+function Bubble({ team, auto, body, when }: { team: boolean; auto?: boolean; body: string; when?: string }) {
   const t = useTheme();
   return (
     <View style={{ alignSelf: team ? 'flex-start' : 'flex-end', maxWidth: '82%', gap: 3 }}>
@@ -195,6 +220,7 @@ function Bubble({ team, body, when }: { team: boolean; body: string; when?: stri
           paddingVertical: 11,
         }}
       >
+        {auto ? <Txt variant="caption" style={{ fontWeight: '700', color: t.color.brandStrong, marginBottom: 3 }}>Automatic answer</Txt> : null}
         <Txt variant="body" selectable style={{ color: team ? t.color.content : t.color.white }}>{body}</Txt>
       </View>
       {when ? <Txt variant="caption" tone="muted" style={{ alignSelf: team ? 'flex-start' : 'flex-end' }}>{when}</Txt> : null}

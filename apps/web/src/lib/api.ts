@@ -6,8 +6,11 @@ import type { Database, UserRole } from '@/types';
 import { logger } from './logger';
 import { captureException } from './observability';
 import { claimSession, endedBody, endedReason, noteBuild } from './account-sessions';
+import { SUSPENDED_CODE, suspendedMessage, suspensionFor } from './suspension';
 import { localHit } from './local-limit';
 import { createTtlCache } from './ttl-cache';
+import { serviceRoleClient } from './supabase/service';
+import { countAdminVisit, countRequest } from './traffic-log';
 import {
   ADMIN_MODULES,
   ADMIN_MODULE_KEYS,
@@ -20,6 +23,8 @@ import {
   type AdminAccess,
   type AdminLevel,
 } from './admin-access';
+import { DOOR_MESSAGES, readDoor, type Door, type DoorProblem } from './owner-door';
+import { isConsoleOwner, isOwnerApi, withoutOwner, type OwnerIdentity } from './admin-owner';
 
 /**
  * Is this "error" actually an HTML page from something in front of the database?
@@ -40,6 +45,9 @@ function looksLikeUpstreamHtml(error: any): boolean {
   return /^\s*<(!doctype|html)\b/i.test(msg);
 }
 
+/** What an address that does not exist answers, and one this person must not know of. */
+export const adminNotFound = () => jsonError(404, 'Not found');
+
 export function jsonError(status: number, publicMessage: string, error?: any) {
   // An HTML body from upstream is an availability problem, not a server fault
   // in this code. Re-label it so the caller gets an honest status and the log
@@ -56,6 +64,7 @@ export function jsonError(status: number, publicMessage: string, error?: any) {
     );
   }
 
+  if (status >= 500) countRequest('server_error');
   // 5xx are server faults (error); 4xx are expected client errors (warn).
   const level = status >= 500 ? 'error' : 'warn';
   logger[level](publicMessage, { status, ...(error != null ? { err: error } : {}) });
@@ -84,6 +93,13 @@ function tokenAal(req: Request): string | null {
   } catch {
     return null;
   }
+}
+
+/** When this sign-in last used the authenticator app, in seconds, or 0. Same caveat as tokenAal. */
+export function secondFactorAt(req: Request): number {
+  if (tokenAal(req) !== 'aal2') return 0;
+  const { amr } = unverifiedClaims(req.headers.get('Authorization') ?? '') as { amr?: { method?: string; timestamp?: number }[] };
+  return Math.max(0, ...(Array.isArray(amr) ? amr : []).filter((a) => a.method === 'totp').map((a) => Number(a.timestamp) || 0));
 }
 
 export type AdminMfaProblem = 'mfa_required' | 'mfa_enroll_required';
@@ -130,6 +146,19 @@ export function adminMfaProblem(input: {
  */
 const accessByRequest = new WeakMap<Request, AdminAccess>();
 
+/** The owner, when somebody else is asking (migration 272). */
+const hiddenByRequest = new WeakMap<Request, OwnerIdentity>();
+
+/** The account this admin must not see or be told about, or null. */
+export function hiddenAdminFor(req: Request): OwnerIdentity | null {
+  return hiddenByRequest.get(req) ?? null;
+}
+
+function leaveOutOwner<T>(req: Request, value: T): T {
+  const owner = hiddenByRequest.get(req);
+  return owner ? withoutOwner(value, owner) : value;
+}
+
 export function adminAccessFor(req: Request): AdminAccess | null {
   return accessByRequest.get(req) ?? null;
 }
@@ -159,7 +188,8 @@ function changeMarker(text: string): string {
  */
 export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
   const hidden = accessByRequest.get(req)?.hiddenFields ?? [];
-  const safe = hidden.length ? redactHidden(body, hidden) : body;
+  const seen = leaveOutOwner(req, body);
+  const safe = hidden.length ? redactHidden(seen, hidden) : seen;
   // An answer to a write: the saved admin reads are out of date.
   if (req.method !== 'GET') bustAdminCache();
   if (req.method !== 'GET' || init) return NextResponse.json(safe, init);
@@ -178,7 +208,8 @@ export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
 
 export function adminRows<T>(req: Request, rows: T): T {
   const hidden = accessByRequest.get(req)?.hiddenFields ?? [];
-  return hidden.length ? redactHidden(rows, hidden) : rows;
+  const seen = leaveOutOwner(req, rows);
+  return hidden.length ? redactHidden(seen, hidden) : seen;
 }
 
 /**
@@ -240,6 +271,25 @@ export async function resolveAdminAccess(
   };
 }
 
+// ── Claude, reading through /api/mcp ─────────────────────────────────────────
+/**
+ * A request made INSIDE the server for a person /api/mcp has already checked
+ * (lib/mcp). It lets the MCP reuse the console's read routes, with their
+ * masking, without ever holding that person's Supabase token.
+ *
+ * It cannot come from outside: what matters is that this exact object is in this
+ * map, not anything written in the request. Reads only, and emails, phone
+ * numbers and devices are always hidden.
+ */
+const mcpReaders = new WeakMap<Request, User>();
+const MCP_ACCESS: AdminAccess = { ...SUPER_ACCESS, isOwner: true, hiddenFields: ['email', 'phone', 'device'] };
+
+export function mcpReadRequest(path: string, user: { id: string; email: string }): Request {
+  const req = new Request(new URL(path, 'http://mcp.invalid'));
+  mcpReaders.set(req, { ...user, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' });
+  return req;
+}
+
 function sectionLabel(key: string): string {
   return ADMIN_MODULES.find((m) => m.key === key)?.label ?? key;
 }
@@ -250,8 +300,8 @@ function sectionLabel(key: string): string {
 //
 // Every /api/admin/* request is also placed in a console section
 // (lib/admin-access.ts) and refused unless the caller holds that section —
-// 'view' for GET, 'manage' for anything else. A route nobody has placed in a
-// section is super-admin-only until someone does.
+// 'view' for GET, 'manage' for anything else. The owner's technical routes, and a
+// route nobody has placed in a section, answer 404 to everyone but the owner.
 //
 // NOTE: the service-role client has no auth.uid(), so any RPC that guards
 // itself with is_admin() must be called with the CALLER's client instead —
@@ -262,20 +312,22 @@ export async function withAdmin(
   | { ok: true; supabase: any; user: User; access: AdminAccess }
   | { ok: false; res: NextResponse }
 > {
+  const reader = mcpReaders.get(req);
+  if (reader) {
+    const supabase = serviceRoleClient();
+    if (!supabase || req.method !== 'GET') return { ok: false, res: jsonError(403, 'Claude can only read here.') };
+    accessByRequest.set(req, MCP_ACCESS);
+    return { ok: true, supabase, user: reader, access: MCP_ACCESS };
+  }
+
   const auth = await withAuth(req, { role: 'admin' as UserRole });
   if (!auth.ok) return auth;
 
-  const mfa = adminMfaProblem({
-    aal: tokenAal(req),
-    hasVerifiedFactor: hasVerifiedFactor(auth.user),
-    required: process.env.ADMIN_REQUIRE_MFA === 'true',
-  });
-  if (mfa) {
-    return {
-      ok: false,
-      res: NextResponse.json({ error: ADMIN_MFA_MESSAGES[mfa], code: mfa }, { status: 403 }),
-    };
-  }
+  const mfaRefusal = (required: boolean) => {
+    const mfa = adminMfaProblem({ aal: tokenAal(req), hasVerifiedFactor: hasVerifiedFactor(auth.user), required });
+    return mfa && NextResponse.json({ error: ADMIN_MFA_MESSAGES[mfa], code: mfa }, { status: 403 });
+  };
+  const early = mfaRefusal(process.env.ADMIN_REQUIRE_MFA === 'true');
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) {
@@ -293,6 +345,12 @@ export async function withAdmin(
     }
   );
 
+  // The owner's second step is the Mac, checked below, so only their request goes on.
+  if (early) {
+    const who = await consoleOwner(supabase);
+    if (who === 'unknown' || who?.id !== auth.user.id) return { ok: false, res: early };
+  }
+
   const resolved = await resolveAdminAccess(supabase, auth.user.id);
   if (resolved.status === 'disabled') {
     return { ok: false, res: jsonError(403, 'Your team account has been disabled. Ask the person who added you to re-enable it.') };
@@ -303,7 +361,15 @@ export async function withAdmin(
   if (resolved.status !== 'ok') {
     return { ok: false, res: jsonError(503, 'Could not check your console access. Please try again.') };
   }
-  const access = resolved.access;
+  const owner = await consoleOwner(supabase);
+  if (owner === 'unknown') {
+    return { ok: false, res: jsonError(503, 'Could not check your console access. Please try again.') };
+  }
+  const isOwner = resolved.access.tier === 'super' && owner?.id === auth.user.id;
+  const access: AdminAccess = isOwner ? { ...resolved.access, isOwner } : resolved.access;
+  // The owner holds everything, so for them the Mac is not optional.
+  const late = isOwner ? await doorRefusal(req, supabase, auth.user) : early;
+  if (late) return { ok: false, res: late };
 
   let pathname = '';
   try {
@@ -313,13 +379,13 @@ export async function withAdmin(
   }
   const section = sectionForApiPath(pathname);
 
+  if (!isOwner) {
+    if (isOwnerApi(pathname) || section.kind === 'unknown' || (owner && namesInUrl(req.url, owner.id))) {
+      return { ok: false, res: adminNotFound() };
+    }
+    if (owner) hiddenByRequest.set(req, owner);
+  }
   if (access.tier !== 'super') {
-    if (section.kind === 'developer') {
-      return { ok: false, res: jsonError(403, 'Developer access required. This technical section is restricted to super administrators.') };
-    }
-    if (section.kind === 'unknown') {
-      return { ok: false, res: jsonError(403, 'This section is limited to super administrators.') };
-    }
     if (section.kind === 'module') {
       const need = requiredLevel(req.method);
       if (!allows(access, section.module, need)) {
@@ -338,7 +404,30 @@ export async function withAdmin(
   }
 
   accessByRequest.set(req, access);
+  countAdminVisit({
+    sessionId: unverifiedClaims(req.headers.get('Authorization') ?? '').session_id,
+    userId: auth.user.id,
+    referer: req.headers.get('referer'),
+  });
   return { ok: true, supabase, user: auth.user, access };
+}
+
+/** The handler for an admin address, or a method, that does not exist. */
+export async function adminNoRoute(req: Request): Promise<Response> {
+  const auth = await withAdmin(req);
+  return auth.ok ? adminNotFound() : auth.res;
+}
+
+/** Whether this person's id is anywhere in the address, however it is written. */
+function namesInUrl(url: string, id: string): boolean {
+  let plain = url;
+  try {
+    plain = decodeURIComponent(url);
+  } catch {
+    // A broken escape: compare what was sent.
+  }
+  const bare = (s: string) => s.toLowerCase().replace(/[-{}]/g, '');
+  return bare(plain).includes(bare(id));
 }
 
 /**
@@ -365,9 +454,9 @@ export async function isSuperAdmin(serviceClient: any, userId: string): Promise<
 }
 
 /**
- * Developer / Super Admin guard.
+ * Super admin guard.
  *
- * Refuses Business / Client admins with 403 Forbidden.
+ * Refuses other admins with 403 Forbidden.
  * Grants access only if caller has role='admin' AND profiles.is_super_admin.
  */
 export async function withSuperAdmin(
@@ -385,8 +474,86 @@ export async function withSuperAdmin(
 
   return {
     ok: false,
-    res: jsonError(403, 'Developer access required. This technical section is restricted to super administrators.'),
+    res: jsonError(403, 'Only a super admin can do this.'),
   };
+}
+
+/** The sign-in behind an already-verified request. Same caveat as tokenAal. */
+export function sessionIdOf(req: Request): string | null {
+  return unverifiedClaims(req.headers.get('Authorization') ?? '').session_id ?? null;
+}
+
+const ownerCache = createTtlCache<OwnerIdentity | null>({ ttlMs: 15_000, max: 1 });
+
+/** Tests, and a script that has just chosen another owner. */
+export const forgetConsoleOwner = () => ownerCache.clear();
+
+/**
+ * Who the owner is, or null when nobody is. Every admin request asks, so the
+ * answer is kept for 15 seconds. It decides whom to hide; what only the owner may
+ * open is asked again in withOwner(). 'unknown' when it cannot be read: a request
+ * that cannot tell whom to hide is refused.
+ */
+async function consoleOwner(serviceClient: any): Promise<OwnerIdentity | null | 'unknown'> {
+  try {
+    return await ownerCache.get('owner', async () => {
+      const { data, error } = await serviceClient.rpc('console_owner_identity');
+      // PGRST202: migration 272 has not reached this database, so there is nobody to hide.
+      if (error && error.code !== 'PGRST202') throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      return row?.id ? { id: row.id, email: row.email ?? null } : null;
+    });
+  } catch (err) {
+    logger.error('could not read the console owner', { err });
+    return 'unknown';
+  }
+}
+
+/**
+ * What still stands between the owner and the console, or null when the door is open.
+ * No Mac yet: the authenticator code first, then the registering screen, nothing else.
+ */
+async function doorRefusal(req: Request, supabase: any, user: User): Promise<NextResponse | null> {
+  const refuse = (code: DoorProblem | AdminMfaProblem, message: string) => NextResponse.json({ error: message, code }, { status: 403 });
+  let door: Door;
+  try {
+    door = await readDoor(supabase, user.id, sessionIdOf(req));
+  } catch (err) {
+    return jsonError(503, 'Could not check your sign-in. Please try again.', err);
+  }
+  if (door.mac) return door.open ? null : refuse('fingerprint_required', DOOR_MESSAGES.fingerprint_required);
+  const mfa = adminMfaProblem({ aal: tokenAal(req), hasVerifiedFactor: hasVerifiedFactor(user), required: true });
+  return mfa ? refuse(mfa, ADMIN_MFA_MESSAGES[mfa]) : refuse('fingerprint_setup_required', DOOR_MESSAGES.fingerprint_setup_required);
+}
+
+/** For /api/admin/mac alone: the owner, signed in, whether or not the door is open yet. */
+export async function withOwnerAtTheDoor(req: Request): Promise<
+  | { ok: true; supabase: any; user: User; door: Door; secondFactor: boolean }
+  | { ok: false; res: NextResponse }
+> {
+  const auth = await withAuth(req, { role: 'admin' as UserRole });
+  if (!auth.ok) return auth;
+  const supabase = serviceRoleClient();
+  if (!supabase) return { ok: false, res: jsonError(500, 'Server misconfigured: missing service role key') };
+  if (!(await isConsoleOwner(supabase, auth.user.id)) || !(await isSuperAdmin(supabase, auth.user.id))) {
+    return { ok: false, res: adminNotFound() };
+  }
+  return { ok: true, supabase, user: auth.user, door: await readDoor(supabase, auth.user.id, sessionIdOf(req)), secondFactor: tokenAal(req) === 'aal2' };
+}
+
+/**
+ * The owner only: the control room and Claude. Everyone else gets a 404, and the
+ * owner is refused until this sign-in was opened with their Mac (lib/owner-door.ts).
+ */
+export async function withOwner(req: Request): ReturnType<typeof withSuperAdmin> {
+  const auth = await withAdmin(req);
+  if (!auth.ok) return auth;
+  // Asked again, not from the 15-second copy.
+  if (!(await isConsoleOwner(auth.supabase, auth.user.id))) return { ok: false, res: adminNotFound() };
+  // Claude has no sign-in of its own here: mcp_who() has already checked the connection.
+  const refused = mcpReaders.has(req) ? null : await doorRefusal(req, auth.supabase, auth.user);
+  if (refused) return { ok: false, res: refused };
+  return auth;
 }
 
 /**
@@ -398,6 +565,15 @@ export async function withSuperAdmin(
  * routes that call such an RPC need this instead.
  */
 export function callerClient(req: Request) {
+  const reader = mcpReaders.get(req);
+  if (reader) {
+    // No Supabase token here: mcp_report (265) runs the report as this person,
+    // read-only, and only if it is on its list.
+    return {
+      rpc: (name: string, args?: Record<string, unknown>) =>
+        serviceRoleClient()!.rpc('mcp_report', { p_user: reader.id, p_name: name, p_args: args ?? {} }),
+    } as unknown as SupabaseClient;
+  }
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -435,7 +611,7 @@ class AuthRefused extends Error {
 }
 
 /** Claims of a bearer token WITHOUT checking its signature. Proves nothing alone. */
-function unverifiedClaims(authHeader: string): { sub?: string; exp?: number } {
+function unverifiedClaims(authHeader: string): { sub?: string; exp?: number; session_id?: string } {
   try {
     const payload = authHeader.replace(/^Bearer\s+/i, '').split('.')[1];
     return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {};
@@ -536,6 +712,20 @@ function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
   return res;
 }
 
+/**
+ * The 403 for a suspended account (migration 269), or null. 403 and not 401: an
+ * app signs out on 401, signs in again and would go round for ever.
+ *
+ * Two doors stay open on /api/profile. Reading it: every app version loads it at
+ * launch, and takes a refusal to mean the signup was never finished. Deleting
+ * it: the app stores require that.
+ */
+export async function refuseSuspended(req: Request, userId: string): Promise<NextResponse | null> {
+  if ((req.method === 'GET' || req.method === 'DELETE') && new URL(req.url).pathname === '/api/profile') return null;
+  const held = await suspensionFor(userId);
+  return held ? NextResponse.json({ code: SUSPENDED_CODE, error: suspendedMessage(held.endsAt) }, { status: 403 }) : null;
+}
+
 export async function withAuth(
   req: Request,
   opts?: {
@@ -579,6 +769,9 @@ export async function withAuth(
 
     const tooMany = overUserLimit(user.id, isRead);
     if (tooMany) return { ok: false, res: tooMany };
+
+    const refused = await refuseSuspended(req, user.id);
+    if (refused) return { ok: false, res: refused };
 
     // One phone and one browser per account, unless allowed more (migration 210).
     const client = parseClientHeader(req);

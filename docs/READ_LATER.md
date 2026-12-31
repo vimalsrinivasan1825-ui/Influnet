@@ -16,6 +16,7 @@ Things the owner asked to keep and read when there is time.
 
 | Added | What | What is needed |
 |---|---|---|
+| 2026-12-30 | **When you can:** move Supabase and GitHub to the other account | Say which account. It can be done without breaking the app if you follow the [checklist](operations/ACCOUNT_MOVE_CHECKLIST.md) |
 | 2026-12-30 | Which admin controls to build first | Pick from list 2 in the file above |
 | 2026-12-30 | Paying for Pro inside the store apps | You said later. Google Play first (most of it is built), then Apple |
 | 2026-12-30 | Move broadcasts to the live app | First check READY? on your own phone, then send to test accounts |
@@ -25,6 +26,7 @@ Things the owner asked to keep and read when there is time.
 | 2026-12-30 | Start building the alerts (step 1 of the plan) | A yes, plus a Slack workspace with two channels: critical and warnings |
 | 2026-12-30 | Daily jobs that do nothing but report success | A missing setting means verify-Instagram reminders, Pro renewal reminders and your daily summary do not go out. Say yes to have it fixed |
 | 2026-12-30 | Release app updates in steps | Today every release to live reaches 100% of phones at once. Suggested: one update a week, starting at 20 to 25%, with Increase and Revert buttons. This replaces the automatic release you asked for on 1 October |
+| 2026-12-31 | **Soon:** move the live database to Supabase Pro | You decided this on 31 December. Only you can add the payment. Create a new organisation on Pro (from $25 a month), then ask for the live project to be moved into it. Why and how: [DECISIONS.md](product/DECISIONS.md), D-005 |
 | 2026-12-30 | Backups of the live database | There were none when checked on 27 December. Until the live project moves to a paid Supabase plan, take one by hand every week and before each release |
 | 2026-12-30 | Businesses moved back to pending on 29 December | Two questions: should the second Tecstellar account move to pending too, and should the 7 that still show a verified badge keep it? |
 | 2026-12-30 | People stuck halfway through signup on 28 December | The fix is live. An email asking them to sign in (not sign up again) is written. Say yes to the text before it goes out |

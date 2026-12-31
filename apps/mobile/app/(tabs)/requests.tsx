@@ -248,11 +248,11 @@ export default function RequestsScreen() {
               title={isCreator ? 'No requests yet' : 'No requests sent yet'}
               body={
                 isCreator
-                  ? 'Verify your profile and connect a channel. Brands look for both before they write.'
+                  ? 'When a brand messages you, send your Influnet link. Their request lands here, and you decide.'
                   : 'Find a creator whose audience fits, and send the first request.'
               }
-              actionLabel={isCreator ? 'Get verified' : 'Find a creator'}
-              onAction={() => router.push(isCreator ? '/verification' : '/search')}
+              actionLabel={isCreator ? 'See how it works' : 'Find a creator'}
+              onAction={() => router.push(isCreator ? '/how-it-works' : '/search')}
             />}
             <CampaignsBanner isCreator={isCreator} />
           </>

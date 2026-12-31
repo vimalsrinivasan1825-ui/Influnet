@@ -61,6 +61,7 @@ function OnInflunet({ data, error, loading, refresh }: { data: { projects: Proje
   const t = useTheme();
   const router = useRouter();
   const me = useSession((s) => s.profile?.id);
+  const isCreator = useSession((s) => s.profile?.role) === 'influencer';
   const { state: collab } = useFirstCollab();
   const { live, finished, total } = useMemo(() => {
     const all = data?.projects ?? [];
@@ -93,9 +94,15 @@ function OnInflunet({ data, error, loading, refresh }: { data: { projects: Proje
           action={{ label: 'Open', onPress: () => open(next.p) }}
         />
       ) : live.length > 0 ? <NowCard moment={quiet} label="All caught up" /> : trying ? null : (
-        <EmptyState art={ART.briefcase} title="No projects yet" body="Agree a deal in a chat, and the project you make together shows up here." />
+        <EmptyState
+          art={ART.briefcase}
+          title={isCreator ? 'Bring your first brand deal' : 'No projects yet'}
+          body={isCreator ? 'A brand wants to work with you? Send them your Influnet link. Once you both agree, the whole project runs here.' : 'Agree a deal in a chat, and the project you make together shows up here.'}
+          actionLabel={isCreator ? 'See how it works' : undefined}
+          onAction={isCreator ? () => router.push('/how-it-works') : undefined}
+        />
       )}
-      {!next && live.length === 0 && !trying ? <Button label="Go to messages" variant="secondary" onPress={() => router.navigate('/messages')} /> : null}
+      {!isCreator && !next && live.length === 0 && !trying ? <Button label="Go to messages" variant="secondary" onPress={() => router.navigate('/messages')} /> : null}
 
       {rest.length > 0 ? (
         <View style={{ gap: t.spacing.md }}>

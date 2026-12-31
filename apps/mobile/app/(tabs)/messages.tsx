@@ -330,7 +330,7 @@ export default function MessagesScreen() {
           <EmptyState
             art={ART.chat}
             title="No conversations yet"
-            body="Accepting a collaboration request opens a chat. That's where you agree the terms."
+            body={isCreator ? 'Accept a request from a brand and your chat opens here. That is where you agree the terms.' : "When a creator accepts your request, your chat opens here. That is where you agree the terms."}
           />
         ) : (
           <>

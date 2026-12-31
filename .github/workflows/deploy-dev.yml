@@ -101,9 +101,13 @@ jobs:
       #
       # Idempotent and cheap even when the function didn't change — add a new
       # function's directory name here when one is added.
+      #
+      # --use-api packages it on Supabase's side. The default downloads a Docker
+      # image first, and on 2026-12-31 that registry's free limit ("Data limit
+      # exceeded") stopped two deploys in a row after the migrations had run.
       - name: Deploy Edge Functions
         run: |
-          supabase functions deploy phone-otp --project-ref "$PROJECT_REF"
+          supabase functions deploy phone-otp --use-api --project-ref "$PROJECT_REF"
 
   build-and-deploy:
     needs: migrate

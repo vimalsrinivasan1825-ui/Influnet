@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
+import { brandShowsVerified } from '@/lib/brand-badge';
 
 /**
  * The display card for a set of businesses: name, logo, profile slug.
@@ -73,7 +74,7 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
   const [{ data, error }, { data: owner }] = await Promise.all([
     serviceClient
       .from('business_profiles')
-      .select('company_name, username, logo_url, industry, city, mission, brand_story, trusted_partner')
+      .select('company_name, username, logo_url, industry, city, mission, brand_story, trusted_partner, approval_status')
       .eq('user_id', businessUserId)
       .maybeSingle(),
     serviceClient.from('profiles').select('verification_status').eq('id', businessUserId).maybeSingle(),
@@ -82,6 +83,7 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
   const b = data as unknown as {
     company_name: string | null; username: string | null; logo_url: string | null; industry: string | null;
     city: string | null; mission: string | null; brand_story: string | null; trusted_partner: boolean | null;
+    approval_status: string | null;
   };
   return {
     name: b.company_name || fallbackName || 'Brand',
@@ -90,6 +92,9 @@ export async function campaignBrand(businessUserId: string, fallbackName?: strin
     industry: b.industry,
     city: b.city,
     about: b.mission || b.brand_story,
-    verified: Boolean(b.trusted_partner) || (owner as { verification_status?: string } | null)?.verification_status === 'verified',
+    verified: brandShowsVerified({
+      badged: Boolean(b.trusted_partner) || (owner as { verification_status?: string } | null)?.verification_status === 'verified',
+      approvalStatus: b.approval_status,
+    }),
   };
 }

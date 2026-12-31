@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Check, Loader2, Lock, Sparkles, TrendingUp } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { formatPrice, planFeatures, planMeters, type Entitlements } from '@influnet/core';
+import { OfferPrice } from '@/components/dashboard/offer-price';
+import { formatPrice, periodLength, planFeatures, planMeters, proTerms, type Entitlements } from '@influnet/core';
 
 declare global {
   interface Window {
@@ -83,11 +85,20 @@ export function UpgradeCard({
   // Clock-derived values are resolved after mount, never during render.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now()), []);
+  const offer = entitlements.tier === 'pro' ? null : entitlements.offer;
+  // undefined until we know it: the price must not start moving and then restart.
+  const [name, setName] = useState<string | null>();
+  const hasOffer = !!offer;
+  useEffect(() => {
+    if (!hasOffer) return;
+    void apiFetch<{ profile: { name?: string | null } }>('/api/profile').then((r) => setName(r.data?.profile?.name?.trim().split(/\s+/)[0] || null));
+  }, [hasOffer]);
 
   if (!entitlements.subscriptionsEnabled) return null;
 
   const isPro = entitlements.tier === 'pro';
-    const features = planFeatures(entitlements.freeLimits);
+  const terms = proTerms(entitlements);
+  const features = planFeatures(entitlements.freeLimits);
 
   async function startUpgrade() {
     setBusy(true);
@@ -95,9 +106,15 @@ export function UpgradeCard({
     try {
       const res = await apiFetch<{
         orderId: string; amount: number; currency: string;
-        keyId: string | null; prefillEmail: string | null;
-      }>('/api/billing/checkout', { method: 'POST' });
+        keyId: string | null; prefillEmail: string | null; days: number;
+      }>('/api/billing/checkout', { method: 'POST', body: JSON.stringify({ shown: { paise: terms.paise, days: terms.days } }) });
 
+      // The price moved, or they are on Pro already: show what is true now.
+      if (res.status === 409) {
+        toast.error(res.error);
+        onUpgraded?.();
+        return;
+      }
       if (!res.ok || !res.data) { setError(res.error ?? 'Could not start the upgrade.'); return; }
       if (!res.data.keyId) { setError('Payments are not configured right now.'); return; }
 
@@ -112,7 +129,7 @@ export function UpgradeCard({
         amount: res.data.amount,
         currency: res.data.currency,
         name: 'Influnet Pro',
-        description: 'Influnet Pro — 30 days',
+        description: `Influnet Pro, ${periodLength(res.data.days)}`,
         prefill: res.data.prefillEmail ? { email: res.data.prefillEmail } : undefined,
         theme: { color: '#E0A526' },
         // Nothing is granted here. This only means the browser was told the
@@ -245,12 +262,18 @@ export function UpgradeCard({
               Reach more brands
             </h3>
           </div>
-          <p className="shrink-0 text-[#6B4A05] sm:text-right">
-            <span className="text-5xl font-semibold tracking-tight text-[#4A3405] sm:text-6xl">
-              {formatPrice(entitlements.price.paise, entitlements.price.currency)}
-            </span>
-            <span className="ml-1.5 block text-sm sm:mt-1 sm:inline-block">for 30 days</span>
-          </p>
+          {offer ? (
+            <div className="min-h-[7.5rem]">
+              {name !== undefined && <OfferPrice price={entitlements.price} offer={offer} name={name ?? undefined} />}
+            </div>
+          ) : (
+            <p className="shrink-0 text-[#6B4A05] sm:text-right">
+              <span className="text-5xl font-semibold tracking-tight text-[#4A3405] sm:text-6xl">
+                {formatPrice(entitlements.price.paise, entitlements.price.currency)}
+              </span>
+              <span className="ml-1.5 block text-sm sm:mt-1 sm:inline-block">for 30 days</span>
+            </p>
+          )}
         </div>
 
         <ul className="relative z-10 mt-10 grid gap-x-8 gap-y-5 sm:grid-cols-2">

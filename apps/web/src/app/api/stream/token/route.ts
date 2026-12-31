@@ -1,3 +1,4 @@
+import { refuseSuspended } from '@/lib/api';
 import { NextResponse } from 'next/server';
 import { ensureStreamUser } from '@/lib/stream';
 import { logger } from '@/lib/logger';
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
     if (authError || !user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const refused = await refuseSuspended(req, user.id);
+    if (refused) return refused;
 
     // Fetch user profile for display name
     const { data: profile } = await supabase

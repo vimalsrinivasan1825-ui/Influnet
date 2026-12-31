@@ -10,7 +10,6 @@
  */
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { ExternalLink } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { endpoints } from '@/lib/api';
@@ -52,8 +51,8 @@ export function useBioVerification(handle: string, username: string) {
     }
     if (res.data?.verified) {
       setStatus('verified');
+      // The phone buzzes as the tick lands: BioVerifyCelebration.
       setMessage(null);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       return;
     }
     setStatus(res.data?.reason === 'private' ? 'private' : 'missing');
@@ -70,14 +69,8 @@ export function useBioVerification(handle: string, username: string) {
   return { status, message, canDefer, verify, reset };
 }
 
-// A pass here is the last gate before the wizard moves on by itself — see
-// the auto-advance timer in the creator/business screens, keyed off this
-// same `verified` status. The celebration below is full-screen
-// (BioVerifyCelebration, a Modal) rather than an inline card: this is the
-// actual payoff of the whole bio-link flow, and a small box competing with a
-// scrollview around it undersold that. Its own timing finishes well inside
-// the auto-advance window, so it never looks like it's racing the step
-// change.
+// A pass here is the payoff of the whole bio-link flow, so it takes the step over
+// (BioVerifyCelebration). The wizard's own Continue button moves on.
 
 export function BioVerifyStep({
   handle,
@@ -88,7 +81,6 @@ export function BioVerifyStep({
   canDefer,
   onVerify,
   onLater,
-  onContinue,
 }: {
   handle: string;
   username: string;
@@ -100,15 +92,13 @@ export function BioVerifyStep({
   onVerify: () => void;
   /** Sign up now, verify once checks work again. */
   onLater: () => void;
-  /** Manual way past the celebration, alongside the parent's auto-advance. */
-  onContinue: () => void;
 }) {
   const t = useTheme();
   const [guideOpen, setGuideOpen] = useState(false);
   const link = publicProfileUrl(username);
 
   if (status === 'verified') {
-    return <BioVerifyCelebration visible handle={handle} onContinue={onContinue} />;
+    return <BioVerifyCelebration handle={handle} />;
   }
 
   return (

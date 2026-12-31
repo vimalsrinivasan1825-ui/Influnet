@@ -46,6 +46,7 @@ import {
 import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { AppInstalls, type AppInstall } from "@/components/dashboard/admin/app-installs";
 import { UserReviewCard } from "@/components/dashboard/admin/verification-queue";
+import { AccountControls } from "@/components/dashboard/admin/account-controls";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -524,6 +525,15 @@ export default function AdminUserDetailPage() {
       </Card>
 
       {user.role !== "admin" && <UserReviewCard userId={id} businessPending={pending} onDecided={() => void load()} />}
+
+      {(user.role === "influencer" || user.role === "business_owner") && (
+        <AccountControls
+          userId={id}
+          role={user.role}
+          status={user.role === "business_owner" ? user.approval_status : user.verification_status}
+          onChanged={() => void load()}
+        />
+      )}
 
       {data.stats && <StatsCard stats={data.stats} role={user.role} socials={data.socials ?? []} />}
 

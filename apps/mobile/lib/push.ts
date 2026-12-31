@@ -15,6 +15,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -38,8 +39,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** An iPhone that takes our notifications without a sound or a banner (`askQuietly`). */
+const isQuiet = (p: Notifications.NotificationPermissionsStatus) =>
+  p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+
 /** Is this phone allowing notifications? With `prompt`, asks if it has not been asked. */
-async function permitted(prompt: boolean): Promise<boolean> {
+async function permitted(prompt: boolean): Promise<false | 'loud' | 'quiet'> {
   if (Platform.OS === 'android') {
     // MAX, not DEFAULT. Android only shows a heads-up banner for HIGH and
     // above; at DEFAULT a new message lands silently in the shade, which for a
@@ -60,27 +65,49 @@ async function permitted(prompt: boolean): Promise<boolean> {
     // explanation in components/push-prompt.tsx, the sign-up step
     // (components/notify-step.tsx) or the Settings switch passes `prompt: true`. Everyone who
     // already granted it, and every Android below 13, still registers silently.
-    if (!prompt) return false;
+    if (!prompt) return isQuiet(existing) ? 'quiet' : false;
     const requested = await Notifications.requestPermissionsAsync();
+    if (isQuiet(requested)) return 'quiet';
     status = requested.status;
   }
   if (status !== 'granted') {
     console.warn(`[push] notification permission not granted (status: ${status})`);
     return false;
   }
-  return true;
+  return 'loud';
 }
 
 /** The phone's own question, before there is an account to register it for (sign-up). */
-export const askPushPermission = () => permitted(true);
+export const askPushPermission = async () => (await permitted(true)) === 'loud';
 
-async function getExpoPushToken(prompt: boolean): Promise<string | null> {
+/**
+ * After "Not now" on an iPhone: our notifications go straight to its list, silently.
+ * The phone shows no question; the person keeps them or turns them off from the first
+ * one, and the app still asks for the normal kind at the next opening. Only while the
+ * `quiet_push` switch is on, and never after a "Don't allow".
+ */
+export async function askQuietly(): Promise<boolean> {
+  try {
+    if (Platform.OS !== 'ios' || !Device.isDevice || (await getPushOsStatus()) !== 'undetermined') return false;
+    if (isQuiet(await Notifications.getPermissionsAsync())) return true;
+    const config = await endpoints.getAuthConfig<{ quietPush?: boolean }>();
+    if (!config.ok || config.data?.quietPush !== true) return false;
+    return isQuiet(
+      await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowProvisional: true } }),
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function getExpoPushToken(prompt: boolean): Promise<{ token: string; quiet: boolean } | null> {
   // Simulators/emulators have no push service to register with.
   if (!Device.isDevice) {
     console.warn('[push] not a physical device — push tokens are unavailable here');
     return null;
   }
-  if (!(await permitted(prompt))) return null;
+  const allowed = await permitted(prompt);
+  if (!allowed) return null;
 
   const projectId: string | undefined =
     Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
@@ -91,7 +118,7 @@ async function getExpoPushToken(prompt: boolean): Promise<string | null> {
 
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
-    return data;
+    return { token: data, quiet: allowed === 'quiet' };
   } catch (err) {
     /**
      * The three ways this realistically fails, all silent until now:
@@ -108,8 +135,12 @@ async function getExpoPushToken(prompt: boolean): Promise<string | null> {
   }
 }
 
+/** The same, kept over a restart, to say so when notifications are turned off later. */
+const LAST_TOKEN = 'push-token';
 /** The token this install last registered, so sign-out can switch off only this device. */
 let registeredToken: string | null = null;
+/** It was registered as a quiet one, so a later yes has to be told to the server. */
+let registeredQuiet = false;
 
 function deviceMeta() {
   return {
@@ -119,8 +150,8 @@ function deviceMeta() {
   } as const;
 }
 
-/** This install has told the server where to reach it. */
-export const pushRegistered = () => registeredToken !== null;
+/** This install has told the server where to reach it, with nothing better left to say. */
+export const pushRegistered = () => registeredToken !== null && !registeredQuiet;
 
 /**
  * Registers this device's token with the server. Safe to call repeatedly — e.g.
@@ -129,8 +160,9 @@ export const pushRegistered = () => registeredToken !== null;
  * from a screen the person chose to turn notifications on from.
  */
 export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<void> {
-  const token = await getExpoPushToken(opts.prompt === true);
-  if (!token) return;
+  const found = await getExpoPushToken(opts.prompt === true);
+  if (!found) return tellTurnedOff();
+  const { token, quiet } = found;
 
   // The result was previously discarded, which hid the case where the column
   // is missing server-side — the app looked registered while the server had
@@ -138,13 +170,27 @@ export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<vo
   const res = await endpoints.registerPushToken<{ ok?: boolean; reason?: string }>(token, {
     ...deviceMeta(),
     permission: 'granted',
+    quiet,
   });
   if (!res.ok || res.data?.ok !== true) {
     console.warn('[push] server did not store the push token:', res.data?.reason ?? res.error);
     return;
   }
   registeredToken = token;
+  registeredQuiet = quiet;
+  void AsyncStorage.setItem(LAST_TOKEN, token).catch(() => {});
   console.log('[push] registered device token with the server');
+}
+
+/** They turned notifications off in the phone's Settings: stop counting this phone as one we can reach. */
+async function tellTurnedOff(): Promise<void> {
+  if ((await getPushOsStatus()) !== 'denied') return;
+  const token = await AsyncStorage.getItem(LAST_TOKEN).catch(() => null);
+  if (!token) return;
+  const res = await endpoints.registerPushToken<{ ok?: boolean }>(token, { ...deviceMeta(), permission: 'denied' });
+  if (!res.ok || res.data?.ok !== true) return;
+  registeredToken = null;
+  await AsyncStorage.removeItem(LAST_TOKEN).catch(() => {});
 }
 
 /**
@@ -160,6 +206,7 @@ export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<vo
 export async function clearPushToken(): Promise<void> {
   await endpoints.registerPushToken(null, registeredToken ? { deviceToken: registeredToken } : undefined);
   registeredToken = null;
+  await AsyncStorage.removeItem(LAST_TOKEN).catch(() => {});
 }
 
 /**

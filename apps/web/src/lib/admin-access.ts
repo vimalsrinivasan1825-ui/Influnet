@@ -2,8 +2,8 @@
  * Admin team access (migration 176): who may see which console section, and
  * which fields are hidden from them.
  *
- *   super  profiles.is_super_admin — every section, including the developer
- *          ones below, and no field is ever hidden.
+ *   super  profiles.is_super_admin — every section below, and no field is
+ *          ever hidden.
  *   admin  created by a super admin; holds the sections it was granted. With
  *          `team` at manage it creates STAFF, never another admin.
  *   staff  created by a super admin or an admin; holds what it was granted.
@@ -75,6 +75,8 @@ export const ADMIN_MODULES: AdminModule[] = [
   // ── Engagement ───────────────────────────────────────────────────────────
   { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users, and the cards shown when the app opens.',
     pages: ['/dashboard/admin/broadcasts', '/dashboard/admin/app-cards'], api: ['broadcasts', 'app-cards'], insights: ['push_devices', 'app_cards'] },
+  { key: 'reminders', label: 'Reminders', group: 'Engagement', description: 'The daily personal reminders: what was sent and what came of it, their words, and the switches.',
+    pages: ['/dashboard/admin/reminders'], api: ['reminders'], insights: ['reminders', 'push_answers'] },
   { key: 'leads', label: 'Leads', group: 'Engagement', description: 'Sales CRM leads and notes.',
     pages: ['/dashboard/admin/leads'], api: ['leads'], insights: ['leads'] },
   { key: 'early_access', label: 'Early access', group: 'Engagement', description: 'Waitlist and early-access sign-ups.',
@@ -101,8 +103,6 @@ export const ADMIN_MODULES: AdminModule[] = [
   // ── Reports & logs ───────────────────────────────────────────────────────
   { key: 'report_builder', label: 'Report builder', group: 'Reports & logs', description: 'Build and export custom datasets.',
     pages: ['/dashboard/admin/report-builder'], api: ['reports/dataset', 'reports/saved'], insights: [] },
-  { key: 'errors', label: 'Error log', group: 'Reports & logs', description: 'Client and server errors.',
-    pages: ['/dashboard/admin/errors'], api: ['errors'], insights: [] },
   { key: 'otp', label: 'OTP logs', group: 'Reports & logs', description: 'Phone verification attempts.',
     pages: ['/dashboard/admin/otp'], api: [], insights: ['otp'] },
   // ── Team ─────────────────────────────────────────────────────────────────
@@ -115,14 +115,6 @@ export const ADMIN_MODULES: AdminModule[] = [
 export type AdminModuleKey = string;
 
 export const ADMIN_MODULE_KEYS: string[] = ADMIN_MODULES.map((m) => m.key);
-
-/** Technical sections: super admin only, never delegable. */
-export const DEVELOPER_PAGES = [
-  '/dashboard/admin/health', '/dashboard/admin/vendors', '/dashboard/admin/observability',
-  '/dashboard/admin/rate-limits', '/dashboard/admin/emails',
-  '/dashboard/admin/issues',
-];
-export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues'];
 
 /** Routes every active team member needs regardless of sections. */
 const OPEN_API = ['tier', 'todo'];
@@ -159,6 +151,12 @@ export interface AdminAccess {
   /** Section → level. Empty for a super admin, who holds everything. */
   permissions: Record<string, AdminLevel>;
   hiddenFields: string[];
+  /** The console owner (migration 266). Set by withAdmin, never sent to a browser. */
+  isOwner?: boolean;
+  /** Menu groups the server adds for this one person, icons by name. */
+  /** What the console calls itself, when the server says so. Same rule as moreNav. */
+  title?: string;
+  moreNav?: Array<{ label: string; items: Array<{ label: string; href: string; icon: string }> }>;
 }
 
 export const SUPER_ACCESS: AdminAccess = { tier: 'super', permissions: {}, hiddenFields: [] };
@@ -186,15 +184,14 @@ function segmentPrefix(path: string, prefix: string): boolean {
 
 export type ApiSection =
   | { kind: 'module'; module: string }
-  | { kind: 'developer' }
   | { kind: 'open' }
   | { kind: 'unknown' };
 
 /**
  * Which section an /api/admin/* path belongs to. The longest matching prefix
  * wins, so `reports/dataset` is the report builder while `reports/12` is
- * moderation. An unmapped path is `unknown` — refused for everyone but a super
- * admin, so a new route is closed until someone places it in a section.
+ * moderation. An unmapped path is `unknown`: closed to the whole team until
+ * someone places it in a section.
  */
 export function sectionForApiPath(pathname: string): ApiSection {
   const path = pathname.replace(/^\/api\/admin\/?/, '').replace(/\/+$/, '');
@@ -205,7 +202,6 @@ export function sectionForApiPath(pathname: string): ApiSection {
     return mod ? { kind: 'module', module: mod.key } : { kind: 'unknown' };
   }
   if (OPEN_API.some((p) => segmentPrefix(path, p))) return { kind: 'open' };
-  if (DEVELOPER_API.some((p) => segmentPrefix(path, p))) return { kind: 'developer' };
 
   let best: { module: string; len: number } | null = null;
   for (const m of ADMIN_MODULES) {
@@ -219,7 +215,6 @@ export function sectionForApiPath(pathname: string): ApiSection {
 /** Which section a console page belongs to; `/dashboard/admin` itself is Overview. */
 export function sectionForPage(pathname: string): ApiSection {
   const path = pathname.replace(/\/+$/, '');
-  if (DEVELOPER_PAGES.some((p) => segmentPrefix(path, p))) return { kind: 'developer' };
   if (path === '/dashboard/admin') return { kind: 'module', module: 'overview' };
   let best: { module: string; len: number } | null = null;
   for (const m of ADMIN_MODULES) {

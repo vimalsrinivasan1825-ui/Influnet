@@ -28,3 +28,20 @@ export async function shrinkForBroadcast(file: Blob, maxWidth = MAX_WIDTH): Prom
   }
   throw new Error('This picture is too large. Try a smaller one.');
 }
+
+/** Shrinks a picture that stands on a page by itself. Clear areas stay clear. */
+export async function shrinkKeepingClear(file: Blob, maxWidth = 720): Promise<Blob> {
+  const picture = await createImageBitmap(file).catch(() => {
+    throw new Error('Could not read this picture. Choose a JPG, PNG or WebP.');
+  });
+  const { width, height } = fitWidth(picture.width, picture.height, maxWidth);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d')!.drawImage(picture, 0, 0, width, height);
+  picture.close();
+  // A browser that cannot write WebP gives a PNG, which keeps clear areas too.
+  const out = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.88));
+  if (out && out.size <= MAX_BYTES) return out;
+  throw new Error('This picture is too large. Try a smaller one.');
+}

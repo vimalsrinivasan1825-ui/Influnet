@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { Heart } from "lucide-react";
-import { AreaChart, CHART_COLORS } from "@/components/ui/chart";
+import { AreaChart, CHART_COLORS, ChartLegend } from "@/components/ui/chart";
 import {
   AdminPage, DataTable, DateRangeBar, KpiRow, SectionCard, StatRows,
   defaultRange, nf, pct, prettyStage, useInsight,
@@ -40,15 +40,19 @@ export default function EngagementPage() {
         loading={loading}
         columns={5}
         items={[
-          { label: "Creator profile views", value: nf.format(t.creator_profile_views ?? 0) },
-          { label: "Business profile views", value: nf.format(t.business_profile_views ?? 0), tone: "info" },
+          { label: "Creator profile views", value: nf.format(t.creator_profile_views ?? 0), trend: (data?.views_series ?? []).map((r: any) => r.creator_views ?? 0) },
+          { label: "Business profile views", value: nf.format(t.business_profile_views ?? 0), tone: "info", trend: (data?.views_series ?? []).map((r: any) => r.business_views ?? 0) },
           { label: "Contact reveals", value: nf.format(t.contact_reveals ?? 0), tone: "success" },
           { label: "Saves", value: nf.format(t.saves ?? 0), tone: "warning" },
           { label: "Notifications sent", value: nf.format(t.notifications ?? 0), tone: "neutral" },
         ]}
       />
 
-      <SectionCard eyebrow="Attention" title="Profile visits and link clicks per day">
+      <SectionCard
+        eyebrow="Attention"
+        title="Profile visits and link clicks per day"
+        action={<ChartLegend items={["Creator profiles", "Business profiles", "Link clicks"].map((label, i) => ({ label, color: CHART_COLORS[i] }))} />}
+      >
         {series.length === 0 ? (
           <p className="py-12 text-center text-sm text-content-muted">Nothing recorded in this range.</p>
         ) : (

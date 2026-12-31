@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { canFinishSignup } from "@/lib/finish-signup";
 import { recordWebSignIn } from "@/lib/web-accounts";
+import { loginsFor } from "@/lib/team-email";
 import { track } from "@/lib/analytics";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,8 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = safeNextPath(searchParams.get("next"));
+  // The console team signs in here too. It only decides which login is tried first.
+  const team = searchParams.get("team") === "1" || !!nextParam?.startsWith("/dashboard/admin");
   // Reflected from the URL (e.g. the "check your email" hint after signup).
   // React escapes it, but cap the length so it can't be abused for phishing.
   // `ended` is why this browser was signed out (lib/api-client.ts).
@@ -34,6 +37,8 @@ function LoginContent() {
       ? "You were signed out because your account was opened in another browser."
       : ended === "removed"
         ? "This browser was signed out from your account settings."
+        : ended === "suspended"
+        ? "Your Influnet account is suspended. Write to support@influnet.io if you think this is a mistake."
         : searchParams.get("message")?.slice(0, 120) || null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,7 +51,12 @@ function LoginContent() {
     setIsLoading(true);
     try {
       const sb = createClient();
-      const { data, error: authError } = await sb.auth.signInWithPassword({ email, password });
+      const [first, second] = loginsFor(email, team);
+      let { data, error: authError } = await sb.auth.signInWithPassword({ email: first, password });
+      if (authError?.code === "invalid_credentials" && second) {
+        const other = await sb.auth.signInWithPassword({ email: second, password });
+        if (!other.error || other.error.code !== "invalid_credentials") ({ data, error: authError } = other);
+      }
       if (authError) {
         setError(authError.message);
         return;
@@ -199,8 +209,10 @@ function LoginContent() {
             <Image src="/influet_logo.png" alt="" width={36} height={36} className="size-9" />
             <span className="text-2xl font-bold tracking-tight text-content">influnet</span>
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight text-content">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-content-soft">Sign in to your account to continue.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-content">{team ? "Admin console" : "Welcome back"}</h1>
+          <p className="mt-1.5 text-sm text-content-soft">
+            {team ? "Sign in with your team password. It is separate from your app password." : "Sign in to your account to continue."}
+          </p>
         </div>
 
         <div className="rounded-xl border border-hairline bg-surface-card p-8 shadow-[var(--shadow-raised)]">
@@ -252,10 +264,16 @@ function LoginContent() {
 
           <div className="mt-7 border-t border-hairline pt-5 text-center">
             <Link
-              href="/reset-password"
+              href={team ? "/reset-password?team=1" : "/reset-password"}
               className="text-sm font-bold text-brand transition-colors hover:text-brand-strong"
             >
               Forgot password?
+            </Link>
+            <Link
+              href={team ? "/login" : "/login?team=1"}
+              className="mt-3 block text-xs font-medium text-content-muted transition-colors hover:text-content"
+            >
+              {team ? "Not on the team? Sign in to Influnet" : "Influnet team? Sign in to the console"}
             </Link>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
 import { hiddenFromViewer } from '@/lib/test-accounts';
+import { brandShowsVerified } from '@/lib/brand-badge';
 import { brandCampaigns, connectionReason } from '@/lib/brand-campaigns';
 
 /**
@@ -104,7 +105,10 @@ export async function GET(
       products: profile.products,
       services: profile.services,
       avatarUrl: profile.avatarUrl,
-      isVerified: profile.trustedPartner || profile.verificationStatus === 'verified',
+      isVerified: brandShowsVerified({
+        badged: profile.trustedPartner || profile.verificationStatus === 'verified',
+        approvalStatus: profile.approvalStatus,
+      }),
       approvalStatus: profile.approvalStatus,
       memberSince: profile.memberSince,
       completedCollaborations: profile.completedCollaborations ?? 0,

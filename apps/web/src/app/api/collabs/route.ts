@@ -297,6 +297,9 @@ export async function POST(req: Request) {
       if (error.code === '23505') {
         return jsonError(409, 'You already have a pending request to this user');
       }
+      if (error.message?.includes('recipient_unavailable')) {
+        return jsonError(409, 'This account is not available right now.');
+      }
       if (error.code === '23514') {
         // CHECK violation — collab_requests_no_self is the only one here.
         return jsonError(400, 'You can’t send a collaboration request to yourself.');

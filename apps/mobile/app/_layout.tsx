@@ -11,9 +11,11 @@ import { palette } from '@influnet/tokens';
 import { ThemeProvider } from '@/lib/theme';
 import { FONT_ASSETS, fontStyle } from '@/lib/fonts';
 import { useSession } from '@/lib/session';
+import { inCollabFrame } from '@/lib/first-collab';
 import { setUnauthorizedHandler } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { syncPushToken, usePushNotificationRouting } from '@/lib/push';
+import { sendPushAnswers } from '@/lib/push-answers';
 import { BootScreen, BrandSplash } from '@/components/brand/splash';
 import { introOver } from '@/lib/intro';
 import { introSeen, markIntroSeen } from '@/lib/intro-once';
@@ -65,7 +67,9 @@ export default function RootLayout() {
   const loadingProfile = useSession((s) => s.loadingProfile);
 
   const [introDone, setIntroDone] = useState(false);
-  const [skipIntro] = useState(introSeen);
+  // The console's preview of the collab: straight in, and signed out.
+  const [preview] = useState(inCollabFrame);
+  const [skipIntro] = useState(() => preview || introSeen());
 
   // Plus Jakarta Sans, the app's only face. A failed load still resolves
   // (`error` set) so a bad font file can never hold the splash forever —
@@ -89,7 +93,10 @@ export default function RootLayout() {
   // bar and status line. See lib/use-boot-progress.ts.
   const boot = useBootProgress(fontsReady);
 
-  useEffect(() => init(), [init]);
+  useEffect(() => {
+    if (!preview) return init();
+    useSession.setState({ ready: true });
+  }, [init, preview]);
 
   useEffect(() => {
     if (skipIntro && appReady && fontsReady) {
@@ -109,7 +116,10 @@ export default function RootLayout() {
   // (2026-12-31).
   const hasProfile = !!profile;
   useEffect(() => {
-    if (session && hasProfile) void syncPushToken();
+    if (!session || !hasProfile) return;
+    void syncPushToken();
+    // What they answered while signing up.
+    sendPushAnswers();
   }, [session, hasProfile]);
 
   // Attach analytics events to the signed-in user, and detach on sign-out so
@@ -205,7 +215,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         {/* The whole app re-tints itself off the signed-in role. */}
-        <ThemeProvider role={role}>
+        <ThemeProvider role={preview ? 'influencer' : role}>
           <StatusBar style="dark" />
           {/* Inside ThemeProvider so the fallback screen is themed, and around
               the navigator so a render error in any screen is contained
@@ -248,6 +258,7 @@ export default function RootLayout() {
               <Stack.Screen name="guides" options={{ title: 'How things work' }} />
               <Stack.Screen name="ask" options={{ title: 'Search', ...whiteScreen }} />
               <Stack.Screen name="links" options={{ title: 'Your links', ...whiteScreen }} />
+              <Stack.Screen name="how-it-works" options={{ headerShown: false }} />
               <Stack.Screen name="bio-line" options={{ title: 'Instagram bio', ...whiteScreen }} />
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
               <Stack.Screen name="creator/[username]" options={{ headerShown: false, ...whiteScreen }} />
@@ -308,7 +319,7 @@ export default function RootLayout() {
               <Stack.Screen name="insights" options={{ headerShown: false }} />
               <Stack.Screen name="first-collab/index" options={{ headerShown: false }} />
               <Stack.Screen name="first-collab/chat" options={{ headerShown: false }} />
-              <Stack.Screen name="first-collab/help" options={{ headerShown: false }} />
+              <Stack.Screen name="first-collab/preview" options={{ headerShown: false }} />
             </Stack>}
           </ErrorBoundary>
 

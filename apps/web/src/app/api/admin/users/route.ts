@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { chunk, fetchAllRows, mapLimit } from '@/lib/paginate';
 import { cached } from '@/lib/admin-cache';
@@ -75,7 +75,7 @@ export async function GET(req: Request) {
     // is newest-first) while still looking complete. The order carries an `id`
     // tiebreaker so pages neither repeat nor skip rows. The auth.users lookup is a
     // separate round trip to a different API, so it runs alongside.
-    const [{ rows: profiles }, authUsers, bizRows, infRows] = await cached('users', async () => {
+    const [{ rows: allProfiles }, allAuth, bizRows, infRows] = await cached('users', async () => {
     const [{ rows: profiles }, authUsers] = await Promise.all([
       fetchAllRows<any>((from, to) =>
         supabase
@@ -105,6 +105,10 @@ export async function GET(req: Request) {
     ]);
     return [{ rows: profiles }, authUsers, bizRows, infRows] as const;
     });
+    // Taken out here too, so the counts below match the list.
+    const hidden = hiddenAdminFor(req)?.id;
+    const profiles = allProfiles.filter((p: any) => p.id !== hidden);
+    const authUsers = allAuth.filter((u) => u.id !== hidden);
     const lastSignIn = new Map(authUsers.map((u) => [u.id, u.lastSignInAt]));
     const profileIds = new Set(profiles.map((p: any) => p.id));
     const bizById = new Map(bizRows.map((r: any) => [r.user_id, r]));

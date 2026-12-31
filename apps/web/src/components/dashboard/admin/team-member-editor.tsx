@@ -192,7 +192,7 @@ export function TeamMemberEditor({
                     onChange={(e) => setV({ ...v, email: e.target.value })}
                   />
                   {mode === "create" && (
-                    <p className="text-[0.6875rem] text-content-muted">Must be a new address — existing creator or business accounts can't be converted.</p>
+                    <p className="text-[0.6875rem] text-content-muted">Can be the email of their Influnet app account. The two logins stay separate, each with its own password.</p>
                   )}
                 </div>
               </div>
@@ -292,9 +292,6 @@ export function TeamMemberEditor({
                     </ul>
                   </div>
                 ))}
-                <p className="text-[0.6875rem] text-content-muted">
-                  System health, vendors, rate limits, email, audit log and issues stay with super admins and can't be granted.
-                </p>
               </div>
 
               {/* Fields */}

@@ -6,7 +6,6 @@ import { toE164India } from '@influnet/core';
 import { logger } from '@/lib/logger';
 import { serviceRoleClient } from '@/lib/supabase/service';
 
-const KEEP_DAYS = 60;
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 export async function rememberSignupStart(phone: unknown, about: unknown): Promise<void> {
@@ -42,10 +41,4 @@ export async function forgetSignupStart(phone: unknown): Promise<void> {
   } catch (err) {
     logger.error('signup-starts: not removed', { error: String(err) });
   }
-}
-
-export async function purgeSignupStarts(): Promise<void> {
-  const before = new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString();
-  const res = await serviceRoleClient()?.from('signup_starts').delete().lt('updated_at', before);
-  if (res?.error) logger.error('signup-starts: purge failed', { error: res.error.message });
 }

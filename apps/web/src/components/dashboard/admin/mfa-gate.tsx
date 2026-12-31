@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
+import { MacGate } from "./mac-gate";
 
 /**
  * Two-factor authentication for the admin console.
@@ -24,6 +25,9 @@ import { createClient } from "@/lib/supabase/client";
  * ADMIN_REQUIRE_MFA is on (see adminMfaProblem in lib/api.ts). This component
  * only decides which screen to draw.
  *
+ * One login has its own second step, the fingerprint of one Mac: the server says
+ * so and MacGate draws it.
+ *
  * A lost authenticator is reset by the owner with scripts/reset-admin-mfa.mjs.
  */
 
@@ -31,7 +35,8 @@ type State =
   | { kind: "checking" }
   | { kind: "ok"; suggestEnroll: boolean }
   | { kind: "challenge"; factorId: string }
-  | { kind: "enroll"; forced: boolean };
+  | { kind: "enroll"; forced: boolean }
+  | { kind: "mac"; setup: boolean };
 
 export function AdminMfaGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>({ kind: "checking" });
@@ -42,7 +47,15 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
       const sb = createClient();
       const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled) return;
+      // Asked first: for the developer login a fingerprint stands in for the code.
+      const res = await apiFetch("/api/admin/tier", { cache: "no-store" });
+      if (cancelled) return;
+      if (res.code === "fingerprint_required") return setState({ kind: "mac", setup: false });
+      if (res.code === "fingerprint_setup_required") return setState({ kind: "mac", setup: true });
       if (aal?.currentLevel === "aal2") return setState({ kind: "ok", suggestEnroll: false });
+
+      // Let in without a code: the Mac already opened this sign-in.
+      if (res.ok && aal?.nextLevel === "aal2") return setState({ kind: "ok", suggestEnroll: false });
 
       if (aal?.nextLevel === "aal2") {
         const { data: factors } = await sb.auth.mfa.listFactors();
@@ -51,11 +64,9 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
         if (factor) return setState({ kind: "challenge", factorId: factor.id });
       }
 
-      // Not enrolled. Whether that is allowed is the server's call — ask it
-      // rather than mirror ADMIN_REQUIRE_MFA into the browser bundle.
-      const res = await apiFetch<{ code?: string }>("/api/admin/tier", { cache: "no-store" });
-      if (cancelled) return;
-      if (res.status === 403 && res.data?.code === "mfa_enroll_required") {
+      // Not enrolled. Whether that is allowed is the server's call, so its answer
+      // decides rather than a copy of ADMIN_REQUIRE_MFA in the browser bundle.
+      if (res.status === 403 && res.code === "mfa_enroll_required") {
         setState({ kind: "enroll", forced: true });
       } else {
         setState({ kind: "ok", suggestEnroll: true });
@@ -81,6 +92,7 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (state.kind === "mac") return <MacGate setup={state.setup} />;
   if (state.kind === "challenge") return <Challenge factorId={state.factorId} />;
 
   if (state.kind === "enroll") {
@@ -133,7 +145,7 @@ function Card({ title, body, children }: { title: string; body: React.ReactNode;
   );
 }
 
-function CodeForm({
+export function CodeForm({
   onSubmit,
   busy,
   error,

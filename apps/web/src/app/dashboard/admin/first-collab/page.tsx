@@ -6,11 +6,11 @@
  * below it.
  */
 import { useEffect, useState } from "react";
-import { Rocket } from "lucide-react";
+import Link from "next/link";
+import { Rocket, Smartphone } from "lucide-react";
 import { collabQuestion } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
-import { Switch } from "@/components/ui/switch";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { AdminPage, Badge, Button, DataTable, FunnelBars, Input, KpiRow, SectionCard, ago, dateOnly, nf, useInsight } from "@/components/dashboard/admin/kit";
 import { Labeled, SearchBox, Select } from "@/components/dashboard/admin/form";
@@ -97,7 +97,10 @@ export default function FirstCollabAdminPage() {
 
   return (
     <AdminPage eyebrow="Engagement" title="First collab & nudges" subtitle="Who to contact about Influnet's own collab, and the daily reminders" icon={<Rocket />} error={error}
-      actions={<Button variant="surface" size="lg" onClick={reload}>Refresh</Button>}>
+      actions={<>
+        <Link href="/dashboard/admin/first-collab/screens" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white"><Smartphone className="size-4" />See and edit the screens</Link>
+        <Button variant="surface" size="lg" onClick={reload}>Refresh</Button>
+      </>}>
       {msg && (
         <p role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-4 rounded-lg bg-content px-4 py-3 text-sm font-semibold text-surface-card shadow-lg">
           {msg}<button type="button" className="shrink-0 underline underline-offset-4" onClick={() => setMsg("")}>Close</button>
@@ -233,11 +236,6 @@ function Switches({ data, isSuper, send }: { data: any; isSuper: boolean; send: 
         <Labeled label="Daily reminders go to"><Select value={n.mode} options={MODES} disabled={!isSuper} onChange={(v) => change("nudge_mode", v as Mode)} /></Labeled>
         <Labeled label="Followers needed"><Input inputMode="numeric" value={followers} disabled={!isSuper} onChange={(e) => setFollowers(e.target.value.replace(/\D/g, ""))} /></Labeled>
         <Labeled label="Minutes to wait"><Input inputMode="numeric" value={delay} disabled={!isSuper} onChange={(e) => setDelay(e.target.value.replace(/\D/g, ""))} /></Labeled>
-      </div>
-      <div className="mt-4 flex items-start gap-3">
-        <Switch label="Creators can ask our team to contact them" checked={!!s.help_open} disabled={!isSuper} onCheckedChange={(v) => void send("PATCH", { help_open: v }, v ? "On. Creators see “Have the team contact me”." : "Off. The button is gone, and the chat answers them.")} />
-        <div className="text-sm"><p className="font-semibold text-content">Creators can ask our team to contact them</p>
-          <p className="text-content-soft">{s.help_open ? "The app shows “Have the team contact me”. Give each request to someone below." : "The app does not show the button. Requests already sent stay in the list."}</p></div>
       </div>
       {isSuper && (followers !== String(s.min_followers) || delay !== String(s.delay_minutes)) && followers && delay && (
         <Button className="mt-3" variant="brand" size="lg" onClick={() => void send("PATCH", { min_followers: Number(followers), delay_minutes: Number(delay) }, "Saved.")}>Save rules</Button>

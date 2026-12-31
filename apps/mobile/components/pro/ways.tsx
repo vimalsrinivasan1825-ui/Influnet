@@ -8,7 +8,7 @@ import { AppState, Linking, Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight } from 'lucide-react-native';
-import { formatPrice, type Entitlements } from '@influnet/core';
+import { formatPrice, periodLength, periodWord, proTerms, type Entitlements } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { PRO_ART } from '@/lib/pro-art';
 import { loadProRequest } from '@/lib/pro-request';
@@ -26,12 +26,21 @@ type Play = ReturnType<typeof usePlayBilling>;
 
 export interface WayRow { key: Way; title: string; hint: string }
 
+/**
+ * The special price, where this app may show it. Not in the store apps (Apple and
+ * Google allow no price or offer for something they do not sell), and not where Google
+ * Play takes the payment, because Play charges its own price.
+ */
+export const offerShown = (ent: Entitlements, playAvailable: boolean) => (HIDE_PRO_PURCHASE || playAvailable ? null : ent.offer ?? null);
+
+const forTime = (days: number) => (periodWord(days) === 'month' ? 'a month' : `for ${periodLength(days)}`);
+
 /** Only what works on this phone, best first. */
 export function waysToPay(ent: Entitlements, play: Play): WayRow[] {
-  const price = formatPrice(ent.price.paise, ent.price.currency);
+  const { paise, currency, days } = proTerms(ent);
   const rows: WayRow[] = [];
   if (play.available && play.ready) rows.push({ key: 'play', title: 'Google Play', hint: play.price ? `${play.price} a month, renews by itself` : 'Renews by itself every month' });
-  if (!play.available && !HIDE_PRO_PURCHASE) rows.push({ key: 'card', title: 'Pay now', hint: `${price} a month by UPI or card` });
+  if (!play.available && !HIDE_PRO_PURCHASE) rows.push({ key: 'card', title: 'Pay now', hint: `${formatPrice(paise, currency)} ${forTime(days)}, by UPI or card` });
   if (!play.available && Platform.OS !== 'web') rows.push({ key: 'web', title: 'Pay on the website', hint: 'Opens influnet.io, then come back here' });
   rows.push({ key: 'team', title: 'Pay our team directly', hint: 'We send you a payment card' });
   return rows;
@@ -56,7 +65,7 @@ export const WaysSheet = forwardRef<WaysRef, { ent: Entitlements; play: Play }>(
       {way === 'play' ? <PlayWay play={play} onClose={close} /> : null}
       {way === 'card' ? <CardWay ent={ent} onClose={close} /> : null}
       {way === 'web' ? <WebWay onClose={close} /> : null}
-      {way === 'team' ? <TeamWay onClose={close} /> : null}
+      {way === 'team' ? <TeamWay offer={offerShown(ent, play.available)} onClose={close} /> : null}
     </Sheet>
   );
 });
@@ -135,11 +144,12 @@ function CardWay({ ent, onClose }: { ent: Entitlements; onClose: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   useWaiting(step === 'paid', () => setStep('late'));
-  const price = formatPrice(ent.price.paise, ent.price.currency);
+  const { paise, currency, days } = proTerms(ent);
+  const price = formatPrice(paise, currency);
   const pay = async () => {
     setProblem(null);
     setClosed(false);
-    const out = await upgrade();
+    const out = await upgrade({ paise, days });
     if (out.status === 'paid' || out.status === 'already_pro') setStep('paid');
     else if (out.status === 'cancelled') {
       setClosed(true);
@@ -157,7 +167,7 @@ function CardWay({ ent, onClose }: { ent: Entitlements; onClose: () => void }) {
   }
   return (
     <>
-      <Head art="card" title={`Pay ${price}`} body="One month of Influnet Pro" />
+      <Head art="card" title={`Pay ${price}`} body={`${periodWord(days) === 'month' ? 'One month' : periodWord(days) === 'year' ? 'A whole year' : periodLength(days)} of Influnet Pro`} />
       <Steps steps={['Choose UPI, card or net banking on the next page', 'Pay safely through Razorpay', 'Come back here. Pro turns on in a few seconds']} />
       <PayMarks />
       {problem ? <Problem text={problem} /> : null}
@@ -224,34 +234,39 @@ function WebWay({ onClose }: { onClose: () => void }) {
 type MonthsKey = '1' | '3' | '6' | '12';
 
 /** Migration 212: they ask, the team sends a payment card, they pay by UPI or bank and add the receipt. */
-function TeamWay({ onClose }: { onClose: () => void }) {
+function TeamWay({ offer, onClose }: { offer: Entitlements['offer']; onClose: () => void }) {
   const [months, setMonths] = useState<MonthsKey>('1');
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  /** Months the request was written down for. */
+  const [sent, setSent] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const send = async () => {
     setBusy(true);
     setProblem(null);
-    const res = await endpoints.createSubscriptionRequest({
-      months: Number(months),
+    const res = await endpoints.createSubscriptionRequest<{ request: { months: number } }>({
+      ...(offer ? { offer: true } : { months: Number(months) }),
       contactPhone: phone.trim() || undefined,
       note: note.trim() || undefined,
     });
     setBusy(false);
     if (res.ok) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSent(true);
-    } else setProblem(res.error || 'Your request was not sent. Please try again.');
+      setSent(res.data?.request?.months ?? Number(months));
+    } else {
+      setProblem(res.error || 'Your request was not sent. Please try again.');
+      // The price may have changed: show the one that holds now.
+      if (res.status === 409) void useEntitlementsStore.getState().load({ force: true });
+    }
     void loadProRequest();
   };
 
-  if (sent) {
+  if (sent !== null) {
     return (
       <>
-        <Head art="on" title="Request sent" body={`You asked for ${monthsText(Number(months))} of Pro. Here is what happens now.`} />
+        <Head art="on" title="Request sent" body={`You asked for ${monthsText(sent)} of Pro. Here is what happens now.`} />
         <Progress
           steps={[
             { title: 'You asked for Pro', state: 'done' },
@@ -267,17 +282,23 @@ function TeamWay({ onClose }: { onClose: () => void }) {
   return (
     <>
       <Head art="team" title="Pay our team directly" body="By UPI or bank transfer, with no card needed" />
-      <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>How long would you like?</Txt>
-      <SegmentedControl<MonthsKey>
-        segments={[
-          { value: '1', label: '1 month' },
-          { value: '3', label: '3 months' },
-          { value: '6', label: '6 months' },
-          { value: '12', label: '1 year' },
-        ]}
-        value={months}
-        onChange={setMonths}
-      />
+      {offer ? (
+        <StateLine text={`${formatPrice(offer.paise, offer.currency)} for ${periodLength(offer.days)} of Pro`} />
+      ) : (
+        <>
+          <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>How long would you like?</Txt>
+          <SegmentedControl<MonthsKey>
+            segments={[
+              { value: '1', label: '1 month' },
+              { value: '3', label: '3 months' },
+              { value: '6', label: '6 months' },
+              { value: '12', label: '1 year' },
+            ]}
+            value={months}
+            onChange={setMonths}
+          />
+        </>
+      )}
       <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} />
       <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={1000} />
       {problem ? <Problem text={problem} /> : null}

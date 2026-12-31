@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withSuperAdmin } from '@/lib/api';
 import { VENDOR_KEYS, allVendors, type VendorKey } from '@/lib/feature-flags';
 import { breakerStatus } from '@/lib/circuit-breaker';
 
@@ -34,6 +34,7 @@ const CREDENTIAL: Record<VendorKey, string> = {
   vendor_resend: 'RESEND_API_KEY',
   vendor_expo_push: '',
   phone_website: '',
+  support_auto: '',
 };
 
 /** What actually degrades when this one is off — so the operator can weigh it. */
@@ -46,6 +47,7 @@ const IMPACT: Record<VendorKey, string> = {
   vendor_resend: 'Notification emails are skipped. Separate from the notify_emails product flag.',
   vendor_expo_push: 'Push notifications are skipped. In-app notifications still appear.',
   phone_website: 'Phones get the older website pages instead of the app screens. Nothing else changes.',
+  support_auto: 'Every message in Influnet Support waits for a person. Nothing else changes.',
 };
 
 const BREAKER_OF: Record<VendorKey, string> = {
@@ -56,6 +58,7 @@ const BREAKER_OF: Record<VendorKey, string> = {
   vendor_resend: 'resend',
   vendor_expo_push: 'expo_push',
   phone_website: '',
+  support_auto: '',
 };
 
 export async function GET(req: Request) {
@@ -103,3 +106,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not read vendor status', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

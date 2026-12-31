@@ -10,7 +10,7 @@ import { originFromHeaders } from '@/lib/site';
  * `first_collab` insight report.
  *
  * GET    ?user_id=                      → { rows }: one creator's path
- * PATCH  { collab_mode?, nudge_mode?, min_followers?, delay_minutes?, help_open? }
+ * PATCH  { collab_mode?, nudge_mode?, min_followers?, delay_minutes? }
  *                                       → { ok }. SUPER ADMIN ONLY: it decides who
  *                                         gets messages.
  * POST   { action, user_id, … }         → { ok, outcome?, push? }
@@ -32,7 +32,7 @@ import { originFromHeaders } from '@/lib/site';
  */
 const mode = z.enum(['off', 'test', 'everyone']);
 const Settings = z
-  .object({ collab_mode: mode, nudge_mode: mode, min_followers: z.number().int().min(0).max(100_000_000), delay_minutes: z.number().int().min(0).max(10_080), help_open: z.boolean() })
+  .object({ collab_mode: mode, nudge_mode: mode, min_followers: z.number().int().min(0).max(100_000_000), delay_minutes: z.number().int().min(0).max(10_080) })
   .partial().strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const user_id = z.string().uuid();

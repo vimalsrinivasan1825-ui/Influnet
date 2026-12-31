@@ -1,8 +1,13 @@
 /**
  * The first collab with Influnet itself (migration 224): what the app says, and
  * the answers in its guided chat. Creators tap, they never type, so every
- * question here has its answer written in advance.
+ * question here has its answer written in advance. The words themselves are in
+ * first-collab-text.ts, where the team can change them without an app update.
  */
+
+import { COLLAB_TEXT, collabSay, dayLabel, rewardLength, viewsText as views, type CollabCopy, type CollabTextKey } from './first-collab-text';
+
+export { dayLabel, followersShort, rewardLength } from './first-collab-text';
 
 export type FirstCollabStatus = 'offered' | 'accepted' | 'planned' | 'counting' | 'won' | 'missed';
 export type ReelIdeaKey = 'projects' | 'profile' | 'day';
@@ -39,11 +44,16 @@ export interface FirstCollabTerms {
   count_days: number;
   reward_months: number;
   consolation_months: number;
-  /** "Have the team contact me" is offered (migration 270). Missing on an older server: it was then always offered. */
+  /**
+   * Always false since 2026-12-31: creators write to Influnet Support instead. Still
+   * sent, because apps from before that show "Have the team contact me" without it.
+   */
   help_open?: boolean;
+  /** What Pro costs without the collab, ready to show: "₹999 a month". */
+  pro_price?: string;
+  /** Words and pictures the team changed (migration 290). */
+  copy?: CollabCopy;
 }
-
-export const collabHelpOpen = (t: FirstCollabTerms | undefined) => t?.help_open !== false;
 
 /** What GET /api/first-collab answers. */
 export interface FirstCollabState {
@@ -65,14 +75,15 @@ export interface ReelCheck {
   ok: boolean | null;
 }
 
-export const REEL_IDEAS: { key: ReelIdeaKey; title: string; body: string }[] = [
-  { key: 'projects', title: 'How I keep every brand deal in one place', body: 'Show your projects, chat and payments' },
-  { key: 'profile', title: 'My creator page in 20 seconds', body: 'Open your Influnet link and scroll it' },
-  { key: 'day', title: 'A day in my life as a creator', body: 'Work in Influnet for one short moment' },
-];
-export const reelIdea = (key: string | null | undefined) => REEL_IDEAS.find((i) => i.key === key) ?? null;
-
-export const REEL_MUSTS = ['Influnet shown on screen', '@influnet tagged', '#ad at the start of the caption'] as const;
+export const REEL_IDEA_KEYS: readonly ReelIdeaKey[] = ['projects', 'profile', 'day'];
+/** An idea as it is called now. */
+export const reelIdeaTitle = (key: string | null | undefined, t?: FirstCollabTerms) =>
+  REEL_IDEA_KEYS.includes(key as ReelIdeaKey) ? collabSay(t, `idea_${key as ReelIdeaKey}`) : null;
+/** The built-in words, for a list in the console or a reminder. */
+export const reelIdea = (key: string | null | undefined) => {
+  const title = reelIdeaTitle(key);
+  return title ? { key: key as ReelIdeaKey, title, body: COLLAB_TEXT[`idea_${key as ReelIdeaKey}_body`].text } : null;
+};
 
 export const REEL_CHECK_TEXT: Record<ReelCheck['key'], { name: string; good: string; bad: string; fix: string }> = {
   account: { name: 'The right account', good: 'Posted on your account', bad: 'This reel is from another account', fix: 'Send a reel from your verified Instagram.' },
@@ -82,56 +93,41 @@ export const REEL_CHECK_TEXT: Record<ReelCheck['key'], { name: string; good: str
 };
 
 /** Why someone put it off. One tap, so the offer can get better. */
-export const LATER_REASONS = [
-  { key: 'busy', label: 'I am busy right now' },
-  { key: 'paid', label: 'I only do paid collabs' },
-  { key: 'fit', label: 'It does not fit my page' },
-  { key: 'unsure', label: 'I am not sure how it works' },
-] as const;
-export type LaterReason = (typeof LATER_REASONS)[number]['key'];
-
-export const HELP_TIMES: { key: HelpTime; label: string }[] = [
-  { key: 'morning', label: 'Morning' },
-  { key: 'afternoon', label: 'Afternoon' },
-  { key: 'evening', label: 'Evening' },
-];
-
-const views = (n: number) => n.toLocaleString('en-IN');
-const months = (n: number) => (n === 12 ? 'one year' : n === 1 ? 'one month' : `${n} months`);
-/** "a year", "a month", "6 months": how the reward is said in a sentence. */
-export const rewardLength = (n: number) => (n === 12 ? 'a year' : n === 1 ? 'a month' : `${n} months`);
-export const followersShort = (n: number) =>
-  n >= 1_000_000 ? `${+(Math.floor(n / 100_000) / 10).toFixed(1)}M` : n >= 1000 ? `${+(Math.floor(n / 100) / 10).toFixed(1)}K` : `${n}`;
+export const LATER_KEYS = ['busy', 'paid', 'fit', 'unsure'] as const;
+export type LaterReason = (typeof LATER_KEYS)[number];
+export const LATER_REASONS = LATER_KEYS.map((key) => ({ key, label: COLLAB_TEXT[`later_${key}`].text as string }));
 
 export interface CollabQuestion {
   key: string;
   group: 'Before saying yes' | 'Making the reel' | 'After posting';
+  /** As built in. `ask` is how it is worded now. */
   q: string;
+  ask: (t?: FirstCollabTerms) => string;
   a: (c: { goal_views: number; followers: number }, t: FirstCollabTerms) => string;
 }
 
-export const COLLAB_QUESTIONS: CollabQuestion[] = [
-  { key: 'what', group: 'Before saying yes', q: 'What do I have to do?', a: () => 'Post one reel about Influnet on your Instagram, 20 seconds or longer. You get three ideas to pick from.' },
-  { key: 'get', group: 'Before saying yes', q: 'What do I get?', a: (_c, t) => `Influnet Pro free for ${months(t.reward_months)}, once your reel reaches its goal.` },
-  { key: 'money', group: 'Before saying yes', q: 'Is there money for this one?', a: () => 'Not for this one. The reward is Pro. Collabs with brands on Influnet can pay you money.' },
-  { key: 'why', group: 'Before saying yes', q: 'Why did I get this?', a: (c, t) => (c.followers >= t.min_followers ? `Your Instagram is verified and has ${followersShort(c.followers)} followers. Every verified creator with ${followersShort(t.min_followers)} or more gets this once.` : 'Our team picked you for it.') },
-  { key: 'goal', group: 'Before saying yes', q: 'How is my goal set?', a: (c) => `By your follower count. Yours is ${views(c.goal_views)} views, and it does not change.` },
-  { key: 'no', group: 'Before saying yes', q: 'What if now is not a good time?', a: (_c, t) => `Tap Not now and we will remind you later.${collabHelpOpen(t) ? ' Or ask our team to contact you, and we will find a way that works for you.' : ' It stays open for you.'}` },
-  { key: 'charge', group: 'Before saying yes', q: 'Will I be charged after it ends?', a: () => 'No. You go back to Free when it ends, unless you choose to pay.' },
-  { key: 'must', group: 'Making the reel', q: 'What must be in it?', a: () => 'Show Influnet on screen, tag @influnet, and start your caption with #ad.' },
-  { key: 'ad', group: 'Making the reel', q: 'Why do I write #ad?', a: () => 'You get something in return, so advertising rules in India ask for a clear label. Brands will ask you for it too.' },
-  { key: 'own', group: 'Making the reel', q: 'Can I use my own idea?', a: () => 'Yes. Pick any idea to continue, then film it your way. Only the three musts matter.' },
-  { key: 'language', group: 'Making the reel', q: 'Which language?', a: () => 'Any language you usually post in.' },
-  { key: 'review', group: 'Making the reel', q: 'Do you check it before I post?', a: () => 'Not this time. Brands usually review a draft before you post, so expect that step in your next collab.' },
-  { key: 'day', group: 'Making the reel', q: 'Can I change my posting day?', a: (_c, t) => `Yes, any time before you post. Try to post within ${t.post_days} days of accepting.` },
-  { key: 'story', group: 'Making the reel', q: 'Do posts or stories count?', a: () => 'No, only the reel. Sharing it to your story is a good way to get more views.' },
-  { key: 'boost', group: 'Making the reel', q: 'Can I boost it with ads?', a: () => 'Please do not. Only normal views count.' },
-  { key: 'count', group: 'After posting', q: 'How are views counted?', a: (_c, t) => `By the number Instagram shows on your reel in the ${t.count_days} days after you post. Send a screenshot of your reel insights and a person on our team checks it.` },
-  { key: 'miss', group: 'After posting', q: 'What if I miss the goal?', a: (_c, t) => (t.consolation_months ? `You still get Pro for ${months(t.consolation_months)}, and one more try with a new reel.` : 'You get one more try with a new reel.') },
-  { key: 'start', group: 'After posting', q: 'When does Pro start?', a: () => 'As soon as our team confirms your reel reached the goal.' },
-  { key: 'paying', group: 'After posting', q: 'I already pay for Pro', a: () => 'Your free time is added after the time you have already paid for.' },
-  { key: 'delete', group: 'After posting', q: 'Can I delete the reel later?', a: () => 'Please keep it up for 30 days after you reach the goal.' },
-];
+const QUESTION_GROUPS = {
+  'Before saying yes': ['what', 'get', 'money', 'why', 'goal', 'no', 'charge'],
+  'Making the reel': ['must', 'ad', 'own', 'language', 'review', 'day', 'story', 'boost'],
+  'After posting': ['count', 'miss', 'start', 'paying', 'delete', 'problem'],
+} as const;
+
+/** The words are in first-collab-text.ts; which answer fits is decided here. */
+export const COLLAB_QUESTIONS: CollabQuestion[] = Object.entries(QUESTION_GROUPS).flatMap(([group, keys]) =>
+  keys.map((key) => ({
+    key,
+    group: group as CollabQuestion['group'],
+    q: COLLAB_TEXT[`q_${key}`].text,
+    ask: (t) => collabSay(t, `q_${key}`),
+    a: (c, t) => {
+      const fits: CollabTextKey =
+        key === 'why' && c.followers < t.min_followers ? 'a_why_picked'
+        : key === 'miss' && !t.consolation_months ? 'a_miss_none'
+        : `a_${key}`;
+      return collabSay(t, fits, c);
+    },
+  })),
+);
 export const collabQuestion = (key: string) => COLLAB_QUESTIONS.find((q) => q.key === key) ?? null;
 
 /** The replies offered under the chat, by step. The first step's button comes from the screen. */
@@ -174,24 +170,25 @@ export const indiaDay = (days = 0, now = Date.now()) => new Date(now + 5.5 * 360
 
 /** Whose move, said in a few words, for the cards on Home, Requests and Projects. */
 export function firstCollabCard(c: FirstCollab, t: FirstCollabTerms, today = indiaDay()): { title: string; body: string; button: string; yours: boolean } {
+  const say = (key: CollabTextKey) => collabSay(t, key, c);
   switch (c.status) {
     case 'offered':
-      return { title: 'Influnet wants to collab', body: `One reel from you, Pro free for ${rewardLength(t.reward_months)}.`, button: 'See the request', yours: true };
+      return { title: say('card_offered'), body: say('card_offered_body'), button: say('card_offered_button'), yours: true };
     case 'accepted':
-      return { title: 'Pick your reel idea', body: 'Three ideas are ready for you.', button: 'Pick an idea', yours: true };
+      return { title: say('card_accepted'), body: say('card_accepted_body'), button: say('card_accepted_button'), yours: true };
     case 'planned':
       return c.post_on && c.post_on > today
-        ? { title: 'Your Influnet reel', body: reelIdea(c.idea)?.title ?? 'Post on the day you picked.', button: 'See the plan', yours: false }
-        : { title: c.post_on === today ? 'Today is reel day' : 'Time to post your reel', body: 'Posted it? Send us the link.', button: 'Open the plan', yours: true };
+        ? { title: say('card_planned'), body: reelIdeaTitle(c.idea, t) ?? 'Post on the day you picked.', button: 'See the plan', yours: false }
+        : { title: say(c.post_on === today ? 'card_today' : 'card_late'), body: say('card_post_body'), button: 'Open the plan', yours: true };
     case 'counting':
       return c.proof_status === 'pending'
-        ? { title: 'We are checking your views', body: 'A person looks within one working day.', button: 'See your reel', yours: false }
-        : { title: c.views > 0 ? `${views(Math.max(0, c.goal_views - c.views))} views to go` : 'Your reel is counting', body: 'Send a screenshot of your views.', button: 'Send my views', yours: true };
+        ? { title: 'We are checking your views', body: say('checking_body'), button: 'See your reel', yours: false }
+        : { title: say(c.views > 0 ? 'card_counting' : 'count_title'), body: say('card_counting_body'), button: 'Send my views', yours: true };
     case 'won':
-      return { title: `Pro is yours for ${rewardLength(t.reward_months)}`, body: `${views(c.views)} views on your Influnet reel.`, button: 'See it', yours: false };
+      return { title: say('card_won'), body: `${views(c.views)} views on your Influnet reel.`, button: 'See it', yours: false };
     case 'missed':
       return c.attempt === 1
-        ? { title: 'One more try is open', body: `Post a new reel for ${rewardLength(t.reward_months)} of Pro.`, button: 'Try again', yours: true }
+        ? { title: say('card_missed'), body: say('card_missed_body'), button: say('missed_button'), yours: true }
         : { title: 'Your Influnet collab is done', body: `${views(c.views)} views. Thank you for making it.`, button: 'See it', yours: false };
   }
 }
@@ -199,14 +196,6 @@ export function firstCollabCard(c: FirstCollab, t: FirstCollabTerms, today = ind
 export interface ChatLine {
   from: 'influnet' | 'me';
   text: string;
-}
-
-/** A day as people say it: "Mon, 29 Dec". */
-export function dayLabel(day: string | null | undefined): string {
-  if (!day) return '';
-  const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}, ${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}`;
 }
 
 /**
@@ -218,46 +207,43 @@ export function collabChat(state: Pick<FirstCollabState, 'collab' | 'terms' | 't
   if (!c) return [];
   const us = (text: string): ChatLine => ({ from: 'influnet', text });
   const me = (text: string): ChatLine => ({ from: 'me', text });
-  const lines = [
-    us(`Hi ${name ?? 'there'}, and welcome. This is your first collab, so we will take you through it one step at a time.`),
-    us(`You post one reel about Influnet. If it reaches ${views(c.goal_views)} views in ${t.count_days} days, you get Pro free for ${rewardLength(t.reward_months)}.`),
-  ];
+  const say = (key: CollabTextKey) => us(collabSay(t, key, c));
+  const lines = [us(`Hi ${name ?? 'there'}, ${collabSay(t, 'chat_hello', c)}`), say('chat_deal')];
   for (const { kind, detail } of trail) {
     switch (kind) {
       case 'question': {
         const q = collabQuestion(detail ?? '');
-        if (q) lines.push(me(q.q), us(q.a(c, t)));
+        if (q) lines.push(me(q.ask(t)), us(q.a(c, t)));
         break;
       }
       case 'accept':
-        lines.push(me('Yes, I am in.'), us('Great, your first collab has started. Pick a reel idea and the day you will post.'));
+        lines.push(me('Yes, I am in.'), say('chat_accept'));
         break;
       case 'later':
-        lines.push(me(LATER_REASONS.find((r) => r.key === detail)?.label ?? 'Not now'), us(`No problem, it stays open for you. We will remind you.${collabHelpOpen(t) ? ' If you want to talk it through, ask our team to contact you.' : ''}`));
+        lines.push(me(LATER_KEYS.includes(detail as LaterReason) ? collabSay(t, `later_${detail as LaterReason}`) : 'Not now'), say('chat_later'));
         break;
       case 'plan': {
         const [idea, day] = (detail ?? '').split(' ');
-        lines.push(me(`${reelIdea(idea)?.title ?? 'My own idea'}, on ${dayLabel(day)}.`), us(`Nice pick. Remember the three musts: ${REEL_MUSTS.join(', ')}. Send us the link once it is up.`));
+        lines.push(me(`${reelIdeaTitle(idea, t) ?? 'My own idea'}, on ${dayLabel(day)}.`), say('chat_plan'));
         break;
       }
       case 'link':
-        lines.push(me('My reel is up.'), us(`Got it. Your views count for ${t.count_days} days. Send a screenshot of your insights any time.`));
+        lines.push(me('My reel is up.'), say('chat_link'));
         break;
       case 'views':
-        lines.push(me(`My reel is at ${views(Number(detail) || 0)} views.`), us('Thank you. A person on our team checks it within one working day.'));
+        lines.push(me(`My reel is at ${views(Number(detail) || 0)} views.`), say('chat_views'));
         break;
       case 'retry':
-        lines.push(me('I want to try again.'), us('Good. Pick an idea and a day for your new reel.'));
+        lines.push(me('I want to try again.'), say('chat_retry'));
         break;
       case 'help':
         lines.push(me('Please have your team contact me.'), us(detail === 'call' ? 'Done. Someone from our team will call you.' : 'Done. Our team will write to you in Support, inside the app.'));
         break;
       case 'result':
-        lines.push(us(
-          detail === 'won' ? `You reached your goal. Pro is yours for ${rewardLength(t.reward_months)}.`
-          : detail === 'missed' ? `Your reel has finished counting at ${views(c.views)} views.`
-          : detail === 'rejected' ? 'We could not use that screenshot. Please send another one.'
-          : 'We checked your views and updated your goal.'));
+        lines.push(
+          detail === 'won' ? say('chat_won')
+          : detail === 'missed' ? say('chat_missed')
+          : us(detail === 'rejected' ? 'We could not use that screenshot. Please send another one.' : 'We checked your views and updated your goal.'));
         break;
     }
   }

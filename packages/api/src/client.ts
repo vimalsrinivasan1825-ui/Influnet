@@ -64,6 +64,11 @@ export interface ApiClientOptions {
    */
   onUnauthorized?: (token: string, reason?: { code?: string; error?: string }) => void;
   /**
+   * The team has suspended this account (403 `account_suspended`). Called on
+   * every refused request, with the server's words to show the person.
+   */
+  onSuspended?: (message: string) => void;
+  /**
    * Sent as `X-Influnet-Client` on every request, e.g. `ios/1.4.2`. The server
    * records it as an analytics label only (daily activity by platform/app
    * version, migration 152) — never as an authorisation input.
@@ -99,7 +104,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
  */
 const SLOW_TIMEOUT_MS = 65_000;
 
-export function createApiClient({ baseUrl = '', getToken, onUnauthorized, clientLabel, clientBuild, onWrite }: ApiClientOptions) {
+export function createApiClient({ baseUrl = '', getToken, onUnauthorized, onSuspended, clientLabel, clientBuild, onWrite }: ApiClientOptions) {
   async function request<T = unknown>(
     path: string,
     options: RequestInit = {},
@@ -166,6 +171,10 @@ export function createApiClient({ baseUrl = '', getToken, onUnauthorized, client
 
     const errorMessage =
       (data as { error?: string } | null)?.error ?? `Request failed (${res.status})`;
+
+    if (res.status === 403 && token && (data as { code?: string } | null)?.code === 'account_suspended') {
+      onSuspended?.(errorMessage);
+    }
 
     return {
       ok: res.ok,

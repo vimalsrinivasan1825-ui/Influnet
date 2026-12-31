@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowUp, Loader2 } from "lucide-react";
-import { SUPPORT_LINE, SUPPORT_NAME, SUPPORT_TOPICS, supportWelcome, type SupportChatMessage } from "@influnet/core";
+import { showsAnswerButtons, SUPPORT_LINE, SUPPORT_NAME, SUPPORT_TOPICS, SUPPORT_WAITING, supportWelcome, type SupportChatMessage, type SupportWait } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function SupportRow({ active, onOpen }: { active: boolean; onOpen: () => 
   );
 }
 
-function Bubble({ team, body, when }: { team: boolean; body: string; when?: string }) {
+function Bubble({ team, auto, body, when }: { team: boolean; auto?: boolean; body: string; when?: string }) {
   return (
     <div className={cn("flex max-w-[82%] flex-col gap-1", team ? "items-start self-start" : "items-end self-end")}>
       <p
@@ -82,6 +82,7 @@ function Bubble({ team, body, when }: { team: boolean; body: string; when?: stri
           team ? "rounded-bl-md bg-brand-soft text-content" : "rounded-br-md bg-brand text-white",
         )}
       >
+        {auto && <span className="mb-1 block text-[0.6875rem] font-bold text-brand-strong">Automatic answer</span>}
         {body}
       </p>
       {when && <span className="text-[0.6875rem] text-content-muted">{when}</span>}
@@ -93,6 +94,8 @@ export function SupportChat({ className }: { className?: string }) {
   const name = useAuthStore((s) => s.user?.name);
   const [messages, setMessages] = useState<SupportChatMessage[] | null>(null);
   const [solved, setSolved] = useState(false);
+  const [wait, setWait] = useState<SupportWait>(null);
+  const [pressed, setPressed] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
@@ -102,14 +105,18 @@ export function SupportChat({ className }: { className?: string }) {
   /** Goes up with every message sent, so an older answer never hides it. */
   const run = useRef(0);
 
+  const show = (chat: { messages: SupportChatMessage[]; solved: boolean; wait?: SupportWait }) => {
+    setMessages(chat.messages);
+    setSolved(chat.solved);
+    setWait(chat.wait ?? null);
+  };
   const look = useCallback(() => {
     const mine = run.current;
     void apiFetch("/api/support/chat?read=1").then((res) => {
       if (mine !== run.current) return;
       if (!res.ok || !res.data) return setError(res.error || "Could not load the chat.");
       setError("");
-      setMessages(res.data.messages);
-      setSolved(res.data.solved);
+      show(res.data);
     });
   }, []);
   useLook(look, LOOK_AGAIN_MS);
@@ -126,7 +133,7 @@ export function SupportChat({ className }: { className?: string }) {
     setText("");
     setFailed("");
     setSending(message);
-    const res = await apiFetch<{ message: SupportChatMessage }>("/api/support/chat", {
+    const res = await apiFetch<{ message: SupportChatMessage; reply?: SupportChatMessage | null }>("/api/support/chat", {
       method: "POST",
       body: JSON.stringify({
         message,
@@ -143,10 +150,24 @@ export function SupportChat({ className }: { className?: string }) {
       return;
     }
     if (!count) track("support_ticket_opened", { category: topic ?? "other" });
-    const sent = res.data.message;
+    const { message: sent, reply } = res.data;
+    const fresh = reply ? [sent, reply] : [sent];
     setSolved(false);
-    setMessages((now) => [...(now ?? []).filter((m) => m.id !== sent.id), sent]);
+    setWait(reply ? null : "person");
+    setMessages((now) => [...(now ?? []).filter((m) => !fresh.some((f) => f.id === m.id)), ...fresh]);
   }
+
+  async function press(action: "helped" | "person") {
+    run.current += 1;
+    setPressed(true);
+    setFailed("");
+    const res = await apiFetch("/api/support/chat", { method: "POST", body: JSON.stringify({ action }) });
+    run.current += 1;
+    setPressed(false);
+    if (!res.ok || !res.data) return setFailed(res.error || "That did not work. Please try again.");
+    show(res.data);
+  }
+  const buttons = !sending && showsAnswerButtons(messages?.at(-1), { solved, wait });
 
   return (
     <section aria-label={SUPPORT_NAME} className={cn("theme-brand flex min-h-0 flex-1 flex-col bg-surface-card", className)}>
@@ -196,10 +217,18 @@ export function SupportChat({ className }: { className?: string }) {
                 {(i === 0 || dayOf(messages[i - 1]!.created_at) !== dayOf(m.created_at)) && (
                   <span className="self-center text-[0.6875rem] font-semibold text-content-muted">{dayOf(m.created_at)}</span>
                 )}
-                <Bubble team={m.from_admin} body={m.body} when={timeOf(m.created_at)} />
+                <Bubble team={m.from_admin} auto={!!m.auto_key} body={m.body} when={timeOf(m.created_at)} />
               </div>
             ))}
             {sending && <Bubble team={false} body={sending} when="Sending…" />}
+            {buttons && (
+              <div className="flex flex-wrap gap-2">
+                {([["helped", "That helped"], ["person", "Talk to a person"]] as const).map(([action, label]) => (
+                  <button key={action} type="button" disabled={pressed} onClick={() => void press(action)} className="rounded-full border border-brand/30 px-3.5 py-2 text-xs font-semibold text-brand-strong transition-colors hover:bg-brand-soft disabled:opacity-50">{label}</button>
+                ))}
+              </div>
+            )}
+            {!solved && !sending && wait === "person" && <p className="self-center text-xs text-content-muted">{SUPPORT_WAITING}</p>}
             {solved && !sending && <p className="self-center text-xs text-content-muted">Marked as solved. Still need help? Just write again.</p>}
             <div ref={end} />
           </>
@@ -225,7 +254,7 @@ export function SupportChat({ className }: { className?: string }) {
             }}
             rows={1}
             maxLength={5000}
-            placeholder="Write to our team"
+            placeholder="Ask us anything"
             aria-label={`Message to ${SUPPORT_NAME}`}
             className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl border border-hairline bg-surface-card px-4 py-2.5 text-sm text-content outline-none [field-sizing:content] focus:border-brand"
           />

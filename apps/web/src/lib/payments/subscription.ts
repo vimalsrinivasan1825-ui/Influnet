@@ -9,15 +9,17 @@
  * and a mandate registration flow, neither of which can be exercised from the
  * sandbox without that dashboard setup.
  *
- * So this ships on Orders: ₹999 buys a fixed period of Pro, paid again when it
- * runs out. It is testable end-to-end in test mode today, and the schema was
+ * So this ships on Orders: one payment buys a fixed period of Pro, paid again
+ * when it runs out. It is testable end-to-end in test mode today, and the schema was
  * written to accept either — `razorpay_subscription_id` is nullable and
  * `current_period_end` means the same thing under both models. Moving to real
  * recurring billing later changes which events arrive, not what a tier is.
  *
  * ── The one rule ──────────────────────────────────────────────────────────
- * The amount is read from `billing_settings` on the SERVER. It is never taken
- * from the request, and the checkout route never accepts one. A client that
+ * The amount AND the length come from `pro_terms_for()` on the SERVER (migration
+ * 280): the year offer while it is open to this person, the normal price
+ * otherwise. Both are written on the order when it is opened, and what a payment
+ * gives is read back from there. Neither is ever taken from the request. A client that
  * could name its own price is not a paywall — this is the same discipline the
  * project payment gates already use.
  */
@@ -32,9 +34,9 @@ import { logger } from '@/lib/logger';
  */
 export const PRO_ORDER_PURPOSE = 'pro_subscription';
 
-/** How long one ₹999 payment grants. Fixed days, not calendar months, so the
- *  expiry is arithmetic rather than a timezone argument about what "a month
- *  after the 31st" means. */
+/** What an order gives when it was opened before lengths were written down. Fixed
+ *  days, not calendar months, so the expiry is arithmetic rather than a timezone
+ *  argument about what "a month after the 31st" means. */
 export const PRO_PERIOD_DAYS = 30;
 
 /**
@@ -47,58 +49,85 @@ export const PRO_PERIOD_DAYS = 30;
  */
 export const GRACE_DAYS = 5;
 
-export interface ProPricing {
+/** What one payment costs this person now, and the days of Pro it gives. */
+export interface ProTerms {
   paise: number;
   currency: string;
+  days: number;
+  /** True at the special price, which only so many customers can get. */
+  offer: boolean;
 }
 
-/** Reads the authoritative price. Never trust a client for this. */
-export async function getProPricing(supabase: SupabaseClient): Promise<ProPricing> {
-  const { data, error } = await supabase
-    .from('billing_settings')
-    .select('pro_price_paise, pro_currency')
-    .maybeSingle();
-
-  if (error || !data) {
-    // No safe default exists: guessing low undercharges, guessing high
-    // overcharges a real card. Refuse instead.
-    throw new Error('Could not read subscription pricing');
-  }
-  return { paise: data.pro_price_paise as number, currency: data.pro_currency as string };
+/** `order_id` is an order they opened a moment ago and have not paid. */
+export async function readProTerms(admin: SupabaseClient, userId: string): Promise<ProTerms & { order_id: string | null }> {
+  const { data, error } = await (admin.rpc as any)('pro_terms_for', { p_user: userId });
+  // No safe default exists: guessing low undercharges, guessing high
+  // overcharges a real card. Refuse instead.
+  if (error || !data?.paise || !data?.days) throw new Error(`Could not read subscription pricing: ${error?.message ?? 'no price'}`);
+  return data;
 }
+
+export type OpenedProOrder =
+  | { ok: true; orderId: string; amount: number; currency: string; days: number; keyId: string | null }
+  /** The price moved since the screen was drawn. Nothing was opened. */
+  | { ok: false; terms: ProTerms };
 
 /**
- * Creates the Razorpay order that the browser checkout opens.
+ * Opens the Razorpay order that the checkout shows. Service-role client only.
  *
- * `notes.user_id` is what lets the webhook map a payment back to a user. It is
- * set here, server-side, from the authenticated session — a client-supplied
- * user id would let anyone buy Pro for (or as) somebody else.
+ * `userId` must come from the session: it goes into the notes, which is how the
+ * webhook knows who paid. `shown` is what the person was looking at when they
+ * pressed the button. It is only compared, never used: if the offer ended in the
+ * meantime they are told, instead of being charged for something else.
  */
-export async function createProOrder(
-  supabase: SupabaseClient,
+export async function openProOrder(
+  admin: SupabaseClient,
   userId: string,
-): Promise<{ orderId: string; amount: number; currency: string; keyId: string | null }> {
-  const price = await getProPricing(supabase);
+  shown?: { paise: number; days: number } | null,
+): Promise<OpenedProOrder> {
+  // Twice: somebody else can take the last place between reading and taking it.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { order_id, ...terms } = await readProTerms(admin, userId);
+    if (shown && (shown.paise !== terms.paise || shown.days !== terms.days)) return { ok: false, terms };
 
-  const order = await createRazorpayOrder({
-    amount: price.paise,
-    currency: price.currency,
-    // Razorpay caps receipts at 40 characters.
-    receipt: `pro_${userId.slice(0, 8)}_${Date.now().toString(36)}`,
-    notes: {
-      purpose: PRO_ORDER_PURPOSE,
-      user_id: userId,
-    },
-  });
+    const open = { ok: true as const, amount: terms.paise, currency: terms.currency, days: terms.days, keyId: razorpayPublicKeyId() };
+    // Pay the order they already have: a second one could be paid as well.
+    if (order_id) return { ...open, orderId: order_id };
 
-  logger.info('pro subscription order created', { userId, orderId: order.id, amount: order.amount });
+    const order = await createRazorpayOrder({
+      amount: terms.paise,
+      currency: terms.currency,
+      // Razorpay caps receipts at 40 characters.
+      receipt: `pro_${userId.slice(0, 8)}_${Date.now().toString(36)}`,
+      notes: {
+        purpose: PRO_ORDER_PURPOSE,
+        user_id: userId,
+        price_paise: String(terms.paise),
+        period_days: String(terms.days),
+        offer: terms.offer ? '1' : '0',
+      },
+    });
 
-  return {
-    orderId: order.id,
-    amount: order.amount,
-    currency: order.currency,
-    keyId: razorpayPublicKeyId(),
-  };
+    // Takes the place in the offer, and is the reporting ledger (migration 155).
+    const { error } = await (admin.rpc as any)('record_pro_order', {
+      p_order_id: order.id,
+      p_user_id: userId,
+      p_amount: terms.paise,
+      p_currency: terms.currency,
+      p_period_days: terms.days,
+      p_offer: terms.offer,
+    });
+    if (error) {
+      // At the normal price a missing ledger row must not stop a sale. The offer
+      // is different: without the row nobody would count this customer.
+      if (terms.offer && attempt === 0 && error.message?.includes('offer_over')) continue;
+      if (terms.offer) throw new Error(`Could not take a place in the offer: ${error.message}`);
+      logger.warn('pro order not written down', { orderId: order.id, err: error.message });
+    }
+    logger.info('pro subscription order created', { userId, orderId: order.id, amount: terms.paise, days: terms.days, offer: terms.offer });
+    return { ...open, orderId: order.id };
+  }
+  throw new Error('The offer kept changing');
 }
 
 // ── Webhook side ─────────────────────────────────────────────────────────────
@@ -138,7 +167,9 @@ export interface SubscriptionEventResult {
  *
  *   • replay        — the provider event id is the primary key of billing_events
  *   • out-of-order  — events older than the row's last_event_at are dropped
- *   • wrong amount  — the captured amount is compared to the server-side price
+ *   • wrong amount  — the captured amount is compared to the price on the order
+ *   • wrong length  — the days come from the order too, never from the payment's
+ *                     notes, which the browser checkout can write
  *   • wrong user    — the user id comes from order notes we wrote ourselves
  */
 export async function handleSubscriptionEvent(
@@ -170,16 +201,27 @@ export async function handleSubscriptionEvent(
     return { handled: false, reason: `ignored:${type}` };
   }
 
+  const orderId: string | null = payment?.order_id ?? order?.id ?? null;
+  const paid = Number(payment?.amount ?? order?.amount_paid ?? 0);
+  const bought = await readBought(admin, orderId, order?.notes);
+  // The price may have changed since: what counts is what this order was opened at.
+  const underpaid = captured && bought.paise != null && paid > 0 && paid < bought.paise;
+
   // Reporting ledger (migration 155). Independent of the grant below and
   // idempotent: a replayed event re-settles the same order to the same state.
   await settleProOrder(admin, {
-    orderId: payment?.order_id ?? order?.id ?? null,
+    orderId,
     userId: userId ?? null,
-    status: captured ? 'paid' : 'failed',
+    // Too little is not a sale. Calling it paid would also write the smaller
+    // amount on the order, and Razorpay's second event would then look right.
+    status: captured && !underpaid ? 'paid' : 'failed',
     paymentId: payment?.id ?? null,
-    amount: Number(payment?.amount ?? order?.amount_paid ?? 0) || null,
+    amount: paid || null,
     currency: (payment?.currency ?? order?.currency ?? null) as string | null,
-    reason: (payment?.error_description ?? payment?.error_reason ?? null) as string | null,
+    reason: underpaid ? `Paid ${paid} paise of ${bought.paise}`
+      : (payment?.error_description ?? payment?.error_reason ?? null) as string | null,
+    days: bought.days,
+    offer: bought.offer,
   });
 
   if (!userId) {
@@ -201,22 +243,15 @@ export async function handleSubscriptionEvent(
     return { handled: true, userId };
   }
 
-  // ── Amount check ──────────────────────────────────────────────────────────
-  // The order was created server-side with the authoritative amount, so a
-  // mismatch here means either the price changed between order and capture
-  // (benign, and the customer paid what they were quoted) or something is
-  // wrong. Log it either way; do not silently grant Pro for a smaller sum.
-  const paid = Number(payment?.amount ?? order?.amount_paid ?? 0);
-  const expected = await readExpectedPaise(admin);
-  if (expected != null && paid > 0 && paid < expected) {
-    logger.error('pro payment captured for less than the listed price — not granting', {
-      userId, paid, expected, eventId,
+  if (underpaid) {
+    logger.error('pro payment captured for less than the order — not granting', {
+      userId, paid, expected: bought.paise, eventId,
     });
     await callApply(admin, { eventId, userId, kind: `${type}:underpaid`, payload: event, eventAt });
     return { handled: false, reason: 'underpaid', userId };
   }
 
-  const periodEnd = new Date(Date.now() + PRO_PERIOD_DAYS * 86_400_000).toISOString();
+  const periodEnd = new Date(Date.now() + bought.days * 86_400_000).toISOString();
 
   const applied = await callApply(admin, {
     eventId, userId, kind: type, payload: event, eventAt,
@@ -249,6 +284,8 @@ async function settleProOrder(
     amount: number | null;
     currency: string | null;
     reason: string | null;
+    days: number;
+    offer: boolean;
   },
 ): Promise<void> {
   if (!a.orderId) return;
@@ -260,14 +297,34 @@ async function settleProOrder(
     p_amount: a.amount,
     p_currency: a.currency ? a.currency.toUpperCase() : null,
     p_reason: a.reason,
+    p_period_days: a.days,
+    p_offer: a.offer,
   });
   // Reporting only — a failure here must never affect the grant.
   if (error) logger.warn('settle_pro_order failed', { orderId: a.orderId, err: error.message });
 }
 
-async function readExpectedPaise(admin: SupabaseClient): Promise<number | null> {
+/**
+ * What this order was sold as. Our own row first; if it was never written, the
+ * notes on Razorpay's order, which only this server can set. Without either it is
+ * an ordinary order at today's normal price.
+ */
+async function readBought(
+  admin: SupabaseClient,
+  orderId: string | null,
+  orderNotes: Record<string, any> | undefined,
+): Promise<{ paise: number | null; days: number; offer: boolean }> {
+  if (orderId) {
+    const { data, error } = await admin
+      .from('pro_orders').select('amount_paise, period_days, offer').eq('razorpay_order_id', orderId).maybeSingle();
+    if (error) logger.error('could not read the pro order', { orderId, err: error.message });
+    if (data?.amount_paise) return { paise: data.amount_paise, days: data.period_days ?? PRO_PERIOD_DAYS, offer: !!data.offer };
+  }
+  const paise = Number(orderNotes?.price_paise);
+  const days = Number(orderNotes?.period_days);
+  if (paise > 0 && days > 0) return { paise, days, offer: orderNotes?.offer === '1' };
   const { data } = await admin.from('billing_settings').select('pro_price_paise').maybeSingle();
-  return (data?.pro_price_paise as number | undefined) ?? null;
+  return { paise: (data?.pro_price_paise as number | undefined) ?? null, days: PRO_PERIOD_DAYS, offer: false };
 }
 
 async function callApply(

@@ -254,15 +254,18 @@ describe('renewal reminders', () => {
   const end = '2026-10-17T01:50:58Z';
 
   it('counts down before expiry', () => {
-    expect(renewalCopy(7, end).title).toContain('7 days');
-    expect(renewalCopy(1, end).title).toContain('tomorrow');
+    expect(renewalCopy(7, end, 7).title).toContain('7 days');
+    expect(renewalCopy(1, end, 1).title).toContain('tomorrow');
+    expect(renewalCopy(1, end, 0).title).toContain('today');
+    // A run that comes late says what is really left, not the stage.
+    expect(renewalCopy(7, end, 4).title).toContain('in 4 days');
   });
 
   it('switches to past tense once the plan has ended', () => {
-    expect(renewalCopy(0, end).title).toMatch(/has ended/);
+    expect(renewalCopy(0, end, -1).title).toMatch(/has ended/);
   });
 
   it('puts the date in the body, in IST', () => {
-    expect(renewalCopy(3, end).body).toContain('17 Oct');
+    expect(renewalCopy(3, end, 3).body).toContain('17 Oct');
   });
 });

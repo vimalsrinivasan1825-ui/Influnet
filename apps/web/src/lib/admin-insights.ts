@@ -253,6 +253,13 @@ export const MODULES: Record<string, InsightModule> = {
     tier: 'admin',
     args: (q) => ({ p_search: strParam(q, 'search') }),
   },
+  reminders: {
+    rpc: 'admin_reminders_report',
+    tier: 'admin',
+    title: 'Reminders sent',
+    args: (q, r) => ({ p_from: r.from, p_to: r.to, p_tests: q.get('tests') === '1' }),
+    csv: (d) => d?.messages ?? [],
+  },
   // ── Comms ────────────────────────────────────────────────────────────────
   app_cards: {
     rpc: 'admin_app_cards_report',
@@ -264,6 +271,12 @@ export const MODULES: Record<string, InsightModule> = {
     rpc: 'admin_instagram_link_report',
     tier: 'admin',
     args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+  },
+  push_answers: {
+    rpc: 'admin_push_answers_report',
+    tier: 'admin',
+    args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+    csv: (d) => d?.joined ?? [],
   },
   push_devices: {
     rpc: 'admin_push_device_stats',

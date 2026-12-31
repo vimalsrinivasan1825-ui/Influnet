@@ -26,6 +26,7 @@ export const HELP_PLACES = {
   instagram: { title: 'Instagram', where: 'Settings', words: 'instagram handle username verify change wrong badge', href: '/verification' },
   projects: { title: 'Projects', where: 'Bottom bar', words: 'project deal stage draft approve upload send step', href: '/projects' },
   done: { title: 'Finished projects', where: 'Projects', words: 'finished completed old past deleted restore cancelled', href: '/projects/finished' },
+  how: { title: 'How Influnet works', where: 'Home', words: 'influnet about explain deal bring brand', href: '/how-it-works' },
   requests: { title: 'Requests', where: 'Bottom bar', words: 'request brand offer accept decline hold reply invite', href: '/requests' },
   messages: { title: 'Messages', where: 'Bottom bar', words: 'message chat inbox talk reply proposal', href: '/messages' },
   earned: { title: 'Earnings', where: 'Home', words: 'earning earned money payment income paid pending due', href: '/insights?show=money' },
@@ -76,7 +77,7 @@ export const HELP_QUESTIONS: HelpQuestion[] = [
   { key: 'gst', topic: 'Getting paid', ask: 'How do I add my GST number?', words: 'gst tax invoice bill', steps: ['Open Edit profile.', 'Type it in GST number, and save.'], to: 'edit' },
   { key: 'request', topic: 'Brands', ask: 'How do I answer a request?', words: 'reply accept decline hold respond brand', steps: ['Open Requests and tap the brand.', 'Check the brief and the budget.', 'Accept, put it on hold or decline.'], to: 'requests' },
   { key: 'found', topic: 'Brands', ask: 'Why can’t brands find me?', words: 'search visible hidden locked see', steps: ['Brands find you once your Instagram is verified.', 'It takes a few minutes.'], to: 'instagram' },
-  { key: 'work', topic: 'Brands', ask: 'How do I find work?', words: 'campaign apply brand', steps: ['Open Campaigns.', 'Pick one that fits you and apply.'], to: 'campaigns' },
+  { key: 'work', topic: 'Brands', ask: 'How do I get projects?', words: 'need give want project campaign apply brand find work collab promotion deal', steps: ['Influnet manages the brand deals you get. It does not hand out projects.', 'When a brand messages you, send your Influnet link. Their request comes to you here.', 'Some brands also post campaigns, and you can apply to those.'], to: 'how' },
   { key: 'block', topic: 'Brands', ask: 'How do I block or report someone?', words: 'spam abuse fake stop', steps: ['Open their profile and tap the menu.', 'Tap Block to stop all contact, or Report to tell us.', 'People you blocked are listed in Settings.'], to: 'blocked' },
   { key: 'share', topic: 'My page', ask: 'How do I share my page?', words: 'link copy bio send', steps: ['Tap Share on the Your page card on Home.', 'Send it to a brand, or paste it in your bio.'], to: 'page' },
   { key: 'links', topic: 'My page', ask: 'How do I add my shop or blog link?', words: 'link links linktree website podcast course url', steps: ['Tap Add a link.', 'Type its name and web address.', 'It shows on your public page.'], to: 'links' },
@@ -183,6 +184,16 @@ export interface HelpResult {
   answer: HelpQuestion | null;
   questions: HelpQuestion[];
   places: HelpPlaceKey[];
+}
+
+/**
+ * How much of what they wrote this question is really about, 0 to 1. Whole words only:
+ * while typing, "hi" may become "hidden", but a sent "hi" is a hello.
+ */
+export function helpFit(text: string, question: HelpQuestion): number {
+  const asked = [...new Set(wordsOf(text))];
+  const words = [...(ENTRIES.find((e) => e.question === question)?.all ?? [])];
+  return asked.length ? asked.filter((a) => words.some((w) => w === a || oneLetterOff(a, w))).length / asked.length : 0;
 }
 
 /** Null when they have not said anything yet: an empty box, or only "how do I". */

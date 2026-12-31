@@ -22,27 +22,29 @@ import { SchemeThemeProvider } from '@/lib/theme';
 import { Button, Txt } from '@/components/ui';
 import { CREATOR_PINK, Hero, Pop, Rise, useV3 } from '@/components/onboarding/v3-hero';
 
+// What Influnet is for (owner, 2026-12-31): it manages the deals you get and shows
+// you well to brands. It does not hand out projects, so nothing here may promise one.
 const SLIDES = [
   {
-    eyebrow: 'Get discovered',
-    title: 'Brands that fit you,\nfind you',
-    sub: 'A verified profile with real numbers. No cold DMs, no guessing who pays.',
+    eyebrow: 'Your creator page',
+    title: 'Show brands your\nbest side',
+    sub: 'Your real numbers, your work and your price, all on one link.',
     art: require('../../assets/onboarding/v3/il-ob1.png'),
     aspect: 900 / 757,
     obj: require('../../assets/onboarding/v3/ob2.png'),
   },
   {
-    eyebrow: 'Every deal, one path',
-    title: 'From hello to paid,\nstep by step',
-    sub: 'Requests, proposals, content, review and payment, all in one shared timeline.',
+    eyebrow: 'Your brand deals',
+    title: 'A brand wants you?\nSend your link',
+    sub: 'They send the request there. Then you agree, shoot and deliver, step by step.',
     art: require('../../assets/onboarding/v3/il-ob2.png'),
     aspect: 900 / 757,
     obj: require('../../assets/onboarding/v3/ob5.png'),
   },
   {
-    eyebrow: 'Paid on time',
-    title: 'Payments that open\nat every milestone',
-    sub: 'Advance before you shoot, the rest on approval. Tracked, invoiced, done.',
+    eyebrow: 'Your payment',
+    title: 'Get paid inside\nthe project',
+    sub: 'An advance before you shoot, the rest when the brand approves.',
     art: require('../../assets/onboarding/v3/il-ob3.png'),
     aspect: 900 / 757,
     obj: require('../../assets/onboarding/v3/ic5.png'),

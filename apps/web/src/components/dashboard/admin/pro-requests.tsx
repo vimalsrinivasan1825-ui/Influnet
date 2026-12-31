@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronRight, Copy, FileText, Loader2, Send, Settings2, X } from "lucide-react";
+import { periodLength } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Badge, Button, Input, SectionCard, dateTime, rupees } from "@/components/dashboard/admin/kit";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
@@ -32,11 +33,14 @@ interface ProRequest {
   receipt_url: string | null;
   receipt_is_pdf: boolean;
   receipt_problem: string | null;
+  /** Set when this request is at the special price (migration 280). */
+  offer_paise: number | null;
 }
+interface Offer { price_paise: number; period_days: number }
 interface Details { upi_id: string | null; payee_name: string | null; bank_details: string | null }
 
 const METHOD: Record<string, string> = { upi: "UPI", bank_transfer: "Bank transfer", cash: "Cash", other: "Other" };
-const FIELD = "h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm text-content focus:border-brand focus:outline-none focus:ring-2 focus:ring-[var(--brand-ring)]";
+export const FIELD = "h-10 w-full rounded-xl border border-hairline-strong bg-surface-card px-3 text-sm text-content focus:border-brand focus:outline-none focus:ring-2 focus:ring-[var(--brand-ring)]";
 const monthsText = (n: number) => (n === 12 ? "1 year" : `${n} month${n === 1 ? "" : "s"}`);
 const who = (r: ProRequest) => r.name || r.email || "this creator";
 
@@ -50,6 +54,7 @@ function stateOf(r: ProRequest): { label: string; variant: "warning" | "info" | 
 export function ProRequests({ onApproved }: { onApproved: () => void }) {
   const [rows, setRows] = useState<ProRequest[] | null>(null);
   const [price, setPrice] = useState<number | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
   const [details, setDetails] = useState<{ details: Details; can_edit: boolean } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -57,10 +62,11 @@ export function ProRequests({ onApproved }: { onApproved: () => void }) {
   const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
-    const r = await apiFetch<{ requests: ProRequest[]; price_paise: number | null }>("/api/admin/subscriptions/requests?status=open");
+    const r = await apiFetch<{ requests: ProRequest[]; price_paise: number | null; offer: Offer | null }>("/api/admin/subscriptions/requests?status=open");
     if (r.ok && r.data) {
       setRows(r.data.requests);
       setPrice(typeof r.data.price_paise === "number" ? r.data.price_paise : null);
+      setOffer(r.data.offer);
       setErr("");
     } else setErr(r.error || "Could not load requests");
   }, []);
@@ -117,7 +123,7 @@ export function ProRequests({ onApproved }: { onApproved: () => void }) {
                       {r.is_test_user && <Badge size="sm" variant="warning">Test</Badge>}
                     </span>
                     <span className="mt-0.5 block text-xs text-content-muted">
-                      {r.phone || r.email || "—"} · {monthsText(r.months)}
+                      {r.phone || r.email || "—"} · {monthsText(r.months)}{r.offer_paise !== null && ", offer"}
                       {typeof r.amount_paise === "number" && ` · ${rupees(r.amount_paise)}`} · asked {dateTime(r.created_at)}
                     </span>
                     {r.note && <span className="mt-1 block text-xs text-content-soft">&ldquo;{r.note}&rdquo;</span>}
@@ -135,6 +141,7 @@ export function ProRequests({ onApproved }: { onApproved: () => void }) {
           key={`${open.id}:${open.step}`}
           request={open}
           price={price}
+          offer={offer}
           canSend={!missing}
           onClose={() => setOpenId(null)}
           onChanged={async (message, close) => {
@@ -156,7 +163,7 @@ export function ProRequests({ onApproved }: { onApproved: () => void }) {
   );
 }
 
-function Dialog({ title, busy, onClose, children }: { title: ReactNode; busy: boolean; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, busy, onClose, children }: { title: ReactNode; busy: boolean; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
     window.addEventListener("keydown", key);
@@ -178,20 +185,23 @@ function Dialog({ title, busy, onClose, children }: { title: ReactNode; busy: bo
   );
 }
 
-function Labeled({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function Labeled({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return <label className={`flex flex-col gap-1.5 text-xs font-semibold text-content-soft ${className ?? ""}`}>{label}{children}</label>;
 }
 
-function RequestDialog({ request: r, price, canSend, onClose, onChanged }: {
+function RequestDialog({ request: r, price, offer, canSend, onClose, onChanged }: {
   request: ProRequest;
   price: number | null;
+  offer: Offer | null;
   canSend: boolean;
   onClose: () => void;
   onChanged: (message: string, close: boolean) => Promise<void>;
 }) {
   const known = typeof r.amount_paise === "number" ? r.amount_paise : null;
+  const hasOffer = r.offer_paise !== null;
+  const [onOffer, setOnOffer] = useState(hasOffer);
   const [months, setMonths] = useState(r.months);
-  const [amount, setAmount] = useState(() => String((known ?? (price ?? 0) * r.months) / 100 || ""));
+  const [amount, setAmount] = useState(() => String((known ?? r.offer_paise ?? (price ?? 0) * r.months) / 100 || ""));
   const [message, setMessage] = useState(r.payment_message ?? "");
   const [method, setMethod] = useState(r.paid_method ?? "upi");
   const [reference, setReference] = useState(r.paid_reference ?? "");
@@ -221,9 +231,12 @@ function RequestDialog({ request: r, price, canSend, onClose, onChanged }: {
     setBusy(null);
   }
 
+  // Only said when it was changed here; otherwise they get what they asked for.
+  const plan = onOffer !== hasOffer || (!onOffer && months !== r.months) ? (onOffer ? { offer: true } : { offer: false, months }) : {};
+  const offerLength = hasOffer ? monthsText(r.months) : periodLength(offer?.period_days ?? 365);
   const approve = () => {
-    if (!window.confirm(`Did ₹${Number(amount).toLocaleString("en-IN")} arrive in your account?\n\n${who(r)} gets Pro for ${monthsText(r.months)}, and the payment is recorded.`)) return;
-    void act("approve", { amount_paise: paise, method, reference: reference.trim() || undefined }, `${who(r)} is on Pro. We told them.`, true);
+    if (!window.confirm(`Did ₹${Number(amount).toLocaleString("en-IN")} arrive in your account?\n\n${who(r)} gets Pro for ${onOffer ? offerLength : monthsText(months)}, and the payment is recorded.`)) return;
+    void act("approve", { amount_paise: paise, method, reference: reference.trim() || undefined, ...plan }, `${who(r)} is on Pro. We told them.`, true);
   };
   const decline = () => {
     if (!window.confirm(checking ? `${who(r)} sent a receipt. Decline anyway? If money arrived, you will need to return it yourself.` : `Decline ${who(r)}'s request?`)) return;
@@ -298,21 +311,28 @@ function RequestDialog({ request: r, price, canSend, onClose, onChanged }: {
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
               <Labeled label="Pro for">
-                <select value={months} className={FIELD} onChange={(e) => {
+                <select value={onOffer ? "offer" : months} className={FIELD} onChange={(e) => {
+                  setOnOffer(e.target.value === "offer");
+                  if (e.target.value === "offer") {
+                    const paise = r.offer_paise ?? offer?.price_paise;
+                    if (typeof paise === "number") setAmount(String(paise / 100));
+                    return;
+                  }
                   const next = Number(e.target.value);
                   setMonths(next);
                   if (price) setAmount(String((price * next) / 100));
                 }}>
+                  {(hasOffer || offer) && <option value="offer">{offerLength}, special offer</option>}
                   {[...new Set([1, 3, 6, 12, r.months])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{monthsText(m)}</option>)}
                 </select>
               </Labeled>
-              <Labeled label="Amount (₹)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Labeled>
+              <Labeled label="Amount (₹)"><Input inputMode="decimal" value={amount} disabled={onOffer} onChange={(e) => setAmount(e.target.value)} /></Labeled>
             </div>
             <Labeled label="Message (optional)">
               <textarea value={message} maxLength={300} rows={2} placeholder="Shown on their payment card" onChange={(e) => setMessage(e.target.value)} className={`${FIELD} h-auto py-2 font-normal`} />
             </Labeled>
             <Button variant="brand" size="xl" disabled={!!busy || !amountOk || !canSend}
-              onClick={() => void act("send_card", { amount_paise: paise, months, message: message.trim() || undefined }, `Payment card sent to ${who(r)}.`)}>
+              onClick={() => void act("send_card", { amount_paise: paise, ...(onOffer ? {} : { months }), offer: onOffer, message: message.trim() || undefined }, `Payment card sent to ${who(r)}.`)}>
               {busy === "send_card" ? <Loader2 className="animate-spin" /> : <Send />} {r.step === "pay" ? "Send the card again" : "Send payment card"}
             </Button>
             <p className="text-xs text-content-muted">

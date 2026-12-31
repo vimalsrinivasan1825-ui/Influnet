@@ -5,7 +5,8 @@ today every account behaves exactly as it did before plans existed. Nothing in
 this document is live until that flag is turned on.
 
 Price: **₹999 for 30 days.** Stored as `99900` paise in `billing_settings`, not
-in code.
+in code. While the new-year offer is on, the same ₹999 buys a year:
+[PRO_YEAR_OFFER.md](../operations/PRO_YEAR_OFFER.md).
 
 ---
 
@@ -181,7 +182,7 @@ counterparty who did nothing wrong. Only **creation** is blocked. Premium
 
 ### Not yet done
 
-- **Recurring billing.** ₹999 currently buys a fixed 30 days via Razorpay
+- **Recurring billing.** ₹999 currently buys a fixed 30 days (a year with the offer) via Razorpay
   Orders, paid again when it lapses. UPI AutoPay / e-mandate is the right
   long-term rail for India and needs a Plan created in the dashboard. The schema
   already accepts it (`razorpay_subscription_id` is nullable, and

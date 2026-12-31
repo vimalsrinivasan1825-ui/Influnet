@@ -9,16 +9,19 @@
  * does. The role accent is deliberately NOT slot 1: it changes per role, so
  * it cannot be validated against the rest; single-series charts use
  * CHART_SINGLE instead, and state (ok / failed) uses the status tokens.
+ *
+ * Each slot is a CSS variable so that a dark surface can have its own steps of
+ * the same hues (console.css, validated on #111113). The value here is light.
  */
 export const CHART_COLORS = [
-  "#2a78d6", // blue
-  "#eb6834", // orange
-  "#1baf7a", // aqua
-  "#eda100", // yellow
-  "#e87ba4", // magenta
-  "#008300", // green
-  "#4a3aa7", // violet
-  "#e34948", // red
+  "var(--series-1, #2a78d6)", // blue
+  "var(--series-2, #eb6834)", // orange
+  "var(--series-3, #1baf7a)", // aqua
+  "var(--series-4, #eda100)", // yellow
+  "var(--series-5, #e87ba4)", // magenta
+  "var(--series-6, #008300)", // green
+  "var(--series-7, #4a3aa7)", // violet
+  "var(--series-8, #e34948)", // red
 ];
 
 /** One series: the role accent. Identity needs no colour when there is one. */

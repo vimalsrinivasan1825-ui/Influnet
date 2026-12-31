@@ -239,8 +239,8 @@ export async function resolveEntitlements(
     // signal, so businesses needed no client-side role check anywhere.
     const raw = data as Entitlements;
 
-    // Manual grants (migration 208) have a real start date; a Razorpay period
-    // does not carry one. Best effort: a failed read just leaves the app to
+    // Grants (migration 208) and online payments (280) have a real start date; on
+    // Google Play it is the first day ever, not this period's. Best effort: a failed read just leaves the app to
     // work the start out from the end, as it always did.
     let manual: {
       manual: boolean;
@@ -264,7 +264,7 @@ export async function resolveEntitlements(
     const value: Entitlements = {
       ...raw,
       manual: manual?.manual ?? false,
-      startsAt: manual?.manual ? manual.starts_at : null,
+      startsAt: manual && manual.provider !== 'google_play' ? manual.starts_at : null,
       provider: raw.tier === 'pro' ? (manual?.provider ?? (manual?.manual ? 'manual' : null)) : null,
       autoRenewing: raw.tier === 'pro' ? (manual?.auto_renewing ?? null) : null,
       playProductId: raw.billingApplies !== false && googlePlayConfigured() ? playProProductId() : null,

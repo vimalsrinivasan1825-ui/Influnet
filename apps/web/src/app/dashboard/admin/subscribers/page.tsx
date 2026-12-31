@@ -3,8 +3,8 @@
 /**
  * Pro subscribers and renewal reminders (migration 155).
  *
- * Pro is sold as a fixed 30-day period paid with a one-off order, not a
- * mandate, so EVERY renewal is a deliberate repurchase — which is exactly why
+ * Pro is sold as a fixed period (30 days, or a year with the offer) paid with a
+ * one-off order, not a mandate, so EVERY renewal is a deliberate repurchase — which is exactly why
  * the expiring list and its reminders matter to revenue.
  */
 
@@ -12,11 +12,12 @@ import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from "react";
 import { BellRing, Crown } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
-import { BarChart, CHART_COLORS } from "@/components/ui/chart";
+import { BarChart, CHART_COLORS, ChartLegend } from "@/components/ui/chart";
 import {
   AdminPage, Badge, Button, DataTable, ExportButton, KpiRow, SectionCard,
   ago, buildQuery, dateOnly, nf, pct, rupees, useInsight,
 } from "@/components/dashboard/admin/kit";
+import { ProOffer } from "@/components/dashboard/admin/pro-offer";
 import { ProRequests } from "@/components/dashboard/admin/pro-requests";
 
 const STATE_LABEL: Record<string, string> = {
@@ -134,12 +135,14 @@ export default function SubscribersPage() {
         columns={5}
         items={[
           { label: "Active", value: nf.format(s.active ?? 0), tone: "success" },
-          { label: "MRR", value: rupees(s.mrr_paise, { compact: true }), tone: "warning", hint: `${rupees(data?.price_paise)} per month` },
+          { label: "MRR", value: rupees(s.mrr_paise, { compact: true }), tone: "warning", hint: "What they paid, per month" },
           { label: "Expiring soon", value: nf.format(s.expiring ?? 0), tone: "warning", hint: "Within 7 days" },
           { label: "Churn (30d)", value: pct(s.churn_rate_30d, 1), tone: "neutral", inverse: true, hint: `${s.expired_last_30d ?? 0} lapsed` },
           { label: "Lifetime revenue", value: rupees(s.lifetime_revenue_paise, { compact: true }), tone: "info", hint: `${s.paying_customers_ever ?? 0} customers ever` },
         ]}
       />
+
+      <ProOffer />
 
       <ProRequests onApproved={reload} />
 
@@ -193,7 +196,11 @@ export default function SubscribersPage() {
         )}
       </SectionCard>
 
-      <SectionCard eyebrow="History" title="New vs renewals per month">
+      <SectionCard
+        eyebrow="History"
+        title="New vs renewals per month"
+        action={<ChartLegend items={[{ label: "New", color: CHART_COLORS[0] }, { label: "Renewals", color: CHART_COLORS[2] }, { label: "Lapsed", color: CHART_COLORS[6] }]} />}
+      >
         {monthly.length === 0 ? (
           <p className="py-12 text-center text-sm text-content-muted">No subscription history yet.</p>
         ) : (

@@ -34,13 +34,13 @@ const icon = (i: LucideIcon): Look => ({ icon: i });
 /** A picture for the places people know, a plain mark for the rest. */
 const LOOK: Record<HelpPlaceKey, Look> = {
   page: art(CARD_ART.profile), views: art(CARD_ART.views), taps: art(CARD_ART.taps), socials: art(CARD_ART.socials), bioLine: art(CARD_ART.profile), links: art(CARD_ART.taps), instagram: art(CARD_ART.verified),
-  projects: art(CARD_ART.projects), done: icon(FolderCheck), requests: art(CARD_ART.requests), messages: art(HOME_ART.messages), earned: art(CARD_ART.money),
+  how: art(ART.rocket), projects: art(CARD_ART.projects), done: icon(FolderCheck), requests: art(CARD_ART.requests), messages: art(HOME_ART.messages), earned: art(CARD_ART.money),
   campaigns: art(CARD_ART.campaigns), edit: icon(Pencil), price: icon(IndianRupee), work: icon(Clapperboard), place: icon(MapPin),
   languages: icon(Languages), design: icon(Palette), portfolio: art(ART.camera), reminders: art(CARD_ART.calendar), contacts: icon(BookUser),
   level: art(STAR_ART), pro: icon(Crown), notify: icon(Bell), email: icon(Mail), devices: icon(Smartphone), blocked: icon(Ban), activity: icon(History),
   settings: icon(Settings), guides: icon(CirclePlay), support: art(CARD_ART.support), feedback: icon(MessageSquareHeart), legal: icon(FileText),
 };
-const FIRST: HelpPlaceKey[] = ['edit', 'page', 'notify', 'support'];
+const FIRST: HelpPlaceKey[] = ['how', 'edit', 'page', 'notify', 'support'];
 const byKey = (key: string | undefined) => HELP_QUESTIONS.find((q) => q.key === key) ?? null;
 
 function Heading({ children }: { children: string }) {

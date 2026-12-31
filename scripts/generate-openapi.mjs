@@ -108,6 +108,8 @@ function rateLimits(src) {
 
 function classify(src, apiPath, sections) {
   const seg = apiPath.split('/')[3];
+  // The owner's technical routes (apps/web/src/lib/admin-owner.ts) all carry this.
+  if (/adminNoRoute as/.test(src)) return { kind: 'owner' };
   if (/withAdmin\s*\(/.test(src)) {
     // insights/<module> picks its section per module (lib/admin-insights.ts).
     if (seg === 'insights') return { kind: 'admin', section: { key: 'per-module', label: 'per report module, see lib/admin-insights.ts' } };
@@ -115,6 +117,7 @@ function classify(src, apiPath, sections) {
     if (seg === 'tier') return { kind: 'admin', section: { key: 'any', label: 'any active console member' } };
     return { kind: 'admin', section: sections.get(seg) ?? null };
   }
+  if (/withOwner\s*\(/.test(src)) return { kind: 'owner' };
   if (/withSuperAdmin\s*\(/.test(src)) return { kind: 'superAdmin' };
   if (/withTccKey\s*\(/.test(src)) return { kind: 'apiKey' };
   if (/cronAuthorized\s*\(|CRON_SECRET/.test(src)) return { kind: 'cron' };
@@ -135,6 +138,7 @@ const ACCESS_TEXT = {
   bearer: 'Signed-in user (Supabase access token as `Authorization: Bearer`).',
   admin: 'Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass.',
   superAdmin: 'Super admin only.',
+  owner: 'The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.',
   cron: 'Scheduler only: `Authorization: Bearer <CRON_SECRET>`. Answers 404 otherwise.',
   webhook: 'Server-to-server webhook; the body signature is verified.',
   sharedSecret: 'Operator-only: a shared secret is compared in constant time.',
@@ -236,7 +240,7 @@ function build() {
       };
       if (!ov.responses) {
         if (access.kind !== 'public' && access.kind !== 'webhook') op.responses[401] = { $ref: '#/components/responses/Unauthorized' };
-        if (['admin', 'superAdmin'].includes(access.kind) || access.role) op.responses[403] = { $ref: '#/components/responses/Forbidden' };
+        if (['admin', 'superAdmin', 'owner'].includes(access.kind) || access.role) op.responses[403] = { $ref: '#/components/responses/Forbidden' };
         if (limits.length) op.responses[429] = { $ref: '#/components/responses/RateLimited' };
         op.responses[500] = { $ref: '#/components/responses/ServerError' };
       }

@@ -8,7 +8,8 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 vi.mock('expo-device', () => ({ isDevice: true }));
 vi.mock('react-native', () => ({ Linking: { openSettings: h.settings } }));
 vi.mock('../../../mobile/lib/session', () => ({ useSession: { getState: () => ({ session: { user: { id: 'u1' } } }) } }));
-vi.mock('../../../mobile/lib/push', () => ({ getPushOsStatus: async () => h.os, syncPushToken: h.sync }));
+vi.mock('../../../mobile/lib/push-answers', () => ({ notePushAnswer: () => {}, placeOf: () => 'opening' }));
+vi.mock('../../../mobile/lib/push', () => ({ askQuietly: async () => false, getPushOsStatus: async () => h.os, syncPushToken: h.sync }));
 
 const FILE = '../../../mobile/lib/push-prompt';
 const BUSY = '../../../mobile/lib/popup-busy';

@@ -474,9 +474,9 @@ export default function CreatorSignup() {
             key: 'notify',
             title: 'Never miss',
             accent: 'a brand.',
-            subtitle: 'We tell you on your phone when:',
+            subtitle: 'This is how it looks on your phone.',
             valid: true,
-            body: <NotifyStep who="creator" status={notify.status} />,
+            body: <NotifyStep who="creator" status={notify.status} sure={notify.sure} />,
           },
         ]),
   ];
@@ -642,7 +642,6 @@ export default function CreatorSignup() {
                 canDefer={bioVerify.canDefer}
                 onLater={() => setDeferredHandle(igHandle)}
                 onVerify={() => void bioVerify.verify()}
-                onContinue={advanceFromVerify}
               />
             ),
           },

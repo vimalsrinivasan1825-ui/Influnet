@@ -15,6 +15,15 @@ export type AdminAction =
   | 'verification_decided'
   | 'business_approval_changed'
   | 'collab_deleted'
+  | 'collab_status_changed'
+  | 'account_suspended'
+  | 'account_suspension_lifted'
+  | 'verified_removed'
+  | 'verified_restored'
+  | 'user_signed_out'
+  | 'password_reset_sent'
+  | 'project_cancelled'
+  | 'project_reopened'
   | 'project_deleted'
   | 'report_resolved'
   | 'campaign_moderated'
@@ -68,6 +77,8 @@ export type AdminAction =
   | 'manual_payment_voided'
   // Collecting for Pro requests (migration 236)
   | 'pro_payment_details_updated'
+  // The special price for Pro (migration 280)
+  | 'pro_offer_updated'
   | 'pro_payment_card_sent'
   | 'pro_receipt_sent_back'
   // Level Up (migration 216)
@@ -85,6 +96,7 @@ export type AdminAction =
   | 'instagram_link_creator'
   | 'page_design_priced'
   | 'first_collab_settings_updated'
+  | 'first_collab_screens_published'
   | 'first_collab_started'
   | 'first_collab_reset'
   | 'first_collab_reviewed'
@@ -95,6 +107,25 @@ export type AdminAction =
   | 'first_collab_emailed'
   | 'first_collab_language_set'
   | 'nudge_sent_now'
+  // The reminder system (migration 285)
+  | 'reminder_settings_updated'
+  | 'reminder_message_updated'
+  | 'reminder_test_sent'
+  // Claude through /api/mcp (migration 265)
+  | 'mcp_switched'
+  | 'mcp_connected'
+  | 'mcp_connection_ended'
+  | 'mcp_tool_used'
+  | 'mcp_action_approved'
+  | 'mcp_action_declined'
+  // The owner's control room (migration 266)
+  | 'admin_sessions_ended'
+  | 'developer_mac_registered'
+  | 'developer_opened'
+  // Scheduled jobs on the health page (migration 251)
+  | 'scheduled_job_timer_connected'
+  | 'scheduled_job_mode_changed'
+  | 'service_plan_changed'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
@@ -117,12 +148,13 @@ function serviceClient() {
   });
 }
 
-// Best-effort client IP. Behind Vercel/Azure the left-most x-forwarded-for entry
-// is the caller; it's advisory only and must never be used for authorization.
+// Best-effort client IP: the LAST x-forwarded-for entry, which our own edge
+// appended. Everything before it is whatever the caller sent, so the first entry
+// let an admin write any address into the log. Advisory only, never authorization.
 function clientIp(req?: Request): string | null {
   if (!req) return null;
   const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
+  if (fwd) return fwd.split(',').at(-1)!.trim() || null;
   return req.headers.get('x-real-ip');
 }
 

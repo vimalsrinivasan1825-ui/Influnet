@@ -14,6 +14,7 @@ import { Linked } from "@/components/dashboard/admin/linked";
 import { usePeek } from "@/components/dashboard/admin/person-peek";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { AccountControls } from "@/components/dashboard/admin/account-controls";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -124,9 +125,10 @@ export default function AdminApprovalsPage() {
     links: [],
     // Longest wait first: the ones most likely to have been forgotten.
     businesses: businesses.filter((b) => b.status === "pending_review").sort((a, b) => a.since.localeCompare(b.since)),
-    creators: queue.sort((a, b) => a.since.localeCompare(b.since)),
+    // Also anyone an admin moved back to waiting, who has no open check of their own.
+    creators: [...queue, ...others.filter((c) => c.status === "in_review" && !queue.some((x) => x.id === c.id))].sort((a, b) => a.since.localeCompare(b.since)),
     // Proven handles first, since those can be verified right now.
-    unasked: others.filter((c) => c.status !== "verified" && c.status !== "rejected").sort((a, b) => Number(a.blocked) - Number(b.blocked)),
+    unasked: others.filter((c) => c.status !== "verified" && c.status !== "rejected" && c.status !== "in_review").sort((a, b) => Number(a.blocked) - Number(b.blocked)),
     decided: [...businesses.filter((b) => b.status !== "pending_review"), ...others.filter((c) => c.status === "verified" || c.status === "rejected")],
   };
 
@@ -270,6 +272,7 @@ export default function AdminApprovalsPage() {
               decide={selectable ? (d) => decide([p], d) : undefined}
               canAsk={tab === "creators"}
               canReject={tab !== "unasked"}
+              manage={tab === "decided"}
             />
           ))}
         </div>
@@ -279,7 +282,7 @@ export default function AdminApprovalsPage() {
 }
 
 function PersonCard({
-  p, selectable, picked, onPick, busy, acting, decide, canAsk, canReject,
+  p, selectable, picked, onPick, busy, acting, decide, canAsk, canReject, manage,
 }: {
   p: Person;
   selectable: boolean;
@@ -290,7 +293,10 @@ function PersonCard({
   decide?: (d: Decision) => void;
   canAsk: boolean;
   canReject: boolean;
+  /** A decided account: change the decision, remove Verified, suspend. */
+  manage?: boolean;
 }) {
+  const [managing, setManaging] = useState(false);
   const peek = usePeek();
   const [label, variant] = STATUS[p.status] ?? [p.status, "neutral"];
   return (
@@ -336,6 +342,13 @@ function PersonCard({
         </p>
       )}
       {p.note && <p className="text-xs text-content-muted">{p.note}</p>}
+
+      {manage && (
+        <div className="mt-auto space-y-3 border-t border-hairline pt-4" onClick={(e) => e.stopPropagation()}>
+          <Button variant="surface" size="sm" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>Change</Button>
+          {managing && <AccountControls bare userId={p.id} role={p.kind === "business" ? "business_owner" : "influencer"} status={p.status} />}
+        </div>
+      )}
 
       {decide && (
         <div className="mt-auto flex flex-wrap gap-2 border-t border-hairline pt-4" onClick={(e) => e.stopPropagation()}>

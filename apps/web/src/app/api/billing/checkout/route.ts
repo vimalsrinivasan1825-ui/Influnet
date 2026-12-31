@@ -1,23 +1,29 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { withAuth, jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { subscriptionsEnabled, resolveEntitlements } from '@/lib/entitlements';
 import { isRazorpayConfigured } from '@/lib/payments/razorpay';
-import { createProOrder } from '@/lib/payments/subscription';
+import { openProOrder } from '@/lib/payments/subscription';
 import { serviceRoleClient } from '@/lib/supabase/service';
-import { logger } from '@/lib/logger';
 
 /**
  * Opens a Pro purchase. Returns the Razorpay order the browser checkout needs.
  *
- * Note what this route does NOT accept: an amount, a currency, a plan id, or a
- * user id. Every one of those is decided on the server — the amount from
- * `billing_settings`, the user from the session. A checkout route that takes a
- * price from the client is a price list, not a checkout.
+ * Note what this route does NOT accept: an amount, a length, a currency, a plan
+ * id, or a user id to use. Every one of those is decided on the server — price and
+ * days by `pro_terms_for()`, the user from the session. A checkout route that takes
+ * a price from the client is a price list, not a checkout.
+ *
+ * `shown` is what the screen said (`{ paise, days }`). It is only compared: when it
+ * is not the price any more, the answer is 409 with `code: 'price_changed'` and
+ * nothing is opened. Older apps do not send it.
  *
  * This route also never grants anything. Creating an order is not paying for
  * one; the tier changes only when the signed webhook confirms a real capture.
  */
+const Body = z.object({ shown: z.object({ paise: z.number().int(), days: z.number().int() }).optional() });
+
 export async function POST(req: Request) {
   try {
     const auth = await withAuth(req, { fresh: true });
@@ -64,25 +70,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const order = await createProOrder(supabase, user.id);
-
-    // Reporting ledger (migration 155): without this row a checkout that is
-    // opened and abandoned leaves no trace. Never blocks the purchase.
+    const body = Body.safeParse(await req.json().catch(() => ({})));
+    if (!body.success) return jsonError(400, 'Validation failed');
     const admin = serviceRoleClient();
-    if (admin) {
-      const { error: ledgerErr } = await (admin.rpc as any)('record_pro_order', {
-        p_order_id: order.orderId,
-        p_user_id: user.id,
-        p_amount: order.amount,
-        p_currency: order.currency,
-      });
-      if (ledgerErr) logger.warn('[billing/checkout] pro_orders insert failed', { err: ledgerErr.message });
+    if (!admin) return jsonError(503, 'Payments are not available right now. Please try again later.');
+
+    const order = await openProOrder(admin, user.id, body.data.shown);
+    if (!order.ok) {
+      const { paise, currency, days } = order.terms;
+      return NextResponse.json(
+        { error: 'The price has changed. Please look at it again before you pay.', code: 'price_changed', paise, currency, days },
+        { status: 409 },
+      );
     }
 
     return NextResponse.json({
       orderId: order.orderId,
       amount: order.amount,
       currency: order.currency,
+      days: order.days,
       keyId: order.keyId,
       // Echoed so the checkout dialog can show who it is for without a second
       // round trip. Nothing here is secret — the key id is the publishable one.

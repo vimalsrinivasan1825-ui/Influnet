@@ -1,5 +1,5 @@
 import { flag } from '@/lib/feature-flags';
-import { adminJson, callerClient, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, callerClient, jsonError, withSuperAdmin } from '@/lib/api';
 import { appEnv } from '@/lib/env';
 import { isDistributedRateLimit } from '@/lib/rate-limit';
 import { isObservabilityEnabled } from '@/lib/observability';
@@ -37,6 +37,8 @@ import { isObservabilityEnabled } from '@/lib/observability';
  * — a missing column fails the select, which is exactly the signal.
  */
 const FEATURE_PROBES: { migration: string; label: string; probe: string; kind: 'rpc' | 'table' | 'column' }[] = [
+  { migration: '257', label: 'Service summary', probe: 'service_plans', kind: 'table' },
+  { migration: '251', label: 'Scheduled job records', probe: 'job_health', kind: 'rpc' },
   { migration: '198', label: 'Admin user journey', probe: 'admin_get_user_journey', kind: 'rpc' },
   { migration: '165', label: 'Single-source request notifications', probe: 'collab_notifications_single_source', kind: 'rpc' },
   { migration: '164', label: 'Business approval guards (DB level)', probe: 'business_approval_guards_installed', kind: 'rpc' },
@@ -168,3 +170,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not read system health', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

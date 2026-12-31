@@ -6,7 +6,8 @@ vi.mock('expo-device', () => ({ isDevice: true }));
 vi.mock('react-native', () => ({ Linking: { openSettings: async () => {} } }));
 vi.mock('../../../mobile/node_modules/react/index.js', () => import('react'));
 vi.mock('../../../mobile/lib/session', () => ({ useSession: { getState: () => ({ session: { user: { id: 'u1' } } }) } }));
-vi.mock('../../../mobile/lib/push', () => ({ getPushOsStatus: async () => 'undetermined', syncPushToken: async () => {} }));
+vi.mock('../../../mobile/lib/push', () => ({ getPushOsStatus: async () => 'undetermined', askQuietly: async () => false, syncPushToken: async () => {} }));
+vi.mock('../../../mobile/lib/push-answers', () => ({ notePushAnswer: () => {}, placeOf: () => 'opening' }));
 
 const PROMPT = '../../../mobile/lib/push-prompt';
 

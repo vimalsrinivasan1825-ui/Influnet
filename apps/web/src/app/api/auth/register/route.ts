@@ -228,6 +228,13 @@ export async function POST(req: Request) {
       // for the person signing up ('Username already taken', 'Invalid Influnet
       // username' — see migration 031). Replacing them with a generic string
       // would turn a fixable form error into a dead end.
+      // Suspended, or signing up again as someone who is (269).
+      if (/identity_suspended|account_suspended/.test(error.message)) {
+        return NextResponse.json(
+          { error: 'This email, phone number or Instagram account cannot be used right now. Write to support@influnet.io.', reason: 'suspended' },
+          { status: 403 },
+        );
+      }
       if (/already taken/i.test(error.message)) {
         return NextResponse.json({ error: error.message, reason: 'username_taken' }, { status: 409 });
       }

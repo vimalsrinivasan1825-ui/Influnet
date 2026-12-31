@@ -310,7 +310,8 @@ function safeSubject(tpl: TemplateDef<any>, data: Record<string, unknown>): stri
 
 /** Ledger a send that goes through renderAndSend() directly (the ops digest). */
 export async function recordSent(row: {
-  userId: string;
+  /** null for an address that is nobody's account. */
+  userId: string | null;
   to: string;
   template: string;
   category: EmailCategory;

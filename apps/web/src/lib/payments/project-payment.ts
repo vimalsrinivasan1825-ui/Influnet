@@ -22,6 +22,7 @@ import { notifyUser } from '@/lib/notify';
 import { profileNames, nameOf } from '@/lib/email/context';
 import { logActivity } from '@/lib/activity';
 import { captureServer } from '@/lib/analytics-server';
+import { raiseAlert } from '@/lib/watchdog/alert';
 import { fetchOrderPayments, isRazorpayConfigured } from '@/lib/payments/razorpay';
 
 export interface LedgerPayment {
@@ -106,6 +107,15 @@ export async function settleCapturedProjectPayment(
     project_id: payment.project_id, stage_key: payment.stage_key, amount_paise: payment.amount,
     source: capture.source,
   });
+
+  // The money is safe, but Razorpay's message never came, and Pro payments have
+  // no second way in.
+  if (capture.source === 'reconcile') {
+    raiseAlert({
+      name: 'payment_webhook_missed', severity: 'warning',
+      text: 'A payment was found by asking Razorpay, not by its message. The webhook may be broken.',
+    });
+  }
 
   // Auto-complete the payment gate item for that stage so the pipeline can advance.
   const { data: gateItem } = await admin

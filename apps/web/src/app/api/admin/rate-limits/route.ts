@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withSuperAdmin } from '@/lib/api';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -105,3 +105,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not load rate-limit stats', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

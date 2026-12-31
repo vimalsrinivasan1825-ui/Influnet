@@ -8,8 +8,8 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
-import { collabChat, collabHelpOpen, collabQuestion, COLLAB_QUESTIONS, firstCollabCard, QUICK_QUESTIONS } from '@influnet/core';
-import { noteCollabOpen, useFirstCollab } from '@/lib/first-collab';
+import { collabChat, collabQuestion, collabSay, COLLAB_QUESTIONS, firstCollabCard, QUICK_QUESTIONS } from '@influnet/core';
+import { noteCollabOpen, useCollabPreview, useFirstCollab } from '@/lib/first-collab';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { ChatPaper } from '@/components/chat-paper';
@@ -26,13 +26,18 @@ export default function FirstCollabChat() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, error, loading, refresh, step, busy, problem } = useFirstCollab();
-  const name = useSession((s) => s.profile?.name)?.trim().split(/\s+/)[0] ?? null;
+  const preview = useCollabPreview();
+  const own = useSession((s) => s.profile?.name)?.trim().split(/\s+/)[0] ?? null;
+  const name = preview?.name ?? own;
   const scroll = useRef<ScrollView>(null);
   const more = useRef<SheetRef>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const c = state?.collab ?? null;
 
-  useEffect(() => noteCollabOpen('chat'), []);
+  useEffect(() => {
+    if (!preview) noteCollabOpen('chat');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ask = async (key: string) => {
     if (asking) return;
@@ -46,7 +51,7 @@ export default function FirstCollabChat() {
   // While the answer is on its way: their question, then the dots. The saved copy
   // may land first, so its two lines are held back until the pause is over.
   const pending = asking ? collabQuestion(asking) : null;
-  const landed = pending && lines.length >= 2 && lines[lines.length - 2].text === pending.q && lines[lines.length - 1].from === 'influnet';
+  const landed = pending && lines.length >= 2 && lines[lines.length - 2].text === pending.ask(state?.terms) && lines[lines.length - 1].from === 'influnet';
   const shown = landed ? lines.slice(0, -2) : lines;
   const asked = new Set(state?.trail.filter((x) => x.kind === 'question').map((x) => x.detail));
   const card = state && c ? firstCollabCard(c, state.terms) : null;
@@ -76,7 +81,7 @@ export default function FirstCollabChat() {
       <ChatPaper>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1, justifyContent: 'flex-end' }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: !loading })}>
           {!c ? (error ? <ErrorState message={error} onRetry={refresh} /> : null) : shown.map((l, i) => bubble(l.from, l.text, `${i}`))}
-          {pending ? bubble('me', pending.q, 'asking') : null}
+          {pending ? bubble('me', pending.ask(state?.terms), 'asking') : null}
           {pending ? bubble('influnet', '…', 'dots') : null}
         </ScrollView>
       </ChatPaper>
@@ -85,14 +90,14 @@ export default function FirstCollabChat() {
         <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, gap: 10, borderTopWidth: 1, borderTopColor: t.color.hairline }}>
           {problem ? <Txt variant="footnote" tone="danger">{problem}</Txt> : null}
           {c.status === 'offered' ? (
-            <Button variant="brand" size="md" label="Yes, let's do it" loading={busy === 'accept'} onPress={() => void step({ action: 'accept' })} />
+            <Button variant="brand" size="md" label={collabSay(state?.terms, 'offer_yes')} loading={busy === 'accept'} onPress={() => void step({ action: 'accept' })} />
           ) : (
             <Button variant="brand" size="md" label={card.button} onPress={() => (router.canGoBack() ? router.dismissTo('/first-collab') : router.replace('/first-collab'))} />
           )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {[...quick.map((k) => ({ key: k, label: collabQuestion(k)!.q, onPress: () => void ask(k) })),
+            {[...quick.map((k) => ({ key: k, label: collabQuestion(k)!.ask(state?.terms), onPress: () => void ask(k) })),
               { key: 'more', label: 'Ask something else', onPress: () => more.current?.expand() },
-              ...(collabHelpOpen(state?.terms) ? [{ key: 'team', label: 'Talk to a person', onPress: () => router.push('/first-collab/help') }] : [])].map((b) => (
+              { key: 'help', label: 'Get help', onPress: () => router.push('/support') }].map((b) => (
               <Pressable key={b.key} onPress={b.onPress} disabled={!!asking} accessibilityRole="button"
                 style={({ pressed }) => ({ minHeight: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: t.color.hairlineStrong, paddingHorizontal: 14, opacity: pressed || asking ? 0.5 : 1 })}>
                 <Txt variant="footnote" style={{ fontWeight: '700' }}>{b.label}</Txt>
@@ -108,7 +113,7 @@ export default function FirstCollabChat() {
             <Txt variant="footnote" tone="muted" style={{ fontWeight: '700', marginTop: 8 }}>{g}</Txt>
             {COLLAB_QUESTIONS.filter((q) => q.group === g).map((q) => (
               <Pressable key={q.key} onPress={() => void ask(q.key)} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: t.color.hairline, opacity: pressed ? 0.5 : 1 })}>
-                <Txt variant="body" tone={asked.has(q.key) ? 'muted' : 'default'}>{q.q}</Txt>
+                <Txt variant="body" tone={asked.has(q.key) ? 'muted' : 'default'}>{q.ask(state?.terms)}</Txt>
               </Pressable>
             ))}
           </View>

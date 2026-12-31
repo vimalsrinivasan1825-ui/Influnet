@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { isTeamEmail } from '@/lib/team-email';
 import { serviceRoleClient } from '@/lib/supabase/service';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,6 +25,9 @@ export async function GET(req: Request) {
       reason: 'Invalid email format',
     });
   }
+
+  // Kept for console logins (lib/team-email.ts).
+  if (isTeamEmail(email)) return NextResponse.json({ available: false, valid: true });
 
   try {
     // Service role, not anon: check_email_available is revoked from anon

@@ -5,8 +5,10 @@
  * what they can see, and `internal` notes never leave the console.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { planSupportReply, supportAnswerText, type SupportPlan, type SupportWait } from '@influnet/core';
 import { notifyUser } from '@/lib/notify';
 import { hourBucket } from '@/lib/email/policy';
+import { captureException } from '@/lib/observability';
 import { tellTeam } from '@/lib/tell-team';
 
 export const SUPPORT_CATEGORIES = ['account', 'payment', 'verification', 'project', 'bug', 'other'] as const;
@@ -16,8 +18,8 @@ const KEPT = 200;
 /** A solved question answered within this time is the same one; later is a new one. */
 const REOPEN_MS = 3 * 24 * 60 * 60 * 1000;
 
-export interface SupportMessage { id: string; body: string; from_admin: boolean; created_at: string }
-interface TicketRow { id: string; status: string; user_read_at: string; last_message_at: string; awaiting_admin: boolean }
+export interface SupportMessage { id: string; body: string; from_admin: boolean; created_at: string; auto_key?: string | null }
+interface TicketRow { id: string; status: string; user_read_at: string; last_message_at: string; awaiting_admin: boolean; auto_state?: 'answered' | 'helped' | 'person' | null }
 
 const clip = (text: string, max: number) => {
   const line = text.replace(/\s+/g, ' ').trim();
@@ -27,7 +29,7 @@ const clip = (text: string, max: number) => {
 async function ticketsOf(sb: SupabaseClient, userId: string): Promise<TicketRow[]> {
   const { data, error } = await sb
     .from('support_tickets')
-    .select('id, status, user_read_at, last_message_at, awaiting_admin')
+    .select('id, status, user_read_at, last_message_at, awaiting_admin, auto_state')
     .eq('user_id', userId)
     .order('last_message_at', { ascending: false })
     .limit(50);
@@ -37,11 +39,11 @@ async function ticketsOf(sb: SupabaseClient, userId: string): Promise<TicketRow[
 
 export async function readSupportChat(sb: SupabaseClient, userId: string, opts: { markRead: boolean }) {
   const tickets = await ticketsOf(sb, userId);
-  if (!tickets.length) return { messages: [] as SupportMessage[], unread: 0, solved: false };
+  if (!tickets.length) return { messages: [] as SupportMessage[], unread: 0, solved: false, wait: null as SupportWait };
 
   const { data, error } = await sb
     .from('ticket_messages')
-    .select('id, body, from_admin, created_at, ticket_id')
+    .select('id, body, from_admin, created_at, ticket_id, auto_key')
     .in('ticket_id', tickets.map((t) => t.id))
     .eq('internal', false)
     .order('created_at', { ascending: false })
@@ -63,22 +65,33 @@ export async function readSupportChat(sb: SupabaseClient, userId: string, opts: 
   }
 
   return {
-    messages: rows.reverse().map(({ id, body, from_admin, created_at }) => ({ id, body, from_admin, created_at }) as SupportMessage),
+    messages: rows.reverse().map(({ id, body, from_admin, created_at, auto_key }) => ({ id, body, from_admin, created_at, ...(auto_key ? { auto_key } : {}) }) as SupportMessage),
     unread: opts.markRead ? 0 : fresh.length,
-    solved: ['resolved', 'closed'].includes(tickets[0]!.status),
+    // An automatic answer closes the question by itself, so nothing waits for nobody.
+    // To the person it is only solved once they say so.
+    solved: ['resolved', 'closed'].includes(tickets[0]!.status) && tickets[0]!.auto_state !== 'answered',
+    wait: (tickets[0]!.awaiting_admin ? 'person' : null) as SupportWait,
   };
 }
 
-/** Adds to the open question, or starts one. */
-export async function writeSupportMessage(
-  sb: SupabaseClient,
-  user: { id: string; name: string | null },
-  input: { message: string; category: string; context: Record<string, string> },
-): Promise<SupportMessage> {
-  const current = (await ticketsOf(sb, user.id)).find(
+const currentOf = (tickets: TicketRow[]) =>
+  tickets.find(
     (t) => t.status === 'open' || t.status === 'pending' ||
       (t.status === 'resolved' && Date.now() - Date.parse(t.last_message_at) < REOPEN_MS),
   );
+
+/**
+ * Adds to the open question, or starts one. With `auto` (the service client; only the
+ * server may write as the team) a simple question gets its answer at once and the
+ * team is not disturbed. Anything else, any doubt and any error goes to a person.
+ */
+export async function writeSupportMessage(
+  sb: SupabaseClient,
+  user: { id: string; name: string | null; role?: string | null },
+  input: { message: string; category: string; context: Record<string, string> },
+  auto: SupabaseClient | null = null,
+): Promise<{ message: SupportMessage; reply: SupportMessage | null }> {
+  const current = currentOf(await ticketsOf(sb, user.id));
   let ticketId = current?.id;
   if (!ticketId) {
     const { data, error } = await sb
@@ -97,9 +110,74 @@ export async function writeSupportMessage(
     .single();
   if (error) throw error;
 
+  // A person is already on it: an automatic answer would only get in the way.
+  if (current?.awaiting_admin) return { message: data as SupportMessage, reply: null };
+  const reply = auto ? await answerByItself(sb, auto, ticketId, user, input, !!current).catch((e) => {
+    captureException(e, { tags: { feature: 'support', step: 'auto_answer' } });
+    return null;
+  }) : null;
   // Once per turn, not once per line: the team is already on it after the first.
-  if (!current?.awaiting_admin) await tellSupportTeam(ticketId, user.name, input.message);
+  if (!reply) await tellSupportTeam(ticketId, user.name, input.message);
+  return { message: data as SupportMessage, reply };
+}
+
+const THANKED = 'Happy to help. Write here any time.';
+
+async function answerByItself(
+  sb: SupabaseClient, auto: SupabaseClient, ticketId: string, user: { role?: string | null }, input: { message: string; category: string }, older: boolean,
+): Promise<SupportMessage | null> {
+  let given: string[] = [];
+  let withPerson = false;
+  let category = input.category;
+  if (older) {
+    const [said, ticket] = await Promise.all([
+      sb.from('ticket_messages').select('auto_key, from_admin').eq('ticket_id', ticketId).eq('from_admin', true).eq('internal', false),
+      sb.from('support_tickets').select('category').eq('id', ticketId).single(),
+    ]);
+    if (said.error) throw said.error;
+    if (ticket.error) throw ticket.error;
+    const rows = said.data ?? [];
+    given = rows.flatMap((m) => (m.auto_key ? [m.auto_key as string] : []));
+    withPerson = rows.some((m) => !m.auto_key);
+    category = ticket.data.category as string;
+  }
+  const plan: SupportPlan = planSupportReply(input.message, { role: user.role ?? null, category, given, withPerson });
+  if (plan.kind === 'person') {
+    if (given.length) await setAuto(auto, ticketId, { auto_state: 'person' });
+    return null;
+  }
+  const { data, error } = await auto
+    .from('ticket_messages')
+    .insert({ ticket_id: ticketId, author_id: null, from_admin: true, auto_key: plan.kind === 'thanks' ? 'thanks' : plan.question.key, body: plan.kind === 'thanks' ? THANKED : supportAnswerText(plan.question) })
+    .select('id, body, from_admin, created_at, auto_key')
+    .single();
+  if (error) throw error;
+  // Closed at once: a new message opens it again (098), and the average time a person
+  // needs is counted from `resolved_at`, so that stays empty.
+  await setAuto(auto, ticketId, { auto_state: plan.kind === 'thanks' ? 'helped' : 'answered', status: 'resolved' });
   return data as SupportMessage;
+}
+
+async function setAuto(auto: SupabaseClient, ticketId: string, change: Record<string, unknown>) {
+  const { error } = await auto.from('support_tickets').update(change).eq('id', ticketId);
+  if (error) throw error;
+}
+
+/** The buttons under an automatic answer. Asking twice changes nothing and tells nobody twice. */
+export async function answerSupportButton(sb: SupabaseClient, auto: SupabaseClient, user: { id: string; name: string | null }, action: 'helped' | 'person'): Promise<void> {
+  const current = currentOf(await ticketsOf(sb, user.id));
+  if (current?.auto_state !== 'answered') return;
+  if (action === 'helped') return setAuto(auto, current.id, { auto_state: 'helped' });
+
+  const { data, error } = await auto
+    .from('support_tickets')
+    .update({ auto_state: 'person', status: 'open', awaiting_admin: true, last_message_at: new Date().toISOString() })
+    .eq('id', current.id).eq('auto_state', 'answered')
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) return;
+  const { data: last } = await sb.from('ticket_messages').select('body').eq('ticket_id', current.id).eq('from_admin', false).order('created_at', { ascending: false }).limit(1);
+  await tellSupportTeam(current.id, user.name, last?.[0]?.body ?? 'Asked to talk to a person');
 }
 
 export const tellSupportTeam = (ticketId: string, name: string | null, message: string) =>

@@ -1,3 +1,4 @@
+import { refuseSuspended } from '@/lib/api';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureStreamChannel, ensureStreamUser } from '@/lib/stream';
 import { logger } from '@/lib/logger';
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const refused = await refuseSuspended(req, user.id);
+    if (refused) return refused;
 
     const { conversationId, otherUserId } = await req.json();
 

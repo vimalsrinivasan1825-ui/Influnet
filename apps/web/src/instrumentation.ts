@@ -14,6 +14,9 @@ export async function register() {
   if (process.env.NODE_ENV === 'production') {
     const { startEmailOutboxTicker } = await import('./lib/email/outbox-ticker');
     startEmailOutboxTicker();
+    // Looks for trouble every minute and tells Azure, which tells a person.
+    const { startWatchdogTicker } = await import('./lib/watchdog/ticker');
+    startWatchdogTicker();
   }
 
   const { describeEnv } = await import('./lib/env');
@@ -130,6 +133,8 @@ export async function onRequestError(
   try {
     const { captureException } = await import('./lib/observability');
     const { logger } = await import('./lib/logger');
+    const { countRequest } = await import('./lib/traffic-log');
+    countRequest('server_error');
 
     const rawId = request.headers?.['x-request-id'];
     const requestId = Array.isArray(rawId) ? rawId[0] : rawId;

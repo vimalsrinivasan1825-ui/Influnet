@@ -25,6 +25,8 @@ const BodySchema = z.object({
   appVersion: z.string().max(32).optional(),
   osVersion: z.string().max(32).optional(),
   permission: z.enum(['granted', 'denied', 'undetermined']).optional(),
+  // An iPhone that takes notifications without a sound or a banner (migration 294).
+  quiet: z.boolean().optional(),
 });
 
 /** ios | android | unknown — never 'web', which push_devices refuses. */
@@ -70,6 +72,8 @@ export async function POST(req: Request) {
             p_app_version: body.appVersion ?? null,
             p_os_version: body.osVersion ?? null,
             p_permission: body.permission ?? 'granted',
+            // Left out unless it is true, so a database before 294 still registers phones.
+            ...(body.quiet ? { p_quiet: true } : {}),
           });
 
     if (!error) {

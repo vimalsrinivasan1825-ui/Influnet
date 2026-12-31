@@ -125,11 +125,21 @@ export async function fetchPlanDates(
   return out;
 }
 
-/** Customers with their plan dates filled in. */
+/** What each Pro customer's current plan is worth a month (migration 281). */
+export async function fetchPlanValues(db: SupabaseClient, ids: string[]): Promise<Map<string, number | null>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await db.rpc('tcc_plan_values', { p_ids: ids });
+  if (error) throw error;
+  return new Map(((data ?? []) as { user_id: string; monthly_paise: number | null }[]).map((r) => [r.user_id, r.monthly_paise]));
+}
+
+/** Customers with their plan dates and its monthly value filled in. */
 export async function withPlanDates(db: SupabaseClient, rows: CustomerFacts[]): Promise<CustomerFacts[]> {
-  const dates = await fetchPlanDates(db, rows.map((r) => r.id));
+  const ids = rows.map((r) => r.id);
+  const [dates, values] = await Promise.all([fetchPlanDates(db, ids), fetchPlanValues(db, ids)]);
   return rows.map((r) => ({
     ...r,
+    plan_monthly_paise: values.get(r.id) ?? null,
     plan_started_at: dates.get(r.id)?.started_at ?? null,
     plan_cancelled_at: dates.get(r.id)?.cancelled_at ?? null,
   }));

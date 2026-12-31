@@ -20,6 +20,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
 import { SegmentedTabs } from "@/components/ui/tabs";
+import { Meter, MixBar } from "@/components/ui/chart";
+import { SectionCard } from "@/components/ui/section-card";
 
 interface PlatformUser {
   id: string;
@@ -100,6 +102,7 @@ const roleMeta = (role: string) => {
 
 export default function AdminUsersPage() {
   const peek = usePeek();
+  const [openedAt] = useState(() => Date.now());
   const { data, error, loading, reload } = useAdminData<{ users: PlatformUser[]; orphans?: PlatformUser[] }>("/api/admin/users");
   const users = useMemo(() => data?.users ?? [], [data]);
   const orphans = data?.orphans ?? [];
@@ -182,6 +185,25 @@ export default function AdminUsersPage() {
           </div>
         }
       />
+
+      {ofKind.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard eyebrow={kind === "test" ? "Test users" : "Real users"} title="Who they are">
+            <MixBar
+              parts={[
+                { label: "Creators", value: ofKind.filter((u) => u.role === "influencer").length },
+                { label: "Businesses", value: ofKind.filter((u) => u.role === "business_owner").length },
+                { label: "Team", value: ofKind.filter((u) => u.role === "admin").length },
+              ].filter((p) => p.label !== "Team" || p.value > 0)}
+            />
+          </SectionCard>
+          <SectionCard eyebrow="How far they are" title="Checked accounts" bodyClassName="flex flex-col gap-5">
+            <Meter label="Creators verified" value={ofKind.filter((u) => u.role === "influencer" && u.verification_status === "verified").length} max={ofKind.filter((u) => u.role === "influencer").length} />
+            <Meter label="Businesses approved" value={ofKind.filter((u) => u.role === "business_owner" && u.approval_status === "approved").length} max={ofKind.filter((u) => u.role === "business_owner").length} />
+            <Meter label="Came back in the last 7 days" value={ofKind.filter((u) => openedAt - Date.parse(u.last_seen_at ?? u.last_sign_in_at ?? "") < 7 * 86_400_000).length} max={ofKind.length} />
+          </SectionCard>
+        </div>
+      )}
 
       <div role="tablist" aria-label="Account type" className="inline-flex w-fit gap-1 rounded-xl border border-hairline bg-surface-muted p-1">
         {([

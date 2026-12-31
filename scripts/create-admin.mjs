@@ -12,6 +12,7 @@
  *       The client clicks it and chooses their own password. The password never
  *       exists anywhere but in their head — not in this terminal, not in your
  *       shell history, not in a screenshot, not in a chat log.
+ *       For a login that already exists, no link is made unless --invite is given.
  *
  *   --with-password
  *       Generates a 24-character random password locally and prints it ONCE.
@@ -38,11 +39,21 @@
  *   node --env-file=apps/web/.env.local scripts/create-admin.mjs --list
  *
  * ── Admin tier (migration 150/151) ────────────────────────────────────────
- *   --super (alias --developer)  grant Developer / Super Admin: health, vendors,
- *                                rate limits, emails, audit, issues.
+ *   --super (alias --developer)  grant Super Admin: every section, nothing hidden.
  *   --no-super                   explicitly revoke it (Business / Client Admin).
  *   neither                      keep the account's current tier; a new admin
  *                                starts as Business / Client Admin.
+ *
+ *   --owner                      make this super admin the console's one owner
+ *                                (migrations 266, 272): the technical pages,
+ *                                control room and Claude, and no other admin can
+ *                                see this login. Use an address that belongs to
+ *                                no customer account.
+ *
+ *   --forget-mac                 for a lost or replaced Mac: the owner's login opens on
+ *                                no Mac until the owner registers one again, which
+ *                                needs the password and the authenticator code. Changes
+ *                                nothing else. Confirm the request is really theirs.
  *
  * ── Team (migration 176) ──────────────────────────────────────────────────
  *   A plain admin made here gets every non-developer section. Narrower admins
@@ -142,6 +153,23 @@ async function main() {
     process.exit(1);
   }
 
+  if (flag('forget-mac')) {
+    const { data: owner, error } = await sb.rpc('console_owner_identity');
+    if (error) throw new Error(error.message);
+    const who = Array.isArray(owner) ? owner[0] : owner;
+    if (who?.email?.toLowerCase() !== email) throw new Error(`${email} is not the console owner on ${new URL(URL_).hostname}.`);
+    const { data: mac } = await sb.from('owner_devices').select('name, created_at').eq('user_id', who.id).maybeSingle();
+    if (!mac) return console.log('No Mac is registered. Nothing to forget.');
+    console.log(`Registered: ${mac.name}, since ${mac.created_at.slice(0, 10)} (${new URL(URL_).hostname})`);
+    if (!flag('confirm')) return console.log('Re-run with --confirm to forget it.');
+    const { error: gone } = await sb.from('owner_devices').delete().eq('user_id', who.id);
+    if (gone) throw new Error(gone.message);
+    await sb.from('admin_audit_log').insert({
+      actor_id: null, actor_email: 'scripts/create-admin.mjs', action: 'developer_mac_forgotten', target_type: 'admin_session', metadata: {},
+    });
+    return console.log('Forgotten. Every sign-in it had opened is closed.');
+  }
+
   if (!flag('confirm')) {
     console.log('\nAbout to provision a PLATFORM ADMIN — full access to every account and project.\n');
     console.log(`  email : ${email}`);
@@ -206,6 +234,12 @@ async function main() {
   }
   console.log(`• profile promoted to admin (previous role: ${result?.previous_role ?? 'none'}, super_admin: ${result?.is_super_admin}).`);
 
+  if (flag('owner')) {
+    const { error } = await sb.rpc('set_console_owner', { p_user: userId });
+    if (error) throw new Error(`could not set the owner: ${error.message}`);
+    console.log('• this account is now the owner of the console.');
+  }
+
   // Verify rather than trust the write.
   const { data: check } = await sb.from('profiles').select('role, is_super_admin').eq('id', userId).single();
   if (check?.role !== 'admin') throw new Error('verification failed — role is not admin after provisioning');
@@ -225,6 +259,8 @@ async function main() {
     console.log(`  Password    : ${password}`);
     console.log('\n  ⚠  Shown once and never stored. Put it straight into a password');
     console.log('     manager. Do not paste it into chat, email, or a ticket.');
+  } else if (existing && !flag('invite')) {
+    console.log('  Password    : unchanged. Add --invite for a new set-password link.');
   } else {
     const { data: link, error: linkErr } = await sb.auth.admin.generateLink({
       type: 'recovery',

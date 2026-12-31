@@ -318,9 +318,9 @@ export default function BusinessSignup() {
             key: 'notify',
             title: 'Never miss',
             accent: 'a creator.',
-            subtitle: 'We tell you on your phone when:',
+            subtitle: 'This is how it looks on your phone.',
             valid: true,
-            body: <NotifyStep who="brand" status={notify.status} />,
+            body: <NotifyStep who="brand" status={notify.status} sure={notify.sure} />,
           },
         ]),
     {

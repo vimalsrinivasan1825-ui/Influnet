@@ -90,6 +90,8 @@ export async function PATCH(req: Request) {
       return adminJson(req, { error: 'Invalid status value' }, { status: 400 });
     }
 
+    const { data: was } = await supabase.from('collab_requests').select('status').eq('id', collab_id).maybeSingle();
+
     const { data: updated, error } = await supabase
       .from('collab_requests')
       .update({ status, updated_at: new Date().toISOString() })
@@ -100,9 +102,9 @@ export async function PATCH(req: Request) {
     if (error) throw error;
 
     await auditAdmin({
-      actorId: user.id, actorEmail: user.email, action: 'collab_deleted',
+      actorId: user.id, actorEmail: user.email, action: 'collab_status_changed',
       targetId: String(collab_id), targetType: 'collab_request',
-      metadata: { override_status: status }, req,
+      metadata: { before: was?.status ?? null, after: status }, req,
     });
 
     return adminJson(req, { collab: updated });

@@ -316,6 +316,17 @@ appears among the conversations. The older `/api/support/tickets` routes stay fo
 installed apps. An `internal` message is a note for the team: never notify the
 person about one, and never return one outside `/api/admin/support`.
 
+A simple question gets an automatic answer (migration 291, `support-auto.ts`), and that
+ticket is closed at once with `auto_state = 'answered'`. Anything about a problem, money
+or safety must keep going to a person: add a test when you widen what is answered. A new
+column on `support_tickets` or `ticket_messages` needs its own `GRANT SELECT` (272).
+
+## The first collab's words are data
+
+Every text of the first collab is a key in `packages/core/src/first-collab-text.ts`, drawn
+with `collabSay()`, because the team edits them from the console (migration 290). Never
+write one into a screen. See "First collab screens" in `docs/operations/ADMIN_CRM.md`.
+
 ## Short signup, its lock, and the cards on opening
 
 Migration 245. In the app a creator's account is made from five steps, and
@@ -426,9 +437,14 @@ admin — and only from within its own access. Staff create nobody. The rule is
 enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
 `lib/admin-access.ts` for the UI.
 
-- **A new `/api/admin` route is super-admin-only until you place it in a
+- **One email can be both a customer and a team member, as two logins.** The team login
+  is kept as `name+influnet-team@domain` (`lib/team-email.ts`); the person types their
+  normal email on `/login` and the password decides which one opens. Never merge them
+  into one login: a customer's app session would then pass `is_admin()`. Show
+  `inboxOf(email)`, never the tagged address.
+- **A new `/api/admin` route answers 404 to the whole team until you place it in a
   section.** `withAdmin` maps the path to a section through `ADMIN_MODULES` in
-  `lib/admin-access.ts`; an unmapped path is refused for everyone else.
+  `lib/admin-access.ts`; only the console owner opens an unmapped path.
   `tests/unit/admin-access.test.ts` fails if a route, insight report or console
   page has no section — that is the reminder, not a bug in the test.
 - **GET needs `view`; every other method needs `manage`.** A route that changes
@@ -449,6 +465,98 @@ enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
 - **No row is not the same as no table.** An admin with no `admin_members` row
   is refused; a database where the table does not exist yet (176 unapplied)
   keeps the pre-team behaviour.
+
+## Suspending an account, and taking Verified away
+
+Migration 269. Both are enforced in the database, because anyone can call
+PostgREST with their own login.
+
+- **Suspended** (`account_suspensions`): a statement trigger on every public table
+  refuses that login's writes, and `attach_suspension_guard()` adds it to tables
+  created later, at the next suspension. The API answers **403 with
+  `code: account_suspended`, never 401** (an app signs out on 401 and would loop).
+  `GET` and `DELETE /api/profile` stay open: apps read a refusal there as "signup
+  not finished". A new list or public page of people needs
+  `account_suspended()` in it; a new way of mailing that skips `sendEmail()` must
+  skip suspended addresses itself. Projects and money are never touched.
+- **Verified removed** (`verified_holds`): triggers keep both
+  `profiles.verified_badge` and `influencer_profiles.is_verified` off, so no check
+  or link restore (258) brings it back. Only `admin_restore_verified()` does, and
+  only where the Instagram proof still stands. It is not the 258 pause.
+
+## Claude reads Influnet through `/api/mcp`
+
+Migration 265, `apps/web/src/lib/mcp/`, guide in
+[docs/operations/CLAUDE_MCP.md](docs/operations/CLAUDE_MCP.md). It ships switched off.
+
+- **Its token can never change anything.** `propose_action` saves a request; the
+  owner approves it on `/dashboard/admin/control`, and it runs the console's own route
+  with their sign-in. Do not add a tool that writes.
+- **An admin GET route must stay a read.** Claude calls them through `mcpReadRequest()`.
+- A new report needs its function in `mcp_report()`; a new table is closed to it until a
+  migration runs `mcp_reader_sync()`.
+
+## One owner above the super admins, whom nobody else can see
+
+Migrations 266, 272 and 273, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
+`console_owner` holds one row. No page can change who the owner is; only
+`scripts/create-admin.mjs --owner` can.
+
+- **The owner's login opens on one Mac, with its fingerprint** (migration 275,
+  `lib/owner-door.ts`). A password and an authenticator code lead only to registering
+  that Mac. `is_admin()` and `withAdmin` both check it, so a script that signs in as the
+  owner is refused: use another super admin, or `tests/e2e/verify-275-one-mac.mjs`.
+- **The technical pages are the owner's alone** (`lib/admin-owner.ts`): health, vendors,
+  errors, observability, rate limits, email, issues, Claude, control room. To every other
+  admin, super admins included, the page and the API answer exactly like an address that
+  does not exist. A new one goes in `app/dashboard/admin/(owner)/`, in `OWNER_NAV` and
+  `OWNER_API`, and exports `adminNoRoute` for the methods it does not have.
+  `proxy.ts` sends every console page that has no section to one "not found", because a
+  `notFound()` inside the page answers 200.
+- **No other admin may learn that this login exists.** A report that names team members
+  joins `app_private.member_names`, never `profiles`, and a list of people leaves out
+  `app_private.hidden_admin()`. A table column holding who did it (`granted_by`,
+  `handled_by`) is not granted to `authenticated`. `adminJson` takes the owner's id and
+  email out of every answer as a last net; a name it cannot know, so use
+  `hiddenAdminFor(req)` where a route reads names itself.
+- **The audit log is never changed for this.** Every entry is written; a policy leaves the
+  owner's out for everyone else. Never credit the owner's work to another person: say
+  "Influnet team".
+- `tests/e2e/verify-272-private-owner.mjs` signs in as each kind of admin on dev and looks
+  for any trace. Run it after adding a report.
+
+- **`is_admin()` needs the sign-in to still exist** in `auth.sessions`, so signing an
+  admin out works at once. Keep that condition when you replace the function.
+- Requests are counted in `proxy.ts` and `withAdmin` (`lib/traffic-log.ts`): numbers
+  and page names only. Never add an address, a query or a customer.
+
+## Scheduled jobs run from the database, and every run leaves a row
+
+Migration 251. `scheduled_jobs` holds each job and its switch, `job_runs` one row
+per real run, and `job_health()` is what the health page and alerting read.
+
+- **A product job goes on `pg_cron`, not a GitHub schedule**, which has run hours
+  late. Two GitHub jobs showed green for months while skipping.
+- **A missing setting must be seen.** A tick records `blocked`; it never raises,
+  which would undo the record. A workflow exits 1.
+- **Anything that messages people starts off**, has a dry run that claims nobody,
+  and goes through `holdReason()` in `lib/job-runs.ts` (people limit, 21:00 to
+  09:00 IST). If the run cannot be recorded, send nothing.
+- **Clean-up that deletes** goes in its own `purge_x(p_count_only boolean)`,
+  registered in `cleanup_steps`. Count only is the default.
+- Run records hold counts only, never a name, email or phone.
+
+## Reminders: one picker, one a day
+
+Migration 285, guide in [docs/operations/REMINDERS.md](docs/operations/REMINDERS.md).
+`pickNudge()` in core is the only thing that chooses a daily message; the timer, the
+console's dry run and the tests all call it. Do not send a daily reminder any other way.
+
+- A new message needs three things: a row in `NUDGE_MESSAGES`, its rows in
+  `notify_people()`, its goal in `nudge_goal_met()`. It stays off until switched on.
+- Words may only say what the database knows. Nothing invented to bring people in.
+- Anything new that reaches people the same day must show up in `told_today` in
+  `notify_people()`, or they get two.
 
 ## Testing
 

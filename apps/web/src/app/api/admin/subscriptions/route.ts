@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { z } from 'zod';
 import { invalidateEntitlements } from '@/lib/entitlements';
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     q = body.user_id ? q.eq('id', body.user_id) : q.ilike('email', body.email!.trim());
     const { data: found, error: findErr } = await q;
     if (findErr) return jsonError(500, 'Could not look up that account', findErr);
-    if (!found || found.length === 0) return jsonError(404, 'No account with that email');
+    if (!found || found.length === 0 || found[0].id === hiddenAdminFor(req)?.id) return jsonError(404, 'No account with that email');
     if (found.length > 1) return jsonError(409, 'More than one account matches');
     const target = found[0] as { id: string; name: string | null; email: string | null; role: string };
 

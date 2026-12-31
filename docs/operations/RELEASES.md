@@ -3,6 +3,55 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, fourth: `fc739db0` (PR 136)
+
+- **New in the app:** notifications are asked for inside sign-up, for creators and brands; brands are
+  asked at every opening too. A new account's phone is registered as soon as its profile exists.
+  "Have the team contact me" on the First collab is hidden while its switch is off.
+- **New in the console, First collab & nudges:** a side panel per creator (language, city, phone, email,
+  Call, WhatsApp, Instagram, Email, what came of it, a day to call back, notes); creators can be given to
+  a team member and show in that person's to-do; email to one creator or up to 30. A team member needs
+  the section at manage. The contact switch is off; only a super admin can turn it on.
+- **Migrations:** 270 and 271. Two new tables, one setting, one more call purpose; no data removed. 271
+  corrects 270, whose report named a column that does not exist. Found on dev, before the merge.
+- **Released from** `release/2026-12-31-4`: migrations 264 to 269 and the work around them stay on dev.
+- **Checked:** unit tests; the page and panel with made-up data at two sizes; the app screens with the
+  switch on, off and on an older server; the report on dev with real data; smoke tests; 30-minute watch,
+  180 checks, none failed, no errors in the server's log.
+- **Not checked:** the section on live while signed in, a real phone, an email being sent.
+- **iPhones on 1.0.2** do not get this until they update from the App Store.
+- **Way back:** tag `before-2026-12-31-4` (website `3ee5df5f`). The migrations can stay. For the app, roll
+  back groups `9442b07d-b43a-4160-b77f-0453e09c701a` (Android) and
+  `0f656dcd-ca3f-4d46-9a76-a6ae206e92ae` (iPhone 1.0.3).
+
+## 2026-12-31, third: `3ee5df5f` (PR 134), and an update for iPhone 1.0.2
+
+- **New in the app:** App Store iPhones below 1.0.3 see "Update Influnet" at each opening, first of the
+  pop-ups, with a button to the App Store. No other phone sees it.
+- **New in the console:** broadcasts can go to "iPhones older than 1.0.3".
+- **Published by hand after the merge:** the update job with `iphone_version=1.0.2`, group
+  `b52d7607-d135-4a38-b2df-0592a73d6dc6`. Those iPhones had been on the code of 2026-12-29 and now have
+  this release too. Later releases skip them again unless the job is run for them.
+- **Released from** `release/2026-12-31-3`, so newer work on dev was left out. No migrations.
+- **Checked:** unit tests; the card on dev in a browser posing as iPhone 1.0.2 and 1.0.3; all three live
+  updates downloaded whole and pointing at the live server.
+- **Not checked:** a real iPhone on 1.0.2. No notification was sent.
+- **Way back:** tag `before-2026-12-31-3` (website `1cb28168`, which still has the memory leak: use image `6027270e`
+  instead). For the app, the groups of PR 132 below; for
+  iPhone 1.0.2, republish the group that holds update `01a2c080-70d3-7f0f-9f8b-eb3448a4547b`.
+
+## 2026-12-31, memory fix: `6027270e` (PR 133)
+
+- **Fixed:** the live server slowly filled its memory and crashed twice on 2026-12-30. Every signed-in
+  request left a timer behind that kept the request in memory. `tests/unit/server-memory.test.ts` guards it.
+- **Also:** the shared chat client no longer keeps every conversation it reads, and a failed chat lookup
+  logs one short line instead of the whole error.
+- **Released from** `fix/server-memory`, only this fix. No migrations, no app update.
+- **Checked:** unit tests; the built server with 4,000 signed-in requests (197 MB before, 57 MB after);
+  smoke tests on dev and live; 30-minute watch, 180 checks, none failed.
+- **Not checked yet:** memory on live after a full day. The old code crashed after about 15,000 requests.
+- **Way back:** tag `before-2026-12-31-memory-fix` (website `1cb28168`). It brings the leak back.
+
 ## 2026-12-31, second: `1cb28168` (PR 132)
 
 - **New in the app:** creators are asked to turn on notifications each time they open it until they are

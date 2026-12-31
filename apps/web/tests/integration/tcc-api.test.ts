@@ -305,7 +305,7 @@ describe.skipIf(!local)('TCC API on a real database', () => {
     expect((await anon.from('api_keys').select('id')).error).toBeTruthy();
     expect((await anon.rpc('tcc_customer_facts')).error).toBeTruthy();
     expect((await anon.rpc('tcc_customer_count')).error).toBeTruthy();
-    for (const fn of ['tcc_deleted_facts', 'tcc_plan_dates', 'tcc_pro_runs', 'tcc_stats_since']) {
+    for (const fn of ['tcc_deleted_facts', 'tcc_plan_dates', 'tcc_pro_runs', 'tcc_plan_values', 'tcc_stats_since']) {
       expect((await anon.rpc(fn)).error).toBeTruthy();
     }
     expect((await anon.rpc('tcc_daily_stats', { p_from: '2026-01-01', p_to: '2026-01-02' })).error).toBeTruthy();

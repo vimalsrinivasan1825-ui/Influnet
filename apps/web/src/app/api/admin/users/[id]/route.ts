@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { isConsoleOwner } from '@/lib/admin-owner';
 import { auditAdmin } from '@/lib/admin-audit';
 import { allows } from '@/lib/admin-access';
 import { logger } from '@/lib/logger';
@@ -212,8 +213,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         ])
       : [{ data: null }, { data: null }];
 
-    // Developer-only ('emails' is super-admin-only, never delegable — see
-    // DEVELOPER_API in lib/admin-access.ts) and matched on the CURRENT email,
+    // Super admins only, and matched on the CURRENT email,
     // since email_deliveries is keyed by address, not user id. A past address
     // change means older sends to the old address won't show here.
     const emailLog =
@@ -373,6 +373,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       if (blocked.length) {
         return jsonError(403, `You cannot change fields hidden from you (${blocked.join(', ')}).`);
       }
+    }
+
+    // Another super admin could otherwise move the owner's email to their own.
+    if (before?.role === 'admin' && id !== admin.id && (await isConsoleOwner(supabase, id))) {
+      return jsonError(404, 'User not found');
     }
 
     const profileUpdate: Record<string, unknown> = {};
