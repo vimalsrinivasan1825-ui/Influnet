@@ -15,6 +15,7 @@ import { inCollabFrame } from '@/lib/first-collab';
 import { setUnauthorizedHandler } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { syncPushToken, usePushNotificationRouting } from '@/lib/push';
+import { sendPushAnswers } from '@/lib/push-answers';
 import { BootScreen, BrandSplash } from '@/components/brand/splash';
 import { introOver } from '@/lib/intro';
 import { introSeen, markIntroSeen } from '@/lib/intro-once';
@@ -115,7 +116,10 @@ export default function RootLayout() {
   // (2026-12-31).
   const hasProfile = !!profile;
   useEffect(() => {
-    if (session && hasProfile) void syncPushToken();
+    if (!session || !hasProfile) return;
+    void syncPushToken();
+    // What they answered while signing up.
+    sendPushAnswers();
   }, [session, hasProfile]);
 
   // Attach analytics events to the signed-in user, and detach on sign-out so

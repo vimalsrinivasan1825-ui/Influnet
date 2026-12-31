@@ -176,7 +176,7 @@ export default function BusinessSignup() {
   // Only from the step on screen, so a double tap cannot skip one.
   const next = () => (step === steps.length - 1 ? void submit() : setStep((s) => (s === step ? s + 1 : s)));
   const back = () => setStep((s) => Math.max(0, s - 1));
-  const notify = useNotifyStep(useCallback(() => setStep((s) => (s === step ? s + 1 : s)), [step]));
+  const notify = useNotifyStep('brand', useCallback(() => setStep((s) => (s === step ? s + 1 : s)), [step]));
 
   // See the creator wizard: keeps back inside the wizard so nothing is lost,
   // and hands back the exemption submit() needs to actually leave on success.
@@ -318,9 +318,9 @@ export default function BusinessSignup() {
             key: 'notify',
             title: 'Never miss',
             accent: 'a creator.',
-            subtitle: 'We tell you on your phone when:',
+            subtitle: 'This is how it looks on your phone.',
             valid: true,
-            body: <NotifyStep who="brand" status={notify.status} />,
+            body: <NotifyStep who="brand" status={notify.status} sure={notify.sure} />,
           },
         ]),
     {

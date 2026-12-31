@@ -70,9 +70,13 @@ export function createEndpoints(api: ApiClient) {
         appVersion?: string;
         osVersion?: string;
         permission?: 'granted' | 'denied' | 'undetermined';
+        quiet?: boolean;
         deviceToken?: string;
       },
     ) => api.post<T>('/api/profile/push-token', { token, ...(meta ?? {}) }),
+    /** What they said when asked for notifications (migration 294). */
+    recordPushAnswer: <T = unknown>(answer: { place: string; answer: string; platform?: 'ios' | 'android'; appVersion?: string }) =>
+      api.post<T>('/api/notifications/answer', answer),
     /** Broadcast push/in-app open tracking (migration 157). */
     markNotificationOpened: <T = unknown>(deliveryId: number) =>
       api.post<T>('/api/notifications/opened', { deliveryId }),

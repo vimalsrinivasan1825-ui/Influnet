@@ -115,6 +115,7 @@ export default function RemindersPage() {
         </SectionCard>
       )}
       {tab === "plan" && <WhoGetsWhat />}
+      {tab === "reach" && <Answers range={range} setRange={setRange} />}
       {tab === "reach" && <Reach data={data} loading={loading && !data} />}
 
       {open && nudgeMessage(open) && data && (
@@ -265,6 +266,36 @@ function WhoGetsWhat() {
       ]} />
       <p className="px-5 pt-3 text-sm text-content-soft sm:px-6">Up to 500 people, most recently active first. The hour of the day is ignored here; the timer waits for each person&apos;s own hour.</p>
     </SectionCard>
+  );
+}
+
+const PLACE: Record<string, string> = { signup: "While signing up", opening: "Opening the app", verified: "Instagram verified", moment: "After a request or project" };
+const PHONE: Record<string, string> = { ios: "iPhone", android: "Android", unknown: "Unknown" };
+
+/** Did asking work: who joined and can be reached, and what they said (migration 294). */
+function Answers({ range, setRange }: { range: any; setRange: (r: any) => void }) {
+  const { data, loading } = useInsight<any>("push_answers", range);
+  const none = (text: string) => <p className="px-5 py-10 text-center text-sm text-content-muted">{text}</p>;
+  const part = (key: string, label: string) => ({ key, label, align: "right" as const, render: (r: any) => <>{nf.format(r[key])} <span className="text-content-muted">{share(r[key], r.people)}</span></> });
+  const people = { key: "people", label: "People", align: "right" as const, render: (r: any) => nf.format(r.people) };
+  return (
+    <>
+      <DateRangeBar range={range} onChange={setRange} />
+      <SectionCard eyebrow="By the day they joined, as things are now" title="New people we can reach by phone" bodyClassName="px-0 sm:px-0">
+        <DataTable loading={loading && !data} rows={(data?.joined ?? []).map((r: any) => ({ ...r, id: r.day }))} empty={none("Nobody joined in these days.")} columns={[
+          { key: "day", label: "Joined", render: (r: any) => new Date(`${r.day}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) },
+          people, part("loud", "Can be reached"), part("quiet", "Quietly, iPhone"),
+          { key: "brands", label: "Of them brands", align: "right" as const, render: (r: any) => `${nf.format(r.brands_reached)} of ${nf.format(r.brands)}` },
+        ]} />
+      </SectionCard>
+      <SectionCard eyebrow="Each person's last answer. Kept since 31 December 2026" title="What they said when we asked" bodyClassName="px-0 sm:px-0">
+        <DataTable loading={loading && !data} rows={(data?.answers ?? []).map((r: any) => ({ ...r, id: `${r.place}${r.platform}` }))} empty={none("No answers in these days.")} columns={[
+          { key: "place", label: "Asked", render: (r: any) => <span className="font-semibold text-content">{PLACE[r.place] ?? r.place}</span> },
+          { key: "platform", label: "Phone", render: (r: any) => PHONE[r.platform] ?? r.platform },
+          people, part("allowed", "Allowed"), part("refused", "Refused"), part("not_now", "Not now"), part("settings", "Went to Settings"),
+        ]} />
+      </SectionCard>
+    </>
   );
 }
 

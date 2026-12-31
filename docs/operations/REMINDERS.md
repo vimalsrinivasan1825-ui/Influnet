@@ -38,6 +38,19 @@ The console's "Who gets what", the timer and the tests all call the same functio
   does not exist yet.
 - Everyone else gets nothing and is listed under "Can't be reached".
 
+## Getting a yes to notifications
+
+It can never be required, and never rewarded: App Store guidelines 4.5.4 and 3.2.2.
+
+- **Signing up:** the step shows an example, then the phone's own question. "Not now" says
+  once what they could miss; the second one goes on.
+- **After that:** a card at each opening until notifications are on, and once Instagram is verified.
+- **Every answer is kept** (`push_answers`, 294). See "Can't be reached" on the console. Somebody
+  who leaves before finishing sign-up has no account, so they are not in it.
+- **Quiet iPhones:** after "Not now", an iPhone can take our notifications without a sound or
+  a banner. Off until `feature_flags.quiet_push` is true. Before turning it on for real people, check on
+  a real iPhone that "Turn on notifications" still brings up the phone's own question afterwards.
+
 ## The switches
 
 | Switch | Who | Does |

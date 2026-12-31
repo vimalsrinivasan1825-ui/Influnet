@@ -304,7 +304,7 @@ export default function CreatorSignup() {
     setStep((s) => (s === step ? s + 1 : s));
   }, [step]);
 
-  const notify = useNotifyStep(advanceFromVerify);
+  const notify = useNotifyStep('creator', advanceFromVerify);
 
   // Verified: let the green state sit for a moment, then move on by itself.
   useEffect(() => {
@@ -474,9 +474,9 @@ export default function CreatorSignup() {
             key: 'notify',
             title: 'Never miss',
             accent: 'a brand.',
-            subtitle: 'We tell you on your phone when:',
+            subtitle: 'This is how it looks on your phone.',
             valid: true,
-            body: <NotifyStep who="creator" status={notify.status} />,
+            body: <NotifyStep who="creator" status={notify.status} sure={notify.sure} />,
           },
         ]),
   ];

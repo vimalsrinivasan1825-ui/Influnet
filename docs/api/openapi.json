@@ -7301,6 +7301,43 @@
         }
       }
     },
+    "/api/notifications/answer": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "operationId": "post_notifications_answer",
+        "summary": "POST /api/notifications/answer { place, answer, platform?, appVersion?",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `push:answer` 20/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/notifications/answer/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "push:answer",
+            "limit": 20,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/notifications/opened": {
       "post": {
         "tags": [

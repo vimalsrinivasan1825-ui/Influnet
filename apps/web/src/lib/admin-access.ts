@@ -76,7 +76,7 @@ export const ADMIN_MODULES: AdminModule[] = [
   { key: 'broadcasts', label: 'Broadcasts', group: 'Engagement', description: 'Push, in-app and email broadcasts to real users, and the cards shown when the app opens.',
     pages: ['/dashboard/admin/broadcasts', '/dashboard/admin/app-cards'], api: ['broadcasts', 'app-cards'], insights: ['push_devices', 'app_cards'] },
   { key: 'reminders', label: 'Reminders', group: 'Engagement', description: 'The daily personal reminders: what was sent and what came of it, their words, and the switches.',
-    pages: ['/dashboard/admin/reminders'], api: ['reminders'], insights: ['reminders'] },
+    pages: ['/dashboard/admin/reminders'], api: ['reminders'], insights: ['reminders', 'push_answers'] },
   { key: 'leads', label: 'Leads', group: 'Engagement', description: 'Sales CRM leads and notes.',
     pages: ['/dashboard/admin/leads'], api: ['leads'], insights: ['leads'] },
   { key: 'early_access', label: 'Early access', group: 'Engagement', description: 'Waitlist and early-access sign-ups.',

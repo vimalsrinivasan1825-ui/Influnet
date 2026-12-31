@@ -1,7 +1,9 @@
 /**
  * The sign-up step that asks for notifications (owner, 2026-12-31: asked while
- * signing up, not after). The black button opens the phone's own question; whatever
- * they answer, sign-up goes on. There is no account yet, so nothing is sent to the
+ * signing up, not after). It shows what one looks like, then the black button opens the
+ * phone's own question; whatever they answer, sign-up goes on. "Not now" says once what
+ * they could miss, and the second one goes on. It can never be required: the App Store
+ * forbids that (guidelines 4.5.4 and 3.2.2). There is no account yet, so nothing is sent to the
  * server here: the root layout registers the phone once the profile exists.
  *
  * Phones that allow notifications without a question (Android 12 and older) see that
@@ -9,18 +11,23 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Pressable, View } from 'react-native';
-import { Check, Megaphone, MessageCircle, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { Check } from 'lucide-react-native';
 import { PUSH_SETTINGS_STEP } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { askPushPermission, getPushOsStatus } from '@/lib/push';
+import { askPushPermission, askQuietly, getPushOsStatus } from '@/lib/push';
+import { notePushAnswer } from '@/lib/push-answers';
 import { answeredInSignup } from '@/lib/push-prompt';
 import { Txt } from '@/components/ui';
 
 type Status = Awaited<ReturnType<typeof getPushOsStatus>>;
+type Who = 'creator' | 'brand';
 
-export function useNotifyStep(onDone: () => void) {
+export function useNotifyStep(who: Who, onDone: () => void) {
   const [status, setStatus] = useState<Status>('undetermined');
   const [busy, setBusy] = useState(false);
+  /** They said "Not now" once. */
+  const [sure, setSure] = useState(false);
 
   useEffect(() => {
     const read = () => void getPushOsStatus().then(setStatus);
@@ -30,56 +37,89 @@ export function useNotifyStep(onDone: () => void) {
     return () => sub.remove();
   }, []);
 
-  const skip = useCallback(() => {
+  const go = useCallback(() => {
     answeredInSignup();
     onDone();
   }, [onDone]);
 
+  const notNow = useCallback(() => {
+    if (!sure) return setSure(true);
+    notePushAnswer('signup', 'not_now');
+    // The phone is registered with the account, once there is one.
+    void askQuietly();
+    go();
+  }, [sure, go]);
+
   const next = useCallback(async () => {
     if (busy) return;
-    if (status === 'denied') return void Linking.openSettings().catch(() => {});
-    if (status === 'undetermined') {
+    if (status === 'denied') {
+      notePushAnswer('signup', 'settings');
+      return void Linking.openSettings().catch(() => {});
+    }
+    let on = status === 'granted';
+    if (!on) {
       setBusy(true);
-      await askPushPermission().catch(() => {});
+      on = await askPushPermission().catch(() => false);
       setStatus(await getPushOsStatus());
       setBusy(false);
     }
-    skip();
-  }, [busy, status, skip]);
+    notePushAnswer('signup', on ? 'allowed' : 'refused');
+    go();
+  }, [busy, status, go]);
 
   return {
     status,
     busy,
+    sure,
     next: () => void next(),
-    label: status === 'granted' ? 'Continue' : status === 'denied' ? 'Open Settings' : 'Turn on notifications',
-    footer: status === 'granted' ? undefined : <NotNow onPress={skip} />,
+    label: status === 'granted' ? 'Continue' : status === 'denied' ? 'Open Settings' : sure ? 'Turn on notifications' : ASK[who].button,
+    footer: status === 'granted' ? undefined : <NotNow label={sure ? 'Continue without' : 'Not now'} onPress={notNow} />,
   };
 }
 
-function NotNow({ onPress }: { onPress: () => void }) {
+function NotNow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 10 }}>
-      <Txt variant="bodyStrong" tone="muted">Not now</Txt>
+      <Txt variant="bodyStrong" tone="muted">{label}</Txt>
     </Pressable>
   );
 }
 
-const ROWS: Record<'creator' | 'brand', [LucideIcon, string][]> = {
-  creator: [[MessageCircle, 'A brand writes to you'], [Megaphone, 'New campaigns open'], [Wallet, 'A project step or a payment']],
-  brand: [[MessageCircle, 'A creator writes to you'], [Megaphone, 'Someone applies to your campaign'], [Wallet, 'A project step or a payment']],
+const ASK: Record<Who, { button: string; title: string; body: string; also: string; miss: string }> = {
+  creator: {
+    button: 'Tell me when a brand writes',
+    title: 'A brand sent you a request',
+    body: 'Open it to see what they need.',
+    also: 'Also new campaigns, project steps, payments and a short reminder now and then.',
+    miss: 'Without them, you could miss a brand’s message.',
+  },
+  brand: {
+    button: 'Tell me when a creator writes',
+    title: 'A creator replied to you',
+    body: 'Open it to read their message.',
+    also: 'Also campaign applications, project steps, payments and a short reminder now and then.',
+    miss: 'Without them, you could miss a creator’s message.',
+  },
 };
 
-export function NotifyStep({ who, status }: { who: 'creator' | 'brand'; status: Status }) {
+export function NotifyStep({ who, status, sure }: { who: Who; status: Status; sure: boolean }) {
   const t = useTheme();
+  const ask = ASK[who];
   return (
     <View style={{ gap: t.spacing.md }}>
-      <View style={{ borderRadius: t.radii.lg, backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, paddingHorizontal: t.spacing.lg }}>
-        {ROWS[who].map(([Icon, text], i) => (
-          <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: t.color.hairline }}>
-            <Icon size={20} color={t.color.brand} />
-            <Txt variant="body" style={{ flex: 1 }}>{text}</Txt>
+      <View
+        accessible
+        accessibilityLabel={`An example: ${ask.title}. ${ask.body}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, backgroundColor: t.color.surfaceCard, borderWidth: 1, borderColor: t.color.hairline, padding: 14 }}
+      >
+        <Image source={require('../assets/icon.png')} style={{ width: 40, height: 40, borderRadius: 10 }} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Txt variant="bodyStrong" style={{ flex: 1 }}>{ask.title}</Txt>
+            <Txt variant="footnote" tone="muted">Example</Txt>
           </View>
-        ))}
+          <Txt variant="body" tone="soft">{ask.body}</Txt>
+        </View>
       </View>
       {status === 'granted' ? (
         <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
@@ -87,9 +127,12 @@ export function NotifyStep({ who, status }: { who: 'creator' | 'brand'; status: 
           <Txt variant="bodyStrong">Notifications are on for this phone</Txt>
         </View>
       ) : (
-        <Txt variant="footnote" tone="muted" center>
-          {status === 'denied' ? PUSH_SETTINGS_STEP : 'You can change this any time in Settings.'}
-        </Txt>
+        <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
+          {sure && <Txt variant="bodyStrong" center>{ask.miss}</Txt>}
+          <Txt variant="footnote" tone="muted" center>
+            {status === 'denied' ? PUSH_SETTINGS_STEP : sure ? 'You can turn them off any time in Settings.' : ask.also}
+          </Txt>
+        </View>
       )}
     </View>
   );

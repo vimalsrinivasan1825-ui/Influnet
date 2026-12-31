@@ -34,7 +34,8 @@ import {
 } from '@influnet/core';
 import { usePopupBusy } from './popup-busy';
 import { useSession } from './session';
-import { getPushOsStatus, syncPushToken } from './push';
+import { askQuietly, getPushOsStatus, syncPushToken } from './push';
+import { notePushAnswer, placeOf } from './push-answers';
 
 const KEY_PREFIX = 'push-prompt:';
 /** Let the screen that triggered this settle (a `router.replace`, a toast) before covering it. */
@@ -119,17 +120,23 @@ export async function askIfPushOff(still: () => boolean): Promise<void> {
 
 /** The button: the OS prompt now, then register this device. Or the phone's Settings, after a no. */
 export async function acceptPushPrompt(): Promise<void> {
-  const { how } = usePushPromptStore.getState();
+  const { how, moment } = usePushPromptStore.getState();
   usePushPromptStore.getState().hide();
   // Coming back with them on registers this phone (PushAskHost).
-  if (how === 'settings') return void Linking.openSettings().catch(() => {});
+  if (how === 'settings') {
+    if (moment) notePushAnswer(placeOf(moment), 'settings');
+    return void Linking.openSettings().catch(() => {});
+  }
   await syncPushToken({ prompt: true });
+  if (moment) notePushAnswer(placeOf(moment), (await getPushOsStatus()) === 'granted' ? 'allowed' : 'refused');
 }
 
 /** "Not now": remember it so we do not nag. */
 export async function dismissPushPrompt(): Promise<void> {
   const { moment } = usePushPromptStore.getState();
   usePushPromptStore.getState().hide();
+  if (moment) notePushAnswer(placeOf(moment), 'not_now');
+  void askQuietly().then((on) => { if (on) void syncPushToken(); });
   // These come back at the next opening, so they are not counted.
   if (moment === 'opened' || moment === 'verified') return;
   const uid = userId();

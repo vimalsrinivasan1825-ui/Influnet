@@ -272,6 +272,12 @@ export const MODULES: Record<string, InsightModule> = {
     tier: 'admin',
     args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
   },
+  push_answers: {
+    rpc: 'admin_push_answers_report',
+    tier: 'admin',
+    args: (_q, r) => ({ p_from: r.from, p_to: r.to }),
+    csv: (d) => d?.joined ?? [],
+  },
   push_devices: {
     rpc: 'admin_push_device_stats',
     tier: 'admin',

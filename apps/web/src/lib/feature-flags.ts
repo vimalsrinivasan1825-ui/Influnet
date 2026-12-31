@@ -31,8 +31,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 
-/** `short_signup`: the app makes a creator's account before Instagram is verified (migration 245). */
-export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate' | 'short_signup';
+/**
+ * `short_signup`: the app makes a creator's account before Instagram is verified (migration 245).
+ * `quiet_push`: after "Not now", an iPhone takes our notifications silently (migration 294).
+ */
+export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate' | 'short_signup' | 'quiet_push';
 
 export const FLAG_KEYS: readonly FlagKey[] = [
   'phone_otp',
@@ -40,6 +43,7 @@ export const FLAG_KEYS: readonly FlagKey[] = [
   'subscriptions',
   'ownership_gate',
   'short_signup',
+  'quiet_push',
 ] as const;
 
 /**
@@ -95,6 +99,8 @@ const ENV_FALLBACK: Record<FlagKey, () => boolean> = {
   subscriptions: () => process.env.SUBSCRIPTIONS_ENABLED === 'true',
   ownership_gate: () => process.env.OWNERSHIP_GATE_ENABLED === 'true',
   short_signup: () => process.env.SHORT_SIGNUP_ENABLED === 'true',
+  // Only its row turns it on.
+  quiet_push: () => false,
 };
 
 interface Row {
@@ -184,6 +190,7 @@ export function allFlags(): Record<FlagKey, boolean> {
     subscriptions: flag('subscriptions'),
     ownership_gate: flag('ownership_gate'),
     short_signup: flag('short_signup'),
+    quiet_push: flag('quiet_push'),
   };
 }
 
