@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { nextCelebration } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
+import { usePopupBusy } from '@/lib/popup-busy';
 import { useSession } from '@/lib/session';
 import { STAR_ART } from '@/lib/level-up-art';
 import { noteGoodMoment } from '@/lib/app-rating';
@@ -77,6 +78,8 @@ export function LevelUpHost({ enabled }: { enabled: boolean }) {
   const card = useLevelUp((s) => s.card);
   const closeCard = useLevelUp((s) => s.closeCard);
   const guideOpen = useGuides((s) => !!s.openId);
+  // The notifications card goes first (components/push-prompt.tsx).
+  const asking = usePopupBusy((s) => s.asking);
   const path = usePathname();
 
   useEffect(() => {
@@ -93,7 +96,7 @@ export function LevelUpHost({ enabled }: { enabled: boolean }) {
     return () => sub.remove();
   }, [player]);
 
-  const item = enabled && !guideOpen && CELEBRATE_ON.has(path) ? nextCelebration(levelUp) : null;
+  const item = enabled && !guideOpen && !asking && CELEBRATE_ON.has(path) ? nextCelebration(levelUp) : null;
   const close = useCallback(() => {
     if (!item) return;
     void noteGoodMoment();
@@ -112,7 +115,7 @@ export function LevelUpHost({ enabled }: { enabled: boolean }) {
           onShare={username ? () => void shareLevelUp(username, item.kind === 'badge' ? { badge: item.badges[0] } : { level: item.level }) : null}
           onClose={close}
         />
-      ) : card && path === '/home' && !guideOpen ? (
+      ) : card && path === '/home' && !guideOpen && !asking ? (
         <StreakPopup levelUp={levelUp} onClose={closeCard} />
       ) : toast ? (
         <StarPill key={toast.id} toast={toast} />

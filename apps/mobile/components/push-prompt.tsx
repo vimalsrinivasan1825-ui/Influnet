@@ -5,7 +5,7 @@
  * on (PushAskHost). The button triggers the real OS prompt, or opens the phone's
  * Settings once the phone has been told no.
  */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { AppState, Keyboard, Platform, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { usePathname } from 'expo-router';
@@ -28,30 +28,23 @@ import { Appear, Button, Txt } from '@/components/ui';
 
 /** Not over a chat or a form somebody is in the middle of. */
 const TABS = ['/home', '/campaigns', '/requests', '/messages', '/projects'];
-/** Let the screen settle, and a pop-up that was about to show go first. */
-const SETTLE = 1200;
-/** Offline, the day's star never answers. */
-const STAR_WAIT = 4000;
+/** Short, so it is up before the day's star has its answer. */
+const SETTLE = 300;
 
-/** Asks a creator at each opening, after any pop-up that is already up. Draws nothing. */
+/** Asks a creator at each opening, before the other pop-ups: they wait for `asking`. Draws nothing. */
 export function PushAskHost({ enabled }: { enabled: boolean }) {
   const player = useLevelUpPlayer();
   const due = usePushPromptStore((s) => s.due);
   const path = usePathname();
-  const starAsked = useLevelUp((s) => s.asked);
   const starCard = useLevelUp((s) => !!s.card || !!nextCelebration(s.levelUp));
   const guideOpen = useGuides((s) => !!s.openId);
   const busy = usePopupBusy((s) => s.open > 0);
   const appCard = useAppCards((s) => !!s.card);
   const held = useHeldForLink();
-  const [waited, setWaited] = useState(false);
 
   useEffect(() => {
     usePushPromptStore.getState().hide();
     askForPushSoon('opened');
-    setWaited(false);
-    const timer = setTimeout(() => setWaited(true), STAR_WAIT);
-    return () => clearTimeout(timer);
   }, [player]);
 
   useEffect(() => {
@@ -70,7 +63,7 @@ export function PushAskHost({ enabled }: { enabled: boolean }) {
   }, [player]);
 
   const ready =
-    enabled && Platform.OS !== 'web' && !!player && !!due && (starAsked || waited) && TABS.includes(path) &&
+    enabled && Platform.OS !== 'web' && !!player && !!due && TABS.includes(path) &&
     !starCard && !guideOpen && !busy && !appCard && !held;
   useEffect(() => {
     if (!ready) return;
