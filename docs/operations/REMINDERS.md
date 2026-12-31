@@ -1,6 +1,6 @@
 # Reminders: one personal message a day, two if it is ignored
 
-Built 2026-12-31 (migrations 285 to 287; personal hours and the second message, 292). It replaces the picker inside the First
+Built 2026-12-31 (migrations 285 to 287; personal hours and the second message, 292 and 293). It replaces the picker inside the First
 collab engine (224) and grows it from creators to brands as well. It builds on the
 owner's notification plans of 25 and 27 December 2026 (kept out of this public repo).
 

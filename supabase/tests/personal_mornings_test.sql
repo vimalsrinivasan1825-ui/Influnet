@@ -1,4 +1,4 @@
--- Migration 292: reminders on each person's own day, and a second one when ignored.
+-- Migrations 292 and 293: reminders on each person's own day, and a second one when ignored.
 -- Runs in one transaction and rolls back. Works at any hour of the day.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -72,6 +72,17 @@ BEGIN
   ASSERT NOT pg_temp.looked_at(late), 'one a day when it is set to one';
   UPDATE public.nudge_settings SET per_day = 2;
   ASSERT NOT pg_temp.looked_at(early) AND NOT pg_temp.looked_at(held), 'two is the end of it';
+
+  -- Looked at before the hour turned in India (at half past in UTC): look again (293).
+  UPDATE public.nudge_settings SET per_day = 2;
+  INSERT INTO public.nudge_seen (user_id, at) VALUES (fresh, date_trunc('hour', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' - INTERVAL '1 minute')
+  ON CONFLICT (user_id) DO UPDATE SET at = EXCLUDED.at;
+  ASSERT pg_temp.looked_at(fresh), 'a new hour in India';
+  UPDATE public.nudge_seen SET at = now() WHERE user_id = fresh;
+  ASSERT NOT pg_temp.looked_at(fresh), 'once an hour';
+  -- Three days away is three calendar days, so it reaches them in their own hour.
+  UPDATE public.profiles SET last_active_at = (now() AT TIME ZONE 'Asia/Kolkata')::DATE::TIMESTAMP AT TIME ZONE 'Asia/Kolkata' - INTERVAL '2 days 1 minute' WHERE id = fresh;
+  ASSERT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notify_people(fresh) -> 0 -> 'options') x WHERE x ->> 'reason' = 'away'), 'three days ago, late in the evening';
 
   -- 5. A live notice is heard, our own reminder in the bell is not.
   INSERT INTO public.notifications (user_id, type, title) VALUES (fresh, 'nudge', 'x');

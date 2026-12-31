@@ -329,6 +329,10 @@ describe('the database and the list agree (migrations 285, 287 and 292)', () => 
       if (!['viewed', 'streak', 'star'].includes(k)) expect(goals, k).toMatch(k.startsWith('collab_') ? /'collab%'/ : k.startsWith('verify') ? /'verify%'/ : new RegExp(`'${k}'`));
     }
   });
+  it('hours turn on the hour in India, not at half past', () => {
+    const fix = readFileSync(join(__dirname, '../../../../supabase/migrations/293_reminders_on_the_hour.sql'), 'utf8');
+    expect(fix).toContain("date_trunc('hour', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'");
+  });
   it('the newest start for test accounts only', () => {
     const rows = personal.slice(personal.indexOf('INSERT INTO public.nudge_kinds'));
     for (const k of ['morning', 'streak_tonight', 'away', 'one_place', 'quieter']) expect(rows, k).toContain(`'${k}'`);
