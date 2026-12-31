@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
@@ -17,12 +19,14 @@ describe('Inzu', () => {
   });
 
   it('says Happy New Year once, and still names what is waiting', () => {
-    expect(talk({ now: midnight, items: request })).toMatchObject({ mood: 'cheer', say: 'Happy New Year, Sourav!', more: "I'm Inzu. A brand wrote to you!" });
+    expect(talk({ now: midnight, items: request })).toMatchObject({ mood: 'cheer', say: 'Happy New Year, Sourav!', more: 'A brand wrote to you!' });
     expect(talk({ now: midnight, seen: ['met', 'ny27'] })).toBeNull();
   });
 
-  it('names the step itself when he is also introducing himself', () => {
-    expect(talk({ seen: [], items: [{ key: 'project-7', title: 'Shoot the content', body: '' }] })?.more).toBe('Your turn: Shoot the content');
+  it('is revealed once, before anything else, and says what waits after it', () => {
+    expect(talk({ seen: [], items: request })).toMatchObject({ reveal: true, say: "Hi, I'm Inzu!" });
+    expect(talk({ seen: [], now: midnight })).toMatchObject({ reveal: true, mood: 'cheer', say: 'Happy New Year, Sourav!' });
+    expect(talk({ items: request })).not.toHaveProperty('reveal');
   });
 
   it('introduces himself once, then only speaks when something waits', () => {
@@ -32,13 +36,22 @@ describe('Inzu', () => {
     expect(talk({ items: [{ key: 'project-7', title: 'Shoot the content', body: '' }, ...request] })?.more).toBe('Shoot the content, and 1 more');
   });
 
+  it('says something on every step of both sign-ups', () => {
+    for (const who of ['creator', 'business']) {
+      const steps = readFileSync(join(__dirname, `../../../mobile/app/(auth)/signup/${who}.tsx`), 'utf8');
+      const titles = [...steps.matchAll(/^\s+title: (?:otpRequired \? '([^']+)' : )?'([^']+)',$/gm)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
+      expect(titles.length).toBeGreaterThan(5);
+      for (const title of titles) expect(signupCue({ title, name: '', username: '', availability: 'idle', onUse: () => {}, password: '' }), title).not.toBeNull();
+    }
+  });
+
   it('keeps every sign-up line short, and offers a free name for a taken one', () => {
     const base = { name: '', username: '', availability: 'idle', onUse: () => {}, password: '' };
     const used: string[] = [];
     const taken = signupCue({ ...base, title: 'Claim your', username: 'arjun', availability: 'taken', free: 'arjunnair', onUse: (u) => used.push(u) });
     taken?.options?.[0].onPress();
     expect(used).toEqual(['arjunnair']);
-    for (const title of ['First, what should', 'Claim your', 'Tell us about', 'Create your', 'Verify your', 'Never miss', 'Add your', 'Your rate', 'Where are']) {
+    for (const title of ['First, what should', 'Claim your', 'Tell us about', 'Create your', 'Verify your', 'Never miss', 'Add your', 'Your rate', 'Where are', 'Your mobile', 'Connect where', 'Confirm your', 'What do you', 'What does', 'How do you']) {
       const cue = signupCue({ ...base, title });
       expect(cue, title).not.toBeNull();
       expect(cue!.say.split(' ').length, title).toBeLessThanOrEqual(7);

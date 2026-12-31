@@ -15,6 +15,7 @@ import { useSession } from '@/lib/session';
 import { inzuSeen, isNewYear, openingTalk, useInzu, type InzuTalkCard } from '@/lib/inzu';
 import { AWAY_MS, greets, openedAgain, shownToday, startToday, useToday } from '@/lib/today';
 import { useGuides } from '@/components/guides/use-guides';
+import { InzuReveal } from '@/components/inzu-reveal';
 import { InzuTalk } from '@/components/inzu-talk';
 
 /** How long the star is given to go first. Offline it never answers. */
@@ -60,22 +61,26 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   const starFirst = !!player && !starAsked && !waited;
   const first = name?.trim().split(/\s+/)[0] ?? null;
   const said = seen && now && due && role ? openingTalk({ items: news ? items : [], name: first, isCreator: role === 'influencer', seen }) : null;
+  const meeting = !asked && !!said?.reveal;
   const done = useCallback(() => {
     useInzu.setState({ card: null });
     inzuSeen(...(isNewYear() ? (['met', 'ny27'] as const) : (['met'] as const)));
+    // They have said hi. What is waiting is what he says next.
+    if (meeting && news) return;
     if (news) close();
     else pass();
-  }, [news, close, pass]);
+  }, [meeting, news, close, pass]);
   const free = enabled && !!userId && path === '/home' && !starFirst && !starCard && !celebrating && !guideOpen && !held;
   const open = free && (!!asked || !!said);
   useEffect(() => {
-    if (open && news) shownToday();
+    if (open && news && !meeting) shownToday();
     // Only when it comes up.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, meeting]);
 
   if (!open) return null;
+  if (meeting) return <><PopupOpen /><InzuReveal card={{ ...said!, options: [{ label: 'Say hi!', onPress: () => {} }] }} onClose={done} /></>;
   const go = news ? items[0] : undefined;
-  const card: InzuTalkCard = asked ?? { ...said!, options: [go ? { label: go.button, onPress: go.onPress } : { label: 'Hi Inzu!', onPress: () => {} }], later: go ? 'Later' : undefined };
+  const card: InzuTalkCard = asked ?? { ...said!, options: [go ? { label: go.button, onPress: go.onPress } : { label: 'Thanks, Inzu!', onPress: () => {} }], later: go ? 'Later' : undefined };
   return <><PopupOpen /><InzuTalk card={card} onClose={done} /></>;
 }

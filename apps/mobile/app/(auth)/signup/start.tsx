@@ -15,6 +15,8 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Check, ChevronLeft, Mail, Phone } from 'lucide-react-native';
 import { SchemeThemeProvider } from '@/lib/theme';
+import { touchInzu, type InzuCue } from '@/lib/inzu';
+import { InzuStay } from '@/components/inzu';
 import { Button, Txt } from '@/components/ui';
 import { LOGO_SOURCE } from '@/components/brand/logo';
 import { BUSINESS_PURPLE, CREATOR_PINK, Hero, Rise, SeamTile, mix, useV3 } from '@/components/onboarding/v3-hero';
@@ -42,6 +44,8 @@ function Chip({ icon, label, accent }: { icon: React.ReactNode; label: string; a
   );
 }
 
+const START: InzuCue = { key: 'start', mood: 'hello', say: "I'll do it with you!" };
+
 function Start() {
   const v = useV3();
   const router = useRouter();
@@ -64,7 +68,7 @@ function Start() {
   const artH = showTile ? withTile : Math.min(236, heroH - artTop);
 
   return (
-    <View style={{ flex: 1, backgroundColor: v.bg }} onLayout={(e) => setFrameH(Math.round(e.nativeEvent.layout.height))}>
+    <View style={{ flex: 1, backgroundColor: v.bg }} onTouchStart={touchInzu} onLayout={(e) => setFrameH(Math.round(e.nativeEvent.layout.height))}>
       <StatusBar style={v.dark ? 'light' : 'dark'} />
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: heroH, paddingBottom: insets.bottom + 16 }}>
       <Hero accent={accent} height={heroH} art={business ? BUSINESS_ART : CREATOR_ART} artTop={artTop} artHeight={artH} artAspect={business ? 900 / 661 : 900 / 701} glowTop={Math.round(heroH * 0.3)} />
@@ -77,6 +81,9 @@ function Start() {
 
       <Rise delay={0} dy={14}>
         <View onLayout={(e) => setCopyH(Math.ceil(e.nativeEvent.layout.height))} style={{ paddingTop: 16, paddingHorizontal: 20 }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 10 }}>
+          <InzuStay cue={START} size={92} inset={16} above />
+        </View>
         <Txt style={{ fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, textAlign: 'center', color: v.ink }}>
           {business ? 'Your next campaign\nstarts here' : 'Your next brand deal\nstarts here'}
         </Txt>

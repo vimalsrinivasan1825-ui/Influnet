@@ -3,8 +3,9 @@
  * components/inzu.tsx.
  *
  * Rules (owner, 2026-12-31): the app keeps its own design and he comes on top of it. One
- * short line, never a paragraph. He talks when a screen opens or someone is stuck, then
- * leaves; left alone he sneaks back in for a look, and in the end he falls asleep.
+ * short line, never a paragraph. In login and sign-up he stays until it is done. Inside the
+ * app he talks when a screen opens or someone is stuck, then leaves; left alone he sneaks
+ * back in for a look, and in the end he falls asleep. Touch him and he always answers.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
@@ -46,7 +47,7 @@ export function onInzuTouched(f: () => void) {
 
 // ── What this phone has seen ────────────────────────────────────────
 type Seen = 'met' | 'ny27';
-const KEY = 'influnet.inzu.v1';
+const KEY = 'influnet.inzu.v2';
 
 export const useInzu = create<{
   /** Null until read from the phone. */
@@ -94,14 +95,16 @@ export function openingTalk({ items, name, isCreator, seen, now }: {
   isCreator: boolean;
   seen: Seen[];
   now?: number;
-}): Pick<InzuTalkCard, 'mood' | 'say' | 'more'> | null {
+}): (Pick<InzuTalkCard, 'mood' | 'say' | 'more'> & { reveal?: boolean }) | null {
+  const party = isNewYear(now) && !seen.includes('ny27');
+  const who = name ? `, ${name}` : '';
+  // Hello first, on its own. What is waiting comes right after it.
+  if (!seen.includes('met')) {
+    return { reveal: true, ...(party ? { mood: 'cheer', say: `Happy New Year${who}!`, more: "I'm Inzu, your new companion!" } : { mood: 'hello', say: "Hi, I'm Inzu!", more: 'Need a hand? Just tap me.' }) };
+  }
   const line = waitingLine(items, isCreator);
   const brief = line ? ('brief' in line ? line.brief : line.say) : null;
-  const who = name ? `, ${name}` : '';
-  if (isNewYear(now) && !seen.includes('ny27')) {
-    return { mood: 'cheer', say: `Happy New Year${who}!`, more: brief ? `I'm Inzu. ${brief}` : "I'm Inzu, your helper here." };
-  }
-  if (!seen.includes('met')) return { mood: 'hello', say: "Hi, I'm Inzu!", more: brief ?? "Stuck? I'll show you the way." };
+  if (party) return { mood: 'cheer', say: `Happy New Year${who}!`, more: brief ?? 'Have a great 2027!' };
   return line && { mood: line.mood, say: line.say, more: line.more };
 }
 
@@ -138,8 +141,20 @@ export function signupCue({ title, name, username, availability, free, onUse, pa
     if (phoneVerified) return { key: 'phone-ok', mood: 'cheer', from: 'left', say: "That's you!" };
     return otpSent ? { key: 'code', mood: 'mail', say: 'Check your messages!' } : { key: 'phone', mood: 'chat', say: "I'll text you a code." };
   }
+  if (title.startsWith('Your mobile')) return { key: 'mobile', mood: 'chat', say: "What's your number?" };
   if (title.startsWith('Never')) return { key: 'notify', mood: 'megaphone', say: "I'll shout when someone writes!" };
   if (title.startsWith('Add your')) return { key: 'instagram', mood: 'point', say: 'Show me your Instagram!' };
+  if (title.startsWith('Connect')) return { key: 'socials', mood: 'point', say: 'Where do you post?' };
+  if (title.startsWith('Confirm')) return { key: 'confirm', mood: 'hello', say: 'Is this you?' };
+  if (title.startsWith('What do you')) return { key: 'niche', mood: 'chat', say: 'What do you love making?' };
+  if (title.startsWith('What does')) return { key: 'about', mood: 'chat', say: 'Tell me about your brand!' };
+  if (title.startsWith('How do you')) return { key: 'style', mood: 'point', say: 'How do you like to work?' };
   if (/^(Where|Your rate)/.test(title)) return { key: 'last', mood: 'proud', say: 'Last one!' };
   return null;
+}
+
+export function loginCue({ adding, password, failed }: { adding: boolean; password: string; failed: boolean }): InzuCue {
+  if (failed) return { key: 'failed', mood: 'oops', say: 'Hmm, try again!' };
+  if (password) return { key: 'password', mood: 'peek', say: "I'm not looking!" };
+  return adding ? { key: 'add', mood: 'hello', say: 'One more? Nice!' } : { key: 'back', mood: 'hello', say: "You're back!" };
 }

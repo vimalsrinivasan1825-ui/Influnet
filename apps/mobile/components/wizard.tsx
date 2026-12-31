@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Button, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
 import { V3Screen } from '@/components/onboarding/v3-step';
-import { InzuLife } from '@/components/inzu';
+import { InzuStay } from '@/components/inzu';
 import { touchInzu, type InzuCue } from '@/lib/inzu';
 import { SignupProblem } from '@/components/signup-problem';
 
@@ -106,7 +106,7 @@ export function WizardStep({
   const navigation = useNavigation();
   // The empty space under the older layout's form: Inzu's size, and whether he fits.
   const [view, setView] = useState({ port: 0, form: 0 });
-  const spare = view.port - view.form;
+  const inzuSize = Math.max(62, Math.min(118, view.port - view.form - 40));
 
   // Both directions live in the header, driven by explicit custom buttons —
   // not the navigator's default back chevron plus a `beforeRemove`
@@ -215,7 +215,7 @@ export function WizardStep({
       <View style={{ flex: 1 }} onTouchStart={touchInzu}>
       <ScreenScroll
         onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.port === h ? p : { ...p, port: h })); }}
-        contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}
+        contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg, paddingBottom: inzuSize + 8 }}
       >
         <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.form === h ? p : { ...p, form: h })); }} style={{ gap: t.spacing.lg }}>
         <WizardProgress step={step} total={total} />
@@ -244,7 +244,7 @@ export function WizardStep({
         ) : null}
         </View>
       </ScreenScroll>
-      {view.port ? <InzuLife cue={inzu} size={Math.max(74, Math.min(118, spare - 40))} roam={spare >= 60} away={!!problem} /> : null}
+      {view.port ? <InzuStay cue={inzu} size={inzuSize} inset={14} /> : null}
       </View>
 
       <StickyFooter>

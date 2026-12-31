@@ -21,7 +21,7 @@ import { ArrowRight, ChevronLeft } from 'lucide-react-native';
 import { SchemeThemeProvider } from '@/lib/theme';
 import { inzuSeen, useInzu, type InzuTalkCard } from '@/lib/inzu';
 import { useIntro } from '@/lib/intro';
-import { InzuTalk } from '@/components/inzu-talk';
+import { InzuReveal } from '@/components/inzu-reveal';
 import { Button, Txt } from '@/components/ui';
 import { CREATOR_PINK, Hero, Pop, Rise, useV3 } from '@/components/onboarding/v3-hero';
 
@@ -54,7 +54,7 @@ const SLIDES = [
   },
 ] as const;
 
-const HELLO: InzuTalkCard = { mood: 'hello', say: "Hi, I'm Inzu!", more: "I'll help you set up.", options: [{ label: "Let's go", onPress: () => {} }] };
+const HELLO: InzuTalkCard = { mood: 'hello', say: "Hi, I'm Inzu!", more: "I'll help you set up.", options: [{ label: 'Say hi!', onPress: () => {} }] };
 const metInzu = () => inzuSeen('met');
 
 function Intro() {
@@ -180,7 +180,7 @@ function Intro() {
         </Pressable>
       </View>
 
-      {meet ? <InzuTalk card={HELLO} onClose={metInzu} /> : null}
+      {meet ? <InzuReveal card={HELLO} onClose={metInzu} /> : null}
     </View>
   );
 }

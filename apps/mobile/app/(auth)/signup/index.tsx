@@ -17,6 +17,8 @@ import * as Haptics from 'expo-haptics';
 import { ArrowRight, ChevronLeft } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SchemeThemeProvider } from '@/lib/theme';
+import { touchInzu, type InzuCue } from '@/lib/inzu';
+import { InzuStay } from '@/components/inzu';
 import { Txt } from '@/components/ui';
 import { LOGO_SOURCE } from '@/components/brand/logo';
 import { BuildStrip } from '@/components/build-strip';
@@ -43,13 +45,15 @@ const OPTIONS: { role: Role; title: string; sub: string; art: number; aspect: nu
   },
 ];
 
+const WHO: InzuCue = { key: 'who', mood: 'point', say: 'Which one?' };
+
 function RoleChoice() {
   const v = useV3();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ flex: 1, backgroundColor: v.bg }}>
+    <View style={{ flex: 1, backgroundColor: v.bg }} onTouchStart={touchInzu}>
       <StatusBar style={v.dark ? 'light' : 'dark'} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 }}>
@@ -72,6 +76,7 @@ function RoleChoice() {
         <Rise delay={0} dy={12}>
           <Txt style={{ marginTop: 16, fontSize: 30, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: v.ink }}>{'Who are you\nhere as?'}</Txt>
           <Txt style={{ marginTop: 8, fontSize: 14.5, lineHeight: 22, color: v.ink2 }}>You can add the other side later.</Txt>
+          <InzuStay cue={WHO} size={104} bottom={-20} inset={0} above />
         </Rise>
 
         {OPTIONS.map((o, i) => (
