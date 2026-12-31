@@ -1,8 +1,8 @@
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, isConsoleOwner, jsonError, withAdmin } from '@/lib/api';
 import { creatableTiers } from '@/lib/admin-access';
 
 /**
- * GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers } }
+ * GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers, isOwner } }
  *
  * Which admin workspace to render. The browser cannot read
  * `profiles.is_super_admin` itself — `authenticated` has no SELECT grant on
@@ -29,6 +29,7 @@ export async function GET(req: Request) {
           permissions: access.permissions,
           hiddenFields: access.hiddenFields,
           creatableTiers: creatableTiers(access),
+          isOwner: access.tier === 'super' && (await isConsoleOwner(auth.supabase, auth.user.id)),
         },
       },
       { headers: { 'Cache-Control': 'no-store' } },

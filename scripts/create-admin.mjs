@@ -44,6 +44,9 @@
  *   neither                      keep the account's current tier; a new admin
  *                                starts as Business / Client Admin.
  *
+ *   --owner                      make this super admin the console's one owner
+ *                                (migration 266): control room and Claude.
+ *
  * ── Team (migration 176) ──────────────────────────────────────────────────
  *   A plain admin made here gets every non-developer section. Narrower admins
  *   and staff are created from the console (Team & roles), where a super admin
@@ -205,6 +208,12 @@ async function main() {
     );
   }
   console.log(`• profile promoted to admin (previous role: ${result?.previous_role ?? 'none'}, super_admin: ${result?.is_super_admin}).`);
+
+  if (flag('owner')) {
+    const { error } = await sb.rpc('set_console_owner', { p_user: userId });
+    if (error) throw new Error(`could not set the owner: ${error.message}`);
+    console.log('• this account is now the owner of the console.');
+  }
 
   // Verify rather than trust the write.
   const { data: check } = await sb.from('profiles').select('role, is_super_admin').eq('id', userId).single();

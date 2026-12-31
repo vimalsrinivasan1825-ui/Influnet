@@ -107,6 +107,9 @@ const spec = {
       "name": "level-up"
     },
     {
+      "name": "mcp"
+    },
+    {
       "name": "notifications"
     },
     {
@@ -1246,6 +1249,66 @@ const spec = {
         }
       }
     },
+    "/api/admin/control": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_control",
+        "summary": "GET /api/admin/control?hours=1|24|168 → { hours, traffic, sessions, current, server } The owner's control room: requests, people signed in, every admin sign-in",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/control/sessions": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_control_sessions",
+        "summary": "DELETE /api/admin/control/sessions { session_ids } → { ended } Signs admins out.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/sessions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/dashboard": {
       "get": {
         "tags": [
@@ -2240,6 +2303,210 @@ const spec = {
         }
       }
     },
+    "/api/admin/mcp/actions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_mcp_actions_by_id",
+        "summary": "POST /api/admin/mcp/actions/[id] { approve } → { status, result } A person decides on something Claude asked for.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/actions/[id]/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/mcp/connect": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_mcp_connect",
+        "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:connect",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_mcp_connect",
+        "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:connect",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/mcp": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_mcp",
+        "summary": "Claude's connection to Influnet, console side.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_mcp",
+        "summary": "Claude's connection to Influnet, console side.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_mcp",
+        "summary": "Claude's connection to Influnet, console side.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/observability": {
       "get": {
         "tags": [
@@ -2996,7 +3263,7 @@ const spec = {
           "admin"
         ],
         "operationId": "get_admin_tier",
-        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers } } Which admin workspace to render.",
+        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers, isOwner } } Which admin workspace to render.",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **any active console member** (`any`).\n\n**Source:** `apps/web/src/app/api/admin/tier/route.ts`",
         "security": [
           {
@@ -6301,6 +6568,167 @@ const spec = {
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/mcp/register": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "post_mcp_register",
+        "summary": "POST /api/mcp/register → the one client id we have (RFC 7591).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `mcp:register` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/mcp/register/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:register",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/mcp": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "get_mcp",
+        "summary": "POST /api/mcp: Claude's way in (docs/operations/CLAUDE_MCP.md).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `mcp:call` 120/60s, `mcp:anon` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/mcp/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:call",
+            "limit": 120,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "mcp:anon",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "post_mcp",
+        "summary": "POST /api/mcp: Claude's way in (docs/operations/CLAUDE_MCP.md).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `mcp:call` 120/60s, `mcp:anon` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/mcp/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:call",
+            "limit": 120,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "mcp:anon",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "delete_mcp",
+        "summary": "POST /api/mcp: Claude's way in (docs/operations/CLAUDE_MCP.md).",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `mcp:call` 120/60s, `mcp:anon` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/mcp/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:call",
+            "limit": 120,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "mcp:anon",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/mcp/token": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "post_mcp_token",
+        "summary": "POST /api/mcp/token (form) → { access_token, refresh_token, … } Swaps a one-time code, or a refresh token, for new tokens.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `mcp:token` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/mcp/token/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "mcp:token",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

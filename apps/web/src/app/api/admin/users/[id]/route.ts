@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, isConsoleOwner, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { allows } from '@/lib/admin-access';
 import { logger } from '@/lib/logger';
@@ -373,6 +373,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       if (blocked.length) {
         return jsonError(403, `You cannot change fields hidden from you (${blocked.join(', ')}).`);
       }
+    }
+
+    // Another super admin could otherwise move the owner's email to their own.
+    if (before?.role === 'admin' && id !== admin.id && (await isConsoleOwner(supabase, id))) {
+      return jsonError(403, "Only the owner can change the owner's account.");
     }
 
     const profileUpdate: Record<string, unknown> = {};

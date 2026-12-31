@@ -1,4 +1,6 @@
 import {
+  Bot,
+  MonitorCog,
   Activity,
   BadgeCheck,
   BadgeIndianRupee,
@@ -154,11 +156,20 @@ const TEAM_GROUP: NavGroup = {
  */
 export function visibleAdminGroups(access: AdminAccess | null): NavGroup[] {
   if (!access) return [];
-  if (access.tier === "super") return [...ADMIN_GROUPS, TEAM_GROUP, ...DEV_GROUPS];
+  if (access.tier === "super") return [...(access.isOwner ? [OWNER_GROUP] : []), ...ADMIN_GROUPS, TEAM_GROUP, ...DEV_GROUPS];
   return [...ADMIN_GROUPS, TEAM_GROUP]
     .map((g) => ({ ...g, items: g.items.filter((i) => canOpenPage(access, i.href.split("?")[0])) }))
     .filter((g) => g.items.length > 0);
 }
+
+/** The one owner's pages (migration 266). */
+const OWNER_GROUP: NavGroup = {
+  label: "Owner",
+  items: [
+    { label: "Control room", href: "/dashboard/admin/control", icon: MonitorCog },
+    { label: "Claude", href: "/dashboard/admin/claude", icon: Bot },
+  ],
+};
 
 /** Developer-only groups, appended for a super admin. */
 const DEV_GROUPS: NavGroup[] = [

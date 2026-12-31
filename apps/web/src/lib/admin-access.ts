@@ -120,9 +120,9 @@ export const ADMIN_MODULE_KEYS: string[] = ADMIN_MODULES.map((m) => m.key);
 export const DEVELOPER_PAGES = [
   '/dashboard/admin/health', '/dashboard/admin/vendors', '/dashboard/admin/observability',
   '/dashboard/admin/rate-limits', '/dashboard/admin/emails',
-  '/dashboard/admin/issues',
+  '/dashboard/admin/issues', '/dashboard/admin/claude', '/dashboard/admin/control',
 ];
-export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues'];
+export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'mcp', 'control'];
 
 /** Routes every active team member needs regardless of sections. */
 const OPEN_API = ['tier', 'todo'];
@@ -159,6 +159,8 @@ export interface AdminAccess {
   /** Section → level. Empty for a super admin, who holds everything. */
   permissions: Record<string, AdminLevel>;
   hiddenFields: string[];
+  /** The one owner (migration 266). For drawing the menu; the server asks again. */
+  isOwner?: boolean;
 }
 
 export const SUPER_ACCESS: AdminAccess = { tier: 'super', permissions: {}, hiddenFields: [] };

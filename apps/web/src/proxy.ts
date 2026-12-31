@@ -5,6 +5,7 @@ import { safeNextPath } from '@/lib/safe-next';
 import { profileSiteRedirect } from '@/lib/profile-redirect';
 import { vendorEnabled } from '@/lib/feature-flags';
 import { PHONE_APP, VIEW_COOKIE, asView, isAppFile, phoneAppRedirect } from '@/lib/phone-app';
+import { countRequest, requestKind } from '@/lib/traffic-log';
 import { SIGNED_OUT_PREFIX, signedOutProfilePath } from '@/lib/public-profile/signed-out-route';
 
 // Next.js 16: the `middleware` file convention was renamed to `proxy`,
@@ -29,6 +30,8 @@ function resolveRequestId(request: NextRequest): string {
 
 export async function proxy(request: NextRequest) {
   const requestId = resolveRequestId(request);
+  const kind = requestKind(request.nextUrl.pathname, request.headers.get('x-influnet-client'));
+  if (kind) countRequest(kind);
 
   // Every handler and server component should see the id, so thread it onto
   // the forwarded request headers rather than only onto the response.
@@ -193,7 +196,10 @@ async function updateSession(request: NextRequest, headers: Headers) {
   if (!user && requiresAuth) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.searchParams.set('next', pathname);
+    // Connecting Claude, and opening what it asked for, carry their request in the address.
+    const keep = /^\/dashboard\/admin\/(claude|control)(\/|$)/.test(pathname) ? url.search : '';
+    if (keep) url.search = '';
+    url.searchParams.set('next', pathname + keep);
     return NextResponse.redirect(url);
   }
 

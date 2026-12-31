@@ -91,6 +91,15 @@ export type AdminAction =
   | 'first_collab_help_done'
   | 'first_collab_reward_done'
   | 'nudge_sent_now'
+  // Claude through /api/mcp (migration 265)
+  | 'mcp_switched'
+  | 'mcp_connected'
+  | 'mcp_connection_ended'
+  | 'mcp_tool_used'
+  | 'mcp_action_approved'
+  | 'mcp_action_declined'
+  // The owner's control room (migration 266)
+  | 'admin_sessions_ended'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
@@ -113,12 +122,13 @@ function serviceClient() {
   });
 }
 
-// Best-effort client IP. Behind Vercel/Azure the left-most x-forwarded-for entry
-// is the caller; it's advisory only and must never be used for authorization.
+// Best-effort client IP: the LAST x-forwarded-for entry, which our own edge
+// appended. Everything before it is whatever the caller sent, so the first entry
+// let an admin write any address into the log. Advisory only, never authorization.
 function clientIp(req?: Request): string | null {
   if (!req) return null;
   const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
+  if (fwd) return fwd.split(',').at(-1)!.trim() || null;
   return req.headers.get('x-real-ip');
 }
 

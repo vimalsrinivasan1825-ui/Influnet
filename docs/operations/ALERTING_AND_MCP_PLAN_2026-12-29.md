@@ -155,6 +155,8 @@ Google Search Console, which is free, and consider Semrush when SEO is a real ch
 
 ## 7. Part D: the Influnet MCP server
 
+> Built 2026-12-31, with approvals: [CLAUDE_MCP.md](CLAUDE_MCP.md).
+
 **Connect today, no build:** Sentry (`mcp.sentry.dev`) and PostHog
 (`mcp.posthog.com/mcp`, in read-only mode) run their own MCP servers.
 

@@ -450,6 +450,30 @@ enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
   is refused; a database where the table does not exist yet (176 unapplied)
   keeps the pre-team behaviour.
 
+## Claude reads Influnet through `/api/mcp`
+
+Migration 265, `apps/web/src/lib/mcp/`, guide in
+[docs/operations/CLAUDE_MCP.md](docs/operations/CLAUDE_MCP.md). It ships switched off.
+
+- **Its token can never change anything.** `propose_action` saves a request; the
+  owner approves it on `/dashboard/admin/control`, and it runs the console's own route
+  with their sign-in. Do not add a tool that writes.
+- **An admin GET route must stay a read.** Claude calls them through `mcpReadRequest()`.
+- A new report needs its function in `mcp_report()`; a new table is closed to it until a
+  migration runs `mcp_reader_sync()`.
+
+## One owner above the super admins
+
+Migration 266, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
+`console_owner` holds one row. `withOwner()` guards the control room and Claude, and
+always asks for the authenticator. No page can change who the owner is; only
+`scripts/create-admin.mjs --owner` can.
+
+- **`is_admin()` needs the sign-in to still exist** in `auth.sessions`, so signing an
+  admin out works at once. Keep that condition when you replace the function.
+- Requests are counted in `proxy.ts` and `withAdmin` (`lib/traffic-log.ts`): numbers
+  and page names only. Never add an address, a query or a customer.
+
 ## Testing
 
 `tests/e2e/` holds an API-level multi-account harness — far faster than the

@@ -88,7 +88,7 @@ export function useAdminAccess(enabled = true): { access: AdminAccessView | null
   };
 }
 
-export function useAdminTier(enabled = true): { isSuperAdmin: boolean; loading: boolean } {
+export function useAdminTier(enabled = true): { isSuperAdmin: boolean; isOwner: boolean; loading: boolean } {
   const { access, loading } = useAdminAccess(enabled);
-  return { isSuperAdmin: access?.tier === 'super', loading };
+  return { isSuperAdmin: access?.tier === 'super', isOwner: access?.isOwner === true, loading };
 }
