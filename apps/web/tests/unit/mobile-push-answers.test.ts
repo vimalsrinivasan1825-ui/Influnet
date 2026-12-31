@@ -8,13 +8,16 @@ vi.mock('../../../mobile/lib/api', () => ({ endpoints: { recordPushAnswer: async
 vi.mock('../../../mobile/lib/build-info', () => ({ appVersion: () => '1.0.3' }));
 vi.mock('../../../mobile/lib/session', () => ({ useSession: { getState: () => session } }));
 
+// Not written inside import(): the website's build would then check the phone app's code too.
+const FILE = '../../../mobile/lib/push-answers';
+
 describe('answers to the notifications question', () => {
   let m: any;
   beforeEach(async () => {
     vi.resetModules();
     sent.length = 0;
     session.profile = null;
-    m = await import(/* @vite-ignore */ '../../../mobile/lib/push-answers');
+    m = await import(/* @vite-ignore */ FILE);
   });
 
   it('waits for the account while signing up, then goes once', () => {
