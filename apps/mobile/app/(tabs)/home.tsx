@@ -57,6 +57,9 @@ import { BioLineCard } from '@/components/bio-line-card';
 import { useBioLineDue } from '@/lib/bio-line';
 import { RankCard } from '@/components/rank-card';
 import { AskBar } from '@/components/ask-bar';
+import { INZU } from '@/components/inzu';
+import { InzuHome } from '@/components/inzu-home';
+import { isNewYear, touchInzu, useInzu, type InzuOption } from '@/lib/inzu';
 import { HomeHero, HomeTopBar, type HeroSlide } from '@/components/home-hero';
 import { HomeHeader } from '@/components/home-header';
 import { NeedShortcuts, type Need, type Shortcut } from '@/components/home-needs';
@@ -270,6 +273,10 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saying]);
   const greeted = useToday(greets);
+  // Whatever he had to say in the middle has been said.
+  const inzuOn = useInzu((s) => s.on);
+  const met = useInzu((s) => !!s.seen?.includes('met') && (!isNewYear() || s.seen.includes('ny27')));
+  const inzuReady = met && !greeted && nudge !== 'celebrate';
 
   const shortcuts: Shortcut[] = [
     { key: 'proposals', art: HOME_ART.proposal, label: 'Proposals', count: proposals, onPress: openProposals },
@@ -492,7 +499,7 @@ export default function HomeScreen() {
   ];
 
   // ── The coloured top ────────────────────────────────────────────
-  // Four fixed slides: their level, stars, getting verified, all badges. This list
+  // Fixed slides: their level, Inzu, stars, getting verified, all badges. This list
   // is the one place to change for a season or a festival. Proposals, requests and
   // messages are not here on purpose: they are on the shortcuts below.
   const level = isCreator ? levelByNumber(levelUp?.level) : null;
@@ -523,6 +530,30 @@ export default function HomeScreen() {
   }
   if (levelUp) {
     slides.push({ key: 'badges', stack: level?.level ?? 1, title: 'All badges', body: level ? `You are at level ${level.level} of ${LEVELS.length}` : `${LEVELS.length} levels to reach`, button: 'See all', onPress: go('/level?show=badges') });
+  }
+
+  // Inzu's own card, second: he is new. He leads for the first three days of 2027.
+  const firstName = (home?.profile.name ?? profile?.name ?? '').trim().split(/\s+/)[0] || null;
+  const help: InzuOption[] = isCreator
+    ? [
+        verification && !verification.badge ? { label: 'Get verified', onPress: go('/verification') } : { label: 'Share my link', onPress: () => void shareProfile() },
+        { label: 'Ask something', onPress: go('/ask') },
+      ]
+    : [
+        { label: 'Find a creator', onPress: go('/search') },
+        { label: 'Post a campaign', onPress: go('/campaigns/new') },
+      ];
+  if (home && inzuOn) {
+    const party = isNewYear();
+    slides.splice(party ? 0 : Math.min(1, slides.length), 0, {
+      key: 'inzu',
+      art: INZU[party ? 'cheer' : 'hello'],
+      stands: true,
+      title: party ? 'Happy 2027!' : 'Meet Inzu',
+      body: party ? "I'm Inzu, your new helper" : "Stuck? I'll show you the way",
+      button: 'Say hi',
+      onPress: () => useInzu.setState({ card: { mood: 'hello', say: firstName ? `Hey ${firstName}!` : 'Hey!', more: 'What do you need?', options: help, later: 'Just saying hi' } }),
+    });
   }
 
   /** The next account to prove. Null once there is none left. */
@@ -570,6 +601,7 @@ export default function HomeScreen() {
         }}
       />
 
+      <View style={{ flex: 1 }} onTouchStart={touchInzu}>
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={() => {
@@ -753,6 +785,9 @@ export default function HomeScreen() {
           </>
         )}
       </ScreenScroll>
+      </View>
+
+      <InzuHome ready={!!home && inzuReady} focused={focused} greeting={greeting()} name={firstName} help={help} />
 
       {/* After the page, so it is drawn over it. */}
       <HomeTopBar look={look} size={heroSize} scroll={heroScroll}>

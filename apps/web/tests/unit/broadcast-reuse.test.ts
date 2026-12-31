@@ -23,6 +23,12 @@ describe('using a broadcast again', () => {
   it('never starts a second repeat, or reuses an old time', () => {
     expect(formFromBroadcast(sent, presets)).toMatchObject({ frequency: 'once', send_at: '' });
   });
+  it('sends at night only when that draft says so', () => {
+    const night = { ...sent, respect_quiet_hours: false };
+    expect(formFromBroadcast({ ...night, status: 'draft' }, presets).at_night).toBe(true);
+    expect(formFromBroadcast(night, presets).at_night).toBe(false);
+    expect(formFromBroadcast({ ...sent, status: 'draft' }, presets).at_night).toBe(false);
+  });
   it('keeps the schedule of a draft', () => {
     const f = formFromBroadcast({ ...sent, status: 'draft' }, presets);
     expect(f).toMatchObject({ frequency: 'weekly', time_ist: '18:30', by_weekday: [3] });

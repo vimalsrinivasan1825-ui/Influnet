@@ -48,6 +48,7 @@ const LABEL: Record<string, string> = {
   vendor_expo_push: "Expo — push notifications",
   phone_website: "Phone website — the app in a browser",
   support_auto: "Support — automatic answers",
+  inzu: "Inzu, the mascot in the app",
 };
 
 function sqlFor(key: string, enable: boolean) {

@@ -30,6 +30,8 @@ import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, ChevronLeft } from 'lucide-react-native';
+import { InzuStay } from '@/components/inzu';
+import { touchInzu, useInzu, type InzuCue } from '@/lib/inzu';
 import { Button, EdgeFade, Txt } from '@/components/ui';
 import { KeyboardAvoider, RevealFocusedInputProvider, useScrollFocusedInputIntoView } from '@/components/ui/keyboard-avoider';
 import { useKeyboard } from '@/lib/use-keyboard';
@@ -118,6 +120,8 @@ export function V3Screen({
   below,
   error,
   notice,
+  inzu,
+  inzuSide,
   hideBack,
   stepKey = 'one',
   dir = 1,
@@ -138,6 +142,10 @@ export function V3Screen({
   error?: string | null;
   /** Pinned above the button, so it is seen however far the form is scrolled. */
   notice?: ReactNode;
+  /** What Inzu says here. He stands on the button, over the free space above it. */
+  inzu?: InzuCue | null;
+  /** The side with nothing to press on this screen. */
+  inzuSide?: 'left' | 'right';
   hideBack?: boolean;
   /** Changes when the step changes: the content slides, the header and button stay. */
   stepKey?: string | number;
@@ -158,6 +166,12 @@ export function V3Screen({
   const [footerH, setFooterH] = useState(0);
   const [form, setForm] = useState<{ key: string | number; h: number } | null>(null);
   const kb = useKeyboard();
+  // The empty band between the form and the button, which is where Inzu fits.
+  const [view, setView] = useState({ port: 0, form: 0 });
+  const spare = Math.floor((view.port - view.form) / 2);
+  const inzuOn = useInzu((s) => s.on);
+  // Small where the form needs the room; it can then be scrolled clear of him.
+  const inzuSize = Math.max(58, Math.min(118, spare + 4));
   const lift = useRef(new Animated.Value(0)).current;
   // The first step arrives with the navigator's own slide, so it only reveals;
   // later steps slide in as well.
@@ -265,6 +279,7 @@ export function V3Screen({
     <V3Context.Provider value={{ accent, compact: kb.shown }}>
       <View
         style={{ flex: 1, backgroundColor: v.bg }}
+        onTouchStart={inzu !== undefined ? touchInzu : undefined}
         onLayout={(e) => {
           const h = Math.round(e.nativeEvent.layout.height);
           setFrameH((p) => (Platform.OS === 'web' && !kb.shown ? h : Math.max(p, h)));
@@ -297,7 +312,7 @@ export function V3Screen({
 
               <Animated.View style={{ flex: 1, marginTop: Animated.add(gap, headerH) }}>
                 <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} accessible={false}>
-                  <View ref={viewportRef} collapsable={false} style={{ flex: 1 }}>
+                  <View ref={viewportRef} collapsable={false} style={{ flex: 1 }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.port === h ? p : { ...p, port: h })); }}>
                     <RevealFocusedInputProvider value={reveal}>
                       <ScrollView
                         ref={scrollRef}
@@ -307,11 +322,12 @@ export function V3Screen({
                         showsVerticalScrollIndicator={false}
                         // Short content sits in the middle of the space between the
                         // art and the button, so nothing is left stranded at the top.
-                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 16 }}
+                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: inzuOn && inzu !== undefined && spare < inzuSize ? inzuSize : 16 }}
                       >
                         <View
                           onLayout={(e) => {
                             const h = Math.ceil(e.nativeEvent.layout.height);
+                            setView((p) => (p.form === h ? p : { ...p, form: h }));
                             if (!kb.shown) setForm((p) => (p?.key === stepKey && p.h === h ? p : { key: stepKey, h }));
                           }}
                         >
@@ -354,6 +370,10 @@ export function V3Screen({
               ) : null}
               {progress ? <V3Progress step={progress.step} total={progress.total} compact={kb.shown} /> : <View style={{ flex: 1 }} />}
             </View>
+
+            {inzu !== undefined && view.port ? (
+              <InzuStay cue={inzu} bottom={-9} size={inzuSize} side={inzuSide} inset={18} />
+            ) : null}
           </View>
 
           <View

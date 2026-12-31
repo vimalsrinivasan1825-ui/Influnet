@@ -16,6 +16,7 @@ import { isGuideVisible } from '@/lib/guide-visibility';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useKeyboard } from '@/lib/use-keyboard';
+import { useInzu } from '@/lib/inzu';
 import { Txt } from '@/components/ui';
 import { useGuides } from './use-guides';
 
@@ -63,6 +64,11 @@ export function GuideAutoRunHost() {
   useEffect(() => {
     if (openId) setCandidate(null);
   }, [openId]);
+
+  // Inzu stands in the same place on Home; he waits.
+  useEffect(() => {
+    useInzu.setState({ pill: !!candidate });
+  }, [candidate]);
 
   // With the keyboard up there is no room: it landed on the field being typed in.
   if (!candidate || typing) return null;

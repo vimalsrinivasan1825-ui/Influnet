@@ -43,6 +43,8 @@ export function formFromBroadcast(b: Record<string, any>, presets: { key: string
     grouped: b.group_size != null,
     group_size: b.group_size ?? 50,
     group_minutes: b.group_minutes ?? 30,
+    // A copy goes back to waiting for the morning.
+    at_night: draft && b.respect_quiet_hours === false,
     // A copy goes out once: copying the repeat as well would leave two running.
     frequency: draft ? b.frequency ?? 'once' : 'once',
     send_at: draft && b.send_at && new Date(b.send_at) > new Date() ? localInput(new Date(b.send_at)) : '',

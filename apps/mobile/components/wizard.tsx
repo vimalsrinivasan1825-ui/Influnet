@@ -12,6 +12,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { Button, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
 import { V3Screen } from '@/components/onboarding/v3-step';
+import { InzuStay } from '@/components/inzu';
+import { touchInzu, useInzu, type InzuCue } from '@/lib/inzu';
 import { SignupProblem } from '@/components/signup-problem';
 
 /** Segmented progress rail — filled segments, not a percentage. */
@@ -68,6 +70,7 @@ export function WizardStep({
   onSignIn,
   footer,
   art,
+  inzu = null,
 }: {
   step: number;
   total: number;
@@ -96,9 +99,15 @@ export function WizardStep({
   footer?: ReactNode;
   /** Mobile v3 layout (docs/design/mobile-v3). Omit for the older layout. */
   art?: { src: number; aspect: number; height?: number };
+  /** What Inzu says on this step (lib/inzu.ts). */
+  inzu?: InzuCue | null;
 }) {
   const t = useTheme();
   const navigation = useNavigation();
+  // The empty space under the older layout's form: Inzu's size, and whether he fits.
+  const [view, setView] = useState({ port: 0, form: 0 });
+  const inzuOn = useInzu((s) => s.on);
+  const inzuSize = Math.max(62, Math.min(118, view.port - view.form - 40));
 
   // Both directions live in the header, driven by explicit custom buttons —
   // not the navigator's default back chevron plus a `beforeRemove`
@@ -193,6 +202,7 @@ export function WizardStep({
         notice={problem}
         cta={{ label: nextLabel, onPress: onNext, disabled: nextDisabled, loading: busy }}
         below={footer}
+        inzu={inzu}
         stepKey={step}
         dir={dir}
       >
@@ -203,7 +213,12 @@ export function WizardStep({
 
   return (
     <KeyboardAvoider>
-      <ScreenScroll contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg }}>
+      <View style={{ flex: 1 }} onTouchStart={touchInzu}>
+      <ScreenScroll
+        onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.port === h ? p : { ...p, port: h })); }}
+        contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg, ...(inzuOn && { paddingBottom: inzuSize + 8 }) }}
+      >
+        <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.form === h ? p : { ...p, form: h })); }} style={{ gap: t.spacing.lg }}>
         <WizardProgress step={step} total={total} />
 
         <View style={{ gap: 8 }}>
@@ -228,7 +243,10 @@ export function WizardStep({
             {preview}
           </View>
         ) : null}
+        </View>
       </ScreenScroll>
+      {view.port ? <InzuStay cue={inzu} size={inzuSize} inset={14} /> : null}
+      </View>
 
       <StickyFooter>
         {problem}

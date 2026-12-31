@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 import { SchemeThemeProvider, useTheme } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
+import { loginCue } from '@/lib/inzu';
 import { useSession } from '@/lib/session';
 import { Field, Txt } from '@/components/ui';
 import { V3Screen } from '@/components/onboarding/v3-step';
@@ -102,6 +103,8 @@ function LoginScreen() {
       title={adding ? 'Add an\naccount' : 'Welcome back'}
       sub={adding ? 'Sign in to another account. You can switch between them any time.' : message?.slice(0, 120) || 'Sign in with your email to pick up where you left off.'}
       error={error}
+      inzu={busy ? null : loginCue({ adding, password, failed: !!error })}
+      inzuSide="left"
       hideBack={!router.canGoBack()}
       cta={{ label: 'Sign in', onPress: signIn, loading: busy, disabled: !canSubmit }}
       below={

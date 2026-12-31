@@ -6,7 +6,7 @@ import { auditAdmin } from '@/lib/admin-audit';
  * The cards that come up when the app opens (migration 245).
  *
  * POST   { card }                 → a new one
- * PATCH  { id, card } | { settings } → change one, or the rules and the short signup (super admin)
+ * PATCH  { id, card } | { settings } → change one, or the rules, the short signup and Inzu (super admin)
  * DELETE ?id=                     → remove one, with its history
  */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
@@ -33,6 +33,7 @@ const Settings = z.object({
   setup_daily_max: z.number().int().min(1).max(50),
   verify_days: z.number().int().min(1).max(60),
   short_signup: z.boolean(),
+  inzu: z.boolean(),
 }).partial().strict().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const id = z.string().uuid();
 const Change = z.union([z.object({ id, card: Card.partial() }).strict(), z.object({ settings: Settings }).strict()]);
@@ -65,10 +66,11 @@ export async function PATCH(req: Request) {
     const now = new Date().toISOString();
     if ('settings' in parsed.data) {
       if (auth.access.tier !== 'super') return jsonError(403, 'Only a super admin can change this');
-      const { short_signup, ...rules } = parsed.data.settings;
-      if (short_signup !== undefined) {
+      const { short_signup, inzu, ...rules } = parsed.data.settings;
+      for (const [key, enabled] of [['short_signup', short_signup], ['inzu', inzu]] as const) {
+        if (enabled === undefined) continue;
         // Reaches phones within about two minutes: 45s here, 60s in the app's config.
-        const flag = await auth.supabase.from('feature_flags').upsert({ key: 'short_signup', enabled: short_signup, description: 'Set from App cards & signup in the console' }, { onConflict: 'key' });
+        const flag = await auth.supabase.from('feature_flags').upsert({ key, enabled, description: 'Set from App cards & signup in the console' }, { onConflict: 'key' });
         if (flag.error) return failed(flag.error);
       }
       const { error } = await auth.supabase.from('app_card_settings').update({ ...rules, updated_by: auth.user.id, updated_at: now }).eq('id', true);
