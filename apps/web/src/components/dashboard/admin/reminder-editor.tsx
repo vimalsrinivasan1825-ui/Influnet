@@ -68,7 +68,8 @@ export function ReminderEditor({ message: m, words, tests, canManage, save, test
         <div className="flex flex-col gap-6 overflow-y-auto px-5 py-5 text-sm">
           <div className="rounded-2xl bg-surface-muted p-4 sm:p-6">
             <div className="mx-auto max-w-sm rounded-2xl border border-hairline bg-surface-card px-4 py-3 shadow-[var(--shadow-card)]">
-              <p className="flex items-center gap-1.5 text-xs text-content-muted"><span className="size-3.5 rounded bg-brand" aria-hidden />Influnet</p>
+              <p className="flex items-center gap-1.5 text-xs text-content-muted">{/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/phone-preview/app-icon.webp" alt="" className="size-4 rounded" />Influnet</p>
               <p className="mt-1 break-words font-semibold text-content">{seen.title}</p>
               <p className="break-words text-content-soft">{seen.body}</p>
             </div>
