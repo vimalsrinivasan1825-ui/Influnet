@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { CreditCard, Search } from "lucide-react";
-import { BarChart, CHART_COLORS } from "@/components/ui/chart";
+import { BarChart, CHART_COLORS, ChartLegend, MixBar } from "@/components/ui/chart";
 import {
   AdminPage, Badge, Button, DataTable, DateRangeBar, ExportButton, Input, KpiRow,
   SectionCard, StatRows, buildQuery, dateTime, defaultRange, nf, pct, prettyStage, rupees, useInsight,
@@ -44,6 +44,10 @@ export default function PaymentsPage() {
     Manual: Math.round((r.manual_paise ?? 0) / 100),
   }));
 
+  const daily: any[] = data?.series ?? [];
+  const day = (key: string) => daily.map((r) => Number(r[key] ?? 0));
+  const total = (key: "Projects" | "Pro" | "Manual") => `₹${nf.format(series.reduce((n: number, r: any) => n + r[key], 0))}`;
+
   return (
     <AdminPage
       eyebrow="Influnet dashboard"
@@ -64,16 +68,27 @@ export default function PaymentsPage() {
         loading={loading}
         columns={5}
         items={[
-          { label: "Total received", value: rupees(s.total_paise, { compact: true }), tone: "brand", hint: `${rupees(s.manual_paise, { compact: true })} of it manual` },
-          { label: "Creator payments", value: rupees(s.gmv_paise, { compact: true }), tone: "success", hint: `${s.paid ?? 0} succeeded` },
-          { label: "Pro revenue", value: rupees(s.pro_revenue_paise, { compact: true }), tone: "warning", hint: `${s.pro_new ?? 0} new · ${s.pro_renewals ?? 0} renewals` },
+          { label: "Total received", value: rupees(s.total_paise, { compact: true }), tone: "brand", hint: `${rupees(s.manual_paise, { compact: true })} of it manual`, trend: daily.map((r) => (r.project_paise ?? 0) + (r.pro_paise ?? 0) + (r.manual_paise ?? 0)) },
+          { label: "Creator payments", value: rupees(s.gmv_paise, { compact: true }), tone: "success", hint: `${s.paid ?? 0} succeeded`, trend: day("project_paise") },
+          { label: "Pro revenue", value: rupees(s.pro_revenue_paise, { compact: true }), tone: "warning", hint: `${s.pro_new ?? 0} new · ${s.pro_renewals ?? 0} renewals`, trend: day("pro_paise") },
           { label: "Success rate", value: pct(s.success_rate, 1), tone: "info", hint: "Online payments only" },
           { label: "Failed", value: nf.format(s.failed ?? 0), tone: s.failed > 0 ? "warning" : "neutral", inverse: true, hint: `${nf.format(s.abandoned ?? 0)} more never finished` },
         ]}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard eyebrow="Trend" title="Money received per day" className="lg:col-span-2">
+        <SectionCard
+          eyebrow="Trend"
+          title="Money received per day"
+          className="lg:col-span-2"
+          action={series.length > 0 && (
+            <ChartLegend items={[
+              { label: "Creator payments", color: CHART_COLORS[2], value: total("Projects") },
+              { label: "Pro", color: CHART_COLORS[3], value: total("Pro") },
+              { label: "Manual", color: CHART_COLORS[0], value: total("Manual") },
+            ]} />
+          )}
+        >
           {series.length === 0 ? (
             <p className="py-12 text-center text-sm text-content-muted">No payments in this range.</p>
           ) : (
@@ -95,7 +110,7 @@ export default function PaymentsPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         {([["flow", "Where it came from"], ["method", "How it was paid"], ["kind", "What it was for"]] as const).map(([k, title]) => (
           <SectionCard key={k} eyebrow="Split" title={title}>
-            <StatRows formatter={(v) => rupees(v)} rows={(data?.split?.[k] ?? []).map((r: any) => ({ label: `${SPLIT_LABEL[r.key] ?? prettyStage(r.key)} (${nf.format(r.count)})`, value: r.amount_paise }))} />
+            <MixBar format={(v) => rupees(v)} parts={(data?.split?.[k] ?? []).map((r: any) => ({ label: SPLIT_LABEL[r.key] ?? prettyStage(r.key), note: `${nf.format(r.count)}`, value: r.amount_paise }))} />
           </SectionCard>
         ))}
       </div>

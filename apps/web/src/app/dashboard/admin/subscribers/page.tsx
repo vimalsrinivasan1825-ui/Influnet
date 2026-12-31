@@ -12,7 +12,7 @@ import { Linked } from "@/components/dashboard/admin/linked";
 import { useEffect, useState } from "react";
 import { BellRing, Crown } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
-import { BarChart, CHART_COLORS } from "@/components/ui/chart";
+import { BarChart, CHART_COLORS, ChartLegend } from "@/components/ui/chart";
 import {
   AdminPage, Badge, Button, DataTable, ExportButton, KpiRow, SectionCard,
   ago, buildQuery, dateOnly, nf, pct, rupees, useInsight,
@@ -193,7 +193,11 @@ export default function SubscribersPage() {
         )}
       </SectionCard>
 
-      <SectionCard eyebrow="History" title="New vs renewals per month">
+      <SectionCard
+        eyebrow="History"
+        title="New vs renewals per month"
+        action={<ChartLegend items={[{ label: "New", color: CHART_COLORS[0] }, { label: "Renewals", color: CHART_COLORS[2] }, { label: "Lapsed", color: CHART_COLORS[6] }]} />}
+      >
         {monthly.length === 0 ? (
           <p className="py-12 text-center text-sm text-content-muted">No subscription history yet.</p>
         ) : (

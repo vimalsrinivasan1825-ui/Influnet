@@ -45,6 +45,15 @@ html[data-console="dark"] {
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-raised: 0 8px 24px -8px rgba(0, 0, 0, 0.7);
   --shadow-pop: 0 18px 44px -14px rgba(0, 0, 0, 0.8);
+  /* Chart series on a dark card: the same hues as light, stepped for it. */
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
   color-scheme: dark;
 }
 
@@ -127,8 +136,8 @@ html[data-console] body { background: var(--surface); color: var(--content); fon
 @media (max-width: 640px) { .console-theme button { padding: 0 8px; } .console-theme span { display: none; } }
 
 /* ------------------------------------------------------------ page */
-.admin-page { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1480px; min-width: 0; margin: 0 auto; padding: 22px 24px 40px; }
-@media (max-width: 720px) { .admin-page { padding: 16px 16px 32px; } }
+.admin-page { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 1480px; min-width: 0; margin: 0 auto; padding: 28px 32px 56px; }
+@media (max-width: 720px) { .admin-page { gap: 18px; padding: 16px 16px 32px; } }
 html[data-console] .admin-page h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 
 /* A short fade and lift as each page arrives. */
@@ -146,16 +155,21 @@ html[data-console] .admin-page h1 { font-size: 22px; font-weight: 600; letter-sp
 /* ------------------------------------------------------------ shared primitives */
 html[data-console] [data-slot="card"],
 html[data-console] [data-slot="stat"] { border-radius: 10px; box-shadow: var(--shadow-card); }
-html[data-console] [data-slot="card-head"] { padding: 14px 18px; }
-html[data-console] [data-slot="card-body"] { padding-left: 18px; padding-right: 18px; }
+html[data-console] [data-slot="card-head"] { padding: 18px 22px; }
+html[data-console] [data-slot="card-body"] { padding-left: 22px; padding-right: 22px; }
+@media (max-width: 720px) {
+  html[data-console] [data-slot="card-head"] { padding: 14px 16px; }
+  html[data-console] [data-slot="card-body"] { padding-left: 16px; padding-right: 16px; }
+}
 
-html[data-console] [data-slot="stat"] { padding: 14px 16px; }
+html[data-console] [data-slot="stat"] { padding: 18px 20px; }
+@media (max-width: 720px) { html[data-console] [data-slot="stat"] { padding: 14px; } }
 html[data-console] [data-slot="stat-label"] { font-size: 13px; color: var(--content-muted); }
 html[data-console] [data-slot="stat-value"] { font-size: 26px; font-variant-numeric: tabular-nums; }
 
 html[data-console] [data-slot="table"] { font-size: 13.5px; }
 html[data-console] [data-slot="table"] thead th { height: 38px; padding-top: 0; padding-bottom: 0; background: var(--surface-muted); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-html[data-console] [data-slot="table"] tbody td { height: 46px; padding-top: 6px; padding-bottom: 6px; }
+html[data-console] [data-slot="table"] tbody td { height: 52px; padding-top: 6px; padding-bottom: 6px; }
 html[data-console] [data-slot="table"] tbody tr:hover td { background: var(--surface-muted); }
 
 /* ------------------------------------------------------------ readable text

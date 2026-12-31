@@ -340,12 +340,14 @@ export interface Kpi {
   icon?: React.ReactNode;
   /** Lower is better — flips the colour of the delta chip. */
   inverse?: boolean;
+  /** Daily values for the small trend line under the number. */
+  trend?: number[];
 }
 
 export function KpiRow({ items, loading, columns = 4 }: { items: Kpi[]; loading?: boolean; columns?: 3 | 4 | 5 }) {
   if (loading) {
     return (
-      <div className={cn("grid grid-cols-2 gap-3", columns === 5 ? "lg:grid-cols-5" : columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+      <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", columns === 5 ? "lg:grid-cols-5" : columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
         {Array.from({ length: columns }).map((_, i) => (
           <Skeleton key={i} className="h-[6.5rem] rounded-2xl" />
         ))}
@@ -353,7 +355,7 @@ export function KpiRow({ items, loading, columns = 4 }: { items: Kpi[]; loading?
     );
   }
   return (
-    <div className={cn("grid grid-cols-2 gap-3", columns === 5 ? "lg:grid-cols-5" : columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+    <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", columns === 5 ? "lg:grid-cols-5" : columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
       {items.map((k) => {
         const d = k.current != null ? deltaOf(k.current, k.previous) : undefined;
         return (
@@ -364,6 +366,7 @@ export function KpiRow({ items, loading, columns = 4 }: { items: Kpi[]; loading?
             hint={k.hint}
             tone={k.tone ?? "brand"}
             icon={k.icon}
+            trend={k.trend}
             delta={d ? { ...d, bad: (d.direction === "up") === !!k.inverse } : undefined}
           />
         );

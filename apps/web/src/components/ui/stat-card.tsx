@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Figure } from "@/components/ui/figure";
+import { Sparkline } from "@/components/ui/chart";
 
 type Tone = "brand" | "success" | "warning" | "info" | "neutral";
 
@@ -20,6 +21,7 @@ function StatCard({
   hint,
   icon,
   delta,
+  trend,
   className,
 }: {
   label: string;
@@ -29,6 +31,8 @@ function StatCard({
   tone?: Tone;
   /** `bad` sets the colour when up is not good news; without it, up is good. */
   delta?: { value: string; direction: "up" | "down"; bad?: boolean };
+  /** Day-by-day values over the same period, drawn as a small line. */
+  trend?: number[];
   className?: string;
 }) {
   return (
@@ -64,6 +68,11 @@ function StatCard({
         )}
       </div>
       {hint && <p className="mt-1.5 text-xs text-content-muted">{hint}</p>}
+      {trend && trend.length > 1 && (
+        <div className="mt-auto pt-3" aria-hidden>
+          <Sparkline data={trend.map((value) => ({ value }))} height={32} color="var(--series-1, #2a78d6)" />
+        </div>
+      )}
     </div>
   );
 }

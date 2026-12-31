@@ -121,11 +121,11 @@ function AreaChart({
               type="monotone"
               dataKey={a.dataKey}
               stroke={color}
-              strokeWidth={2.5}
+              strokeWidth={2}
               fill={`url(#${gid}-${a.dataKey})`}
               dot={false}
               isAnimationActive={false}
-              activeDot={{ r: 5, fill: color, strokeWidth: 2, stroke: "#fff" }}
+              activeDot={{ r: 5, fill: color, strokeWidth: 2, stroke: "var(--surface-card)" }}
             />
           );
         })}
@@ -162,7 +162,10 @@ function BarChart({
           <Bar
             key={bar.dataKey}
             dataKey={bar.dataKey}
-            radius={[4, 4, 0, 0]}
+            // Only the top of a stack is rounded, and a surface line parts its pieces.
+            radius={stacked && bi < bars.length - 1 ? 0 : [4, 4, 0, 0]}
+            stroke={stacked ? "var(--surface-card)" : undefined}
+            strokeWidth={stacked ? 1 : 0}
             maxBarSize={44}
             isAnimationActive={false}
             stackId={stacked ? bar.stackId || "stack" : undefined}
@@ -284,7 +287,103 @@ function ChartLegend({
   );
 }
 
+/**
+ * Parts of one whole as a single stacked bar, each part named with its exact
+ * value underneath — the bar gives the shape, the list gives the numbers.
+ */
+function MixBar({
+  parts,
+  format = (v: number) => v.toLocaleString("en-IN"),
+  empty = "Nothing yet.",
+}: {
+  parts: { label: string; value: number; color?: string; note?: string }[];
+  format?: (v: number) => string;
+  empty?: string;
+}) {
+  const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
+  if (total === 0) return <p className="py-6 text-center text-sm text-content-muted">{empty}</p>;
+  const painted = parts.map((p, i) => ({ ...p, color: p.color ?? CHART_COLORS[i % CHART_COLORS.length], share: (Math.max(0, p.value) / total) * 100 }));
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+        {painted.filter((p) => p.value > 0).map((p) => (
+          <div key={p.label} title={`${p.label}: ${format(p.value)}`} style={{ flexGrow: p.share, flexBasis: 0, minWidth: 4, background: p.color }} />
+        ))}
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {painted.map((p) => (
+          <li key={p.label} className="flex items-baseline gap-2.5 text-sm">
+            <span className="size-2.5 shrink-0 translate-y-px rounded-full" style={{ background: p.color }} aria-hidden />
+            <span className="min-w-0 flex-1 text-content-soft">
+              {p.label}
+              {p.note && <span className="text-content-muted"> · {p.note}</span>}
+            </span>
+            <span className="font-semibold text-content tabular-nums">{format(p.value)}</span>
+            <span className="w-10 text-right text-xs text-content-muted tabular-nums">{Math.round(p.share)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Each measure for this period against the one before, as two thin bars. */
+function CompareBars({
+  rows,
+  format = (v: number) => v.toLocaleString("en-IN"),
+}: {
+  rows: { label: string; current: number; previous: number }[];
+  format?: (v: number) => string;
+}) {
+  const max = Math.max(1, ...rows.flatMap((r) => [r.current, r.previous]));
+  return (
+    <div className="flex flex-col gap-5">
+      <ChartLegend items={[{ label: "This period", color: CHART_COLORS[0] }, { label: "The period before", color: "var(--hairline-strong)" }]} />
+      {rows.map((r) => (
+        <div key={r.label} className="flex flex-col gap-1.5">
+          <span className="text-sm text-content-soft">{r.label}</span>
+          {([["This period", r.current, CHART_COLORS[0], "font-semibold text-content"], ["The period before", r.previous, "var(--hairline-strong)", "text-content-muted"]] as const).map(
+            ([when, value, color, text]) => (
+              <div key={when} className="flex items-center gap-3" title={`${r.label}, ${when.toLowerCase()}: ${format(value)}`}>
+                <div className="h-2 flex-1">
+                  <div className="h-full rounded-r-[4px]" style={{ width: `${(value / max) * 100}%`, background: color }} />
+                </div>
+                <span className={`w-16 shrink-0 text-right text-xs tabular-nums ${text}`}>
+                  <span className="sr-only">{when}: </span>
+                  {format(value)}
+                </span>
+              </div>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** How far one count goes into another, e.g. verified out of all creators. */
+function Meter({ label, value, max }: { label: string; value: number; max: number }) {
+  const share = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-content-soft">{label}</span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-content">{value.toLocaleString("en-IN")}</span>
+          <span className="text-content-muted"> of {max.toLocaleString("en-IN")} · {Math.round(share)}%</span>
+        </span>
+      </div>
+      <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-2 overflow-hidden rounded-full" style={{ background: "color-mix(in oklab, var(--series-1, #2a78d6) 18%, transparent)" }}>
+        <div className="h-full rounded-full" style={{ width: `${share}%`, background: CHART_COLORS[0] }} />
+      </div>
+    </div>
+  );
+}
+
 export {
+  MixBar,
+  CompareBars,
+  Meter,
   AreaChart,
   BarChart,
   DonutChart,

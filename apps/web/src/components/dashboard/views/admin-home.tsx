@@ -3,11 +3,7 @@
 import { useState } from "react";
 import {
   BadgeCheck,
-  Building2,
-  Clock,
-  FolderKanban,
   Send,
-  Star,
   Users,
   HeartPulse,
   PlugZap,
@@ -19,24 +15,25 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AreaChart } from "@/components/ui/chart";
+import { AreaChart, ChartLegend, CompareBars, MixBar } from "@/components/ui/chart";
 import { DateRangeBar, ErrorBanner, KpiRow, defaultRange, nf, rupees, useInsight } from "@/components/dashboard/admin/kit";
 import { canOpenPage } from "@/lib/admin-access";
-import { StatCard } from "@/components/ui/stat-card";
 import { SectionCard } from "@/components/ui/section-card";
-import { Reveal, Stagger } from "@/components/ui/motion";
-import { CHART_COLORS, DonutChart } from "@/components/ui/chart";
+import { Reveal } from "@/components/ui/motion";
+import { CHART_COLORS } from "@/components/ui/chart";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import { Attention } from "@/components/dashboard/admin/attention";
 import type { AdminHomeData } from "./types";
 
-/** The founder report for the chosen period: tiles against the period before, and the daily trend. */
+/** The founder report for the chosen period: tiles against the period before, and the daily trends. */
 function PeriodNumbers() {
   const [range, setRange] = useState(defaultRange(30));
   const { data, loading, error, reload } = useInsight<any>("founder", range);
   const cur = data?.current ?? {};
   const prev = data?.previous ?? {};
-  const series = (data?.series ?? []).map((r: any) => ({
+  const daily: any[] = data?.series ?? [];
+  const trend = (key: string) => daily.map((r) => Number(r[key] ?? 0));
+  const series = daily.map((r) => ({
     name: new Date(r.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
     Signups: r.signups,
     Active: r.active,
@@ -57,67 +54,62 @@ function PeriodNumbers() {
           <KpiRow
             loading={loading}
             items={[
-              { label: "Signups", value: nf.format(cur.signups ?? 0), current: cur.signups, previous: prev.signups, hint: `${cur.signups_creators ?? 0} creators · ${cur.signups_businesses ?? 0} businesses` },
-              { label: "Active users", value: nf.format(cur.active_users ?? 0), current: cur.active_users, previous: prev.active_users },
-              { label: "Requests sent", value: nf.format(cur.requests_sent ?? 0), current: cur.requests_sent, previous: prev.requests_sent, hint: `${cur.requests_accepted ?? 0} accepted` },
-              { label: "Projects started", value: nf.format(cur.projects_created ?? 0), current: cur.projects_created, previous: prev.projects_created, hint: `${cur.projects_completed ?? 0} completed` },
-              { label: "Payments volume", value: rupees(cur.gmv_paise, { compact: true }), current: cur.gmv_paise, previous: prev.gmv_paise, hint: `${cur.payments_paid ?? 0} payments` },
-              { label: "Pro revenue", value: rupees(cur.pro_revenue_paise, { compact: true }), current: cur.pro_revenue_paise, previous: prev.pro_revenue_paise },
+              { label: "Signups", value: nf.format(cur.signups ?? 0), current: cur.signups, previous: prev.signups, hint: `${cur.signups_creators ?? 0} creators · ${cur.signups_businesses ?? 0} businesses`, trend: trend("signups") },
+              { label: "Active users", value: nf.format(cur.active_users ?? 0), current: cur.active_users, previous: prev.active_users, trend: trend("active") },
+              { label: "Requests sent", value: nf.format(cur.requests_sent ?? 0), current: cur.requests_sent, previous: prev.requests_sent, hint: `${cur.requests_accepted ?? 0} accepted`, trend: trend("requests") },
+              { label: "Projects started", value: nf.format(cur.projects_created ?? 0), current: cur.projects_created, previous: prev.projects_created, hint: `${cur.projects_completed ?? 0} completed`, trend: trend("projects") },
+              { label: "Payments volume", value: rupees(cur.gmv_paise, { compact: true }), current: cur.gmv_paise, previous: prev.gmv_paise, hint: `${cur.payments_paid ?? 0} payments`, trend: trend("gmv_paise") },
+              { label: "Pro revenue", value: rupees(cur.pro_revenue_paise, { compact: true }), current: cur.pro_revenue_paise, previous: prev.pro_revenue_paise, trend: trend("pro_paise") },
               { label: "Accounts closed", value: nf.format(cur.deletions ?? 0), current: cur.deletions, previous: prev.deletions, inverse: true },
               { label: "Monthly recurring", value: rupees(data?.totals?.mrr_paise, { compact: true }), hint: `${data?.totals?.active_pro ?? 0} Pro subscribers` },
             ]}
           />
-          <SectionCard title="Signups, activity and deals, day by day">
-            {loading ? (
-              <Skeleton className="h-[260px] w-full" />
-            ) : series.length === 0 ? (
+          {loading ? (
+            <Skeleton className="h-[300px] w-full rounded-xl" />
+          ) : series.length === 0 ? (
+            <SectionCard title="Day by day">
               <p className="py-12 text-center text-sm text-content-muted">Nothing recorded in this period.</p>
-            ) : (
-              <AreaChart
-                data={series}
-                config={Object.fromEntries(TREND.map((k, i) => [k, { label: k, color: CHART_COLORS[i] }]))}
-                areas={TREND.map((k, i) => ({ dataKey: k, color: CHART_COLORS[i] }))}
-                height={260}
+            </SectionCard>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <SectionCard title="Active users per day">
+                <AreaChart data={series} config={{ Active: { label: "Active users", color: CHART_COLORS[0] } }} areas={[{ dataKey: "Active", color: CHART_COLORS[0] }]} height={240} />
+              </SectionCard>
+              <SectionCard title="Signups, requests and new projects per day" bodyClassName="flex flex-col gap-3">
+                <ChartLegend items={DEALS.map((k, i) => ({ label: k, color: CHART_COLORS[i] }))} />
+                <AreaChart
+                  data={series}
+                  config={Object.fromEntries(DEALS.map((k, i) => [k, { label: k, color: CHART_COLORS[i] }]))}
+                  areas={DEALS.map((k, i) => ({ dataKey: k, color: CHART_COLORS[i] }))}
+                  height={212}
+                />
+              </SectionCard>
+            </div>
+          )}
+          {!loading && (
+            <SectionCard title="From request to finished work" eyebrow="What happened in each period">
+              <CompareBars
+                rows={[
+                  { label: "Requests sent", current: cur.requests_sent ?? 0, previous: prev.requests_sent ?? 0 },
+                  { label: "Requests accepted", current: cur.requests_accepted ?? 0, previous: prev.requests_accepted ?? 0 },
+                  { label: "Projects started", current: cur.projects_created ?? 0, previous: prev.projects_created ?? 0 },
+                  { label: "Projects completed", current: cur.projects_completed ?? 0, previous: prev.projects_completed ?? 0 },
+                ]}
               />
-            )}
-          </SectionCard>
+            </SectionCard>
+          )}
         </>
       )}
     </>
   );
 }
 
-const TREND = ["Signups", "Active", "Requests", "Projects"];
-
-function Row({
-  color,
-  label,
-  value,
-}: {
-  color: string;
-  label: string;
-  value: number;
-}) {
-  return (
-    <div className="flex items-center justify-between py-2.5">
-      <div className="flex items-center gap-2.5">
-        <span className="size-2 rounded-full" style={{ background: color }} />
-        <span className="text-sm text-content-soft">{label}</span>
-      </div>
-      <span className="text-sm font-semibold text-content tabular-nums">{value.toLocaleString("en-IN")}</span>
-    </div>
-  );
-}
+const DEALS = ["Signups", "Requests", "Projects"];
 
 export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
   const { access } = useAdminAccess();
   const isSuperAdmin = access?.tier === "super";
   const may = (page: string) => !!access && canOpenPage(access, page);
-
-  const audience = [
-    { name: "Businesses", value: s.total_businesses, fill: CHART_COLORS[0] },
-    { name: "Influencers", value: s.total_influencers, fill: CHART_COLORS[1] },
-  ];
 
   return (
     <div className="admin-page">
@@ -145,71 +137,46 @@ export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
 
       <Attention />
 
-      {/* Standing totals */}
-      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4" start={0.05}>
-        <StatCard label="Total users" value={nf.format(s.total_users)} icon={<Users />} hint="On the platform" />
-        <StatCard label="Businesses" value={nf.format(s.total_businesses)} icon={<Building2 />} hint="Registered brands" />
-        <StatCard label="Influencers" value={nf.format(s.total_influencers)} icon={<Star />} hint="Registered creators" />
-        <StatCard
-          label="Pending approvals"
-          value={nf.format(s.pending_approvals)}
-          icon={<Clock />}
-          hint={s.pending_approvals > 0 ? "Need review" : "All clear"}
-        />
-      </Stagger>
-
       {may("/dashboard/admin/founder") && <PeriodNumbers />}
 
-      {/* Breakdown */}
+      {/* Where the platform stands today. */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Reveal delay={0.1}>
-          <SectionCard eyebrow="Audience" title="User mix" className="h-full">
-            <DonutChart data={audience} height={200} centerLabel="Users" centerValue={s.total_users} />
-          </SectionCard>
-        </Reveal>
-
-        <Reveal delay={0.15}>
-          <SectionCard
-            eyebrow="Collaborations"
-            title="Requests"
-            className="h-full"
-            action={
-              <ButtonLink href="/dashboard/admin/collabs" variant="link" size="sm">
-                View
-              </ButtonLink>
-            }
-          >
-            <div className="-my-2.5 flex flex-col divide-y divide-hairline">
-              <Row color="var(--content-muted)" label="Total requests" value={s.total_collabs} />
-              <Row color="var(--ok-mark)" label="Active" value={s.active_collabs} />
-              <Row color="var(--warn-mark)" label="Pending response" value={s.pending_collabs} />
-            </div>
-          </SectionCard>
-        </Reveal>
-
-        <Reveal delay={0.2}>
-          <SectionCard
-            eyebrow="Campaigns"
-            title="Projects"
-            className="h-full"
-            action={
-              <ButtonLink href="/dashboard/admin/projects" variant="link" size="sm">
-                View
-              </ButtonLink>
-            }
-          >
-            <div className="-my-2.5 flex flex-col divide-y divide-hairline">
-              <Row color="var(--info-mark)" label="Active projects" value={s.active_projects} />
-              <Row color="var(--ok-mark)" label="Completed" value={s.completed_projects} />
-            </div>
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-hairline bg-surface-muted px-4 py-3">
-              <FolderKanban className="size-4 text-content-muted" />
-              <span className="text-xs text-content-soft">
-                Manage every campaign from the projects console.
-              </span>
-            </div>
-          </SectionCard>
-        </Reveal>
+        <SectionCard eyebrow="People" title={`${nf.format(s.total_users)} users`} className="h-full">
+          <MixBar
+            parts={[
+              { label: "Creators", value: s.total_influencers },
+              { label: "Businesses", value: s.total_businesses },
+              { label: "Team", value: Math.max(0, s.total_users - s.total_influencers - s.total_businesses) },
+            ].filter((p) => p.label !== "Team" || p.value > 0)}
+          />
+        </SectionCard>
+        <SectionCard
+          eyebrow="Requests"
+          title={`${nf.format(s.total_collabs)} in all`}
+          className="h-full"
+          action={<ButtonLink href="/dashboard/admin/collabs" variant="link" size="sm">View</ButtonLink>}
+        >
+          <MixBar
+            parts={[
+              { label: "Active", value: s.active_collabs, color: CHART_COLORS[0] },
+              { label: "Waiting for a reply", value: s.pending_collabs, color: CHART_COLORS[1] },
+              { label: "Everything else", value: Math.max(0, s.total_collabs - s.active_collabs - s.pending_collabs), color: "var(--hairline-strong)" },
+            ]}
+          />
+        </SectionCard>
+        <SectionCard
+          eyebrow="Projects"
+          title={`${nf.format(s.active_projects + s.completed_projects)} running or finished`}
+          className="h-full"
+          action={<ButtonLink href="/dashboard/admin/projects" variant="link" size="sm">View</ButtonLink>}
+        >
+          <MixBar
+            parts={[
+              { label: "Running", value: s.active_projects },
+              { label: "Completed", value: s.completed_projects },
+            ]}
+          />
+        </SectionCard>
       </div>
 
       <Reveal delay={0.24}>

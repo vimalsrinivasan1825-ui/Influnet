@@ -13,7 +13,7 @@ import {
   BadgeCheck, Building2, CircleDollarSign, Crown, FolderKanban,
   LineChart, Send, Sparkles, Users, Wallet,
 } from "lucide-react";
-import { AreaChart, BarChart, CHART_COLORS } from "@/components/ui/chart";
+import { AreaChart, BarChart, CHART_COLORS, ChartLegend, Meter } from "@/components/ui/chart";
 import {
   AdminPage, DateRangeBar, ExportButton, KpiRow, SectionCard, StatRows,
   buildQuery, defaultRange, nf, pct, rupees, useInsight,
@@ -43,6 +43,9 @@ export default function FounderDashboardPage() {
     "Failure rate": r.payment_failure_rate_pct ?? 0,
   }));
 
+  const daily: any[] = data?.series ?? [];
+  const day = (key: string) => daily.map((r) => Number(r[key] ?? 0));
+
   return (
     <AdminPage
       eyebrow="Workspace"
@@ -62,25 +65,30 @@ export default function FounderDashboardPage() {
       <KpiRow
         loading={loading}
         items={[
-          { label: "Signups", value: nf.format(cur.signups ?? 0), current: cur.signups, previous: prev.signups, icon: <Users />, hint: `${cur.signups_creators ?? 0} creators · ${cur.signups_businesses ?? 0} businesses` },
-          { label: "Active users", value: nf.format(cur.active_users ?? 0), current: cur.active_users, previous: prev.active_users, tone: "info", icon: <Sparkles />, hint: `DAU ${activity.dau ?? 0} · MAU ${activity.mau ?? 0}` },
-          { label: "GMV", value: rupees(cur.gmv_paise, { compact: true }), current: cur.gmv_paise, previous: prev.gmv_paise, tone: "success", icon: <CircleDollarSign />, hint: `${cur.payments_paid ?? 0} payments` },
-          { label: "Pro revenue", value: rupees(cur.pro_revenue_paise, { compact: true }), current: cur.pro_revenue_paise, previous: prev.pro_revenue_paise, tone: "warning", icon: <Crown />, hint: `MRR ${rupees(totals.mrr_paise, { compact: true })}` },
+          { label: "Signups", value: nf.format(cur.signups ?? 0), current: cur.signups, previous: prev.signups, trend: day("signups"), icon: <Users />, hint: `${cur.signups_creators ?? 0} creators · ${cur.signups_businesses ?? 0} businesses` },
+          { label: "Active users", value: nf.format(cur.active_users ?? 0), current: cur.active_users, previous: prev.active_users, trend: day("active"), tone: "info", icon: <Sparkles />, hint: `DAU ${activity.dau ?? 0} · MAU ${activity.mau ?? 0}` },
+          { label: "GMV", value: rupees(cur.gmv_paise, { compact: true }), current: cur.gmv_paise, previous: prev.gmv_paise, trend: day("gmv_paise"), tone: "success", icon: <CircleDollarSign />, hint: `${cur.payments_paid ?? 0} payments` },
+          { label: "Pro revenue", value: rupees(cur.pro_revenue_paise, { compact: true }), current: cur.pro_revenue_paise, previous: prev.pro_revenue_paise, trend: day("pro_paise"), tone: "warning", icon: <Crown />, hint: `MRR ${rupees(totals.mrr_paise, { compact: true })}` },
         ]}
       />
 
       <KpiRow
         loading={loading}
         items={[
-          { label: "Requests", value: nf.format(cur.requests_sent ?? 0), current: cur.requests_sent, previous: prev.requests_sent, icon: <Send />, tone: "brand", hint: `${cur.requests_accepted ?? 0} accepted` },
-          { label: "Projects started", value: nf.format(cur.projects_created ?? 0), current: cur.projects_created, previous: prev.projects_created, icon: <FolderKanban />, tone: "info" },
+          { label: "Requests", value: nf.format(cur.requests_sent ?? 0), current: cur.requests_sent, previous: prev.requests_sent, trend: day("requests"), icon: <Send />, tone: "brand", hint: `${cur.requests_accepted ?? 0} accepted` },
+          { label: "Projects started", value: nf.format(cur.projects_created ?? 0), current: cur.projects_created, previous: prev.projects_created, trend: day("projects"), icon: <FolderKanban />, tone: "info" },
           { label: "Projects completed", value: nf.format(cur.projects_completed ?? 0), current: cur.projects_completed, previous: prev.projects_completed, icon: <BadgeCheck />, tone: "success" },
           { label: "Deletions", value: nf.format(cur.deletions ?? 0), current: cur.deletions, previous: prev.deletions, icon: <Building2 />, tone: cur.deletions > 0 ? "warning" : "neutral", inverse: true, hint: "Accounts closed" },
         ]}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard eyebrow="Trend" title="Signups, activity and deals" className="lg:col-span-2">
+        <SectionCard
+          eyebrow="Trend"
+          title="Signups, requests and new projects"
+          className="lg:col-span-2"
+          action={<ChartLegend items={[{ label: "Signups", color: CHART_COLORS[0] }, { label: "Requests", color: CHART_COLORS[1] }, { label: "Projects", color: CHART_COLORS[2] }]} />}
+        >
           {series.length === 0 ? (
             <p className="py-12 text-center text-sm text-content-muted">No data in this range.</p>
           ) : (
@@ -88,28 +96,24 @@ export default function FounderDashboardPage() {
               data={series}
               config={{
                 Signups: { label: "Signups", color: CHART_COLORS[0] },
-                Active: { label: "Active", color: CHART_COLORS[1] },
-                Requests: { label: "Requests", color: CHART_COLORS[2] },
-                Projects: { label: "Projects", color: CHART_COLORS[3] },
+                Requests: { label: "Requests", color: CHART_COLORS[1] },
+                Projects: { label: "Projects", color: CHART_COLORS[2] },
               }}
               areas={[
                 { dataKey: "Signups", color: CHART_COLORS[0] },
-                { dataKey: "Active", color: CHART_COLORS[1] },
-                { dataKey: "Requests", color: CHART_COLORS[2] },
-                { dataKey: "Projects", color: CHART_COLORS[3] },
+                { dataKey: "Requests", color: CHART_COLORS[1] },
+                { dataKey: "Projects", color: CHART_COLORS[2] },
               ]}
               height={260}
             />
           )}
         </SectionCard>
 
-        <SectionCard eyebrow="Right now" title="Platform totals">
+        <SectionCard eyebrow="Right now" title="Platform totals" bodyClassName="flex flex-col gap-5">
+          <Meter label="Creators verified" value={totals.verified_creators ?? 0} max={totals.creators ?? 0} />
+          <Meter label="Businesses approved" value={totals.approved_businesses ?? 0} max={totals.businesses ?? 0} />
           <StatRows
             rows={[
-              { label: "Creators", value: totals.creators ?? 0 },
-              { label: "Businesses", value: totals.businesses ?? 0 },
-              { label: "Verified creators", value: totals.verified_creators ?? 0 },
-              { label: "Approved businesses", value: totals.approved_businesses ?? 0 },
               { label: "Active projects", value: totals.active_projects ?? 0 },
               { label: "Live campaigns", value: totals.live_campaigns ?? 0 },
               { label: "Pro subscribers", value: totals.active_pro ?? 0 },
@@ -118,8 +122,21 @@ export default function FounderDashboardPage() {
         </SectionCard>
       </div>
 
+      <SectionCard eyebrow="Trend" title="Active users per day">
+        {series.length === 0 ? (
+          <p className="py-12 text-center text-sm text-content-muted">No data in this range.</p>
+        ) : (
+          <AreaChart data={series} config={{ Active: { label: "Active users", color: CHART_COLORS[0] } }} areas={[{ dataKey: "Active", color: CHART_COLORS[0] }]} height={200} />
+        )}
+      </SectionCard>
+
       <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard eyebrow="Money" title="Revenue per day" className="lg:col-span-2">
+        <SectionCard
+          eyebrow="Money"
+          title="Revenue per day"
+          className="lg:col-span-2"
+          action={<ChartLegend items={[{ label: "Creator payments", color: CHART_COLORS[2] }, { label: "Pro", color: CHART_COLORS[3] }]} />}
+        >
           {series.length === 0 ? (
             <p className="py-12 text-center text-sm text-content-muted">No payments in this range.</p>
           ) : (

@@ -14,6 +14,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, InputGroup } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MixBar } from "@/components/ui/chart";
+import { StatRows } from "@/components/dashboard/admin/kit";
+import { SectionCard } from "@/components/ui/section-card";
 
 const STAGE_LABELS: Record<string, string> = {
   collaboration_started: "Started",
@@ -111,6 +114,26 @@ export default function AdminProjectsPage() {
         <div className="flex items-center gap-3 rounded-2xl border border-danger/20 bg-danger-soft px-5 py-4 text-sm font-semibold text-danger">
           <AlertTriangle className="size-5 shrink-0" />
           {error}
+        </div>
+      )}
+
+      {!loading && projects.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SectionCard eyebrow="Projects listed here" title="By status">
+            <MixBar
+              parts={[...new Set(projects.map((p) => p.status))].map((status) => ({
+                label: status === "active" ? "Active" : styleForStatus(status).label,
+                value: projects.filter((p) => p.status === status).length,
+              }))}
+            />
+          </SectionCard>
+          <SectionCard eyebrow="Running now" title="Where active projects are">
+            <StatRows
+              rows={Object.entries(STAGE_LABELS)
+                .map(([stage, label]) => ({ label: String(label), value: projects.filter((p) => p.status === "active" && p.current_stage === stage).length }))
+                .filter((r) => r.value > 0)}
+            />
+          </SectionCard>
         </div>
       )}
 
