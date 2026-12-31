@@ -7,7 +7,7 @@
  * Admin-only: list campaigns in pending_review, approve/remove them.
  */
 import { z } from 'zod';
-import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, jsonError, withAdmin } from '@/lib/api';
 
 const PatchSchema = z.object({
   action: z.enum(['approve', 'reject', 'remove']),
@@ -16,12 +16,11 @@ const PatchSchema = z.object({
 
 export async function GET(req: Request) {
   try {
-    // withAdmin is the gate (admin role + the Campaigns section). Queries keep
-    // running as the caller, so RLS and the campaign triggers see the admin's
-    // own JWT exactly as before.
+    // withAdmin is the gate. The table has no admin policy, so reading as the
+    // caller returned an empty review queue; read with the service role.
     const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
-    const supabase = callerClient(req);
+    const { supabase } = auth;
 
     const url = new URL(req.url);
     const status = url.searchParams.get('status') || 'pending_review';

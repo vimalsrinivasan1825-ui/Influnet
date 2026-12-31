@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withAdmin, withAuth } from '@/lib/api';
+import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { VERIFICATION_NOTIFICATION } from '@/lib/verification';
 import { cached } from '@/lib/admin-cache';
 import { chunk, fetchAllRows } from '@/lib/paginate';
@@ -179,9 +179,12 @@ const VALID = ['verified', 'rejected', 'needs_more_info'] as const;
 // only because they go through a plain table update on a different route.
 export async function PATCH(req: Request) {
   try {
-    const auth = await withAuth(req, { role: 'admin' });
+    // withAdmin, not withAuth: this must ask for the second factor and the
+    // Approvals section like every other admin write.
+    const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
-    const { supabase, user } = auth;
+    const { user } = auth;
+    const supabase = callerClient(req);
 
     const body = await req.json();
     const { user_id, status, notes } = body as { user_id?: string; status?: string; notes?: string };

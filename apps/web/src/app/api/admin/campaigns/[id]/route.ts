@@ -6,7 +6,7 @@
  * Admin-only: approve (pending_review → live), reject, or remove a campaign.
  */
 import { z } from 'zod';
-import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
 const PatchSchema = z.object({
@@ -19,12 +19,12 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    // withAdmin is the gate (admin role + the Campaigns section). Queries keep
-    // running as the caller, so RLS and the campaign triggers see the admin's
-    // own JWT exactly as before.
+    // withAdmin is the gate. The table has no admin policy, so saving as the
+    // caller changed nothing and answered 404. The "business must be approved"
+    // trigger applies to the service role too.
     const auth = await withAdmin(req);
     if (!auth.ok) return auth.res;
-    const supabase = callerClient(req);
+    const { supabase } = auth;
     const { id } = await context.params;
 
     const parsed = PatchSchema.safeParse(await req.json().catch(() => ({})));
@@ -61,7 +61,11 @@ export async function PATCH(
       .select()
       .single();
 
-    if (error || !campaign) return jsonError(404, 'Campaign not found');
+    if (error?.message?.includes('business_not_approved')) {
+      return jsonError(409, 'Approve the business first. Its campaign cannot go live before that.');
+    }
+    if (error && error.code !== 'PGRST116') return jsonError(500, 'Could not update this campaign', error);
+    if (!campaign) return jsonError(404, 'Campaign not found');
 
     await auditAdmin({
       actorId: auth.user.id,
