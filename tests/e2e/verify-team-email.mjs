@@ -75,8 +75,9 @@ try {
   await invite.fill('#password', teamPassword);
   await invite.fill('#confirm', teamPassword);
   await invite.click('button[type=submit]');
-  await invite.waitForURL(/\/dashboard\/admin/, { timeout: 45_000 });
-  check('after choosing a password they are in the console', true);
+  // The built site stops at the team sign-in; `next dev` goes straight on, as they are signed in.
+  await invite.waitForURL(/\/dashboard\/admin|\/login\?team=1/, { timeout: 45_000 });
+  check('after choosing a password they reach the console or its sign-in', true);
 
   const plain = await signIn(teamPassword);
   check('their normal email + team password opens the console', plain.path.startsWith('/dashboard/admin'), plain.path);
