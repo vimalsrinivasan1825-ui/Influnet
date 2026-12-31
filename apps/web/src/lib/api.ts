@@ -23,6 +23,7 @@ import {
   type AdminAccess,
   type AdminLevel,
 } from './admin-access';
+import { isOwnerApi, withoutOwner, type OwnerIdentity } from './admin-owner';
 
 /**
  * Is this "error" actually an HTML page from something in front of the database?
@@ -42,6 +43,9 @@ function looksLikeUpstreamHtml(error: any): boolean {
   const msg = typeof error?.message === 'string' ? error.message : '';
   return /^\s*<(!doctype|html)\b/i.test(msg);
 }
+
+/** What an address that does not exist answers, and one this person must not know of. */
+export const adminNotFound = () => jsonError(404, 'Not found');
 
 export function jsonError(status: number, publicMessage: string, error?: any) {
   // An HTML body from upstream is an availability problem, not a server fault
@@ -141,6 +145,19 @@ export function adminMfaProblem(input: {
  */
 const accessByRequest = new WeakMap<Request, AdminAccess>();
 
+/** The owner, when somebody else is asking (migration 272). */
+const hiddenByRequest = new WeakMap<Request, OwnerIdentity>();
+
+/** The account this admin must not see or be told about, or null. */
+export function hiddenAdminFor(req: Request): OwnerIdentity | null {
+  return hiddenByRequest.get(req) ?? null;
+}
+
+function leaveOutOwner<T>(req: Request, value: T): T {
+  const owner = hiddenByRequest.get(req);
+  return owner ? withoutOwner(value, owner) : value;
+}
+
 export function adminAccessFor(req: Request): AdminAccess | null {
   return accessByRequest.get(req) ?? null;
 }
@@ -170,7 +187,8 @@ function changeMarker(text: string): string {
  */
 export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
   const hidden = accessByRequest.get(req)?.hiddenFields ?? [];
-  const safe = hidden.length ? redactHidden(body, hidden) : body;
+  const seen = leaveOutOwner(req, body);
+  const safe = hidden.length ? redactHidden(seen, hidden) : seen;
   // An answer to a write: the saved admin reads are out of date.
   if (req.method !== 'GET') bustAdminCache();
   if (req.method !== 'GET' || init) return NextResponse.json(safe, init);
@@ -189,7 +207,8 @@ export function adminJson(req: Request, body: unknown, init?: ResponseInit) {
 
 export function adminRows<T>(req: Request, rows: T): T {
   const hidden = accessByRequest.get(req)?.hiddenFields ?? [];
-  return hidden.length ? redactHidden(rows, hidden) : rows;
+  const seen = leaveOutOwner(req, rows);
+  return hidden.length ? redactHidden(seen, hidden) : seen;
 }
 
 /**
@@ -262,7 +281,7 @@ export async function resolveAdminAccess(
  * numbers and devices are always hidden.
  */
 const mcpReaders = new WeakMap<Request, User>();
-const MCP_ACCESS: AdminAccess = { ...SUPER_ACCESS, hiddenFields: ['email', 'phone', 'device'] };
+const MCP_ACCESS: AdminAccess = { ...SUPER_ACCESS, isOwner: true, hiddenFields: ['email', 'phone', 'device'] };
 
 export function mcpReadRequest(path: string, user: { id: string; email: string }): Request {
   const req = new Request(new URL(path, 'http://mcp.invalid'));
@@ -280,8 +299,8 @@ function sectionLabel(key: string): string {
 //
 // Every /api/admin/* request is also placed in a console section
 // (lib/admin-access.ts) and refused unless the caller holds that section —
-// 'view' for GET, 'manage' for anything else. A route nobody has placed in a
-// section is super-admin-only until someone does.
+// 'view' for GET, 'manage' for anything else. The owner's technical routes, and a
+// route nobody has placed in a section, answer 404 to everyone but the owner.
 //
 // NOTE: the service-role client has no auth.uid(), so any RPC that guards
 // itself with is_admin() must be called with the CALLER's client instead —
@@ -303,17 +322,12 @@ export async function withAdmin(
   const auth = await withAuth(req, { role: 'admin' as UserRole });
   if (!auth.ok) return auth;
 
-  const mfa = adminMfaProblem({
-    aal: tokenAal(req),
-    hasVerifiedFactor: hasVerifiedFactor(auth.user),
-    required: process.env.ADMIN_REQUIRE_MFA === 'true',
-  });
-  if (mfa) {
-    return {
-      ok: false,
-      res: NextResponse.json({ error: ADMIN_MFA_MESSAGES[mfa], code: mfa }, { status: 403 }),
-    };
-  }
+  const mfaRefusal = (required: boolean) => {
+    const mfa = adminMfaProblem({ aal: tokenAal(req), hasVerifiedFactor: hasVerifiedFactor(auth.user), required });
+    return mfa && NextResponse.json({ error: ADMIN_MFA_MESSAGES[mfa], code: mfa }, { status: 403 });
+  };
+  const early = mfaRefusal(process.env.ADMIN_REQUIRE_MFA === 'true');
+  if (early) return { ok: false, res: early };
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) {
@@ -341,7 +355,15 @@ export async function withAdmin(
   if (resolved.status !== 'ok') {
     return { ok: false, res: jsonError(503, 'Could not check your console access. Please try again.') };
   }
-  const access = resolved.access;
+  const owner = await consoleOwner(supabase);
+  if (owner === 'unknown') {
+    return { ok: false, res: jsonError(503, 'Could not check your console access. Please try again.') };
+  }
+  const isOwner = resolved.access.tier === 'super' && owner?.id === auth.user.id;
+  const access: AdminAccess = isOwner ? { ...resolved.access, isOwner } : resolved.access;
+  // The owner holds everything, so the second factor is not optional for them.
+  const late = isOwner ? mfaRefusal(true) : null;
+  if (late) return { ok: false, res: late };
 
   let pathname = '';
   try {
@@ -351,13 +373,13 @@ export async function withAdmin(
   }
   const section = sectionForApiPath(pathname);
 
+  if (!isOwner) {
+    if (isOwnerApi(pathname) || section.kind === 'unknown' || (owner && namesInUrl(req.url, owner.id))) {
+      return { ok: false, res: adminNotFound() };
+    }
+    if (owner) hiddenByRequest.set(req, owner);
+  }
   if (access.tier !== 'super') {
-    if (section.kind === 'developer') {
-      return { ok: false, res: jsonError(403, 'Developer access required. This technical section is restricted to super administrators.') };
-    }
-    if (section.kind === 'unknown') {
-      return { ok: false, res: jsonError(403, 'This section is limited to super administrators.') };
-    }
     if (section.kind === 'module') {
       const need = requiredLevel(req.method);
       if (!allows(access, section.module, need)) {
@@ -384,6 +406,24 @@ export async function withAdmin(
   return { ok: true, supabase, user: auth.user, access };
 }
 
+/** The handler for an admin address, or a method, that does not exist. */
+export async function adminNoRoute(req: Request): Promise<Response> {
+  const auth = await withAdmin(req);
+  return auth.ok ? adminNotFound() : auth.res;
+}
+
+/** Whether this person's id is anywhere in the address, however it is written. */
+function namesInUrl(url: string, id: string): boolean {
+  let plain = url;
+  try {
+    plain = decodeURIComponent(url);
+  } catch {
+    // A broken escape: compare what was sent.
+  }
+  const bare = (s: string) => s.toLowerCase().replace(/[-{}]/g, '');
+  return bare(plain).includes(bare(id));
+}
+
 /**
  * Whether an admin is a Developer / Super Admin (migration 150).
  *
@@ -408,9 +448,9 @@ export async function isSuperAdmin(serviceClient: any, userId: string): Promise<
 }
 
 /**
- * Developer / Super Admin guard.
+ * Super admin guard.
  *
- * Refuses Business / Client admins with 403 Forbidden.
+ * Refuses other admins with 403 Forbidden.
  * Grants access only if caller has role='admin' AND profiles.is_super_admin.
  */
 export async function withSuperAdmin(
@@ -428,7 +468,7 @@ export async function withSuperAdmin(
 
   return {
     ok: false,
-    res: jsonError(403, 'Developer access required. This technical section is restricted to super administrators.'),
+    res: jsonError(403, 'Only a super admin can do this.'),
   };
 }
 
@@ -443,17 +483,41 @@ export async function isConsoleOwner(serviceClient: any, userId: string): Promis
   return !error && data === true;
 }
 
+const ownerCache = createTtlCache<OwnerIdentity | null>({ ttlMs: 15_000, max: 1 });
+
+/** Tests, and a script that has just chosen another owner. */
+export const forgetConsoleOwner = () => ownerCache.clear();
+
 /**
- * The owner only: the control room and Claude. Other super admins are refused,
- * and so is the owner without the authenticator app, whatever ADMIN_REQUIRE_MFA
- * says.
+ * Who the owner is, or null when nobody is. Every admin request asks, so the
+ * answer is kept for 15 seconds. It decides whom to hide; what only the owner may
+ * open is asked again in withOwner(). 'unknown' when it cannot be read: a request
+ * that cannot tell whom to hide is refused.
+ */
+async function consoleOwner(serviceClient: any): Promise<OwnerIdentity | null | 'unknown'> {
+  try {
+    return await ownerCache.get('owner', async () => {
+      const { data, error } = await serviceClient.rpc('console_owner_identity');
+      // PGRST202: migration 272 has not reached this database, so there is nobody to hide.
+      if (error && error.code !== 'PGRST202') throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      return row?.id ? { id: row.id, email: row.email ?? null } : null;
+    });
+  } catch (err) {
+    logger.error('could not read the console owner', { err });
+    return 'unknown';
+  }
+}
+
+/**
+ * The owner only: the control room and Claude. Everyone else gets a 404, and the
+ * owner is refused without the authenticator app, whatever ADMIN_REQUIRE_MFA says.
  */
 export async function withOwner(req: Request): ReturnType<typeof withSuperAdmin> {
-  const auth = await withSuperAdmin(req);
+  const auth = await withAdmin(req);
   if (!auth.ok) return auth;
-  if (!(await isConsoleOwner(auth.supabase, auth.user.id))) {
-    return { ok: false, res: jsonError(403, 'Only the owner of this console can open this.') };
-  }
+  // Asked again, not from the 15-second copy.
+  if (!(await isConsoleOwner(auth.supabase, auth.user.id))) return { ok: false, res: adminNotFound() };
   // Claude has no sign-in of its own here: mcp_who() has already asked for the factor.
   if (!mcpReaders.has(req) && !secondFactorAt(req)) {
     return {

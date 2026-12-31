@@ -57,13 +57,12 @@ it('no other migration shares number 245', () => {
 });
 
 it('says how long is left to verify, then that the account is flagged', () => {
-  const d = { locked: true, handle: 'neha', stars: 10 };
-  expect(nudgeText('verify', 0, { ...d, days_left: 3, flagged: false })!.title).toBe('3 days left to verify your Instagram');
-  expect(nudgeText('verify', 0, { ...d, days_left: 0, flagged: false })!.title).toBe('Last day to verify your Instagram');
-  const late = nudgeText('verify', 0, { ...d, days_left: 0, flagged: true })!;
+  const d = { handle: 'neha', stars: true };
+  expect(nudgeText('verify_deadline', 0, { ...d, days_left: 3 })!.title).toBe('3 days left to verify your Instagram');
+  expect(nudgeText('verify_deadline', 0, { ...d, days_left: 0 })!.title).toBe('Last day to verify your Instagram');
+  const late = nudgeText('verify_flagged', 0, d)!;
   expect(late.title).toBe('Your account is flagged');
   expect(late.body).toContain('@neha');
-  expect(nudgeText('verify', 0, { locked: true, stars: 10 })!.title).toBe('Brands cannot see you yet');
   expect(verifyDeadline({ locked: true, days_left: 1, flagged: false })).toBe('1 day left to verify');
   expect(verifyDeadline({ locked: false, days_left: null })).toBeNull();
 });

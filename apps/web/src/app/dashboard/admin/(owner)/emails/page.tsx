@@ -21,7 +21,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { EmailActivity } from "./activity";
 
@@ -438,7 +437,7 @@ export default function AdminEmailsPage() {
     />
   );
   return (
-    <DeveloperGate>
+    <>
       {tab === "activity" ? (
         <div className="admin-page">
           <PageHeader
@@ -453,7 +452,7 @@ export default function AdminEmailsPage() {
       ) : (
         <AdminEmailsContent switcher={switcher} />
       )}
-    </DeveloperGate>
+    </>
   );
 }
 

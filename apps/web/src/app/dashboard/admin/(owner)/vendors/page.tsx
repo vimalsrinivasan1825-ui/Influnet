@@ -26,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 
 interface Vendor {
   key: string;
@@ -99,7 +98,7 @@ export default function AdminVendorsPage() {
   const degraded = (vendors ?? []).filter((v) => v.configured && !v.serving);
 
   return (
-    <DeveloperGate>
+    <>
       <div className="space-y-6">
       <PageHeader
         title="Vendors"
@@ -226,6 +225,6 @@ export default function AdminVendorsPage() {
         </>
       )}
     </div>
-    </DeveloperGate>
+    </>
   );
 }

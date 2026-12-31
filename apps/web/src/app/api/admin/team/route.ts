@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 import { creatableTiers, grantProblem } from '@/lib/admin-access';
 import {
   DeliverySchema,
@@ -51,6 +51,7 @@ export async function GET(req: Request) {
       supers = (s ?? []).map((r: any) => ({ user_id: r.id, email: r.email, name: r.name }));
     }
 
+    const hidden = hiddenAdminFor(req)?.id;
     const members = (data ?? []).map((m: any) => ({
       user_id: m.user_id,
       email: m.profile?.email ?? null,
@@ -61,7 +62,7 @@ export async function GET(req: Request) {
       disabled: !!m.disabled_at,
       disabled_at: m.disabled_at,
       created_at: m.created_at,
-      created_by_name: m.creator?.name ?? null,
+      created_by_name: hidden && m.created_by === hidden ? 'Influnet team' : (m.creator?.name ?? null),
       // Mirrors admin_can_manage(): a super admin manages everyone listed; an
       // admin is only ever shown the staff it created.
       manageable: m.user_id !== user.id,

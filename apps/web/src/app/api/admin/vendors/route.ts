@@ -1,4 +1,4 @@
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withSuperAdmin } from '@/lib/api';
 import { VENDOR_KEYS, allVendors, type VendorKey } from '@/lib/feature-flags';
 import { breakerStatus } from '@/lib/circuit-breaker';
 
@@ -103,3 +103,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not read vendor status', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

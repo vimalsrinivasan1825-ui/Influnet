@@ -1242,7 +1242,7 @@
         ],
         "operationId": "get_admin_control_checks",
         "summary": "GET /api/admin/control/checks → { checked_at, services, sites, servers, builds } Really calls every outside service and says which answered.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/checks/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/control/checks/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1272,7 +1272,7 @@
         ],
         "operationId": "get_admin_control",
         "summary": "GET /api/admin/control?hours=1|24|168 → { hours, traffic, sessions, current, server } The owner's control room: requests, people signed in, every admin sign-in",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/control/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1302,7 +1302,7 @@
         ],
         "operationId": "delete_admin_control_sessions",
         "summary": "DELETE /api/admin/control/sessions { session_ids } → { ended } Signs admins out.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/sessions/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/control/sessions/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -1404,13 +1404,13 @@
         ],
         "operationId": "get_admin_emails",
         "summary": "Admin email console.",
-        "description": "**Access:** Super admin only.\n\n**Rate limits:** `admin-email-test` 20/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/emails/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `admin-email-test` 20/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/emails/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "admin-email-test",
@@ -1442,13 +1442,13 @@
         ],
         "operationId": "post_admin_emails",
         "summary": "Admin email console.",
-        "description": "**Access:** Super admin only.\n\n**Rate limits:** `admin-email-test` 20/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/emails/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `admin-email-test` 20/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/emails/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "admin-email-test",
@@ -1482,14 +1482,13 @@
         ],
         "operationId": "get_admin_errors",
         "summary": "GET /api/admin/errors[?refresh=1] → { configured, ok, reason, issues, counts } A business-safe view of Sentry's unresolved issues for the ordinary admin: what i",
-        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Error log** (`errors`).\n\n**Rate limits:** `admin:errors-refresh` 6/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/errors/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `admin:errors-refresh` 6/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/errors/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "admin",
-        "x-admin-section": "errors",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "admin:errors-refresh",
@@ -1802,13 +1801,13 @@
         ],
         "operationId": "get_admin_health_jobs",
         "summary": "The scheduled jobs, for the health page (migration 251).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1830,13 +1829,13 @@
         ],
         "operationId": "post_admin_health_jobs",
         "summary": "The scheduled jobs, for the health page (migration 251).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1858,13 +1857,13 @@
         ],
         "operationId": "patch_admin_health_jobs",
         "summary": "The scheduled jobs, for the health page (migration 251).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/jobs/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1888,13 +1887,13 @@
         ],
         "operationId": "get_admin_health",
         "summary": "Deep system health, for an admin rather than for a load balancer.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1918,13 +1917,13 @@
         ],
         "operationId": "get_admin_health_services",
         "summary": "What the owner knows and no service tells us: price, renewal date and plan limits, used by the morning service summary (migration 257).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -1946,13 +1945,13 @@
         ],
         "operationId": "patch_admin_health_services",
         "summary": "What the owner knows and no service tells us: price, renewal date and plan limits, used by the morning service summary (migration 257).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/health/services/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2017,13 +2016,13 @@
         ],
         "operationId": "get_admin_issues",
         "summary": "The admin issue/fix tracker (see migration 101_admin_issue_tracker.sql).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2045,13 +2044,13 @@
         ],
         "operationId": "post_admin_issues",
         "summary": "The admin issue/fix tracker (see migration 101_admin_issue_tracker.sql).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2073,13 +2072,13 @@
         ],
         "operationId": "patch_admin_issues",
         "summary": "The admin issue/fix tracker (see migration 101_admin_issue_tracker.sql).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2101,13 +2100,13 @@
         ],
         "operationId": "delete_admin_issues",
         "summary": "The admin issue/fix tracker (see migration 101_admin_issue_tracker.sql).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/issues/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2480,7 +2479,7 @@
         ],
         "operationId": "post_admin_mcp_actions_by_id",
         "summary": "POST /api/admin/mcp/actions/[id] { approve } → { status, result } A person decides on something Claude asked for.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/actions/[id]/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/mcp/actions/[id]/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2510,7 +2509,7 @@
         ],
         "operationId": "get_admin_mcp_connect",
         "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2548,7 +2547,7 @@
         ],
         "operationId": "post_admin_mcp_connect",
         "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2588,7 +2587,7 @@
         ],
         "operationId": "get_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2616,7 +2615,7 @@
         ],
         "operationId": "patch_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2644,7 +2643,7 @@
         ],
         "operationId": "delete_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -2674,13 +2673,13 @@
         ],
         "operationId": "get_admin_observability",
         "summary": "GET /api/admin/observability[?refresh=1] → { sentry, posthog, generatedAt, cached } Sentry's unresolved issues and PostHog's usage/funnel/web-vitals, in one response for the developer dashboard.",
-        "description": "**Access:** Super admin only.\n\n**Rate limits:** `admin:observability-refresh` 6/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/observability/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Rate limits:** `admin:observability-refresh` 6/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/observability/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "admin:observability-refresh",
@@ -2844,13 +2843,102 @@
         ],
         "operationId": "get_admin_rate_limits",
         "summary": "Aggregated rate-limit visibility (observe only — no enforcement here).",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/rate-limits/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/rate-limits/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/reminders": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_reminders",
+        "summary": "The reminder system (migration 285).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Reminders** (`reminders`).\n\n**Source:** `apps/web/src/app/api/admin/reminders/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "reminders",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_reminders",
+        "summary": "The reminder system (migration 285).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Reminders** (`reminders`).\n\n**Source:** `apps/web/src/app/api/admin/reminders/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "reminders",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "patch_admin_reminders",
+        "summary": "The reminder system (migration 285).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Reminders** (`reminders`).\n\n**Source:** `apps/web/src/app/api/admin/reminders/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "reminders",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -3512,7 +3600,7 @@
           "admin"
         ],
         "operationId": "get_admin_tier",
-        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers, isOwner } } Which admin workspace to render.",
+        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers } } Which admin workspace to render.",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **any active console member** (`any`).\n\n**Source:** `apps/web/src/app/api/admin/tier/route.ts`",
         "security": [
           {
@@ -3815,13 +3903,13 @@
         ],
         "operationId": "get_admin_vendors",
         "summary": "The break-glass panel: which third parties are switched on, and which ones this instance has given up calling.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/vendors/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app. Anyone else gets 404, as at an address that does not exist.\n\n**Source:** `apps/web/src/app/api/admin/vendors/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."

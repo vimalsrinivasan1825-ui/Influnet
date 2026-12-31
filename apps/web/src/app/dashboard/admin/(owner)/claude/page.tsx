@@ -15,7 +15,6 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ASK_STATUS, type Ask } from "@/components/dashboard/admin/claude-requests";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { dateTime } from "@/components/dashboard/admin/kit";
 
 interface Connection {
@@ -175,11 +174,11 @@ function Claude() {
 
 export default function AdminClaudePage() {
   return (
-    <DeveloperGate owner>
+    <>
       <div className="admin-page">
         <PageHeader eyebrow="System" title="Claude" subtitle="Ask about Influnet from Claude, on your phone or computer" icon={<Bot />} />
         <Claude />
       </div>
-    </DeveloperGate>
+    </>
   );
 }

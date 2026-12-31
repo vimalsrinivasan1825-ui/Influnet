@@ -6,7 +6,7 @@
  * cannot reach this address: it is not a Supabase token.
  */
 import { z } from 'zod';
-import { adminJson, jsonError, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { ACTIONS } from '@/lib/mcp/actions';
 
@@ -59,3 +59,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return jsonError(500, 'Could not save your decision', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as GET, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

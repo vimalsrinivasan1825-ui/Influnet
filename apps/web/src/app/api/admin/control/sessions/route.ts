@@ -6,7 +6,7 @@
  * owner's own current sign-in is left alone: that is what Sign out is for.
  */
 import { z } from 'zod';
-import { adminJson, jsonError, sessionIdOf, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, sessionIdOf, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
 export async function DELETE(req: Request) {
@@ -28,3 +28,6 @@ export async function DELETE(req: Request) {
     return jsonError(500, 'Could not sign them out', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as GET, adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH };

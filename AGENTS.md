@@ -426,9 +426,9 @@ admin — and only from within its own access. Staff create nobody. The rule is
 enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
 `lib/admin-access.ts` for the UI.
 
-- **A new `/api/admin` route is super-admin-only until you place it in a
+- **A new `/api/admin` route answers 404 to the whole team until you place it in a
   section.** `withAdmin` maps the path to a section through `ADMIN_MODULES` in
-  `lib/admin-access.ts`; an unmapped path is refused for everyone else.
+  `lib/admin-access.ts`; only the console owner opens an unmapped path.
   `tests/unit/admin-access.test.ts` fails if a route, insight report or console
   page has no section — that is the reminder, not a bug in the test.
 - **GET needs `view`; every other method needs `manage`.** A route that changes
@@ -480,12 +480,28 @@ Migration 265, `apps/web/src/lib/mcp/`, guide in
 - A new report needs its function in `mcp_report()`; a new table is closed to it until a
   migration runs `mcp_reader_sync()`.
 
-## One owner above the super admins
+## One owner above the super admins, whom nobody else can see
 
-Migration 266, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
-`console_owner` holds one row. `withOwner()` guards the control room and Claude, and
-always asks for the authenticator. No page can change who the owner is; only
-`scripts/create-admin.mjs --owner` can.
+Migrations 266 and 272, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
+`console_owner` holds one row. No page can change who the owner is; only
+`scripts/create-admin.mjs --owner` can. The owner always needs the authenticator.
+
+- **The technical pages are the owner's alone** (`lib/admin-owner.ts`): health, vendors,
+  errors, observability, rate limits, email, issues, Claude, control room. To every other
+  admin, super admins included, the page and the API answer exactly like an address that
+  does not exist. A new one goes in `app/dashboard/admin/(owner)/`, in `OWNER_NAV` and
+  `OWNER_API`, and exports `adminNoRoute` for the methods it does not have.
+- **No other admin may learn that this login exists.** A report that names team members
+  joins `app_private.member_names`, never `profiles`, and a list of people leaves out
+  `app_private.hidden_admin()`. A table column holding who did it (`granted_by`,
+  `handled_by`) is not granted to `authenticated`. `adminJson` takes the owner's id and
+  email out of every answer as a last net; a name it cannot know, so use
+  `hiddenAdminFor(req)` where a route reads names itself.
+- **The audit log is never changed for this.** Every entry is written; a policy leaves the
+  owner's out for everyone else. Never credit the owner's work to another person: say
+  "Influnet team".
+- `tests/e2e/verify-272-private-owner.mjs` signs in as each kind of admin on dev and looks
+  for any trace. Run it after adding a report.
 
 - **`is_admin()` needs the sign-in to still exist** in `auth.sessions`, so signing an
   admin out works at once. Keep that condition when you replace the function.
@@ -507,6 +523,18 @@ per real run, and `job_health()` is what the health page and alerting read.
 - **Clean-up that deletes** goes in its own `purge_x(p_count_only boolean)`,
   registered in `cleanup_steps`. Count only is the default.
 - Run records hold counts only, never a name, email or phone.
+
+## Reminders: one picker, one a day
+
+Migration 285, guide in [docs/operations/REMINDERS.md](docs/operations/REMINDERS.md).
+`pickNudge()` in core is the only thing that chooses a daily message; the timer, the
+console's dry run and the tests all call it. Do not send a daily reminder any other way.
+
+- A new message needs three things: a row in `NUDGE_MESSAGES`, its rows in
+  `notify_people()`, its goal in `nudge_goal_met()`. It stays off until switched on.
+- Words may only say what the database knows. Nothing invented to bring people in.
+- Anything new that reaches people the same day must show up in `told_today` in
+  `notify_people()`, or they get two.
 
 ## Testing
 

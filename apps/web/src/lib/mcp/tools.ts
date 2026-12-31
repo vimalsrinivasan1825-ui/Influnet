@@ -34,6 +34,7 @@ import { GET as control } from '@/app/api/admin/control/route';
 import { GET as checks } from '@/app/api/admin/control/checks/route';
 import { GET as jobs } from '@/app/api/admin/health/jobs/route';
 import { GET as observability } from '@/app/api/admin/observability/route';
+import { GET as reminders } from '@/app/api/admin/reminders/route';
 
 /**
  * What Claude can do. Every reading tool calls the console's own GET route inside
@@ -103,6 +104,7 @@ const LISTS = {
   issues: (w: Caller, status?: string) => read(w, issues, 'issues', { status }),
   pro_requests: (w: Caller, status?: string) => read(w, proRequests, 'subscriptions/requests', { status }),
   audit_log: (w: Caller) => read(w, audit, 'audit', { limit: 500 }),
+  reminder_plan: (w: Caller, status?: string) => read(w, reminders, 'reminders', { as: status === 'now' ? 'now' : 'everyone', hour: 'any' }),
 } as const;
 
 const SYSTEM = {
@@ -162,7 +164,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
 
   list_items: tool({
-    description: `List one queue or table of the console, newest first. status narrows it, for example pending_review for businesses and campaigns, or open for support. Campaigns show the ones waiting for review unless you give a status.`,
+    description: `List one queue or table of the console, newest first. status narrows it, for example pending_review for businesses and campaigns, or open for support. Campaigns show the ones waiting for review unless you give a status. reminder_plan: who would get which daily reminder and why, as if every message were on (status now: with today's switches). It sends nothing.`,
     input: z.strictObject({
       kind: z.enum(keys(LISTS)), status: z.string().max(30).optional(),
       limit: z.int().min(1).max(200).default(50), offset: z.int().min(0).default(0),

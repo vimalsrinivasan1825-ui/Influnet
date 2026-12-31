@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adminJson, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withSuperAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getTemplate, listTemplates } from '@/lib/email/templates';
@@ -212,3 +212,6 @@ export async function POST(req: Request) {
 
   return jsonError(400, 'action must be "preview" or "send"');
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

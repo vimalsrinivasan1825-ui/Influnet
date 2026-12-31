@@ -4,15 +4,33 @@ Built 2026-12-31. `/dashboard/admin/control`: one page for one person, the **own
 
 ## Who can open it
 
-Only the owner, signed in with password **and** authenticator app. Other super admins,
-admins and staff are refused by the page, the API and the database.
+Only the owner, signed in with password **and** authenticator app. The same goes for every
+technical page: system health, vendors, error log, observability, rate limits, email, issues
+and Claude. For other super admins, admins and staff these addresses do not exist, and
+nothing in the console tells them this login does: not the menu, the team list, the user
+list, the counts, the audit log or a report.
 
-- When migration 266 runs and there is exactly one super admin, that account becomes the
-  owner. With none or several, nobody is, and the page stays shut.
+- Nobody is the owner until one is chosen by hand (migration 272). Until then nobody can
+  open the technical pages.
 - To choose or change the owner, from a computer that holds the service key:
   `node scripts/create-admin.mjs --email <address> --super --owner --confirm`. It ends the last
   owner's Claude connections. No page or API can do this.
 - Another super admin cannot change the owner's email or password in the console.
+- Everything the owner does is still written to the audit log. Only the owner is shown those
+  entries. Where the team has to see that something was done, it says "Influnet team".
+- Use an address that belongs to no customer account. **The repository is public: never
+  write the live address in it.**
+- Sign in with a password kept in a password manager and an authenticator app. Fingerprint
+  sign-in (passkeys) is not offered: Supabase still marks it as experimental.
+- Lost the authenticator? Someone with the service key removes the factor in Supabase
+  (Authentication, Users), then the next sign-in asks for a new one.
+
+## What can still be found out
+
+- Anyone who reads this repository learns that a control room exists, not whose it is.
+- `/api/mcp` and `/.well-known/oauth-*` answer everybody, because Claude needs them. They
+  name nobody.
+- Whoever holds the Supabase, GitHub or Azure accounts can see everything.
 
 ## What is on it
 
