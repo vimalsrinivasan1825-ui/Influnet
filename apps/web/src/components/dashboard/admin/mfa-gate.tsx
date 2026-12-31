@@ -48,10 +48,10 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
       const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled) return;
       // Asked first: for the developer login a fingerprint stands in for the code.
-      const res = await apiFetch<{ code?: string }>("/api/admin/tier", { cache: "no-store" });
+      const res = await apiFetch("/api/admin/tier", { cache: "no-store" });
       if (cancelled) return;
-      if (res.data?.code === "fingerprint_required") return setState({ kind: "mac", setup: false });
-      if (res.data?.code === "fingerprint_setup_required") return setState({ kind: "mac", setup: true });
+      if (res.code === "fingerprint_required") return setState({ kind: "mac", setup: false });
+      if (res.code === "fingerprint_setup_required") return setState({ kind: "mac", setup: true });
       if (aal?.currentLevel === "aal2") return setState({ kind: "ok", suggestEnroll: false });
 
       // Let in without a code: the Mac already opened this sign-in.
@@ -66,7 +66,7 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
 
       // Not enrolled. Whether that is allowed is the server's call, so its answer
       // decides rather than a copy of ADMIN_REQUIRE_MFA in the browser bundle.
-      if (res.status === 403 && res.data?.code === "mfa_enroll_required") {
+      if (res.status === 403 && res.code === "mfa_enroll_required") {
         setState({ kind: "enroll", forced: true });
       } else {
         setState({ kind: "ok", suggestEnroll: true });

@@ -6,13 +6,13 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 
-type Started = { kind: "register" | "open"; options: never; error?: string };
+type Started = { kind: "register" | "open"; options: never };
 
 /** Ask the Mac, then the server. Throws a sentence for the screen. Used by the control room too, to change Macs. */
 export async function askThisMac(replace = false): Promise<void> {
   const more = replace ? { replace } : {};
   const start = await apiFetch<Started>("/api/admin/mac", { method: "POST", body: JSON.stringify({ step: "start", ...more }) });
-  if (!start.ok || !start.data) throw new Error(start.data?.error ?? "Could not start. Please try again.");
+  if (!start.ok || !start.data) throw new Error(start.error ?? "Could not start. Please try again.");
   const { kind, options } = start.data;
   let response;
   try {
@@ -24,8 +24,8 @@ export async function askThisMac(replace = false): Promise<void> {
         : "This browser cannot use the Mac's fingerprint. Open this page in Chrome on your Mac.",
     );
   }
-  const done = await apiFetch<{ error?: string }>("/api/admin/mac", { method: "POST", body: JSON.stringify({ step: "finish", kind, response, ...more }) });
-  if (!done.ok) throw new Error(done.data?.error ?? "Could not check the fingerprint. Please try again.");
+  const done = await apiFetch("/api/admin/mac", { method: "POST", body: JSON.stringify({ step: "finish", kind, response, ...more }) });
+  if (!done.ok) throw new Error(done.error ?? "Could not check the fingerprint. Please try again.");
 }
 
 /** The developer login's door: register this Mac once, then a fingerprint each time (lib/owner-door.ts). */

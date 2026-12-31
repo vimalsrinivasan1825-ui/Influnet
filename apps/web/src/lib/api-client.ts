@@ -43,6 +43,8 @@ export async function apiFetch<T = any>(
   status: number;
   data: T | null;
   error: string | null;
+  /** Why the server refused, for code to act on ("mfa_required"). `data` is null on a refusal. */
+  code: string | null;
   /** Correlation id from middleware. Present on every response; the thing to
    *  quote when reporting a failure — it maps to a log line and a Sentry event. */
   requestId: string | null;
@@ -93,6 +95,7 @@ export async function apiFetch<T = any>(
     status: res.status,
     data: res.ok ? (data as T) : null,
     error: res.ok ? null : data?.error || `Request failed (${res.status})`,
+    code: res.ok ? null : (data?.code ?? null),
     requestId,
   };
 }
