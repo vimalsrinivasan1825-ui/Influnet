@@ -14,6 +14,9 @@ export async function register() {
   if (process.env.NODE_ENV === 'production') {
     const { startEmailOutboxTicker } = await import('./lib/email/outbox-ticker');
     startEmailOutboxTicker();
+    // Looks for trouble every minute and tells Azure, which tells a person.
+    const { startWatchdogTicker } = await import('./lib/watchdog/ticker');
+    startWatchdogTicker();
   }
 
   const { describeEnv } = await import('./lib/env');

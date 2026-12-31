@@ -5,6 +5,24 @@ import { supportEmail } from './theme';
 import { flag } from '../feature-flags';
 
 /**
+ * Refusals that mean Resend itself cannot send: allowance used up, key rejected,
+ * or a fault on their side. A bad address or a short burst says nothing about
+ * the next email, so those must not stop it.
+ */
+const RESEND_DOWN = new Set([
+  'daily_quota_exceeded',
+  'monthly_quota_exceeded',
+  'missing_api_key',
+  'invalid_api_key',
+  'restricted_api_key',
+  'application_error',
+  'internal_server_error',
+]);
+
+/** Resend answers a refusal instead of throwing, so the breaker would call it a success. */
+class ResendDownError extends Error {}
+
+/**
  * The only place that talks to Resend.
  *
  * Contract, same as notifyUser(): this NEVER throws. A failed email must not
@@ -122,22 +140,26 @@ export async function sendEmail(input: SendEmailInput): Promise<SendResult> {
   }
 
   try {
-    const { data, error } = await withBreaker('resend', () => api.emails.send({
-      from: fromAddress(),
-      to: [input.to],
-      subject: input.subject,
-      html: input.html,
-      replyTo: input.replyTo || supportEmail(),
-      headers: Object.keys(headers).length ? headers : undefined,
-      tags: input.tags
-        ? Object.entries(input.tags).map(([name, value]) => ({
-            // Resend rejects tags containing anything but ASCII letters,
-            // numbers, underscores and dashes.
-            name: name.replace(/[^A-Za-z0-9_-]/g, '_'),
-            value: String(value).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 256),
-          }))
-        : undefined,
-    }));
+    const { data, error } = await withBreaker('resend', async () => {
+      const answer = await api.emails.send({
+        from: fromAddress(),
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        replyTo: input.replyTo || supportEmail(),
+        headers: Object.keys(headers).length ? headers : undefined,
+        tags: input.tags
+          ? Object.entries(input.tags).map(([name, value]) => ({
+              // Resend rejects tags containing anything but ASCII letters,
+              // numbers, underscores and dashes.
+              name: name.replace(/[^A-Za-z0-9_-]/g, '_'),
+              value: String(value).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 256),
+            }))
+          : undefined,
+      });
+      if (answer.error && RESEND_DOWN.has(answer.error.name)) throw new ResendDownError(answer.error.message);
+      return answer;
+    });
 
     if (error) {
       console.error('[email] Resend rejected the send:', error.message);
@@ -154,7 +176,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendResult> {
       console.warn('[email] skipped — Resend circuit is open', { subject: input.subject });
       return { sent: false, reason: 'error', error: message };
     }
-    console.error('[email] exception while sending:', message);
+    console.error(
+      err instanceof ResendDownError ? '[email] Resend rejected the send:' : '[email] exception while sending:',
+      message,
+    );
     return { sent: false, reason: 'error', error: message };
   }
 }
