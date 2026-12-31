@@ -4,6 +4,7 @@ import { vendorEnabled } from '../feature-flags';
 import { withBreaker, isCircuitOpen } from '../circuit-breaker';
 import { supportEmail } from './theme';
 import { flag } from '../feature-flags';
+import { inboxOf } from '../team-email';
 
 /**
  * Refusals that mean Resend itself cannot send: allowance used up, key rejected,
@@ -108,7 +109,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendResult> {
   if (!isValidEmail(input.to)) {
     return { sent: false, reason: 'invalid_address' };
   }
-  if (!allowlisted(input.to)) {
+  if (!allowlisted(inboxOf(input.to))) {
     console.warn('[email] blocked by EMAIL_ALLOWLIST', { to: input.to });
     return { sent: false, reason: 'not_allowlisted' };
   }
@@ -148,7 +149,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendResult> {
     const { data, error } = await withBreaker('resend', async () => {
       const answer = await api.emails.send({
         from: fromAddress(),
-        to: [input.to],
+        to: [inboxOf(input.to)],
         subject: input.subject,
         html: input.html,
         replyTo: input.replyTo || supportEmail(),

@@ -30,6 +30,8 @@ import { invalidateAdminAccess } from "@/lib/hooks/use-admin-tier";
 interface Member {
   user_id: string;
   email: string | null;
+  /** They also have a creator or brand account with this email. */
+  uses_app: boolean;
   name: string | null;
   tier: Tier;
   permissions: Record<string, AdminLevel>;
@@ -338,6 +340,7 @@ function MemberRow({
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-bold text-content">{m.name ?? "Unnamed"}</p>
           <Badge variant={m.tier === "admin" ? "brand" : "info"} size="sm">{m.tier === "admin" ? "Admin" : "Staff"}</Badge>
+          {m.uses_app && <Badge variant="outline" size="sm">Also uses the app</Badge>}
           {m.disabled && <Badge variant="danger" size="sm">Disabled</Badge>}
         </div>
         <p className="truncate text-xs text-content-muted">

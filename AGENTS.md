@@ -437,6 +437,11 @@ admin — and only from within its own access. Staff create nobody. The rule is
 enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
 `lib/admin-access.ts` for the UI.
 
+- **One email can be both a customer and a team member, as two logins.** The team login
+  is kept as `name+influnet-team@domain` (`lib/team-email.ts`); the person types their
+  normal email on `/login` and the password decides which one opens. Never merge them
+  into one login: a customer's app session would then pass `is_admin()`. Show
+  `inboxOf(email)`, never the tagged address.
 - **A new `/api/admin` route answers 404 to the whole team until you place it in a
   section.** `withAdmin` maps the path to a section through `ADMIN_MODULES` in
   `lib/admin-access.ts`; only the console owner opens an unmapped path.
