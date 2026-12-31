@@ -3,6 +3,17 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, sixth: `539a5493` (PR 139)
+
+- **New:** the Plan screen of the Play Store app shows the Pro price and the year offer. The App Store
+  app shows neither, on purpose. "Pay now" stays hidden in both.
+- **Switched on earlier the same evening:** the Pro year offer on live (21:51 IST, the owner's word).
+- **No new migrations.**
+- **Not checked:** the screen on a real Android phone. No online Pro payment has succeeded on live yet.
+- **Way back:** switch the offer off in Premium subscribers. For the code, tag `before-2026-12-31-7`; for
+  the app, roll back groups `735627bf-e2ae-4e58-9dbb-8c493d23b2db` (Android) and
+  `a137a582-fda6-43f9-ab72-31fe493b74e8` (iPhone 1.0.3).
+
 ## 2026-12-31, fifth: `e8f88960` (PR 138, with all of PR 137)
 
 - **New in the app:** the sign-up step for notifications shows an example, and "Not now" asks once more;
