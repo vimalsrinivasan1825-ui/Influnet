@@ -20,6 +20,7 @@ interface Plan {
   monthly_limit: number | null;
   daily_limit: number | null;
   low_mark: number | null;
+  storage_limit_mb: number | null;
 }
 
 const FIELDS = [
@@ -30,6 +31,7 @@ const FIELDS = [
   { id: "monthly_limit", label: "Monthly limit", type: "number" },
   { id: "daily_limit", label: "Daily limit", type: "number" },
   { id: "low_mark", label: "Warn below", type: "number" },
+  { id: "storage_limit_mb", label: "Space limit (MB)", type: "number" },
 ] as const;
 
 const INPUT = "w-full rounded-lg border border-hairline bg-surface px-2 py-1 text-xs text-content";

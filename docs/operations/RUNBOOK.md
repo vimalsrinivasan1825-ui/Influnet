@@ -29,7 +29,8 @@ Azure watches the live app and writes to the people and the Teams channel in its
 contact groups (`influnet-live-critical`, `influnet-live-warning`). The rules are
 made by `scripts/setup-azure-alerts.sh`; change them there, not in the portal.
 **Switched on for live on 2026-12-30** (the two failed-request rules,
-`live-provider-refused` and `live-still-failing`), to the Teams channel only. The
+`live-provider-refused` and `live-still-failing`), to the Teams channel only. `live-memory-high`
+and `live-server-crashed` followed on 2026-12-31. The
 every-minute check was not yet released: run the script with `--with-watchdog`
 only after it is.
 
@@ -39,6 +40,8 @@ only after it is.
 | `live-5xx-warning` | 10 or more | The same, less urgent. Often clears by itself. |
 | `live-provider-refused` | An outside service is refusing us; the message says which | Apify: is the credit used up? The app has already moved to the backup account, and signup stops when that one is empty too. |
 | `live-still-failing` | Errors have gone on for 15 minutes. **Repeats every 15 minutes** | You are still in the incident above. |
+| `live-memory-high` | The server went over 450 MB in the last 15 minutes; it dies at about 620 MB | Restarting the revision buys half a day. Then look for a leak: what changed in the last release? |
+| `live-server-crashed` | The server process ended by itself and was started again | Look for `FATAL ERROR` in the container logs just before it |
 | `live-watchdog-critical`, `-warning` | The every-minute check found something; the message says what | See the next table. |
 | `live-watchdog-silent` | The every-minute check has stopped | Is the site up? Then look for `[watchdog]` in the container logs. |
 
@@ -60,6 +63,8 @@ per problem. All limits are in `lib/watchdog/judge.ts`.
 | `instagram_credit_low` / `_out` | Under 3 days on the main Apify account / under 1 day on every account | Raise the spending limit in Apify |
 | `email_failing` | 5 failed, and over half, in 30 minutes | Resend dashboard |
 | `email_daily_limit` | The limit in Admin → Emails is reached | Raise it if the Resend plan allows |
+| `database_filling` / `database_full` | 80% / 95% of the space typed in for Supabase on System health | A bigger Supabase plan, or clear old data. A full free database refuses every write |
+| `database_busy` | 80% of the connections the database allows | Supabase → Reports → Database: what is holding them? |
 | `sentry_watch_failing` | The app has not been able to read Sentry for an hour, so bug cards have stopped | Look for `[watchdog] could not read Sentry` in the logs: usually a revoked token, or a wrong `SENTRY_ORG` or `SENTRY_PROJECT` |
 | `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
 | `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |

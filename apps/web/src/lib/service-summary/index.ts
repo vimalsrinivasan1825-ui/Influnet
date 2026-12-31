@@ -19,7 +19,7 @@ export async function serviceContext(admin: SupabaseClient, now = new Date()): P
     const { count, error } = await q;
     return error || count === null ? null : count;
   };
-  const plans = await admin.from('service_plans').select('key, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark');
+  const plans = await admin.from('service_plans').select('key, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark, storage_limit_mb');
   // Without them the card still goes out; it just shows no prices or limits.
   if (plans.error) logger.warn('[services] the plans could not be read', { error: plans.error.message });
   // Loads the vendor switches before they are asked about.
@@ -32,6 +32,11 @@ export async function serviceContext(admin: SupabaseClient, now = new Date()): P
     emailsSince: (since) => counted('email_deliveries', since, SENT),
     smsSince: (since) => counted('phone_otp_sessions', since),
     vendorOn: vendorEnabled,
+    database: async () => {
+      const { data, error } = await admin.rpc('database_health');
+      if (error) logger.warn('[services] the database size could not be read', { error: error.message });
+      return error ? null : data;
+    },
     chat: () => getStreamClient().getAppSettings(),
   };
 }

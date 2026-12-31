@@ -28,6 +28,15 @@ export interface Job {
   reason: string | null;
 }
 
+/** database_health() (migration 267). */
+export interface Database {
+  size_mb: number;
+  /** What the plan allows; null when nobody has typed it in. */
+  limit_mb: number | null;
+  connections: number;
+  connections_max: number;
+}
+
 export interface Settings {
   /**
    * How many people in a row count as a fault. NULL is off: the right number
@@ -45,6 +54,9 @@ export const LIMITS = {
   loginFailures: 3,
   creditWarningDays: 3,
   creditCriticalDays: 1,
+  databaseWarning: 0.8,
+  databaseCritical: 0.95,
+  connectionsWarning: 0.8,
 };
 
 /** Numbers in, alerts out. Everything that decides whether to wake someone is here. */
@@ -57,6 +69,8 @@ export function judge(
   jobs: Job[] | null = null,
   /** Reads of Sentry that failed in a row, where bugs are being watched. */
   sentryFailures = 0,
+  /** null = the check is not available here, which says nothing about the database. */
+  database: Database | null = null,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -107,6 +121,31 @@ export function judge(
       name: 'email_daily_limit', severity: 'warning',
       text: "Today's email limit is reached. Only account emails are going out.",
       counts: { sent: s.emails_day, limit: s.emails_day_cap },
+    });
+  }
+
+  if (database?.limit_mb) {
+    const full = database.size_mb / database.limit_mb;
+    const counts = { size_mb: database.size_mb, limit_mb: database.limit_mb };
+    if (full >= LIMITS.databaseCritical) {
+      alerts.push({
+        name: 'database_full', severity: 'critical',
+        text: 'The database is almost full. When it is full, nobody can sign up, chat or pay.',
+        counts,
+      });
+    } else if (full >= LIMITS.databaseWarning) {
+      alerts.push({
+        name: 'database_filling', severity: 'warning',
+        text: 'The database is over 80% full. Move to a bigger plan or clear old data.',
+        counts,
+      });
+    }
+  }
+  if (database && database.connections >= database.connections_max * LIMITS.connectionsWarning) {
+    alerts.push({
+      name: 'database_busy', severity: 'warning',
+      text: 'The database is close to its limit of open connections, so requests may start failing.',
+      counts: { connections: database.connections, limit: database.connections_max },
     });
   }
 

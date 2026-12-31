@@ -15,6 +15,17 @@ describe('watchdog judge', () => {
     expect(names()).toEqual([]);
   });
 
+  it('warns at 80% of the database and rings at 95%, only where the limit is known', () => {
+    const db = (size_mb: number, limit_mb: number | null = 500, connections = 5) =>
+      judge(quiet, off, 0, null, null, 0, { size_mb, limit_mb, connections, connections_max: 60 }).map((a) => `${a.severity}:${a.name}`);
+    expect(db(399)).toEqual([]);
+    expect(db(400)).toEqual(['warning:database_filling']);
+    expect(db(475)).toEqual(['critical:database_full']);
+    expect(db(9000, null)).toEqual([]);
+    expect(db(10, 500, 47)).toEqual([]);
+    expect(db(10, 500, 48)).toEqual(['warning:database_busy']);
+  });
+
   it('needs three different people refused a code', () => {
     expect(names({ codes_refused: 2 })).toEqual([]);
     expect(names({ codes_refused: 3 })).toEqual(['critical:phone_codes_refused']);

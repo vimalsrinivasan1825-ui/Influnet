@@ -7,11 +7,11 @@ import { auditAdmin } from '@/lib/admin-audit';
  * limits, used by the morning service summary (migration 257). Super admin only.
  *
  *   GET    every service's record.
- *   PATCH  { key, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark }
+ *   PATCH  { key, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark, storage_limit_mb }
  *          — an empty field is cleared, never filled in.
  */
 
-const COLUMNS = 'key, name, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark';
+const COLUMNS = 'key, name, price, currency, cycle, renews_on, monthly_limit, daily_limit, low_mark, storage_limit_mb';
 
 const whole = z.number().int().positive().max(100_000_000).nullable();
 const Plan = z.object({
@@ -23,6 +23,7 @@ const Plan = z.object({
   monthly_limit: whole,
   daily_limit: whole,
   low_mark: whole,
+  storage_limit_mb: whole.optional(),
 }).refine((p) => p.price === null || p.currency !== null, { message: 'A price needs a currency' });
 
 export async function GET(req: Request) {

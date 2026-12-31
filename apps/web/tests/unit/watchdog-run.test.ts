@@ -26,13 +26,15 @@ const apify = {
 const okJob = { job: 'cleanup', name: 'Daily clean-up', state: 'ok', reason: 'Working.' };
 
 function database(
-  opts: { state?: object | null; signals?: object; signalsError?: Error; jobs?: object[]; jobsError?: object } = {},
+  opts: { state?: object | null; signals?: object; signalsError?: Error; jobs?: object[]; jobsError?: object; database?: object; databaseError?: object } = {},
 ) {
   const saved: Record<string, unknown>[] = [];
   const sb = {
     rpc: async (fn: string) =>
       fn === 'job_health'
         ? { data: opts.jobsError ? null : (opts.jobs ?? [okJob]), error: opts.jobsError ?? null }
+        : fn === 'database_health'
+        ? { data: opts.databaseError ? null : { size_mb: 60, limit_mb: 500, connections: 12, connections_max: 60, ...opts.database }, error: opts.databaseError ?? null }
         : fn === 'watchdog_claim'
         ? { data: opts.state === null ? [] : [{ ...state, ...opts.state }], error: null }
         : { data: { ...quiet, ...opts.signals }, error: opts.signalsError ?? null },
@@ -137,6 +139,21 @@ describe('one watchdog pass', () => {
       'Scheduled job "e" is failing.',
       'Scheduled job "f" is blocked. No address.',
     ]);
+  });
+
+  it('raises a database that is nearly full', async () => {
+    const { alerts } = await runWatchdog(database({ database: { size_mb: 480 } }).sb);
+    expect(alerts.map((a) => a.name)).toEqual(['database_full']);
+  });
+
+  it('says once that the database size check is missing, and is not well when it fails', async () => {
+    const databaseError = { code: 'PGRST202', message: 'no function' };
+    await runWatchdog(database({ databaseError }).sb);
+    await runWatchdog(database({ databaseError }).sb);
+    expect(said('[watchdog] the database size check is not available here')).toHaveLength(1);
+    expect(said('[watchdog] ok')).toHaveLength(2);
+    await runWatchdog(database({ databaseError: { code: '57014', message: 'timed out' } }).sb);
+    expect(said('[watchdog] ok')).toHaveLength(2);
   });
 
   it('treats an empty job list as broken', async () => {

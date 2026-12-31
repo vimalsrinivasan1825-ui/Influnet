@@ -39,6 +39,7 @@ export interface Plan {
   monthly_limit: number | null;
   daily_limit: number | null;
   low_mark: number | null;
+  storage_limit_mb?: number | null;
 }
 
 export interface Context {
@@ -51,6 +52,8 @@ export interface Context {
   smsSince(since: Date): Promise<number | null>;
   /** False when we switched the vendor off ourselves. */
   vendorOn(key: 'vendor_apify' | 'vendor_razorpay' | 'vendor_stream' | 'vendor_resend' | 'vendor_expo_push'): boolean;
+  /** How full the database is; null when it cannot be read. */
+  database?(): Promise<{ size_mb: number; connections: number; connections_max: number } | null>;
   /** Resolves when chat answers. */
   chat(): Promise<unknown>;
   /** Summary emails about to go out, so today's count includes them. */
@@ -368,7 +371,27 @@ async function supabase(ctx: Context): Promise<Row> {
   const row = { key: 'supabase', name: 'Database and sign-in (Supabase)' };
   const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: key } = ctx.env;
   if (!url || !key) return { ...row, state: 'not_set_up' };
-  return answers(ctx, row, `${url}/auth/v1/health`, { headers: { apikey: key } });
+  const [out, db] = await Promise.all([
+    answers(ctx, row, `${url}/auth/v1/health`, { headers: { apikey: key } }),
+    ctx.database?.() ?? null,
+  ]);
+  // Sign-in answering says nothing about the size, so that is said when it is missing.
+  if (!db) return { ...out, note: [out.note, 'The database size could not be read.'].filter(Boolean).join(' ') };
+  const limit = ctx.plans.get('supabase')?.storage_limit_mb ?? null;
+  const full = limit === null ? null : db.size_mb / limit;
+  return {
+    ...out,
+    state: full !== null && full >= 1 ? 'problem' : out.state,
+    ...(limit === null ? {} : { left: `${count(Math.max(limit - db.size_mb, 0))} of ${count(limit)} MB of space` }),
+    spent: `${count(db.size_mb)} MB stored`,
+    // The same limits as the every-minute check (lib/watchdog/judge.ts).
+    ...(full === null ? {} : { advice: full >= 0.95 ? 'now' as const : full >= 0.8 ? 'soon' as const : 'fine' as const }),
+    note: [
+      out.note,
+      `${count(db.connections)} of ${count(db.connections_max)} connections in use.`,
+      limit === null ? 'The space the plan allows has not been entered.' : null,
+    ].filter(Boolean).join(' '),
+  };
 }
 
 async function chat(ctx: Context): Promise<Row> {

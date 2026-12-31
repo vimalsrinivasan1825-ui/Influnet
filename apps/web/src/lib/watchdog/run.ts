@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../logger';
 import { raiseAlert, type Alert } from './alert';
 import { checkCredit, type Credit, type CreditHistory } from './apify-credit';
-import { judge, type Job, type Settings, type Signals } from './judge';
+import { judge, type Database, type Job, type Settings, type Signals } from './judge';
 import { notWatching, runSentryWatch, type WatchState } from './sentry-watch';
 
 const CREDIT_EVERY_MS = 60 * 60_000;
@@ -10,6 +10,7 @@ const CREDIT_EVERY_MS = 60 * 60_000;
 const NO_FUNCTION = new Set(['PGRST202', '42883']);
 
 let toldJobsMissing = false;
+let toldDatabaseMissing = false;
 
 interface State extends Settings {
   login_failures: number;
@@ -85,9 +86,21 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
     logger.warn('[watchdog] could not read the scheduled jobs', { reason: jobsError.message });
   }
 
+  let database: Database | null = null;
+  const { data: health, error: healthError } = await sb.rpc('database_health');
+  if (!healthError) {
+    database = health as Database;
+  } else if (NO_FUNCTION.has(healthError.code)) {
+    if (!toldDatabaseMissing) logger.warn('[watchdog] the database size check is not available here');
+    toldDatabaseMissing = true;
+  } else {
+    complete = false;
+    logger.warn('[watchdog] could not read the database size', { reason: healthError.message });
+  }
+
   const watch = state.sentry_watch ?? {};
   const sentryFailures = notWatching() ? 0 : (watch.failures ?? 0);
-  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs, sentryFailures);
+  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs, sentryFailures, database);
   alerts.forEach(raiseAlert);
 
   const { error: saveError } = await sb.from('watchdog_state').update(save).eq('id', true);

@@ -121,6 +121,24 @@ describe('the readers', () => {
     expect((await row(ctx, 'sentry')).state).not.toBe('working');
   });
 
+  it('say how full the database is, and when to move to a bigger plan', async () => {
+    const env = { NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k' };
+    const up: Record<string, Answer> = { '/auth/v1/health': [200, {}] };
+    const at = async (size_mb: number, limit: number | null = 500) =>
+      row(context(up, {
+        env,
+        plans: new Map([['supabase', plan({ key: 'supabase', storage_limit_mb: limit })]]),
+        database: async () => ({ size_mb, connections: 12, connections_max: 60 }),
+      }).ctx, 'supabase');
+    expect(await at(100)).toMatchObject({ state: 'working', left: '400 of 500 MB of space', spent: '100 MB stored', advice: 'fine' });
+    expect((await at(100)).note).toContain('12 of 60 connections in use.');
+    expect((await at(410)).advice).toBe('soon');
+    expect(await at(500)).toMatchObject({ state: 'problem', advice: 'now' });
+    expect((await at(100, null)).advice).toBeUndefined();
+    // Sign-in answers, the size does not: said out loud, not left blank.
+    expect((await row(context(up, { env, database: async () => null }).ctx, 'supabase')).note).toContain('could not be read');
+  });
+
   it('keep an error and a key out of the card', async () => {
     const { ctx } = context({}, { env: { TWOFACTOR_API_KEY: 'secret-key' } });
     const card = JSON.stringify(summaryCard(await readServices(ctx), NOW));

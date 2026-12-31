@@ -72,10 +72,10 @@ run() {
 
 if [ "$REMOVE" = 1 ]; then
   echo "Removing the $TAG alert rules and contact groups"
-  for r in 5xx-critical 5xx-warning; do
+  for r in 5xx-critical 5xx-warning memory-high; do
     run "delete rule $TAG-$r" az monitor metrics alert delete -g "$RG" -n "$TAG-$r"
   done
-  for r in provider-refused still-failing watchdog-critical watchdog-warning watchdog-silent; do
+  for r in provider-refused still-failing server-crashed watchdog-critical watchdog-warning watchdog-silent; do
     if [ "$APPLY" = 1 ] && ! az monitor scheduled-query show -g "$RG" -n "$TAG-$r" -o none 2>/dev/null; then
       continue
     fi
@@ -171,6 +171,14 @@ metric_rule "$TAG-5xx-critical" 19 0 \
 metric_rule "$TAG-5xx-warning" 9 2 \
   "$APP: 10 or more requests failed in 5 minutes. Runbook: Alerts." ${TO_WARNING[@]+"${TO_WARNING[@]}"}
 
+# On 30 December 2026 live ran out of memory twice, each time after half a day of
+# slow growth. 450 MB was passed 3 and 12 hours before, and on no normal day.
+run "rule $TAG-memory-high (over 450 MB)" \
+  az monitor metrics alert create -g "$RG" -n "$TAG-memory-high" --scopes "$APP_ID" \
+  --condition "max WorkingSetBytes > 450000000" \
+  --window-size 15m --evaluation-frequency 5m --severity 2 \
+  --description "$APP: memory is high and may run out in hours. Runbook: Alerts." ${TO_WARNING[@]+"${TO_WARNING[@]}"}
+
 # ── Log lines ($1.50 a month each at 5 minutes, $3 at 1 minute) ─────────────
 #
 # A query that sets `Problem` gets one alert per problem, and the message names
@@ -199,6 +207,13 @@ log_rule "$TAG-still-failing" "> 19" \
   "$LOGS | where tostring(j.level) == 'error' or msg has 'provider error'" \
   15m 5m 0 "$APP: still failing. Repeats every 15 minutes until it stops. Runbook: Alerts." \
   --auto-mitigate false --mute-actions-duration PT15M ${LOG_TO_CRITICAL[@]+"${LOG_TO_CRITICAL[@]}"}
+
+# The server process ended by itself. A normal release or scale-down is not one:
+# in 30 days of live this matched the two real crashes and nothing else.
+log_rule "$TAG-server-crashed" "> 0" \
+  "ContainerAppSystemLogs_CL | where ContainerAppName_s == '$APP' and Reason_s == 'ContainerTerminated' and Log_s has 'ProcessExited'" \
+  10m 5m 0 "$APP: the server crashed and restarted. Runbook: Alerts." \
+  --auto-mitigate true ${LOG_TO_CRITICAL[@]+"${LOG_TO_CRITICAL[@]}"}
 
 if [ "$WATCHDOG" = 1 ]; then
   log_rule "$TAG-watchdog-critical" "$EACH" \
