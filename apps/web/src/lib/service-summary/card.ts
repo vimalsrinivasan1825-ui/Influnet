@@ -63,8 +63,11 @@ export interface Summary {
   total: string;
 }
 
+/** Dev posts to the same channel when it is tested, so its figures must not be read as the live ones. */
+const defaultTitle = () => (process.env.APP_ENV === 'dev' ? 'TEST SITE, not live · Influnet services' : 'Influnet services');
+
 /** What both the card and the email say, in the same order. */
-export function summarise(rows: Row[], now: Date, title = 'Influnet services'): Summary {
+export function summarise(rows: Row[], now: Date, title = defaultTitle()): Summary {
   return {
     title,
     dateLabel: now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }),

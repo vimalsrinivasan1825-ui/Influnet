@@ -315,6 +315,11 @@ describe('the card', () => {
     expect(card).toContain('SAMPLE · Influnet services · Mon 11 Jan');
     // A service with no figures at all says so once; one with some says which are missing.
     expect(card).toContain('Balance and use: not available');
+    vi.stubEnv('APP_ENV', 'dev');
+    expect(JSON.stringify(summaryCard(rows, NOW))).toContain('TEST SITE, not live');
+    vi.stubEnv('APP_ENV', 'staging');
+    expect(JSON.stringify(summaryCard(rows, NOW))).not.toContain('TEST SITE');
+    vi.unstubAllEnvs();
     expect(JSON.stringify(summaryCard([{ ...rows[0], spent: 'Rs 1' }], NOW))).toContain('Left: not available');
   });
 });
