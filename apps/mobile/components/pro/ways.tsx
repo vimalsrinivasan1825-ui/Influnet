@@ -16,7 +16,7 @@ import { API_BASE_URL } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { useEntitlementsStore, waitForPro } from '@/lib/use-entitlements';
 import type { usePlayBilling } from '@/lib/use-play-billing';
-import { HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
+import { HIDE_PRO_PRICE, HIDE_PRO_PURCHASE, useUpgrade } from '@/lib/use-upgrade';
 import { PayMarks } from '@/components/payment-marks';
 import { Button, Field, SegmentedControl, Sheet, Txt, type SheetRef } from '@/components/ui';
 import { monthsText, Progress, StateLine, Steps } from './parts';
@@ -27,11 +27,10 @@ type Play = ReturnType<typeof usePlayBilling>;
 export interface WayRow { key: Way; title: string; hint: string }
 
 /**
- * The special price. In the store apps too, since the owner asked for it on 2026-12-31;
- * only paying inside the app stays out of them (HIDE_PRO_PURCHASE). Not where Google Play
- * takes the payment, because Play charges its own price.
+ * The special price, where this app may show it: not in the App Store app (HIDE_PRO_PRICE),
+ * and not where Google Play takes the payment, because Play charges its own price.
  */
-export const offerShown = (ent: Entitlements, playAvailable: boolean) => (playAvailable ? null : ent.offer ?? null);
+export const offerShown = (ent: Entitlements, playAvailable: boolean) => (HIDE_PRO_PRICE || playAvailable ? null : ent.offer ?? null);
 
 const forTime = (days: number) => (periodWord(days) === 'month' ? 'a month' : `for ${periodLength(days)}`);
 

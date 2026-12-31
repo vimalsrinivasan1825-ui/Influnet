@@ -13,6 +13,7 @@
  * webhook, and tell the caller it may take a moment either way.
  */
 import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
 import { endpoints } from './api';
 import { takeProPayment, type CheckoutOrder } from './pro-checkout';
 import { logger } from './logger';
@@ -43,6 +44,12 @@ async function pollForPro(attempts = 6, delayMs = 2500): Promise<void> {
 // bought on the web still applies here: entitlements always come from
 // /api/billing/entitlements, never from this flow.
 export const HIDE_PRO_PURCHASE = process.env.EXPO_PUBLIC_HIDE_PRO_PURCHASE === '1';
+
+/**
+ * No price and no offer on the Plan screen: the App Store app only. The owner chose on
+ * 2026-12-31 to show them in the Play Store app, and not to risk it with Apple.
+ */
+export const HIDE_PRO_PRICE = HIDE_PRO_PURCHASE && Platform.OS === 'ios';
 
 export function useUpgrade() {
   const [busy, setBusy] = useState(false);
