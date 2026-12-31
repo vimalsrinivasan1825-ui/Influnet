@@ -56,6 +56,17 @@ describe('the "Update Influnet" card', () => {
     expect(h.open).not.toHaveBeenCalled();
   });
 
+  it('is still due when the screen changed under it before anybody answered', async () => {
+    const { m, busy } = await load();
+    m.showStoreUpdate();
+    m.storeUpdateAway();
+    expect(m.useStoreUpdate.getState()).toMatchObject({ due: true, up: false });
+    expect(busy.getState().asking).toBe(false);
+    m.closeStoreUpdate();
+    m.storeUpdateAway();
+    expect(m.useStoreUpdate.getState().due).toBe(true);
+  });
+
   it('opens the App Store from its button', async () => {
     const { m } = await load();
     m.showStoreUpdate();

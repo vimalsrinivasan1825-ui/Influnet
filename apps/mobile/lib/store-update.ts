@@ -27,11 +27,15 @@ export function showStoreUpdate() {
   usePopupBusy.setState({ asking: true });
 }
 
-export function closeStoreUpdate() {
+function takeDown(due: boolean) {
   if (!useStoreUpdate.getState().up) return;
-  useStoreUpdate.setState({ up: false });
+  useStoreUpdate.setState({ due, up: false });
   usePopupBusy.setState({ asking: false });
 }
+/** They answered it. */
+export const closeStoreUpdate = () => takeDown(false);
+/** The screen changed under it (it does while the app is still finding Home): nobody answered, so it is still due. */
+export const storeUpdateAway = () => takeDown(true);
 
 export function openAppStore() {
   closeStoreUpdate();

@@ -9,7 +9,7 @@ import { useAppCards } from '@/lib/app-cards';
 import { SCENE_TINT } from '@/lib/home-art';
 import { useLevelUp } from '@/lib/level-up';
 import { PopupOpen, usePopupBusy } from '@/lib/popup-busy';
-import { askForStoreUpdate, closeStoreUpdate, openAppStore, showStoreUpdate, storeUpdateNeeded, useStoreUpdate } from '@/lib/store-update';
+import { askForStoreUpdate, closeStoreUpdate, openAppStore, showStoreUpdate, storeUpdateAway, storeUpdateNeeded, useStoreUpdate } from '@/lib/store-update';
 import { useTheme } from '@/lib/theme';
 import { AWAY_MS } from '@/lib/today';
 import { ART } from '@/lib/topic-art';
@@ -41,7 +41,7 @@ function Card() {
           </Appear>
         }
       >
-        <Txt variant="footnote" tone="muted" center>It’s free and takes about a minute. You stay logged in.</Txt>
+        <Txt variant="footnote" tone="muted" center>Free, in about a minute. You stay logged in.</Txt>
         <View style={{ gap: 4 }}>
           <Button
             variant="brand"
@@ -84,7 +84,7 @@ function Host() {
   }, [ready]);
   // Signed out, or somewhere that is not a tab: it does not stay over that screen.
   useEffect(() => {
-    if (up && !TABS.includes(path)) closeStoreUpdate();
+    if (up && !TABS.includes(path)) storeUpdateAway();
   }, [up, path]);
 
   return up ? <Card /> : null;
