@@ -34,7 +34,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedTabs } from "@/components/ui/tabs";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 
 interface Issue {
   id: string;
@@ -521,8 +520,8 @@ function AdminIssuesContent() {
 
 export default function AdminIssuesPage() {
   return (
-    <DeveloperGate>
+    <>
       <AdminIssuesContent />
-    </DeveloperGate>
+    </>
   );
 }

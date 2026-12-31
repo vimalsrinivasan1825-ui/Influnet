@@ -133,11 +133,13 @@ const ADMIN_GROUPS: NavGroup[] = [
     label: "Reports & logs",
     items: [
       { label: "Report builder", href: "/dashboard/admin/report-builder", icon: FileSpreadsheet },
-      { label: "Error log", href: "/dashboard/admin/errors", icon: Bug },
       { label: "OTP logs", href: "/dashboard/admin/otp", icon: MessageSquareLock },
     ],
   },
 ];
+
+/** Icons for menu entries the server sends by name (AdminAccess.moreNav). */
+const ICONS: Record<string, LucideIcon> = { Bot, Bug, ClipboardList, Gauge, HeartPulse, Mail, MonitorCog, PlugZap };
 
 /** Who can open the console, and with what. Shown to anyone holding Team. */
 const TEAM_GROUP: NavGroup = {
@@ -149,39 +151,19 @@ const TEAM_GROUP: NavGroup = {
 };
 
 /**
- * The groups this admin may open. A super admin sees everything; an admin or
+ * The groups this admin may open. A super admin sees everything, plus whatever
+ * the server sent for them alone; an admin or
  * staff member sees only the sections it was granted (migration 176), and a
  * group left empty is dropped. Until the access has loaded nothing is drawn,
  * so a restricted member never sees a flash of sections it cannot open.
  */
 export function visibleAdminGroups(access: AdminAccess | null): NavGroup[] {
   if (!access) return [];
-  if (access.tier === "super") return [...(access.isOwner ? [OWNER_GROUP] : []), ...ADMIN_GROUPS, TEAM_GROUP, ...DEV_GROUPS];
+  if (access.tier === "super") {
+    const more = (access.moreNav ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, icon: ICONS[i.icon] ?? Shield })) }));
+    return [...more, ...ADMIN_GROUPS, TEAM_GROUP];
+  }
   return [...ADMIN_GROUPS, TEAM_GROUP]
     .map((g) => ({ ...g, items: g.items.filter((i) => canOpenPage(access, i.href.split("?")[0])) }))
     .filter((g) => g.items.length > 0);
 }
-
-/** The one owner's pages (migration 266). */
-const OWNER_GROUP: NavGroup = {
-  label: "Owner",
-  items: [
-    { label: "Control room", href: "/dashboard/admin/control", icon: MonitorCog },
-    { label: "Claude", href: "/dashboard/admin/claude", icon: Bot },
-  ],
-};
-
-/** Developer-only groups, appended for a super admin. */
-const DEV_GROUPS: NavGroup[] = [
-  {
-    label: "System",
-    items: [
-      { label: "System health", href: "/dashboard/admin/health", icon: HeartPulse },
-      { label: "Vendors", href: "/dashboard/admin/vendors", icon: PlugZap },
-      { label: "Observability", href: "/dashboard/admin/observability", icon: Bug },
-      { label: "Rate limits", href: "/dashboard/admin/rate-limits", icon: Gauge },
-      { label: "Email", href: "/dashboard/admin/emails", icon: Mail },
-      { label: "Issues & fixes", href: "/dashboard/admin/issues", icon: ClipboardList },
-    ],
-  },
-];

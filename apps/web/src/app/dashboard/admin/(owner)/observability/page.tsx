@@ -33,7 +33,6 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { Table, TBody, THead, TRow } from "@/components/ui/table";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 
 const EVENT_LABEL: Record<string, string> = {
   signup_completed: "Signed up",
@@ -369,8 +368,8 @@ function ObservabilityContent() {
 
 export default function AdminObservabilityPage() {
   return (
-    <DeveloperGate>
+    <>
       <ObservabilityContent />
-    </DeveloperGate>
+    </>
   );
 }

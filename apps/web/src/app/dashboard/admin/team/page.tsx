@@ -268,7 +268,7 @@ export default function TeamPage() {
 
 function HierarchyNote({ tier }: { tier: AdminAccess["tier"] | null }) {
   const steps = [
-    { label: "Super admin", body: "Everything, including developer tools. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" },
+    { label: "Super admin", body: "Every section, with nothing hidden. Adds admins and staff.", icon: <Terminal className="size-4" />, me: tier === "super" },
     { label: "Admin", body: "Only the sections given. With Team access, adds staff — never admins.", icon: <ShieldCheck className="size-4" />, me: tier === "admin" },
     { label: "Staff", body: "Only the sections given. Can't add anyone.", icon: <UserCog className="size-4" />, me: tier === "staff" },
   ];

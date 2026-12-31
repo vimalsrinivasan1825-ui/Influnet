@@ -7,7 +7,7 @@
  * authenticator app typed within the last 5 minutes, so an open laptop, a stolen
  * session or a click that was tricked out of someone is not enough.
  */
-import { adminJson, jsonError, secondFactorAt, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, secondFactorAt, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { issuer, newToken, readConnectParams, sha256 } from '@/lib/mcp/oauth';
@@ -58,3 +58,6 @@ export async function POST(req: Request) {
     return jsonError(500, 'Could not connect Claude', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

@@ -1,5 +1,5 @@
 import { flag } from '@/lib/feature-flags';
-import { adminJson, callerClient, jsonError, withSuperAdmin } from '@/lib/api';
+import { adminJson, adminNoRoute, callerClient, jsonError, withSuperAdmin } from '@/lib/api';
 import { appEnv } from '@/lib/env';
 import { isDistributedRateLimit } from '@/lib/rate-limit';
 import { isObservabilityEnabled } from '@/lib/observability';
@@ -170,3 +170,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not read system health', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

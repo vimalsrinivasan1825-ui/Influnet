@@ -22,7 +22,6 @@ import { StatCard } from "@/components/ui/stat-card";
 import { ClaudeRequests } from "@/components/dashboard/admin/claude-requests";
 import { visibleAdminGroups } from "@/components/dashboard/admin/console/nav";
 import { LiveChecks } from "@/components/dashboard/admin/live-checks";
-import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { dateTime } from "@/components/dashboard/admin/kit";
 
 const REFRESH_MS = 30_000;
@@ -393,13 +392,13 @@ function ControlRoom() {
 
 export default function ControlRoomPage() {
   return (
-    <DeveloperGate owner>
+    <>
       <div className="admin-page">
         <PageHeader eyebrow="Owner" title="Control room" subtitle="Everything going on, on one page. Only you can open it." icon={<MonitorCog />} />
         <Suspense>
           <ControlRoom />
         </Suspense>
       </div>
-    </DeveloperGate>
+    </>
   );
 }

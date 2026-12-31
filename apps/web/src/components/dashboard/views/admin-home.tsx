@@ -5,11 +5,7 @@ import {
   BadgeCheck,
   Send,
   Users,
-  HeartPulse,
-  PlugZap,
-  ClipboardList,
   Inbox,
-  Bug,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -108,7 +104,6 @@ const DEALS = ["Signups", "Requests", "Projects"];
 
 export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
   const { access } = useAdminAccess();
-  const isSuperAdmin = access?.tier === "super";
   const may = (page: string) => !!access && canOpenPage(access, page);
 
   return (
@@ -193,31 +188,12 @@ export function AdminHomeView({ data: s }: { data: AdminHomeData }) {
           <ButtonLink href="/dashboard/admin/collabs" variant="ghost" size="sm">
             Inspect requests
           </ButtonLink>
-          {isSuperAdmin ? (
-            <>
-              <ButtonLink href="/dashboard/admin/health" variant="ghost" size="sm">
-                <HeartPulse className="size-3.5 mr-1" /> System health
-              </ButtonLink>
-              <ButtonLink href="/dashboard/admin/observability" variant="ghost" size="sm">
-                <Bug className="size-3.5 mr-1" /> Observability
-              </ButtonLink>
-              <ButtonLink href="/dashboard/admin/vendors" variant="ghost" size="sm">
-                <PlugZap className="size-3.5 mr-1" /> Vendors & breakers
-              </ButtonLink>
-              <ButtonLink href="/dashboard/admin/issues" variant="ghost" size="sm">
-                <ClipboardList className="size-3.5 mr-1" /> Issues & fixes
-              </ButtonLink>
-            </>
-          ) : (
-            <>
-              <ButtonLink href="/dashboard/admin/support" variant="ghost" size="sm">
-                <Inbox className="size-3.5 mr-1" /> Support tickets
-              </ButtonLink>
-              <ButtonLink href="/dashboard/admin/feedback" variant="ghost" size="sm">
-                Feedback
-              </ButtonLink>
-            </>
-          )}
+          <ButtonLink href="/dashboard/admin/support" variant="ghost" size="sm">
+            <Inbox className="size-3.5 mr-1" /> Support tickets
+          </ButtonLink>
+          <ButtonLink href="/dashboard/admin/feedback" variant="ghost" size="sm">
+            Feedback
+          </ButtonLink>
         </div>
       </Reveal>
     </div>

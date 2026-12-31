@@ -8,7 +8,7 @@
  * POST { action, reason, ends_at? } → { account, note? }
  */
 import { z } from 'zod';
-import { adminJson, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, hiddenAdminFor, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin, type AdminAction } from '@/lib/admin-audit';
 import { bustSuspensions } from '@/lib/suspension';
 import { setChatBan } from '@/lib/stream';
@@ -47,7 +47,7 @@ const REFUSALS: Record<string, [number, string]> = {
   link_paused: [409, 'Verified is paused because the Influnet link left their Instagram bio. It returns when the link is back.'],
 };
 
-async function readAccount(db: any, id: string) {
+async function readAccount(req: Request, db: any, id: string) {
   const { data: profile } = await db
     .from('profiles')
     .select('id, role, is_super_admin, email, verified_badge')
@@ -71,7 +71,9 @@ async function readAccount(db: any, id: string) {
   const { data: names } = people.length
     ? await db.from('profiles').select('id, name').in('id', people)
     : { data: [] };
-  const who = (uid: string | null) => (names ?? []).find((n: any) => n.id === uid)?.name ?? null;
+  const hidden = hiddenAdminFor(req)?.id;
+  const who = (uid: string | null) =>
+    hidden && uid === hidden ? 'Influnet team' : (names ?? []).find((n: any) => n.id === uid)?.name ?? null;
 
   const history = (suspensions ?? []).map((s: any) => ({
     reason: s.reason,
@@ -104,7 +106,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     if (!auth.ok) return auth.res;
     const { id } = await context.params;
     if (!UUID_RE.test(id)) return jsonError(400, 'Not a valid account id');
-    const account = await readAccount(auth.supabase, id);
+    const account = await readAccount(req, auth.supabase, id);
     if (!account) return jsonError(404, 'No such account.');
     return adminJson(req, { account });
   } catch (error) {
@@ -125,7 +127,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const { action, reason } = parsed.data;
     const endsAt = parsed.data.ends_at ?? null;
 
-    const before = await readAccount(db, id);
+    const before = await readAccount(req, db, id);
     if (!before) return jsonError(404, 'No such account.');
     if (before.protected || id === user.id) {
       return jsonError(...REFUSALS.protected_account);
@@ -164,7 +166,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       if (action === 'suspend' && !chat) note = 'Suspended. They have no chat to switch off.';
     }
 
-    const after = await readAccount(db, id);
+    const after = await readAccount(req, db, id);
     const state = (a: typeof after) => a && { suspended: !!a.suspension, verified: a.verified.badge, removed: !!a.verified.removed };
     await auditAdmin({
       actorId: user.id,

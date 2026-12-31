@@ -4,7 +4,7 @@
  * Really calls every outside service and says which answered. Owner only. Free,
  * read-only calls, and one answer is kept for a minute (lib/service-summary/live.ts).
  */
-import { adminJson, jsonError, withOwner } from '@/lib/api';
+import { adminJson, adminNoRoute, jsonError, withOwner } from '@/lib/api';
 import { liveChecks } from '@/lib/service-summary/live';
 
 export const maxDuration = 60;
@@ -18,3 +18,6 @@ export async function GET(req: Request) {
     return jsonError(500, 'Could not check the services', error);
   }
 }
+
+// Every method answers, as at an address that does not exist (lib/admin-owner.ts).
+export { adminNoRoute as POST, adminNoRoute as PUT, adminNoRoute as PATCH, adminNoRoute as DELETE };

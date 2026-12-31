@@ -212,8 +212,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         ])
       : [{ data: null }, { data: null }];
 
-    // Developer-only ('emails' is super-admin-only, never delegable — see
-    // DEVELOPER_API in lib/admin-access.ts) and matched on the CURRENT email,
+    // Super admins only, and matched on the CURRENT email,
     // since email_deliveries is keyed by address, not user id. A past address
     // change means older sends to the old address won't show here.
     const emailLog =
