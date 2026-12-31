@@ -8,6 +8,7 @@ import { captureException } from './observability';
 import { claimSession, endedBody, endedReason, noteBuild } from './account-sessions';
 import { localHit } from './local-limit';
 import { createTtlCache } from './ttl-cache';
+import { serviceRoleClient } from './supabase/service';
 import {
   ADMIN_MODULES,
   ADMIN_MODULE_KEYS,
@@ -84,6 +85,13 @@ function tokenAal(req: Request): string | null {
   } catch {
     return null;
   }
+}
+
+/** When this sign-in last used the authenticator app, in seconds, or 0. Same caveat as tokenAal. */
+export function secondFactorAt(req: Request): number {
+  if (tokenAal(req) !== 'aal2') return 0;
+  const { amr } = unverifiedClaims(req.headers.get('Authorization') ?? '') as { amr?: { method?: string; timestamp?: number }[] };
+  return Math.max(0, ...(Array.isArray(amr) ? amr : []).filter((a) => a.method === 'totp').map((a) => Number(a.timestamp) || 0));
 }
 
 export type AdminMfaProblem = 'mfa_required' | 'mfa_enroll_required';
@@ -240,6 +248,25 @@ export async function resolveAdminAccess(
   };
 }
 
+// ── Claude, reading through /api/mcp ─────────────────────────────────────────
+/**
+ * A request made INSIDE the server for a person /api/mcp has already checked
+ * (lib/mcp). It lets the MCP reuse the console's read routes, with their
+ * masking, without ever holding that person's Supabase token.
+ *
+ * It cannot come from outside: what matters is that this exact object is in this
+ * map, not anything written in the request. Reads only, and emails, phone
+ * numbers and devices are always hidden.
+ */
+const mcpReaders = new WeakMap<Request, User>();
+const MCP_ACCESS: AdminAccess = { ...SUPER_ACCESS, hiddenFields: ['email', 'phone', 'device'] };
+
+export function mcpReadRequest(path: string, user: { id: string; email: string }): Request {
+  const req = new Request(new URL(path, 'http://mcp.invalid'));
+  mcpReaders.set(req, { ...user, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' });
+  return req;
+}
+
 function sectionLabel(key: string): string {
   return ADMIN_MODULES.find((m) => m.key === key)?.label ?? key;
 }
@@ -262,6 +289,14 @@ export async function withAdmin(
   | { ok: true; supabase: any; user: User; access: AdminAccess }
   | { ok: false; res: NextResponse }
 > {
+  const reader = mcpReaders.get(req);
+  if (reader) {
+    const supabase = serviceRoleClient();
+    if (!supabase || req.method !== 'GET') return { ok: false, res: jsonError(403, 'Claude can only read here.') };
+    accessByRequest.set(req, MCP_ACCESS);
+    return { ok: true, supabase, user: reader, access: MCP_ACCESS };
+  }
+
   const auth = await withAuth(req, { role: 'admin' as UserRole });
   if (!auth.ok) return auth;
 
@@ -398,6 +433,15 @@ export async function withSuperAdmin(
  * routes that call such an RPC need this instead.
  */
 export function callerClient(req: Request) {
+  const reader = mcpReaders.get(req);
+  if (reader) {
+    // No Supabase token here: mcp_report (265) runs the report as this person,
+    // read-only, and only if it is on its list.
+    return {
+      rpc: (name: string, args?: Record<string, unknown>) =>
+        serviceRoleClient()!.rpc('mcp_report', { p_user: reader.id, p_name: name, p_args: args ?? {} }),
+    } as unknown as SupabaseClient;
+  }
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

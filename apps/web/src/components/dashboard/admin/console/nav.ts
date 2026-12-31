@@ -171,6 +171,7 @@ const DEV_GROUPS: NavGroup[] = [
       { label: "Rate limits", href: "/dashboard/admin/rate-limits", icon: Gauge },
       { label: "Email", href: "/dashboard/admin/emails", icon: Mail },
       { label: "Issues & fixes", href: "/dashboard/admin/issues", icon: ClipboardList },
+      { label: "Claude", href: "/dashboard/admin/claude", icon: Sparkles },
     ],
   },
 ];

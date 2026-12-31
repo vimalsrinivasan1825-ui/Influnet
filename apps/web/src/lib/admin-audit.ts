@@ -91,6 +91,13 @@ export type AdminAction =
   | 'first_collab_help_done'
   | 'first_collab_reward_done'
   | 'nudge_sent_now'
+  // Claude through /api/mcp (migration 265)
+  | 'mcp_switched'
+  | 'mcp_connected'
+  | 'mcp_connection_ended'
+  | 'mcp_tool_used'
+  | 'mcp_action_approved'
+  | 'mcp_action_declined'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 

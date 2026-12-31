@@ -450,6 +450,18 @@ enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
   is refused; a database where the table does not exist yet (176 unapplied)
   keeps the pre-team behaviour.
 
+## Claude reads Influnet through `/api/mcp`
+
+Migration 265, `apps/web/src/lib/mcp/`, guide in
+[docs/operations/CLAUDE_MCP.md](docs/operations/CLAUDE_MCP.md). It ships switched off.
+
+- **Its token can never change anything.** `propose_action` saves a request; a super
+  admin approves it on `/dashboard/admin/claude`, and it runs the console's own route
+  with that person's sign-in. Do not add a tool that writes.
+- **An admin GET route must stay a read.** Claude calls them through `mcpReadRequest()`.
+- A new report needs its function in `mcp_report()`; a new table is closed to it until a
+  migration runs `mcp_reader_sync()`.
+
 ## Testing
 
 `tests/e2e/` holds an API-level multi-account harness — far faster than the

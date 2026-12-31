@@ -120,9 +120,9 @@ export const ADMIN_MODULE_KEYS: string[] = ADMIN_MODULES.map((m) => m.key);
 export const DEVELOPER_PAGES = [
   '/dashboard/admin/health', '/dashboard/admin/vendors', '/dashboard/admin/observability',
   '/dashboard/admin/rate-limits', '/dashboard/admin/emails',
-  '/dashboard/admin/issues',
+  '/dashboard/admin/issues', '/dashboard/admin/claude',
 ];
-export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues'];
+export const DEVELOPER_API = ['health', 'vendors', 'observability', 'rate-limits', 'emails', 'issues', 'mcp'];
 
 /** Routes every active team member needs regardless of sections. */
 const OPEN_API = ['tier', 'todo'];

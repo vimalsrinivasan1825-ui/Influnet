@@ -133,7 +133,7 @@ function Card({ title, body, children }: { title: string; body: React.ReactNode;
   );
 }
 
-function CodeForm({
+export function CodeForm({
   onSubmit,
   busy,
   error,

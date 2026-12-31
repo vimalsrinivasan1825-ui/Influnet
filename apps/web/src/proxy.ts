@@ -193,7 +193,10 @@ async function updateSession(request: NextRequest, headers: Headers) {
   if (!user && requiresAuth) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.searchParams.set('next', pathname);
+    // Connecting Claude carries its whole request in the address.
+    const keep = pathname.startsWith('/dashboard/admin/claude') ? url.search : '';
+    if (keep) url.search = '';
+    url.searchParams.set('next', pathname + keep);
     return NextResponse.redirect(url);
   }
 
