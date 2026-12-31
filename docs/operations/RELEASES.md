@@ -15,8 +15,21 @@ One entry per release to staging, newest first. How to release and go back:
 - **Checked:** unit tests; the card on dev in a browser posing as iPhone 1.0.2 and 1.0.3; all three live
   updates downloaded whole and pointing at the live server.
 - **Not checked:** a real iPhone on 1.0.2. No notification was sent.
-- **Way back:** tag `before-2026-12-31-3` (website `1cb28168`). For the app, the groups of PR 132 below; for
+- **Way back:** tag `before-2026-12-31-3` (website `1cb28168`, which still has the memory leak: use image `6027270e`
+  instead). For the app, the groups of PR 132 below; for
   iPhone 1.0.2, republish the group that holds update `01a2c080-70d3-7f0f-9f8b-eb3448a4547b`.
+
+## 2026-12-31, memory fix: `6027270e` (PR 133)
+
+- **Fixed:** the live server slowly filled its memory and crashed twice on 2026-12-30. Every signed-in
+  request left a timer behind that kept the request in memory. `tests/unit/server-memory.test.ts` guards it.
+- **Also:** the shared chat client no longer keeps every conversation it reads, and a failed chat lookup
+  logs one short line instead of the whole error.
+- **Released from** `fix/server-memory`, only this fix. No migrations, no app update.
+- **Checked:** unit tests; the built server with 4,000 signed-in requests (197 MB before, 57 MB after);
+  smoke tests on dev and live; 30-minute watch, 180 checks, none failed.
+- **Not checked yet:** memory on live after a full day. The old code crashed after about 15,000 requests.
+- **Way back:** tag `before-2026-12-31-memory-fix` (website `1cb28168`). It brings the leak back.
 
 ## 2026-12-31, second: `1cb28168` (PR 132)
 

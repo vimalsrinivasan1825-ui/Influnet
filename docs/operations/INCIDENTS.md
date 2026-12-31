@@ -21,6 +21,7 @@ column you will be scanning — you will not know the cause yet.
 
 | Date | Symptom | Cause | Fix | Min |
 |---|---|---|---|---|
+| 2026-12-30 | The live server ran out of memory and restarted, twice | `withAuth()` made a Supabase client per request without `autoRefreshToken: false`; in Node that leaves a timer that never stops and holds the request | Timer off in every server client; `server-memory.test.ts` guards it | — |
 | 2026-08-12 | Every path on staging returned a bare 500 with only a `date` header | `NEXT_PUBLIC_SUPABASE_*` passed as build args only, so the runner stage booted without them and `instrumentation.ts` threw in `register()` | Set them as runtime env vars too; `deploy-dev.yml` now documents why both are required | ~240 |
 | 2026-08-10 | Dev's OTP SMS silently became voice calls, still billed as SMS | Three commits (incl. an OTP template rename) landed only on `staging` and were never back-merged; dev's edge function kept the retired `Login_Verification_OTP` | Back-merged staging into dev; the branch rule is now in AGENTS.md | — |
 | 2026-08-08 | Unpaid projects walked straight through the payment gate | The stage checklist was seeded lazily, so a project nobody had opened had no rows — `blockingItems([])` returned `[]` and every gate read as open | `stage-items-gate.ts` now distinguishes `null` (unreadable → degrade) from `[]` on a stage that should have items (broken → fail closed) | — |
