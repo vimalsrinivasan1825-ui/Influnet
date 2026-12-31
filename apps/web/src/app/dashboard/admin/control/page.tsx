@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { ClaudeRequests } from "@/components/dashboard/admin/claude-requests";
 import { visibleAdminGroups } from "@/components/dashboard/admin/console/nav";
+import { LiveChecks } from "@/components/dashboard/admin/live-checks";
 import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { dateTime } from "@/components/dashboard/admin/kit";
 
@@ -383,6 +384,7 @@ function ControlRoom() {
         <ClaudeRequests wanted={wanted} />
       </Section>
       <HealthNow data={data} />
+      <LiveChecks />
       <Traffic data={data} onHours={setHours} />
       <Admins data={data} reload={load} />
     </div>

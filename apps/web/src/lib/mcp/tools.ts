@@ -31,6 +31,8 @@ import { GET as rateLimits } from '@/app/api/admin/rate-limits/route';
 import { GET as emails } from '@/app/api/admin/emails/route';
 import { GET as errors } from '@/app/api/admin/errors/route';
 import { GET as control } from '@/app/api/admin/control/route';
+import { GET as checks } from '@/app/api/admin/control/checks/route';
+import { GET as jobs } from '@/app/api/admin/health/jobs/route';
 import { GET as observability } from '@/app/api/admin/observability/route';
 
 /**
@@ -104,6 +106,8 @@ const LISTS = {
 } as const;
 
 const SYSTEM = {
+  live_checks: (w: Caller) => read(w, checks, 'control/checks'),
+  scheduled_jobs: (w: Caller) => read(w, jobs, 'health/jobs'),
   health: (w: Caller) => read(w, health, 'health'),
   vendors: (w: Caller) => read(w, vendors, 'vendors'),
   rate_limits: (w: Caller) => read(w, rateLimits, 'rate-limits'),
@@ -184,7 +188,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
 
   system_status: tool({
-    description: 'Is anything broken? health: what is set up and whether the database answers. vendors: which outside services are on or failing. errors: open bugs and how many people they hit. sentry_and_usage: the same with code locations, plus app usage. traffic_and_admin_sessions: requests in the last 24 hours, people signed in, and which admins are signed in on which pages. rate_limits: who was slowed down. emails: sent, held back and bounced.',
+    description: 'Is anything broken? live_checks: start here. Calls every outside service now and says which answer, what is left and what it costs, plus the websites, the servers and the latest builds. scheduled_jobs: whether each timed job did its work, and why not. health: what is set up and whether the database answers. vendors: which outside services are on or failing. errors: open bugs and how many people they hit. sentry_and_usage: the same with code locations, plus app usage. traffic_and_admin_sessions: requests in the last 24 hours, people signed in, and which admins are signed in on which pages. rate_limits: who was slowed down. emails: sent, held back and bounced.',
     input: z.strictObject({ part: z.enum(keys(SYSTEM)) }),
     run: (p, w) => SYSTEM[p.part](w),
   }),

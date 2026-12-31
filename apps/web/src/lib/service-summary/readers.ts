@@ -25,6 +25,8 @@ export interface Row {
   lasts?: string;
   advice?: Advice;
   note?: string;
+  /** How long the reading took. */
+  ms?: number;
   /** What this month will cost, where it is known. */
   cost?: { amount: number; currency: Currency };
 }
@@ -60,6 +62,8 @@ export interface Context {
   extraEmails?: number;
   /** The Azure cost query. Replaced for a preview made with someone's own login. */
   azureCost?: () => Promise<unknown>;
+  /** Somebody is waiting for the answer, so nothing pauses to try again. */
+  quick?: boolean;
 }
 
 class ReadFailed extends Error {
@@ -68,7 +72,7 @@ class ReadFailed extends Error {
   }
 }
 
-async function get(ctx: Context, url: string, init: RequestInit = {}): Promise<{ status: number; body: any }> {
+export async function get(ctx: Context, url: string, init: RequestInit = {}): Promise<{ status: number; body: any }> {
   const res = await ctx.fetch(url, { ...init, signal: AbortSignal.timeout(15_000), cache: 'no-store' });
   let body: any = null;
   try {
@@ -79,17 +83,17 @@ async function get(ctx: Context, url: string, init: RequestInit = {}): Promise<{
   return { status: res.status, body };
 }
 
-async function json(ctx: Context, url: string, init: RequestInit = {}): Promise<any> {
+export async function json(ctx: Context, url: string, init: RequestInit = {}): Promise<any> {
   const { status, body } = await get(ctx, url, init);
   if (status !== 200 || !body) throw new ReadFailed(status);
   return body;
 }
 
-const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+export const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 const basic = (user: string, pass: string) => ({ headers: { Authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}` } });
 
 /** A finite number, or the read failed. */
-function num(value: unknown): number {
+export function num(value: unknown): number {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof n !== 'number' || !Number.isFinite(n)) throw new ReadFailed();
   return n;
@@ -179,9 +183,19 @@ async function apify(ctx: Context): Promise<Row> {
   };
 }
 
-/** Needs its own read-only sign-in (scripts/setup-azure-cost-reader.sh). */
-async function azureQuery(ctx: Context): Promise<unknown> {
+/**
+ * A read-only sign-in: the server's own Azure identity when it has been given one
+ * (no password exists), else the one from scripts/setup-azure-cost-reader.sh.
+ */
+export const azureSignIn = (e: Context['env']) =>
+  Boolean((e.IDENTITY_ENDPOINT && e.IDENTITY_HEADER) || (e.AZURE_COST_TENANT_ID && e.AZURE_COST_CLIENT_ID && e.AZURE_COST_CLIENT_SECRET));
+
+export async function azureToken(ctx: Context): Promise<string> {
   const e = ctx.env;
+  if (e.IDENTITY_ENDPOINT && e.IDENTITY_HEADER) {
+    const query = new URLSearchParams({ resource: 'https://management.azure.com/', 'api-version': '2019-08-01' });
+    return (await json(ctx, `${e.IDENTITY_ENDPOINT}?${query}`, { headers: { 'X-IDENTITY-HEADER': e.IDENTITY_HEADER } })).access_token;
+  }
   const token = await json(ctx, `https://login.microsoftonline.com/${e.AZURE_COST_TENANT_ID}/oauth2/v2.0/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -191,10 +205,16 @@ async function azureQuery(ctx: Context): Promise<unknown> {
       scope: 'https://management.azure.com/.default',
     }),
   });
+  return token.access_token;
+}
+
+async function azureQuery(ctx: Context): Promise<unknown> {
+  const e = ctx.env;
+  const token = await azureToken(ctx);
   const url = `https://management.azure.com/subscriptions/${e.AZURE_COST_SUBSCRIPTION_ID}/providers/Microsoft.CostManagement/query?api-version=2023-11-01`;
   const init: RequestInit = {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       type: 'ActualCost',
       timeframe: 'MonthToDate',
@@ -207,7 +227,7 @@ async function azureQuery(ctx: Context): Promise<unknown> {
   };
   let answer = await get(ctx, url, init);
   // This API turns away quick repeats; one patient try is enough for a daily job.
-  if (answer.status === 429) {
+  if (answer.status === 429 && !ctx.quick) {
     await new Promise((r) => setTimeout(r, 30_000));
     answer = await get(ctx, url, init);
   }
@@ -218,7 +238,7 @@ async function azureQuery(ctx: Context): Promise<unknown> {
 async function azure(ctx: Context): Promise<Row> {
   const base = { key: 'azure', name: 'Servers (Azure)' };
   const e = ctx.env;
-  if (!ctx.azureCost && !(e.AZURE_COST_TENANT_ID && e.AZURE_COST_CLIENT_ID && e.AZURE_COST_CLIENT_SECRET && e.AZURE_COST_SUBSCRIPTION_ID)) {
+  if (!ctx.azureCost && !(azureSignIn(e) && e.AZURE_COST_SUBSCRIPTION_ID)) {
     return { ...base, state: 'not_set_up', note: 'This server has no sign-in that may read costs.' };
   }
   const answer: any = await (ctx.azureCost ? ctx.azureCost() : azureQuery(ctx));
@@ -481,6 +501,18 @@ export function withPlan(row: Row, plan: Plan | undefined, now: Date): Row {
   };
 }
 
+/** One reading, with how long it took. A failure is "could not check" and says no more. */
+export async function timed(key: string, name: string, read: () => Promise<Row>): Promise<Row> {
+  const started = Date.now();
+  let row: Row;
+  try {
+    row = await read();
+  } catch {
+    row = { key, name, state: 'could_not_check' };
+  }
+  return { ...row, ms: Date.now() - started };
+}
+
 /** Every service, in the order the card shows them. One failing does not stop the rest. */
 export async function readServices(ctx: Context): Promise<Row[]> {
   const readers: [string, string, () => Promise<Row>][] = [
@@ -498,12 +530,7 @@ export async function readServices(ctx: Context): Promise<Row[]> {
   ];
   return Promise.all(
     readers.map(async ([key, name, read]) => {
-      let row: Row;
-      try {
-        row = await read();
-      } catch {
-        row = { key, name, state: 'could_not_check' };
-      }
+      const row = await timed(key, name, read);
       try {
         return withPlan(row, ctx.plans.get(key), ctx.now);
       } catch {

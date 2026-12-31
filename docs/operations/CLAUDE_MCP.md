@@ -24,7 +24,7 @@ connection has to be allowed again after 90 days.
 | `list_items` | Businesses, creators to verify, campaigns, requests, projects, support, reports, feedback, issues, Pro requests, audit log |
 | `find_person`, `get_person` | One person, and everything they did |
 | `get_project`, `get_ticket` | One project, one support ticket |
-| `system_status` | Health, outside services, errors, Sentry, rate limits, email |
+| `system_status` | A live check of every outside service, scheduled jobs, health, outside services, errors, Sentry, rate limits, email |
 | `describe_data`, `query_data` | The database, one SELECT at a time |
 | `propose_action`, `check_requests` | Asks for a change, and says what happened to it |
 

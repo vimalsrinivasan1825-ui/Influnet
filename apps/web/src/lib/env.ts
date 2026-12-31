@@ -163,6 +163,8 @@ const envSchema = z.object({
   AZURE_COST_CLIENT_ID: z.string().optional(),
   AZURE_COST_CLIENT_SECRET: z.string().optional(),
   AZURE_COST_SUBSCRIPTION_ID: z.string().optional(),
+  // The servers "check now" reads, as Azure resource ids, comma-separated.
+  AZURE_SERVERS: z.string().optional(),
   TWOFACTOR_API_KEY: z.string().optional(),
   HIKERAPI_ACCESS_KEY: z.string().optional(),
   HIKERAPI_BASE_URL: z.string().url().optional(),

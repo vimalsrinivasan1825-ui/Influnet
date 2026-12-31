@@ -1249,6 +1249,36 @@ const spec = {
         }
       }
     },
+    "/api/admin/control/checks": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_control_checks",
+        "summary": "GET /api/admin/control/checks → { checked_at, services, sites, servers, builds } Really calls every outside service and says which answered.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/checks/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/control": {
       "get": {
         "tags": [
