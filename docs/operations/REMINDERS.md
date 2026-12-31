@@ -1,6 +1,6 @@
 # Reminders: one personal message a day
 
-Built 2026-12-31 (migrations 285 and 286). It replaces the picker inside the First
+Built 2026-12-31 (migrations 285 to 287). It replaces the picker inside the First
 collab engine (224) and grows it from creators to brands as well. It builds on the
 owner's notification plans of 25 and 27 December 2026 (kept out of this public repo).
 
@@ -42,7 +42,7 @@ The console's "Who gets what", the timer and the tests all call the same functio
 | Each message | section managers; "everyone" super admin only | Off, test accounts only, everyone |
 
 A message reaches real people only when **both** the main switch and its own are on
-everyone. The 10 new messages ship off. The 20 that already existed keep "everyone",
+everyone. The 11 new messages ship off. The 20 that already existed keep "everyone",
 which means nothing until the main switch does too.
 
 `BROADCAST_DRY_RUN=true` on a server records messages and sends none.
@@ -74,6 +74,11 @@ which means nothing until the main switch does too.
   `notify_people()`, and its goal in `nudge_goal_met()`. A test checks its words, its
   length, and that a tap opens a screen the app has. It is off until switched on.
 - Say only what the database knows. No invented counts, no "brands are looking for you".
+- **What Influnet is, in every line** (the owner, 2026-12-31): a brand that wants to work
+  with a creator gets their Influnet link, opens it, signs up and sends the request, and the
+  project is run here. Influnet does not hand out projects, so nothing may hint that work is
+  waiting unless a real request or campaign is there.
+- The collab reward comes from `first_collab_settings.reward_months`. Never write a period.
 - Tables: `nudge_settings`, `nudge_kinds` (switch and words per message), `nudge_log`
   (one row per message sent), `nudge_held` (what the held-back group would have got),
   `nudge_seen` (who was already looked at today).

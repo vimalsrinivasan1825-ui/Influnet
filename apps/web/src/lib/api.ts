@@ -23,7 +23,7 @@ import {
   type AdminAccess,
   type AdminLevel,
 } from './admin-access';
-import { isOwnerApi, withoutOwner, type OwnerIdentity } from './admin-owner';
+import { isConsoleOwner, isOwnerApi, withoutOwner, type OwnerIdentity } from './admin-owner';
 
 /**
  * Is this "error" actually an HTML page from something in front of the database?
@@ -475,12 +475,6 @@ export async function withSuperAdmin(
 /** The sign-in behind an already-verified request. Same caveat as tokenAal. */
 export function sessionIdOf(req: Request): string | null {
   return unverifiedClaims(req.headers.get('Authorization') ?? '').session_id ?? null;
-}
-
-/** Is this the one owner (migration 266)? Unreadable means no. */
-export async function isConsoleOwner(serviceClient: any, userId: string): Promise<boolean> {
-  const { data, error } = await serviceClient.rpc('is_console_owner', { p_user: userId });
-  return !error && data === true;
 }
 
 const ownerCache = createTtlCache<OwnerIdentity | null>({ ttlMs: 15_000, max: 1 });

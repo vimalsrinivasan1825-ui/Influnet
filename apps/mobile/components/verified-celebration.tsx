@@ -3,189 +3,124 @@
  *
  * The badge is granted minutes to hours after the work that earned it, usually
  * while the app is closed, so Home is where the news is delivered. The blue badge
- * flies in turning, the phone ticks with every half turn and thumps when it lands,
- * then the words arrive and the places it now shows pop in one by one.
+ * drops in, lands with a thump and a hop, one burst goes out from under it, then the
+ * words and the places it now shows. About a second and a half, and a tap anywhere
+ * brings it all home. How it stays smooth is in landing.tsx.
  *
  * A Modal, because Home cannot draw over the tab bar. The Verification screen
  * plays it again on request.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Modal, Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
-import { usePopupOpen } from '@/lib/popup-busy';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  interpolate,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
-import { Inbox, Search, UserRound, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Inbox, Search, UserRound, type LucideIcon } from 'lucide-react-native';
 import { BADGE_ART } from '@/lib/level-up-art';
-import { tileShadow, useTheme } from '@/lib/theme';
+import { usePopupOpen } from '@/lib/popup-busy';
+import { useTheme } from '@/lib/theme';
 import { Button, Txt } from '@/components/ui';
-import { VerifiedMark } from '@/components/ui/verified-mark';
-import { Glint, GLINTS } from './level-up/medal';
-import { PaperBurst, Rays } from './level-up/rays';
+import { Burst, FALL, fall, Ground, RESTED, TOUCH, track, useMoment, useRise, type Clock } from './landing';
 
-/** White, with a soft blue light behind the badge. Night blue only in the dark theme. */
+/** White, with the badge on a pale blue circle. Night blue only in the dark theme. */
 const LIGHT = {
-  top: '#FFFFFF', bottom: '#FFFFFF', glow: '#3B82F6', glowBy: 0.17, rays: '#8DBBFF', ring: '#5B9BFF', icon: '#2563EB',
-  ink: '#111114', soft: '#5A5A6E', card: '#FFFFFF', line: 'rgba(17,17,20,0.06)', button: '#111114', onButton: '#FFFFFF',
-  paper: ['#3B82F6', '#BBD6FF', '#FFC93C', '#1D4ED8', '#FF2E88'],
+  page: '#FFFFFF', disc: '#E6F0FF', wave: '#BBD6FF', shade: '#163EAA', shadeBy: 0.2, icon: '#2563EB',
+  ink: '#111114', soft: '#5A5A6E', tile: '#F2F7FF', button: '#111114', onButton: '#FFFFFF',
+  burst: ['#2563EB', '#FFC93C', '#7DB2FF', '#FF2E88'],
 };
 const NIGHT: typeof LIGHT = {
-  top: '#0B1546', bottom: '#04071A', glow: '#2F6BFF', glowBy: 0.55, rays: '#7FB2FF', ring: '#9CC4FF', icon: '#9CC4FF',
-  ink: '#FFFFFF', soft: 'rgba(255,255,255,0.74)', card: 'rgba(255,255,255,0.09)', line: 'rgba(255,255,255,0.14)', button: '#FFFFFF', onButton: '#04071A',
-  paper: ['#3B82F6', '#FFFFFF', '#FFC93C', '#9CC4FF', '#FF2E88'],
+  page: '#070D2E', disc: '#14245F', wave: '#2F5FD6', shade: '#02051A', shadeBy: 0.55, icon: '#9CC4FF',
+  ink: '#FFFFFF', soft: 'rgba(255,255,255,0.74)', tile: '#111B4A', button: '#FFFFFF', onButton: '#070D2E',
+  burst: ['#5B9BFF', '#FFC93C', '#FFFFFF', '#FF5CA3'],
 };
 
-/** Half speed: every time below is doubled, the vibration with it (owner, 2026-12-28). */
-const PACE = 2;
-const FLIGHT = 1700 * PACE;
-const TURNS = 3;
-/** The turn is as good as over here, a little before the easing ends. */
-const LANDS = 1450 * PACE;
-const WORDS = LANDS + 120 * PACE;
-const PLACES_AT = WORDS + 480 * PACE;
 const PLACES: { icon: LucideIcon; label: string }[] = [
   { icon: UserRound, label: 'Profile' },
   { icon: Search, label: 'Search' },
   { icon: Inbox, label: 'Requests' },
 ];
 
-const HERE: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] };
+/** All in milliseconds from the start of the fall. */
+const TITLE = FALL + 250;
+const LINE = TITLE + 110;
+const PLACE = LINE + 160;
+const PLACE_GAP = 80;
+const BUTTONS = PLACE + PLACE_GAP * PLACES.length + 60;
+const LENGTH = Math.max(BUTTONS + 460, RESTED);
+/** The window fades in for about this long, and a fall nobody can see is wasted. */
+const WINDOW = 180;
 
-/**
- * Rises and grows into place. Once in, being seen is its own plain style, because
- * Reanimated can forget a finished animation: see Appear in ui/motion.tsx.
- */
-function Pop({ delay, still, from = 0.86, ms = 420 * PACE, style, children }: { delay: number; still: boolean; from?: number; ms?: number; style?: ViewStyle; children: ReactNode }) {
-  const v = useSharedValue(still ? 1 : 0);
-  const [here, setHere] = useState(still);
+const { ImpactFeedbackStyle: Hit, NotificationFeedbackType: Say } = Haptics;
+const BEATS: [number, () => Promise<void>][] = [
+  [FALL, () => Haptics.impactAsync(Hit.Heavy)],
+  [TOUCH, () => Haptics.notificationAsync(Say.Success)],
+];
+
+function Rise({ clock, at, from, style, children }: { clock: Clock; at: number; from?: number; style?: ViewStyle; children: ReactNode }) {
+  return <Animated.View style={[style, useRise(clock, at, 26, from)]}>{children}</Animated.View>;
+}
+
+/** Falls, lands, then floats a little. A tap makes it jump and turn once. */
+function Badge({ clock, size, far, resting, still, shade, shadeBy, onLoad }: {
+  clock: Clock;
+  size: number;
+  /** How far above its place it starts: off the screen. */
+  far: number;
+  resting: boolean;
+  still: boolean;
+  shade: string;
+  shadeBy: number;
+  onLoad: () => void;
+}) {
+  const float = useRef(new Animated.Value(0)).current;
+  const jump = useRef(new Animated.Value(0)).current;
+  const jumping = useRef(false);
+
   useEffect(() => {
-    if (still) return;
-    v.value = withDelay(delay, withTiming(1, { duration: ms, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-    const timer = setTimeout(() => {
-      v.value = 1;
-      setHere(true);
-    }, delay + ms + 80);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimation(v);
+    if (!resting || still) return;
+    const loop = Animated.loop(Animated.timing(float, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [resting, still, float]);
+
+  const { body, shadow } = useMemo(() => {
+    const drop = fall(clock, size, far);
+    const lift = Animated.add(track(float, 0, 1, (p) => -size * 0.02 * (1 - Math.cos(p * Math.PI * 2)), 32), track(jump, 0, 1, (p) => -size * 0.9 * p * (1 - p), 24));
+    const turn = jump.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: ['0deg', '0deg', '360deg', '360deg'] });
+    return {
+      body: { transform: [{ perspective: 900 }, { translateY: Animated.add(drop.y, lift) }, { rotate: drop.tilt }, { rotateY: turn }, { scaleX: drop.scaleX }, { scaleY: drop.scaleY }] },
+      shadow: { opacity: Animated.multiply(drop.near, shadeBy), transform: [{ scaleY: 0.11 }, { scale: drop.near }] },
     };
-  }, [v, delay, ms, still]);
-  const moving = useAnimatedStyle(() => ({
-    opacity: Math.min(1, v.value * 1.6),
-    transform: [{ translateY: (1 - v.value) * 18 }, { scale: from + v.value * (1 - from) }],
-  }));
-  return <Animated.View style={[moving, here ? HERE : null, style]}>{children}</Animated.View>;
-}
+  }, [clock, float, jump, size, far, shadeBy]);
 
-/** A ring of light thrown out as the badge lands. */
-function Shock({ size, delay, color }: { size: number; delay: number; color: string }) {
-  const v = useSharedValue(0);
-  useEffect(() => {
-    v.value = withDelay(delay, withTiming(1, { duration: 1100 * PACE, easing: Easing.out(Easing.cubic) }));
-    return () => cancelAnimation(v);
-  }, [v, delay]);
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(v.value, [0, 0.08, 1], [0, 0.7, 0]),
-    transform: [{ scale: 0.7 + v.value * 1.5 }],
-  }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color }, style]} />;
-}
-
-/** Flies in turning, then turns once more every few seconds. A tap turns it too. */
-function Badge({ size, still, shadow }: { size: number; still: boolean; shadow: boolean }) {
-  const turn = useSharedValue(0);
-  const rest = () => {
-    'worklet';
-    return withRepeat(
-      withSequence(withTiming(0, { duration: 1 }), withDelay(2600 * PACE, withTiming(1, { duration: 2200 * PACE, easing: Easing.inOut(Easing.cubic) }))),
-      -1,
-    );
-  };
-  useEffect(() => {
-    if (still) return;
-    turn.value = withTiming(TURNS, { duration: FLIGHT, easing: Easing.out(Easing.cubic) }, (done) => {
-      if (done) turn.value = rest();
-    });
-    return () => cancelAnimation(turn);
-    // Thrown once, when it mounts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const turning = useAnimatedStyle(() => ({ transform: [{ perspective: 800 }, { rotateY: `${turn.value * 360}deg` }] }));
   return (
-    <Pop delay={0} ms={FLIGHT - 250 * PACE} from={0.12} still={still}>
-      {shadow ? (
-        // Drawn, not a style: a style shadow follows the box on Android, not the badge.
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: size * 0.14, width: size, height: size }}>
-          <Svg width={size} height={size}>
-            <Defs>
-              <RadialGradient id="badgeShadow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0.6" stopColor="#163EAA" stopOpacity={0.34} />
-                <Stop offset="1" stopColor="#163EAA" stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect width={size} height={size} fill="url(#badgeShadow)" />
-          </Svg>
-        </View>
-      ) : null}
-      {/* A layer of its own, or iOS cuts the light behind it: see medal.tsx. */}
+    // A layer of its own, or iOS cuts the circle behind it as it turns: see medal.tsx.
+    <View collapsable={false} style={{ width: size, height: size }}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: size * 0.22, bottom: -size * 0.33, width: size * 0.56, height: size * 0.56, borderRadius: size, backgroundColor: shade }, shadow]} />
       <Pressable
-        collapsable={false}
         accessible={false}
         importantForAccessibility="no"
+        disabled={!resting || still}
         onPress={() => {
-          if (still) return;
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-          turn.value = 0;
-          turn.value = withTiming(1, { duration: 1000 * PACE, easing: Easing.out(Easing.cubic) }, (done) => {
-            if (done) turn.value = rest();
+          if (jumping.current) return;
+          jumping.current = true;
+          void Haptics.impactAsync(Hit.Light);
+          Animated.timing(jump, { toValue: 1, duration: 720, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => {
+            jumping.current = false;
+            if (!finished) return;
+            jump.setValue(0);
+            void Haptics.impactAsync(Hit.Medium);
           });
         }}
-        style={{ width: size, height: size }}
       >
-        <Animated.View style={turning}>
-          <Image source={BADGE_ART.verified} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
-          {still ? null : GLINTS.map((g) => <Glint key={g.delay} {...g} delay={g.delay + LANDS} box={size} />)}
+        <Animated.View style={body}>
+          <Image source={BADGE_ART.verified} contentFit="contain" accessible={false} onLoad={onLoad} onError={onLoad} style={{ width: size, height: size }} />
         </Animated.View>
       </Pressable>
-    </Pop>
+    </View>
   );
-}
-
-/** The phone follows the badge: a tick each half turn, a thump as it lands, one for each place. */
-function useBuzz(still: boolean) {
-  useEffect(() => {
-    const { ImpactFeedbackStyle: Hit, NotificationFeedbackType: Say } = Haptics;
-    if (still) {
-      void Haptics.notificationAsync(Say.Success);
-      return;
-    }
-    const halves = TURNS * 2;
-    const beats: [number, () => Promise<void>][] = [];
-    for (let i = 1; i < halves; i++) {
-      // When the ease-out above has gone i half turns.
-      const at = FLIGHT * (1 - Math.cbrt(1 - i / halves));
-      beats.push([at, () => Haptics.impactAsync(i < halves - 2 ? Hit.Light : Hit.Medium)]);
-    }
-    beats.push([LANDS, () => Haptics.impactAsync(Hit.Heavy)]);
-    beats.push([LANDS + 170 * PACE, () => Haptics.notificationAsync(Say.Success)]);
-    PLACES.forEach((_, i) => beats.push([PLACES_AT + (i * 150 + 60) * PACE, () => Haptics.impactAsync(Hit.Light)]));
-    const timers = beats.map(([at, hit]) => setTimeout(() => void hit().catch(() => {}), at));
-    return () => timers.forEach(clearTimeout);
-  }, [still]);
 }
 
 function Moment({ name, onDashboard, onSeeProfile }: { name?: string | null; onDashboard: () => void; onSeeProfile: () => void }) {
@@ -194,77 +129,70 @@ function Moment({ name, onDashboard, onSeeProfile }: { name?: string | null; onD
   const still = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const small = height < 700;
-  const dark = t.scheme === 'dark';
-  const c = dark ? NIGHT : LIGHT;
-  const badge = Math.min(width * 0.6, height * (small ? 0.235 : 0.29), 260);
-  const stage = badge * 1.42;
-  const [landed, setLanded] = useState(still);
-  useBuzz(still);
+  const c = t.scheme === 'dark' ? NIGHT : LIGHT;
+  const badge = Math.min(width * 0.5, height * (small ? 0.2 : 0.25), 240);
+  const stage = badge * 1.5;
+
+  const [ready, setReady] = useState(false);
+  const [resting, setResting] = useState(still);
+  const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const go = useCallback((ms: number) => {
+    if (wait.current) clearTimeout(wait.current);
+    wait.current = setTimeout(() => setReady(true), ms);
+  }, []);
   useEffect(() => {
-    if (still) return;
-    const timer = setTimeout(() => setLanded(true), LANDS);
-    return () => clearTimeout(timer);
-  }, [still]);
+    // A picture that never reports must not hold the news back.
+    go(900);
+    return () => {
+      if (wait.current) clearTimeout(wait.current);
+    };
+  }, [go]);
+  const onLoad = useCallback(() => go(still ? 0 : WINDOW), [go, still]);
+  const onRest = useCallback(() => setResting(true), []);
+  const { clock, skip } = useMoment({ length: LENGTH, still, ready, beats: BEATS, onRest });
+  /** Until the buttons can be seen, a tap where one will be only brings them in. */
+  const then = (leave: () => void) => () => {
+    if (!skip()) leave();
+  };
 
   return (
-    <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: c.bottom }}>
-      <StatusBar style={dark ? 'light' : 'dark'} />
-      <Svg width={width} height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <LinearGradient id="night" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={c.top} />
-            <Stop offset="1" stopColor={c.bottom} />
-          </LinearGradient>
-          <RadialGradient id="nightGlow" cx="50%" cy="34%" r="52%">
-            <Stop offset="0" stopColor={c.glow} stopOpacity={c.glowBy} />
-            <Stop offset="1" stopColor={c.glow} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#night)" />
-        <Rect width="100%" height="100%" fill="url(#nightGlow)" />
-      </Svg>
-
+    <View accessibilityViewIsModal onStartShouldSetResponder={() => true} onResponderRelease={() => void skip()} style={{ flex: 1, backgroundColor: c.page }}>
+      <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: insets.top + 12, paddingHorizontal: t.spacing['2xl'], paddingBottom: t.spacing.md }}
       >
-        <View style={{ width: stage, height: badge * (small ? 1.08 : 1.22), alignItems: 'center', justifyContent: 'center' }}>
-          <Rays size={badge * 1.9} color={c.rays} halo={false} pace={PACE} />
-          {landed && !still ? <><Shock size={badge} delay={0} color={c.ring} /><Shock size={badge} delay={180 * PACE} color={c.ring} /></> : null}
-          <Badge size={badge} still={still} shadow={!dark} />
+        <View style={{ width: stage, height: stage, alignItems: 'center', justifyContent: 'center' }}>
+          <Ground clock={clock} at={FALL} size={stage} color={c.disc} wave={c.wave} />
+          <Burst clock={clock} at={FALL} size={badge} colors={c.burst} />
+          <Badge clock={clock} size={badge} far={height * 0.32 + badge * 0.6} resting={resting} still={still} shade={c.shade} shadeBy={c.shadeBy} onLoad={onLoad} />
         </View>
 
-        <Pop delay={WORDS} still={still} style={{ marginTop: small ? 6 : t.spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, paddingLeft: 9, paddingRight: 14, paddingVertical: 6, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, ...(dark ? null : tileShadow()) }}>
-            <VerifiedMark size={19} />
-            <Txt variant="callout" style={{ color: c.ink, fontWeight: '600' }}>Verified by Influnet</Txt>
+        <Rise clock={clock} at={TITLE} style={{ marginTop: small ? t.spacing.md : t.spacing['2xl'], alignItems: 'center', gap: small ? 6 : 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <BadgeCheck size={18} color={c.icon} strokeWidth={2.2} />
+            <Txt variant="callout" style={{ color: c.icon, fontWeight: '600' }}>Verified by Influnet</Txt>
           </View>
-        </Pop>
-        <Pop delay={WORDS + 110 * PACE} still={still} style={{ marginTop: small ? 6 : t.spacing.md }}>
           <Txt variant={small ? 'title1' : 'display'} center accessibilityRole="header" style={{ color: c.ink }}>{name ? `You're verified, ${name}` : "You're verified"}</Txt>
-        </Pop>
-        <Pop delay={WORDS + 220 * PACE} still={still} style={{ marginTop: small ? 4 : 8, maxWidth: 310 }}>
-          <Txt variant={small ? 'callout' : 'body'} center style={{ color: c.soft }}>Brands now know it is really you. Your pink tick shows on:</Txt>
-        </Pop>
-        <View style={{ flexDirection: 'row', alignSelf: 'stretch', maxWidth: 400, gap: small ? 8 : 10, marginTop: small ? 10 : t.spacing.lg }}>
+        </Rise>
+        <Rise clock={clock} at={LINE} style={{ marginTop: small ? 4 : 8, maxWidth: 310 }}>
+          <Txt variant={small ? 'callout' : 'body'} center style={{ color: c.soft }}>Brands now know it is really you. Your verified tick shows on:</Txt>
+        </Rise>
+        <View style={{ flexDirection: 'row', alignSelf: 'stretch', justifyContent: 'center', gap: small ? 8 : 10, marginTop: small ? t.spacing.md : t.spacing.xl }}>
           {PLACES.map(({ icon: Icon, label }, i) => (
-            <Pop key={label} delay={PLACES_AT + i * 150 * PACE} from={0.6} still={still} style={{ flex: 1 }}>
-              <View style={{ alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: small ? 9 : 13, paddingHorizontal: 4, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, ...(dark ? null : tileShadow()) }}>
-                <Icon size={21} color={c.icon} strokeWidth={2} />
-                <Txt variant="footnote" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: c.ink, fontWeight: '600' }}>{label}</Txt>
-              </View>
-            </Pop>
+            <Rise key={label} clock={clock} at={PLACE + i * PLACE_GAP} from={0.7} style={{ flex: 1, maxWidth: 126, alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: small ? 10 : 15, paddingHorizontal: 4, backgroundColor: c.tile }}>
+              <Icon size={22} color={c.icon} strokeWidth={2.2} />
+              <Txt variant="footnote" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: c.ink, fontWeight: '600' }}>{label}</Txt>
+            </Rise>
           ))}
         </View>
       </ScrollView>
 
-      <Pop delay={PLACES_AT + 520 * PACE} still={still} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
-        <Button label="Go to dashboard" onPress={onDashboard} labelColor={c.onButton} style={{ backgroundColor: c.button }} />
-        <Button label="See my profile" variant="ghost" size="md" onPress={onSeeProfile} labelColor={c.ink} />
-      </Pop>
-
-      {landed ? <PaperBurst colors={c.paper} top={insets.top + height * 0.28} pace={PACE} /> : null}
+      <Rise clock={clock} at={BUTTONS} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
+        <Button label="Go to dashboard" onPress={then(onDashboard)} labelColor={c.onButton} style={{ backgroundColor: c.button }} />
+        <Button label="See my profile" variant="ghost" size="md" onPress={then(onSeeProfile)} labelColor={c.ink} />
+      </Rise>
     </View>
   );
 }

@@ -5,6 +5,7 @@
 import { startTransition, useEffect, useMemo, useRef } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { create } from 'zustand';
+import { usePopupBusy } from './popup-busy';
 
 /** The first part is always there, so parts count from 2. */
 const LAST_PART = 4;
@@ -26,6 +27,11 @@ export function useHomeReachScroll(ready: boolean) {
       if (!p.ready || !p.viewport || reached >= LAST_PART) return;
       if (p.content - p.y - p.viewport > p.viewport * AHEAD) return;
       clearTimeout(p.timer);
+      // Not under a pop-up: building a part there takes frames from what is being watched.
+      if (usePopupBusy.getState().open) {
+        p.timer = setTimeout(look, PAUSE);
+        return;
+      }
       const wait = p.asked + PAUSE - Date.now();
       if (wait > 0) {
         p.timer = setTimeout(look, wait);

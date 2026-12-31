@@ -73,7 +73,7 @@ const call = async (p, method, path) => {
 const API_DIR = new URL('../../apps/web/src/app/api/admin/', import.meta.url).pathname;
 const routes = readdirSync(API_DIR, { recursive: true }).filter((f) => f.endsWith('route.ts') && !f.startsWith('[')).map((f) => f.replace(/\/?route\.ts$/, ''));
 const owned = routes.filter((r) => readFileSync(`${API_DIR}/${r}/route.ts`, 'utf8').includes('adminNoRoute as'));
-const insights = [...readFileSync(new URL('../../apps/web/src/lib/admin-insights.ts', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z][a-z-]+)'?: \{$/gm)].map((m) => m[1]);
+const insights = [...readFileSync(new URL('../../apps/web/src/lib/admin-insights.ts', import.meta.url), 'utf8').matchAll(/^ {2}'?([a-z][a-z_-]+)'?: \{$/gm)].map((m) => m[1]);
 check(`found the routes (${routes.length}, ${owned.length} of them the owner's) and ${insights.length} reports`, owned.length === 15 && insights.length > 20 && sections.length > 20, { owned, insights: insights.length, sections: sections.length });
 
 for (const p of [...people, { tier: 'signed out', token: 'none' }]) {
@@ -122,10 +122,15 @@ for (const p of people) {
   }
   for (const [fn, args] of [
     ['console_owner_identity', {}], ['is_console_owner', { p_user: owner.id }], ['admin_console_sessions', {}], ['admin_control_room', {}],
-    ['admin_get_user_signins', { p_user_id: owner.id, p_limit: 5 }], ['admin_get_user_journey', { p_user_id: owner.id }],
   ]) {
     const { data, error } = await p.sb.rpc(fn, args);
     check(`  ${p.tier}: ${fn}() says nothing`, !!error || !data || !traces(JSON.stringify(data)).length, data);
+  }
+  // The owner's id must answer like nobody's.
+  const nobody = randomUUID();
+  for (const fn of ['admin_get_user_signins', 'admin_get_user_journey', 'admin_get_user_activity', 'admin_user_stats']) {
+    const [a, b] = await Promise.all([owner.id, nobody].map(async (id) => JSON.stringify(await p.sb.rpc(fn, { p_user_id: id })).replaceAll(id, 'ID')));
+    check(`  ${p.tier}: ${fn}(owner) answers like nobody's id`, a === b, a);
   }
   check(`${p.tier}: nothing in the database either`, true);
 }
@@ -142,13 +147,14 @@ for (const p of people) {
   const page = async (path) => {
     const r = await fetch(`${WEB}/dashboard/admin/${path}`, { headers: { cookie: cookieFor(p.session) }, redirect: 'manual' });
     const html = await r.text();
-    return { status: r.status, html, look: html.replaceAll(path, 'PATH').replace(/nonce="[^"]*"|"nonce":"[^"]*"|\b[A-Za-z0-9+/_-]{16,}={0,2}\b|\d+/g, '') };
+    return { status: r.status, html, headers: JSON.stringify([...r.headers].filter(([k]) => !/date|request-id|cookie|etag|content-length|policy/.test(k)).map(([k, v]) => [k, v.replaceAll(path, 'PATH')])), look: html.replaceAll(path, 'PATH').replace(/nonce="[^"]*"|"nonce":"[^"]*"|\b[A-Za-z0-9+/_-]{16,}={0,2}\b|\d+/g, '') };
   };
   const none = await page('zzz');
   check(`${p.tier}: a page that does not exist is a 404`, none.status === 404, none.status);
   for (const path of PAGES) {
     const got = await page(path);
     check(`  ${p.tier}: page ${path} is a 404`, got.status === 404, got.status);
+    check(`  ${p.tier}: page ${path} has the same headers`, got.headers === none.headers, { none: none.headers, got: got.headers });
     const close = Math.abs(got.look.length - none.look.length);
     check(`  ${p.tier}: page ${path} looks the same`, close < 40 && !traces(got.html).length, { close, traces: traces(got.html) });
   }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { adminJson, isConsoleOwner, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
+import { isConsoleOwner } from '@/lib/admin-owner';
 import { auditAdmin } from '@/lib/admin-audit';
 import { allows } from '@/lib/admin-access';
 import { logger } from '@/lib/logger';

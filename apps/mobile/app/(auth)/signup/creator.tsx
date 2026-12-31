@@ -642,7 +642,6 @@ export default function CreatorSignup() {
                 canDefer={bioVerify.canDefer}
                 onLater={() => setDeferredHandle(igHandle)}
                 onVerify={() => void bioVerify.verify()}
-                onContinue={advanceFromVerify}
               />
             ),
           },
