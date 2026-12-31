@@ -304,7 +304,7 @@ export default function CreatorSignup() {
     setStep((s) => (s === step ? s + 1 : s));
   }, [step]);
 
-  const notify = useNotifyStep('creator', advanceFromVerify);
+  const notify = useNotifyStep(advanceFromVerify);
 
   // Verified: let the green state sit for a moment, then move on by itself.
   useEffect(() => {

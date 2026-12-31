@@ -23,7 +23,7 @@ import { Txt } from '@/components/ui';
 type Status = Awaited<ReturnType<typeof getPushOsStatus>>;
 type Who = 'creator' | 'brand';
 
-export function useNotifyStep(who: Who, onDone: () => void) {
+export function useNotifyStep(onDone: () => void) {
   const [status, setStatus] = useState<Status>('undetermined');
   const [busy, setBusy] = useState(false);
   /** They said "Not now" once. */
@@ -72,7 +72,7 @@ export function useNotifyStep(who: Who, onDone: () => void) {
     busy,
     sure,
     next: () => void next(),
-    label: status === 'granted' ? 'Continue' : status === 'denied' ? 'Open Settings' : sure ? 'Turn on notifications' : ASK[who].button,
+    label: status === 'granted' ? 'Continue' : status === 'denied' ? 'Open Settings' : sure ? 'Turn on notifications' : 'Yes, tell me',
     footer: status === 'granted' ? undefined : <NotNow label={sure ? 'Continue without' : 'Not now'} onPress={notNow} />,
   };
 }
@@ -85,16 +85,14 @@ function NotNow({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-const ASK: Record<Who, { button: string; title: string; body: string; also: string; miss: string }> = {
+const ASK: Record<Who, { title: string; body: string; also: string; miss: string }> = {
   creator: {
-    button: 'Tell me when a brand writes',
     title: 'A brand sent you a request',
     body: 'Open it to see what they need.',
     also: 'Also new campaigns, project steps, payments and a short reminder now and then.',
     miss: 'Without them, you could miss a brand’s message.',
   },
   brand: {
-    button: 'Tell me when a creator writes',
     title: 'A creator replied to you',
     body: 'Open it to read their message.',
     also: 'Also campaign applications, project steps, payments and a short reminder now and then.',
