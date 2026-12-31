@@ -12,6 +12,7 @@
  *       The client clicks it and chooses their own password. The password never
  *       exists anywhere but in their head — not in this terminal, not in your
  *       shell history, not in a screenshot, not in a chat log.
+ *       For a login that already exists, no link is made unless --invite is given.
  *
  *   --with-password
  *       Generates a 24-character random password locally and prints it ONCE.
@@ -38,14 +39,16 @@
  *   node --env-file=apps/web/.env.local scripts/create-admin.mjs --list
  *
  * ── Admin tier (migration 150/151) ────────────────────────────────────────
- *   --super (alias --developer)  grant Developer / Super Admin: health, vendors,
- *                                rate limits, emails, audit, issues.
+ *   --super (alias --developer)  grant Super Admin: every section, nothing hidden.
  *   --no-super                   explicitly revoke it (Business / Client Admin).
  *   neither                      keep the account's current tier; a new admin
  *                                starts as Business / Client Admin.
  *
  *   --owner                      make this super admin the console's one owner
- *                                (migration 266): control room and Claude.
+ *                                (migrations 266, 272): the technical pages,
+ *                                control room and Claude, and no other admin can
+ *                                see this login. Use an address that belongs to
+ *                                no customer account.
  *
  * ── Team (migration 176) ──────────────────────────────────────────────────
  *   A plain admin made here gets every non-developer section. Narrower admins
@@ -234,6 +237,8 @@ async function main() {
     console.log(`  Password    : ${password}`);
     console.log('\n  ⚠  Shown once and never stored. Put it straight into a password');
     console.log('     manager. Do not paste it into chat, email, or a ticket.');
+  } else if (existing && !flag('invite')) {
+    console.log('  Password    : unchanged. Add --invite for a new set-password link.');
   } else {
     const { data: link, error: linkErr } = await sb.auth.admin.generateLink({
       type: 'recovery',

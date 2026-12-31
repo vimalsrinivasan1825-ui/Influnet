@@ -5,6 +5,9 @@ import { safeNextPath } from '@/lib/safe-next';
 import { profileSiteRedirect } from '@/lib/profile-redirect';
 import { vendorEnabled } from '@/lib/feature-flags';
 import { PHONE_APP, VIEW_COOKIE, asView, isAppFile, phoneAppRedirect } from '@/lib/phone-app';
+import { isConsoleOwner } from '@/lib/admin-owner';
+import { sectionForPage } from '@/lib/admin-access';
+import { serviceRoleClient } from '@/lib/service-client';
 import { countRequest, requestKind } from '@/lib/traffic-log';
 import { SIGNED_OUT_PREFIX, signedOutProfilePath } from '@/lib/public-profile/signed-out-route';
 
@@ -202,6 +205,21 @@ async function updateSession(request: NextRequest, headers: Headers) {
     if (keep) url.search = '';
     url.searchParams.set('next', pathname + keep);
     return NextResponse.redirect(url);
+  }
+
+  // A console page in no section is either the owner's or does not exist. Everyone
+  // but the owner gets the same "not found" for both, from one address, so nothing
+  // in the answer tells them apart.
+  if (user && pathname.startsWith('/dashboard/admin/') && sectionForPage(pathname).kind === 'unknown') {
+    const db = serviceRoleClient();
+    if (!db || !(await isConsoleOwner(db, user.id))) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/dashboard/admin/not-found';
+      url.search = '';
+      const res = NextResponse.rewrite(url, { request: { headers } });
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+      return res;
+    }
   }
 
   // Signed in and on /login or the /signup chooser: go where `next` asked for.

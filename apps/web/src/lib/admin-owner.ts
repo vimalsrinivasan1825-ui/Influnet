@@ -46,6 +46,12 @@ export interface OwnerIdentity {
   email: string | null;
 }
 
+/** Is this the one owner (migration 266)? Unreadable means no. */
+export async function isConsoleOwner(serviceClient: any, userId: string): Promise<boolean> {
+  const { data, error } = await serviceClient.rpc('is_console_owner', { p_user: userId });
+  return !error && data === true;
+}
+
 /**
  * A copy of an answer without the owner in it, for everyone else. Rows about the
  * owner are dropped; the owner's id or email anywhere else becomes null.
