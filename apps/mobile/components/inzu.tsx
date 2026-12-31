@@ -21,7 +21,7 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import Reanimated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
-import { onInzuTouched, type InzuCue, type InzuMood, type InzuOption } from '@/lib/inzu';
+import { onInzuTouched, useInzu, type InzuCue, type InzuMood, type InzuOption } from '@/lib/inzu';
 import { PressableScale } from '@/components/ui/motion';
 import { Txt } from '@/components/ui/text';
 
@@ -152,7 +152,11 @@ function Figure({ mood, side, size, inset, place, peek, hop, still, lean, onPres
   );
 }
 
-export function InzuLife({ cue, help, bottom = 0, size = 112, away = false }: {
+export function InzuLife(props: Parameters<typeof Life>[0]) {
+  return useInzu((s) => s.on) ? <Life {...props} /> : null;
+}
+
+function Life({ cue, help, bottom = 0, size = 112, away = false }: {
   cue: InzuCue | null;
   /** What he can do: offered once by himself, and every time he is touched or called. */
   help: InzuCue;
@@ -331,7 +335,11 @@ const WORD_MS = 700;
 const LINE_MS = 4500;
 const DOZE_MS = 16_000;
 
-export function InzuStay({ cue, size, bottom = 0, side = 'right', inset = 6, above }: {
+export function InzuStay(props: Parameters<typeof Stay>[0]) {
+  return useInzu((s) => s.on) ? <Stay {...props} /> : null;
+}
+
+function Stay({ cue, size, bottom = 0, side = 'right', inset = 6, above }: {
   /** Null keeps him there and quiet. */
   cue: InzuCue | null;
   size: number;

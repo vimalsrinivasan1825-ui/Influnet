@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { flagFresh } from '@/lib/feature-flags';
+import { flagFresh, vendorEnabled } from '@/lib/feature-flags';
 
 /**
  * Public, unauthenticated signup configuration.
@@ -19,7 +19,7 @@ import { flagFresh } from '@/lib/feature-flags';
  */
 export async function GET() {
   return NextResponse.json(
-    { phoneOtpEnabled: await flagFresh('phone_otp'), shortSignup: await flagFresh('short_signup'), quietPush: await flagFresh('quiet_push') },
+    { phoneOtpEnabled: await flagFresh('phone_otp'), shortSignup: await flagFresh('short_signup'), quietPush: await flagFresh('quiet_push'), inzu: vendorEnabled('inzu') },
     // Short cache: long enough to keep wizard launches cheap, short enough that
     // flipping the flag takes effect in about a minute.
     { headers: { 'Cache-Control': 'public, max-age=60' } },

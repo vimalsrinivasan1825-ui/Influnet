@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
-import { isNewYear, openingTalk, signupCue } from '../../../mobile/lib/inzu';
+import { inzuSwitch, isNewYear, openingTalk, signupCue, useInzu } from '../../../mobile/lib/inzu';
 
 const before = Date.UTC(2026, 11, 31, 18, 29, 59);
 const midnight = Date.UTC(2026, 11, 31, 18, 30);
@@ -12,6 +12,19 @@ const request = [{ key: 'request', title: 'New request', body: '₹60,000 · Min
 const talk = (over: object) => openingTalk({ items: [], name: 'Sourav', isCreator: true, seen: ['met'], now: before, ...over });
 
 describe('Inzu', () => {
+  it('stays away until midnight, comes by himself then, and goes when switched off', () => {
+    vi.useFakeTimers({ now: midnight - 60_000 });
+    inzuSwitch(true);
+    expect(useInzu.getState().on).toBe(false);
+    vi.advanceTimersByTime(61_000);
+    expect(useInzu.getState().on).toBe(true);
+    inzuSwitch(undefined);
+    expect(useInzu.getState().on).toBe(true);
+    inzuSwitch(false);
+    expect(useInzu.getState().on).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('knows midnight in India, and stops after three days', () => {
     expect(isNewYear(before)).toBe(false);
     expect(isNewYear(midnight)).toBe(true);

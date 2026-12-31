@@ -2,7 +2,8 @@
  * Inzu comes to the middle of Home when the app opens and says the first thing that is
  * waiting, with one button that goes there (owner, 2026-12-31; it was a list of up to four
  * before, and the rest are on the shortcuts below). Draws nothing unless something waiting
- * is new, he has never been met on this phone, or it is New Year.
+ * is new, he has never been met on this phone, or it is New Year. While he is switched
+ * off it is the list it was before him (today-list.tsx).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -17,6 +18,7 @@ import { AWAY_MS, greets, openedAgain, shownToday, startToday, useToday } from '
 import { useGuides } from '@/components/guides/use-guides';
 import { InzuReveal } from '@/components/inzu-reveal';
 import { InzuTalk } from '@/components/inzu-talk';
+import { TodayList } from '@/components/today-list';
 
 /** How long the star is given to go first. Offline it never answers. */
 const STAR_WAIT = 4000;
@@ -28,6 +30,7 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   const { items, now, due, close, pass } = useToday();
   const news = useToday(greets);
   const seen = useInzu((s) => s.seen);
+  const on = useInzu((s) => s.on);
   const asked = useInzu((s) => s.card);
   const player = useLevelUpPlayer();
   const starAsked = useLevelUp((s) => s.asked);
@@ -60,7 +63,7 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
   // The star goes first, once a day; this waits for it, then for it to close.
   const starFirst = !!player && !starAsked && !waited;
   const first = name?.trim().split(/\s+/)[0] ?? null;
-  const said = seen && now && due && role ? openingTalk({ items: news ? items : [], name: first, isCreator: role === 'influencer', seen }) : null;
+  const said = on && seen && now && due && role ? openingTalk({ items: news ? items : [], name: first, isCreator: role === 'influencer', seen }) : null;
   const meeting = !asked && !!said?.reveal;
   const done = useCallback(() => {
     useInzu.setState({ card: null });
@@ -71,13 +74,14 @@ export function TodayHost({ enabled }: { enabled: boolean }) {
     else pass();
   }, [meeting, news, close, pass]);
   const free = enabled && !!userId && path === '/home' && !starFirst && !starCard && !celebrating && !guideOpen && !held;
-  const open = free && (!!asked || !!said);
+  const open = on && free && (!!asked || !!said);
   useEffect(() => {
     if (open && news && !meeting) shownToday();
     // Only when it comes up.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, meeting]);
 
+  if (!on && free && news) return <><PopupOpen /><TodayList items={items} name={first} onClose={close} /></>;
   if (!open) return null;
   if (meeting) return <><PopupOpen /><InzuReveal card={{ ...said!, options: [{ label: 'Say hi!', onPress: () => {} }] }} onClose={done} /></>;
   const go = news ? items[0] : undefined;

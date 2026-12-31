@@ -5,7 +5,7 @@
  * who gets them and how often, what each one achieves, and how many creators
  * finish the short signup and then verify.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import { SETUP, SETUP_KEYS } from "@influnet/core";
@@ -64,6 +64,7 @@ export default function AppCardsPage() {
     <AdminPage eyebrow="Engagement" title="App cards & signup" subtitle="Cards that come up when the app opens, and the short signup" icon={<Layers />} error={error}
       actions={<DateRangeBar range={range} onChange={setRange} onRefresh={reload} />}>
       {msg && <p role="status" className="rounded-lg border border-hairline bg-surface-card px-4 py-3 text-sm font-semibold text-content">{msg}</p>}
+      <InzuSwitch isSuper={isSuper} send={send} />
       {data?.settings && <Rules key={data.settings.updated_at} settings={data.settings} shortSignup={data.short_signup} isSuper={isSuper} send={send} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -112,6 +113,26 @@ export default function AppCardsPage() {
       </SectionCard>
       <p className="text-sm text-content-soft">Daily phone reminders are switched on in <Link className="font-semibold text-brand underline-offset-4 hover:underline" href="/dashboard/admin/first-collab">First collab &amp; nudges</Link>. One-off messages are in <Link className="font-semibold text-brand underline-offset-4 hover:underline" href="/dashboard/admin/broadcasts">Broadcasts</Link>, and a broadcast always goes before a card.</p>
     </AdminPage>
+  );
+}
+
+/** Inzu, the mascot in the app: on or off for everyone. */
+function InzuSwitch({ isSuper, send }: { isSuper: boolean; send: Send }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    fetch(`/api/auth/config?at=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).then((c) => setOn(c.inzu !== false)).catch(() => {});
+  }, []);
+  const change = async (v: string) => {
+    if (!v || !window.confirm(v === "on" ? "Show Inzu to everyone in the app?" : "Hide Inzu from everyone in the app?")) return;
+    if (await send("PATCH", { settings: { inzu: v === "on" } }, "Saved. Phones follow within two minutes, the next time the app is opened.")) setOn(v === "on");
+  };
+  return (
+    <SectionCard eyebrow="The mascot" title={on === null ? "Inzu" : `Inzu: ${on ? "On" : "Off"}`}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Labeled label="Inzu in the app"><Select value={on === null ? "" : on ? "on" : "off"} options={{ on: "On", off: "Off" }} {...(on === null ? { all: "Checking" } : {})} disabled={!isSuper || on === null} onChange={(v) => void change(v)} /></Labeled>
+      </div>
+      <p className="mt-3 text-sm text-content-soft">Off removes him from login, sign-up and Home. Everything else stays the same.{!isSuper && " Only a super admin can change this."}</p>
+    </SectionCard>
   );
 }
 

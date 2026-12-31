@@ -35,6 +35,7 @@ const CREDENTIAL: Record<VendorKey, string> = {
   vendor_expo_push: '',
   phone_website: '',
   support_auto: '',
+  inzu: '',
 };
 
 /** What actually degrades when this one is off — so the operator can weigh it. */
@@ -48,6 +49,7 @@ const IMPACT: Record<VendorKey, string> = {
   vendor_expo_push: 'Push notifications are skipped. In-app notifications still appear.',
   phone_website: 'Phones get the older website pages instead of the app screens. Nothing else changes.',
   support_auto: 'Every message in Influnet Support waits for a person. Nothing else changes.',
+  inzu: 'Inzu disappears from sign-up and Home the next time each phone opens the app. Nothing else changes.',
 };
 
 const BREAKER_OF: Record<VendorKey, string> = {
@@ -59,6 +61,7 @@ const BREAKER_OF: Record<VendorKey, string> = {
   vendor_expo_push: 'expo_push',
   phone_website: '',
   support_auto: '',
+  inzu: '',
 };
 
 export async function GET(req: Request) {

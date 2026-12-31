@@ -50,13 +50,15 @@ type Seen = 'met' | 'ny27';
 const KEY = 'influnet.inzu.v2';
 
 export const useInzu = create<{
+  /** The admin's switch, and midnight has passed. */
+  on: boolean;
   /** Null until read from the phone. */
   seen: Seen[] | null;
   /** Asked for by a tap: "Say hi" in the banner. */
   card: InzuTalkCard | null;
   /** The "New here?" strip is where he would stand. */
   pill: boolean;
-}>(() => ({ seen: null, card: null, pill: false }));
+}>(() => ({ on: false, seen: null, card: null, pill: false }));
 
 void AsyncStorage.getItem(KEY)
   .then((raw) => {
@@ -69,6 +71,37 @@ export function inzuSeen(...what: Seen[]) {
   const seen = [...new Set([...(useInzu.getState().seen ?? []), ...what])];
   useInzu.setState({ seen });
   AsyncStorage.setItem(KEY, JSON.stringify(seen)).catch(() => {});
+}
+
+// ── On or off ───────────────────────────────────────────────────────
+/** He arrives at midnight in India, 1 January 2027, on every phone at once: no job has to run for it. */
+export const INZU_FROM = Date.UTC(2026, 11, 31, 18, 30);
+const ON_KEY = 'influnet.inzu.on';
+let allowed = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function settle() {
+  clearTimeout(timer);
+  const wait = INZU_FROM - Date.now();
+  useInzu.setState({ on: allowed && wait <= 0 });
+  // Already open when he arrives.
+  if (allowed && wait > 0 && wait < 86_400_000) timer = setTimeout(settle, wait + 50);
+}
+
+void AsyncStorage.getItem(ON_KEY)
+  .then((v) => {
+    if (v !== '1') return;
+    allowed = true;
+    settle();
+  })
+  .catch(() => {});
+
+/** What the admin's switch says (Vendors, "Inzu"). No answer keeps what it said last. */
+export function inzuSwitch(on: boolean | undefined) {
+  if (on === undefined) return;
+  allowed = on;
+  AsyncStorage.setItem(ON_KEY, on ? '1' : '0').catch(() => {});
+  settle();
 }
 
 /** From midnight on 1 January 2027 to the end of the 3rd, in India. */

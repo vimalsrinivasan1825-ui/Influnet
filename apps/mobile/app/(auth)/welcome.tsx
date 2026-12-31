@@ -71,7 +71,8 @@ function Intro() {
   // Said once on this phone, when the logo has gone.
   const intro = useIntro((s) => s.playing);
   const seen = useInzu((s) => s.seen);
-  const meet = !intro && !!seen && !seen.includes('met');
+  const on = useInzu((s) => s.on);
+  const meet = on && !intro && !!seen && !seen.includes('met');
 
   // The prototype is drawn at 390x844: hero 470 of 844, copy starting 86 below
   // it. The hero then gives up whatever the copy and buttons really need, so a

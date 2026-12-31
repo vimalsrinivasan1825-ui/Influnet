@@ -1,6 +1,6 @@
 import '@/lib/platform-setup';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,7 +12,8 @@ import { ThemeProvider } from '@/lib/theme';
 import { FONT_ASSETS, fontStyle } from '@/lib/fonts';
 import { useSession } from '@/lib/session';
 import { inCollabFrame } from '@/lib/first-collab';
-import { setUnauthorizedHandler } from '@/lib/api';
+import { endpoints, setUnauthorizedHandler } from '@/lib/api';
+import { inzuSwitch } from '@/lib/inzu';
 import { logger } from '@/lib/logger';
 import { syncPushToken, usePushNotificationRouting } from '@/lib/push';
 import { sendPushAnswers } from '@/lib/push-answers';
@@ -104,6 +105,14 @@ export default function RootLayout() {
       setIntroDone(true);
     }
   }, [skipIntro, appReady, fontsReady]);
+
+  // Inzu's switch, at every opening. No answer: whatever it said last.
+  useEffect(() => {
+    const read = () => void endpoints.getAuthConfig<{ inzu?: boolean }>().then((r) => r.ok && inzuSwitch(r.data?.inzu)).catch(() => {});
+    read();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => sub.remove();
+  }, []);
 
   // Register (or re-register) this device's push token whenever an account
   // becomes active — covers first sign-in, a later app open with a stored

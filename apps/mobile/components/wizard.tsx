@@ -13,7 +13,7 @@ import { useTheme } from '@/lib/theme';
 import { Button, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
 import { V3Screen } from '@/components/onboarding/v3-step';
 import { InzuStay } from '@/components/inzu';
-import { touchInzu, type InzuCue } from '@/lib/inzu';
+import { touchInzu, useInzu, type InzuCue } from '@/lib/inzu';
 import { SignupProblem } from '@/components/signup-problem';
 
 /** Segmented progress rail — filled segments, not a percentage. */
@@ -106,6 +106,7 @@ export function WizardStep({
   const navigation = useNavigation();
   // The empty space under the older layout's form: Inzu's size, and whether he fits.
   const [view, setView] = useState({ port: 0, form: 0 });
+  const inzuOn = useInzu((s) => s.on);
   const inzuSize = Math.max(62, Math.min(118, view.port - view.form - 40));
 
   // Both directions live in the header, driven by explicit custom buttons —
@@ -215,7 +216,7 @@ export function WizardStep({
       <View style={{ flex: 1 }} onTouchStart={touchInzu}>
       <ScreenScroll
         onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.port === h ? p : { ...p, port: h })); }}
-        contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg, paddingBottom: inzuSize + 8 }}
+        contentContainerStyle={{ paddingTop: t.spacing.lg, gap: t.spacing.lg, ...(inzuOn && { paddingBottom: inzuSize + 8 }) }}
       >
         <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setView((p) => (p.form === h ? p : { ...p, form: h })); }} style={{ gap: t.spacing.lg }}>
         <WizardProgress step={step} total={total} />

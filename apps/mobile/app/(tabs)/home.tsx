@@ -274,6 +274,7 @@ export default function HomeScreen() {
   }, [saying]);
   const greeted = useToday(greets);
   // Whatever he had to say in the middle has been said.
+  const inzuOn = useInzu((s) => s.on);
   const met = useInzu((s) => !!s.seen?.includes('met') && (!isNewYear() || s.seen.includes('ny27')));
   const inzuReady = met && !greeted && nudge !== 'celebrate';
 
@@ -542,7 +543,7 @@ export default function HomeScreen() {
         { label: 'Find a creator', onPress: go('/search') },
         { label: 'Post a campaign', onPress: go('/campaigns/new') },
       ];
-  if (home) {
+  if (home && inzuOn) {
     const party = isNewYear();
     slides.splice(party ? 0 : Math.min(1, slides.length), 0, {
       key: 'inzu',

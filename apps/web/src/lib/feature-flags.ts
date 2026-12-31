@@ -70,7 +70,9 @@ export type VendorKey =
   /** Not a vendor: phones get the app at /m (migration 241). Same default, ON. */
   | 'phone_website'
   /** Not a vendor: Support answers simple questions by itself (migration 291). Same default, ON. */
-  | 'support_auto';
+  | 'support_auto'
+  /** Not a vendor: Inzu, the app's mascot (migration 296). Same default, ON. */
+  | 'inzu';
 
 export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_apify',
@@ -81,6 +83,7 @@ export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_expo_push',
   'phone_website',
   'support_auto',
+  'inzu',
 ] as const;
 
 /**
