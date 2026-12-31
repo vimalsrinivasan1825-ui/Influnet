@@ -6,7 +6,7 @@
  * audit logging — lives in those route handlers, and a second client reaching
  * past them would be a second place to get it wrong.
  */
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { createApiClient, createEndpoints } from '@influnet/api';
 import { API_BASE_URL, supabase } from './supabase';
 import { appVersion } from './build-info';
@@ -28,6 +28,9 @@ export function setUnauthorizedHandler(fn: UnauthorizedHandler | null) {
   onUnauthorizedHandler = fn;
 }
 
+// Said once per launch: every screen's requests are refused alike.
+let toldSuspended = false;
+
 export const api = createApiClient({
   baseUrl: API_BASE_URL,
   getToken: async () => {
@@ -35,6 +38,11 @@ export const api = createApiClient({
     return data.session?.access_token ?? null;
   },
   onUnauthorized: (token, reason) => onUnauthorizedHandler?.(token, reason),
+  onSuspended: (message) => {
+    if (toldSuspended) return;
+    toldSuspended = true;
+    Alert.alert('Account suspended', message);
+  },
   // Analytics label for the admin's platform / app-version split (152).
   clientLabel: `${Platform.OS}/${appVersion() ?? 'unknown'}`,
   // The store build and update this phone runs, for the admin's user page (250).
