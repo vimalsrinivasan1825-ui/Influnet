@@ -113,10 +113,10 @@ export function buildSetupSteps({
       },
       {
         key: 'first',
-        label: 'Land your first collab',
-        payoff: 'Browse open campaigns and apply to one that fits.',
+        label: 'Bring your first deal',
+        payoff: 'Send your link to a brand that messaged you.',
         done: hasActivity,
-        href: '/campaigns',
+        href: '/how-it-works',
       },
     ];
   }

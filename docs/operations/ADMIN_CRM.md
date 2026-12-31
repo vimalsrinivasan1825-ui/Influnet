@@ -313,3 +313,35 @@ counts on the right day.
   anything.
 - The **"Commission"** section of the client's reference console has no
   equivalent: Influnet takes no cut of creator payments. Revenue is Pro.
+
+## First collab screens: words and pictures from the console
+
+**First collab & nudges > See and edit the screens** shows every page of the first
+collab as creators see it, with each text and picture next to it (migration 290).
+
+- The phone is the app itself, `/m/first-collab/preview`, in a frame with a made-up
+  creator. It runs signed out, so it can never read, change or end anyone's login. It
+  needs the app inside the website (`WEB_PHONE_APP=1`); without it the page still edits.
+- All words are in `packages/core/src/first-collab-text.ts`, built into the app. The
+  server sends only what differs, inside `GET /api/first-collab`. An edit costs no extra
+  request, reaches people within a minute, and an offline app still has its words.
+- `{goal}` and the like are filled in per creator. Goals, days, the reward and prices are
+  settings, never text. `#ad` and `@influnet` cannot be removed where they are needed.
+- Publishing adds a version. Nothing is overwritten; an older one can be brought back.
+- A new text: add a key to `COLLAB_TEXT`, use `collabSay()`. An app from before it was
+  added shows its own words until it updates.
+
+## Support answers simple questions by itself
+
+`packages/core/src/support-auto.ts` (migration 291) answers a question it knows from the
+help list (`app-help.ts`) at once, marked "Automatic answer", with two buttons: That
+helped, Talk to a person. No AI.
+
+- To a person at once: anything about something broken, money that went wrong, safety, a
+  long message, a phone number, the topic "Something is broken", any doubt, any error.
+  Never twice the same answer, three at most, and never once a person has written.
+- `support_tickets.auto_state`: `answered` / `helped` were handled without the team and
+  have their own tab. `person` or empty is work for the team.
+- To teach it an answer, add a question to `app-help.ts`; Home's search learns it too.
+- Off switch, no deploy: `support_auto` in `feature_flags`. No row means on.
+

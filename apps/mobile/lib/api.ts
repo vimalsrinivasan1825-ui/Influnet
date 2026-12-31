@@ -11,6 +11,7 @@ import { createApiClient, createEndpoints } from '@influnet/api';
 import { API_BASE_URL, supabase } from './supabase';
 import { appVersion } from './build-info';
 import { clientBuildLabel } from './client-build';
+import { inCollabFrame } from './collab-frame';
 import { noteWrite } from './fetch-cache';
 
 type UnauthorizedHandler = (token: string, reason?: { code?: string; error?: string }) => void;
@@ -31,7 +32,7 @@ export function setUnauthorizedHandler(fn: UnauthorizedHandler | null) {
 // Said once per launch: every screen's requests are refused alike.
 let toldSuspended = false;
 
-export const api = createApiClient({
+const client = createApiClient({
   baseUrl: API_BASE_URL,
   getToken: async () => {
     const { data } = await supabase.auth.getSession();
@@ -50,5 +51,11 @@ export const api = createApiClient({
   // Every write marks the saved screens out of date (lib/fetch-cache.ts).
   onWrite: noteWrite,
 });
+
+// The console's preview shows made-up data and asks the server nothing.
+const silent = async () => ({ ok: false, status: 0, data: null, error: 'Preview' });
+export const api: typeof client = inCollabFrame()
+  ? { request: silent, get: silent, getSlow: silent, postSlow: silent, post: silent, patch: silent, put: silent, del: silent }
+  : client;
 
 export const endpoints = createEndpoints(api);

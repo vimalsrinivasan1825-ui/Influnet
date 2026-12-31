@@ -31,7 +31,7 @@ export async function GET(req: Request) {
         .from('support_tickets')
         .select(`
           id, subject, category, status, priority, context, created_at,
-          resolved_at, awaiting_admin, last_message_at,
+          resolved_at, awaiting_admin, last_message_at, auto_state,
           user:profiles!support_tickets_user_id_fkey(id, name, email, role)
         `)
         .eq('id', ticketId)
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 
       const { data: messages, error: messagesError } = await supabase
         .from('ticket_messages')
-        .select('id, body, from_admin, internal, created_at, author_id')
+        .select('id, body, from_admin, internal, created_at, author_id, auto_key')
         .eq('ticket_id', ticketId)
         .order('created_at', { ascending: true });
 
@@ -54,17 +54,19 @@ export async function GET(req: Request) {
       .from('support_tickets')
       .select(`
         id, subject, category, status, priority, created_at,
-        last_message_at, awaiting_admin,
+        last_message_at, awaiting_admin, auto_state,
         user:profiles!support_tickets_user_id_fkey(id, name, email, role)
       `)
-      // Oldest waiting first: the queue's job is to surface who has been
-      // ignored longest, not who wrote most recently.
-      .order('awaiting_admin', { ascending: false })
-      .order('last_message_at', { ascending: true })
       .limit(200);
+    // Oldest waiting first: the queue's job is to surface who has been
+    // ignored longest, not who wrote most recently.
+    if (status !== 'auto') query = query.order('awaiting_admin', { ascending: false }).order('last_message_at', { ascending: true });
 
-    if (status && (STATUSES as readonly string[]).includes(status)) {
-      query = query.eq('status', status);
+    if (status === 'auto') {
+      query = query.in('auto_state', ['answered', 'helped']).order('last_message_at', { ascending: false });
+    } else if (status && (STATUSES as readonly string[]).includes(status)) {
+      // The ones nobody on the team touched have their own list.
+      query = query.eq('status', status).or('auto_state.is.null,auto_state.eq.person');
     } else {
       query = query.in('status', ['open', 'pending']);
     }
@@ -75,9 +77,10 @@ export async function GET(req: Request) {
     // Counters come from the RPC so the numbers on the badge and the numbers
     // in the list can never disagree because of a different WHERE clause.
     // Through the admin's own client: the RPC refuses the service role.
-    const { data: stats } = await callerClient(req).rpc('get_admin_support_stats');
+    const caller = callerClient(req);
+    const [{ data: stats }, { data: auto }] = await Promise.all([caller.rpc('get_admin_support_stats'), caller.rpc('admin_support_auto_stats')]);
 
-    return adminJson(req, { tickets: data ?? [], stats: stats ?? null });
+    return adminJson(req, { tickets: data ?? [], stats: stats ?? null, auto: auto ?? null });
   } catch (error) {
     return jsonError(500, 'Could not load the support queue', error);
   }
@@ -122,6 +125,8 @@ export async function POST(req: Request) {
     // An internal note is for the team: the person must never hear of it.
     if (!internal) {
       const { data: ticket } = await supabase.from('support_tickets').select('user_id').eq('id', ticketId).maybeSingle();
+      // A person has written: from here on it is theirs, never answered automatically.
+      await supabase.from('support_tickets').update({ auto_state: 'person' }).eq('id', ticketId).in('auto_state', ['answered', 'helped']);
       if (ticket) await tellSupportReply(ticket.user_id, ticketId, message);
     }
 

@@ -1794,6 +1794,97 @@
         }
       }
     },
+    "/api/admin/first-collab/screens/image": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_first_collab_screens_image",
+        "summary": "POST (body: the picture itself) → { url }.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/screens/image/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/first-collab/screens": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_first_collab_screens",
+        "summary": "The words and pictures of the first collab (migration 290).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/screens/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_first_collab_screens",
+        "summary": "The words and pictures of the first collab (migration 290).",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **First collab & nudges** (`first_collab`).\n\n**Source:** `apps/web/src/app/api/admin/first-collab/screens/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "first_collab",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/health/jobs": {
       "get": {
         "tags": [

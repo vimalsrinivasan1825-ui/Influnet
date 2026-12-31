@@ -41,6 +41,8 @@ export function GuideAutoRunHost() {
     setCandidate(null);
     if (timer.current) clearTimeout(timer.current);
     if (!loaded || !pathname || role === 'admin' || reduceMotion) return;
+    // The support chat has its answers and buttons where this card would lie.
+    if (pathname.startsWith('/support')) return;
 
     const menuRole = role === 'influencer' || role === 'business_owner' ? role : null;
     const guide = guidesForRoute(pathname, menuRole).filter(isGuideVisible)[0];

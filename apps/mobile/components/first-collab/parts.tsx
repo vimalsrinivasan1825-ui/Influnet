@@ -1,18 +1,60 @@
 /** The pieces the collab screens share. */
 import { useState, type ReactNode, type RefObject } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Check, ChevronRight, Minus, X } from 'lucide-react-native';
 import {
-  dayLabel, LATER_REASONS, REEL_CHECK_TEXT, reelIdea, rewardLength, type FirstCollab, type FirstCollabTerms, type LaterReason, type ReelCheck,
+  collabSay, dayLabel, LATER_KEYS, REEL_CHECK_TEXT, reelIdeaTitle, type FirstCollab, type FirstCollabTerms, type LaterReason, type ReelCheck,
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import type { CollabAction } from '@/lib/first-collab';
-import { Button, Txt, type SheetRef, Sheet } from '@/components/ui';
+import { useCollabPreview, type CollabAction } from '@/lib/first-collab';
+import { useSession } from '@/lib/session';
+import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
+import { ART } from '@/lib/topic-art';
+import { Avatar, Button, Txt, type SheetRef, Sheet } from '@/components/ui';
+
+const LOGO = require('@/assets/icon.png');
 
 export function WhiteCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   return <View style={[{ borderRadius: 24, backgroundColor: t.color.surfaceCard, padding: 18, gap: 12 }, t.shadows.card, style]}>{children}</View>;
+}
+
+/** The step's picture, with the two sides of the collab under it: Influnet and them. */
+export function CollabHero({ art }: { art: ImageSourcePropType }) {
+  const t = useTheme();
+  const preview = useCollabPreview();
+  const own = useSession((s) => s.profile);
+  const me = preview ? { name: preview.name, avatar_url: null } : own;
+  const ring = { width: 56, height: 56, borderRadius: 28, borderWidth: 3, borderColor: t.color.surfaceCard, overflow: 'hidden' as const, backgroundColor: t.color.surfaceCard };
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <Image source={art} contentFit="contain" accessible={false} style={{ width: 172, height: 172, marginBottom: 34 }} />
+      <View accessible accessibilityLabel="Influnet and you" style={[{ position: 'absolute', bottom: 0, flexDirection: 'row', borderRadius: 31 }, t.shadows.card]}>
+        <View style={ring}><Image source={LOGO} accessible={false} style={{ width: 50, height: 50 }} /></View>
+        <View style={[ring, { marginLeft: -14 }]}><Avatar uri={me?.avatar_url} name={me?.name ?? 'You'} size={50} /></View>
+      </View>
+    </View>
+  );
+}
+
+/** What finishing gives them, next to what Pro costs without it. */
+export function RewardCard({ c, terms }: { c: FirstCollab; terms: FirstCollabTerms }) {
+  const t = useTheme();
+  // The store apps say no price for Pro anywhere: the stores do not allow it.
+  const price = HIDE_PRO_PURCHASE ? '' : collabSay(terms, 'reward_price', c);
+  return (
+    <View style={{ borderRadius: 24, padding: 18, gap: 8, backgroundColor: t.color.brandSoft, borderWidth: 1, borderColor: t.color.brandRing, overflow: 'hidden' }}>
+      <Image source={ART.trophy} contentFit="contain" accessible={false} style={{ position: 'absolute', right: -6, bottom: -10, width: 104, height: 104 }} />
+      <Txt variant="footnote" style={{ fontWeight: '700', color: t.color.brandStrong }}>{collabSay(terms, 'reward_label', c)}</Txt>
+      <View style={{ paddingRight: 84, gap: 4 }}>
+        {price ? <Txt variant="callout" tone="soft" accessibilityLabel={`Normally ${price}`} style={{ textDecorationLine: 'line-through' }}>{price}</Txt> : null}
+        <Txt variant="title2">{collabSay(terms, 'reward_title', c)}</Txt>
+        <Txt variant="footnote" tone="soft">{collabSay(terms, c.status === 'offered' ? 'reward_body' : 'reward_started', c)}</Txt>
+      </View>
+    </View>
+  );
 }
 
 const ORDER = ['offered', 'accepted', 'planned', 'counting', 'won'];
@@ -22,11 +64,11 @@ export function CollabSteps({ c, t: terms }: { c: FirstCollab; t: FirstCollabTer
   const t = useTheme();
   const at = c.status === 'missed' ? 3 : ORDER.indexOf(c.status);
   const steps = [
-    { title: 'Say yes', note: null },
-    { title: 'Pick your idea and day', note: c.idea ? `${reelIdea(c.idea)?.title}, ${dayLabel(c.post_on)}` : null },
-    { title: 'Post your reel', note: null },
-    { title: `Reach ${c.goal_views.toLocaleString('en-IN')} views`, note: c.status === 'counting' || c.status === 'missed' ? `${c.views.toLocaleString('en-IN')} so far` : null },
-    { title: `Pro free for ${rewardLength(terms.reward_months)}`, note: null },
+    { title: collabSay(terms, 'step_yes', c), note: null },
+    { title: collabSay(terms, 'step_plan', c), note: c.idea ? `${reelIdeaTitle(c.idea, terms)}, ${dayLabel(c.post_on)}` : null },
+    { title: collabSay(terms, 'step_post', c), note: null },
+    { title: collabSay(terms, 'step_views', c), note: c.status === 'counting' || c.status === 'missed' ? `${c.views.toLocaleString('en-IN')} so far` : null },
+    { title: collabSay(terms, 'step_reward', c), note: null },
   ];
   return (
     <WhiteCard style={{ gap: 0, paddingVertical: 8 }}>
@@ -34,7 +76,7 @@ export function CollabSteps({ c, t: terms }: { c: FirstCollab; t: FirstCollabTer
         const done = c.status === 'won' || i < at;
         const now = !done && i === at;
         return (
-          <View key={s.title} accessible accessibilityLabel={`Step ${i + 1}, ${s.title}. ${done ? 'Done' : now ? 'You are here' : 'Later'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 }}>
+          <View key={i} accessible accessibilityLabel={`Step ${i + 1}, ${s.title}. ${done ? 'Done' : now ? 'You are here' : 'Later'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 }}>
             <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? t.color.ok : now ? t.color.brand : t.color.surfaceMuted }}>
               {done ? <Check size={16} color={t.color.white} strokeWidth={3} /> : <Txt variant="footnote" style={{ fontWeight: '800', color: now ? t.color.white : t.color.contentMuted }}>{i + 1}</Txt>}
             </View>
@@ -72,8 +114,8 @@ export function ReelChecks({ checks }: { checks: ReelCheck[] }) {
   );
 }
 
-/** "Not now": never a dead end. One tap says why, or asks for a person. */
-export function LaterSheet({ sheet, step, help, onDone }: { sheet: RefObject<SheetRef | null>; step: (b: CollabAction) => Promise<boolean>; help: boolean; onDone: () => void }) {
+/** "Not now": never a dead end. One tap says why, and the chat has the answers. */
+export function LaterSheet({ sheet, terms, step, onDone }: { sheet: RefObject<SheetRef | null>; terms: FirstCollabTerms; step: (b: CollabAction) => Promise<boolean>; onDone: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const [reason, setReason] = useState<LaterReason | null>(null);
@@ -84,26 +126,24 @@ export function LaterSheet({ sheet, step, help, onDone }: { sheet: RefObject<She
   };
   const close = () => sheet.current?.close();
   return (
-    <Sheet ref={sheet} title={saved ? 'It stays open for you' : 'What is holding you back?'} onClose={() => { setSaved(false); setReason(null); if (saved) onDone(); }}>
+    <Sheet ref={sheet} title={collabSay(terms, saved ? 'later_saved' : 'later_title')} onClose={() => { setSaved(false); setReason(null); if (saved) onDone(); }}>
       {saved ? (
         <>
-          <Txt variant="body" tone="soft">{help ? 'We will remind you tomorrow. Want to talk it through with someone from Influnet?' : 'We will remind you tomorrow. Questions? The chat has the answers.'}</Txt>
-          {help
-            ? <Button variant="brand" label="Have the team contact me" onPress={() => { close(); router.push({ pathname: '/first-collab/help', params: reason ? { reason } : {} }); }} />
-            : <Button variant="brand" label="Ask a question" onPress={() => { close(); router.push('/first-collab/chat'); }} />}
+          <Txt variant="body" tone="soft">{collabSay(terms, 'later_saved_body')}</Txt>
+          <Button variant="brand" label="Ask a question" onPress={() => { close(); router.push('/first-collab/chat'); }} />
           <Button variant="secondary" label="Remind me tomorrow" onPress={close} />
         </>
       ) : (
         <>
-          {LATER_REASONS.map((r, i) => (
+          {LATER_KEYS.map((key, i) => (
             <Pressable
-              key={r.key}
+              key={key}
               disabled={!!reason}
-              onPress={() => void pick(r.key)}
+              onPress={() => void pick(key)}
               accessibilityRole="button"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 54, borderTopWidth: i ? 1 : 0, borderTopColor: t.color.hairline, opacity: pressed || (reason && reason !== r.key) ? 0.5 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 54, borderTopWidth: i ? 1 : 0, borderTopColor: t.color.hairline, opacity: pressed || (reason && reason !== key) ? 0.5 : 1 })}
             >
-              <Txt variant="bodyStrong" style={{ flex: 1 }}>{r.label}</Txt>
+              <Txt variant="bodyStrong" style={{ flex: 1 }}>{collabSay(terms, `later_${key}`)}</Txt>
               <ChevronRight size={18} color={t.color.contentMuted} />
             </Pressable>
           ))}

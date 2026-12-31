@@ -6,15 +6,19 @@ import { View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { collabChat, collabOpen, firstCollabCard, followersShort, type FirstCollab, type FirstCollabState } from '@influnet/core';
+import { collabChat, collabOpen, firstCollabCard, followersShort, type FirstCollab, type FirstCollabState, type FirstCollabTerms } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { ART } from '@/lib/topic-art';
 import { PressableScale, Txt } from '@/components/ui';
 
 const LOGO = require('@/assets/icon.png');
 
-export const collabArt = (c: FirstCollab): ImageSourcePropType =>
-  ({ offered: ART.gift, accepted: ART.camera, planned: ART.calendar, counting: ART.rocket, won: ART.trophy, missed: ART.camera })[c.status];
+const STEP_ART = { offered: ART.gift, accepted: ART.camera, planned: ART.calendar, counting: ART.rocket, won: ART.trophy, missed: ART.camera };
+/** The team's own picture for this step, or the one built in. */
+export const collabArt = (c: FirstCollab, terms?: FirstCollabTerms): ImageSourcePropType => {
+  const own = terms?.copy?.art?.[c.status];
+  return own ? { uri: own } : STEP_ART[c.status];
+};
 
 function Row({ art, title, body, onPress, label }: { art: ImageSourcePropType; title: string; body: string; onPress: () => void; label: string | null }) {
   const t = useTheme();
@@ -41,7 +45,7 @@ export function FirstCollabCard({ state, locked = false, finished = false }: { s
   if (c) {
     if (!finished && !collabOpen(c)) return null;
     const card = firstCollabCard(c, terms);
-    return <Row art={collabArt(c)} title={card.title} body={card.body} label={card.yours ? card.button : null} onPress={() => router.push('/first-collab')} />;
+    return <Row art={collabArt(c, terms)} title={card.title} body={card.body} label={card.yours ? card.button : null} onPress={() => router.push('/first-collab')} />;
   }
   if (!locked || !state.locked) return null;
   return state.locked.reason === 'verify' ? (

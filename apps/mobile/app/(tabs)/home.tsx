@@ -698,6 +698,13 @@ export default function HomeScreen() {
               </Appear>
             ) : null}
 
+            {/* Nobody has worked with them here yet: say how a deal gets here (owner, 2026-12-31). */}
+            {isCreator && firstRun ? (
+              <Appear index={nextStep()}>
+                <WideCard title="Bring your brand deals here" note="See how it works" art={ART.rocket} onPress={() => router.push('/how-it-works')} />
+              </Appear>
+            ) : null}
+
             {/* ── Their page, and tools that are otherwise only in the side menu ── */}
             {isCreator ? (
               <Appear index={nextStep()}>
@@ -732,6 +739,7 @@ export default function HomeScreen() {
               <Appear index={nextStep()}>
                 <HomeSection title="Made for creators" />
                 <View style={{ gap: 12 }}>
+                  {firstRun ? null : <WideCard title="How Influnet works" note="From link to payment" art={ART.rocket} onPress={() => router.push('/how-it-works')} />}
                   <WideCard title="How you get paid" note="See each step" art={CARD_ART.paidSafely} onPress={() => router.push({ pathname: '/ask', params: { q: 'paid' } })} />
                   <SquareCards cards={helpCards} />
                   <WideCard title="Need help?" note="Chat with our team" art={CARD_ART.support} onPress={() => router.push('/support')} />

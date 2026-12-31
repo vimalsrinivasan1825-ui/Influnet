@@ -216,7 +216,7 @@ export function RequestsCard({ counts, onPress }: { counts: RequestCounts; onPre
   const title = waiting ? 'New requests' : 'Requests';
   const note = waiting
     ? `${waiting} ${waiting === 1 ? 'brand is' : 'brands are'} waiting`
-    : counts.received > 0 ? `${counts.received} received, all answered` : 'Share your link so brands can find you';
+    : counts.received > 0 ? `${counts.received} received, all answered` : 'A brand messaged you? Send your link';
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${note}. ${parts.map((p) => `${p.label} ${p.value ?? 'not known'}`).join(', ')}`}>
       <View style={[useGround('pink'), { padding: 16, gap: 14 }]}>

@@ -12,6 +12,9 @@ import { safeNextPath } from './safe-next';
 export const PHONE_APP = '/m';
 export const VIEW_COOKIE = 'influnet_view';
 
+/** The first collab's screens, as Admin > First collab > Screens shows them. */
+export const COLLAB_PREVIEW = `${PHONE_APP}/first-collab/preview`;
+
 export type View = 'desktop' | 'phone';
 export const asView = (v: string | null | undefined): View | null => (v === 'desktop' || v === 'phone' ? v : null);
 
@@ -177,6 +180,8 @@ export interface PhoneRequest {
  */
 export function phoneAppRedirect(r: PhoneRequest): string | null {
   const { pathname, searchParams } = r.url;
+  // Framed by the console on a computer, with made-up data only.
+  if (pathname === COLLAB_PREVIEW) return null;
   const inApp = pathname === PHONE_APP || pathname.startsWith(`${PHONE_APP}/`);
   if ((r.method !== 'GET' && r.method !== 'HEAD') || (inApp && isAppFile(pathname))) return null;
 

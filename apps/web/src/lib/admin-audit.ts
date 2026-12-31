@@ -96,6 +96,7 @@ export type AdminAction =
   | 'instagram_link_creator'
   | 'page_design_priced'
   | 'first_collab_settings_updated'
+  | 'first_collab_screens_published'
   | 'first_collab_started'
   | 'first_collab_reset'
   | 'first_collab_reviewed'

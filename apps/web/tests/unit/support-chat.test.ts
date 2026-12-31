@@ -10,7 +10,7 @@ const tellTeam = vi.fn(async (..._: any[]) => {});
 vi.mock('@/lib/notify', () => ({ notifyUser }));
 vi.mock('@/lib/tell-team', () => ({ tellTeam }));
 vi.mock('@/lib/email/policy', () => ({ hourBucket: () => 'h' }));
-const { readSupportChat, writeSupportMessage, tellSupportReply } = await import('@/lib/support-chat');
+const { answerSupportButton, readSupportChat, writeSupportMessage, tellSupportReply } = await import('@/lib/support-chat');
 
 type Row = Record<string, any>;
 let db: Record<string, Row[]>;
@@ -39,7 +39,7 @@ function from(name: string) {
       const at = now();
       made = { id: `${name}-${db[name]!.length + 1}`, created_at: at, ...(name === 'support_tickets' ? { status: 'open', awaiting_admin: true, user_read_at: at, last_message_at: at } : { internal: false }), ...p };
       db[name]!.push(made);
-      if (name === 'ticket_messages') Object.assign(db.support_tickets!.find((t) => t.id === p.ticket_id)!, { awaiting_admin: !p.from_admin, last_message_at: at });
+      if (name === 'ticket_messages') Object.assign(db.support_tickets!.find((t) => t.id === p.ticket_id)!, { awaiting_admin: !p.from_admin, last_message_at: at, ...(p.from_admin ? {} : { status: 'open' }) });
       return q;
     },
     single: async () => ({ data: run()[0] ?? null, error: null }),
@@ -50,6 +50,8 @@ function from(name: string) {
 const sb = { from } as any;
 const asha = { id: 'asha', name: 'Asha' };
 const say = (message: string, category = 'other') => writeSupportMessage(sb, asha, { message, category, context: {} });
+/** The same with automatic answers on. */
+const ask = (message: string, category = 'other', role = 'influencer') => writeSupportMessage(sb, { ...asha, role }, { message, category, context: {} }, sb);
 const reply = (body: string, internal = false) => from('ticket_messages').insert({ ticket_id: db.support_tickets!.at(-1)!.id, from_admin: true, internal, body });
 
 beforeEach(() => {
@@ -60,7 +62,7 @@ beforeEach(() => {
 
 describe('the support chat', () => {
   it('is empty before the first message', async () => {
-    expect(await readSupportChat(sb, 'asha', { markRead: true })).toEqual({ messages: [], unread: 0, solved: false });
+    expect(await readSupportChat(sb, 'asha', { markRead: true })).toEqual({ messages: [], unread: 0, solved: false, wait: null });
   });
 
   it('opens one question, and tells the team once per turn', async () => {
@@ -110,5 +112,61 @@ describe('the support chat', () => {
   it('tells the person, with a link the installed app can open', async () => {
     await tellSupportReply('asha', 't1', 'Your Pro is on');
     expect(notifyUser).toHaveBeenCalledWith(expect.objectContaining({ userId: 'asha', type: 'support', link: '/dashboard/support', body: 'Your Pro is on', email: { dedupeKey: 'support:t1:h' } }));
+  });
+});
+
+describe('automatic answers', () => {
+  const chat = () => readSupportChat(sb, 'asha', { markRead: false });
+
+  it('answers a simple question at once, and leaves the team alone', async () => {
+    const { reply } = await ask('How do I add YouTube?');
+    expect(reply).toMatchObject({ from_admin: true, auto_key: 'youtube' });
+    expect(reply!.body).toMatch(/^1\. Open Social accounts/);
+    expect(tellTeam).not.toHaveBeenCalled();
+    expect(db.support_tickets![0]).toMatchObject({ auto_state: 'answered', status: 'resolved', awaiting_admin: false });
+    // Solved is the person's word, not ours.
+    expect(await chat()).toMatchObject({ solved: false, wait: null });
+  });
+
+  it('is solved when they say it helped, by button or by a thank you', async () => {
+    await ask('How do I add YouTube?');
+    await answerSupportButton(sb, sb, asha, 'helped');
+    expect(await chat()).toMatchObject({ solved: true });
+    db = { support_tickets: [], ticket_messages: [] };
+    await ask('How do I add YouTube?');
+    expect((await ask('ok thank you!')).reply!.auto_key).toBe('thanks');
+    expect(db.support_tickets![0]!.auto_state).toBe('helped');
+    expect(tellTeam).not.toHaveBeenCalled();
+  });
+
+  it('calls a person once when asked, with what the question was', async () => {
+    await ask('How do I add YouTube?');
+    await answerSupportButton(sb, sb, asha, 'person');
+    await answerSupportButton(sb, sb, asha, 'person');
+    expect(tellTeam).toHaveBeenCalledTimes(1);
+    expect(tellTeam).toHaveBeenLastCalledWith('support', 'Asha wrote to support', 'How do I add YouTube?', expect.anything());
+    expect(db.support_tickets![0]).toMatchObject({ auto_state: 'person', status: 'open', awaiting_admin: true });
+    expect(await chat()).toMatchObject({ wait: 'person', solved: false });
+  });
+
+  it('goes to a person when they write again, and never answers over a person', async () => {
+    await ask('How do I add YouTube?');
+    expect((await ask('it says my channel is not found')).reply).toBeNull();
+    expect(tellTeam).toHaveBeenCalledTimes(1);
+    expect(db.support_tickets![0]!.auto_state).toBe('person');
+    expect((await ask('How do I add my shop link?')).reply).toBeNull(); // still waiting for the team
+    reply('Which channel is it?');
+    expect((await ask('How do I add my shop link?')).reply).toBeNull();
+  });
+
+  it('keeps the topic they picked: something broken is for a person', async () => {
+    expect((await ask('How do I add YouTube?', 'bug')).reply).toBeNull();
+  });
+
+  it('falls back to a person when the answer cannot be saved', async () => {
+    const broken = { from: (n: string) => { if (n === 'ticket_messages') throw new Error('down'); return from(n); } } as any;
+    const { reply: r } = await writeSupportMessage(sb, { ...asha, role: 'influencer' }, { message: 'How do I add YouTube?', category: 'other', context: {} }, broken);
+    expect(r).toBeNull();
+    expect(tellTeam).toHaveBeenCalledTimes(1);
   });
 });

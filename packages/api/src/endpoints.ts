@@ -424,6 +424,8 @@ export function createEndpoints(api: ApiClient) {
       api.get<T>(`/api/support/chat${opts.summary ? '?summary=1' : opts.read ? '?read=1' : ''}`),
     sendSupportMessage: <T = unknown>(body: { message: string; category?: string; context?: Record<string, string | undefined> }) =>
       api.post<T>('/api/support/chat', body),
+    /** The two buttons under an automatic answer. */
+    answerSupport: <T = unknown>(action: 'helped' | 'person') => api.post<T>('/api/support/chat', { action }),
     sendFeedback: <T = unknown>(body: unknown) => api.post<T>('/api/feedback', body),
 
     // ── Verification ───────────────────────────────────────────────

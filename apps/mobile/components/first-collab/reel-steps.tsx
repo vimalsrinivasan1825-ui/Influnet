@@ -4,7 +4,7 @@ import { Linking, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { parseReelLink, REEL_MUSTS, type FirstCollab } from '@influnet/core';
+import { collabSay, parseReelLink, type FirstCollab, type FirstCollabTerms } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import type { CollabAction } from '@/lib/first-collab';
 import { uploadImage, type PickedImage } from '@/lib/upload';
@@ -13,22 +13,24 @@ import { Button, Field, ProgressBar, Txt } from '@/components/ui';
 
 type Step = (b: CollabAction) => Promise<boolean>;
 
-export function Musts() {
+const MUSTS = ['must_show', 'must_tag', 'must_ad'] as const;
+
+export function Musts({ terms }: { terms: FirstCollabTerms }) {
   const t = useTheme();
   return (
     <WhiteCard>
-      <Txt variant="title3">What your reel needs</Txt>
-      {REEL_MUSTS.map((m) => (
+      <Txt variant="title3">{collabSay(terms, 'musts_title')}</Txt>
+      {MUSTS.map((m) => (
         <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.color.brand }} />
-          <Txt variant="callout" style={{ flex: 1 }}>{m}</Txt>
+          <Txt variant="callout" style={{ flex: 1 }}>{collabSay(terms, m)}</Txt>
         </View>
       ))}
     </WhiteCard>
   );
 }
 
-export function LinkStep({ step, busy, replace, onDone }: { step: Step; busy: boolean; replace?: boolean; onDone?: () => void }) {
+export function LinkStep({ terms, step, busy, replace, onDone }: { terms: FirstCollabTerms; step: Step; busy: boolean; replace?: boolean; onDone?: () => void }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const paste = async () => {
@@ -42,7 +44,7 @@ export function LinkStep({ step, busy, replace, onDone }: { step: Step; busy: bo
   };
   return (
     <WhiteCard>
-      <Txt variant="title3">{replace ? 'Send a different link' : 'Posted it? Paste the link'}</Txt>
+      <Txt variant="title3">{replace ? 'Send a different link' : collabSay(terms, 'link_title')}</Txt>
       <Field
         value={url}
         onChangeText={(v) => { setUrl(v); setError(null); }}
@@ -58,7 +60,7 @@ export function LinkStep({ step, busy, replace, onDone }: { step: Step; busy: bo
   );
 }
 
-export function ViewsStep({ c, step, busy, refresh }: { c: FirstCollab; step: Step; busy: string | null; refresh: () => void }) {
+export function ViewsStep({ c, terms, step, busy, refresh }: { c: FirstCollab; terms: FirstCollabTerms; step: Step; busy: string | null; refresh: () => void }) {
   const t = useTheme();
   const [image, setImage] = useState<PickedImage | null>(null);
   const [count, setCount] = useState('');
@@ -105,14 +107,14 @@ export function ViewsStep({ c, step, busy, refresh }: { c: FirstCollab; step: St
 
       {c.proof_status === 'pending' ? (
         <WhiteCard>
-          <Txt variant="title3">We are checking your screenshot</Txt>
-          <Txt variant="body" tone="soft">You sent {(c.proof_views ?? 0).toLocaleString('en-IN')} views. A person on our team looks within one working day.</Txt>
+          <Txt variant="title3">{collabSay(terms, 'checking_title', c)}</Txt>
+          <Txt variant="body" tone="soft">You sent {(c.proof_views ?? 0).toLocaleString('en-IN')} views. {collabSay(terms, 'checking_body', c)}</Txt>
         </WhiteCard>
       ) : (
         <WhiteCard>
-          <Txt variant="title3">Send your views</Txt>
+          <Txt variant="title3">{collabSay(terms, 'views_title', c)}</Txt>
           {c.proof_status === 'rejected' ? <Txt variant="callout" tone="danger">{c.proof_note || 'We could not read the last screenshot.'}</Txt> : null}
-          <Txt variant="footnote" tone="muted">Open your reel in Instagram, tap View insights and take a screenshot.</Txt>
+          <Txt variant="footnote" tone="muted">{collabSay(terms, 'views_body', c)}</Txt>
           {image ? <Image source={{ uri: image.uri }} contentFit="contain" accessibilityLabel="Your screenshot" style={{ height: 180, borderRadius: 16, backgroundColor: t.color.surfaceMuted }} /> : null}
           <Button variant="secondary" size="md" label={image ? 'Choose another' : 'Add screenshot'} onPress={() => void pick()} />
           {image ? <Field label="Views it shows" value={count} onChangeText={setCount} keyboardType="number-pad" placeholder="4200" /> : null}
@@ -133,7 +135,7 @@ export function ViewsStep({ c, step, busy, refresh }: { c: FirstCollab; step: St
         {c.reel_url ? <Button variant="secondary" size="md" label="Open my reel" onPress={() => void Linking.openURL(c.reel_url!).catch(() => {})} /> : null}
         {relink ? null : <Button variant="ghost" size="md" label="Send a different link" onPress={() => setRelink(true)} />}
       </WhiteCard>
-      {relink ? <LinkStep step={step} busy={busy === 'link'} replace onDone={() => setRelink(false)} /> : null}
+      {relink ? <LinkStep terms={terms} step={step} busy={busy === 'link'} replace onDone={() => setRelink(false)} /> : null}
     </View>
   );
 }

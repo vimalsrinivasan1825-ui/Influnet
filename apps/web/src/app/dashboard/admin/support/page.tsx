@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AdminUserLink } from "@/components/dashboard/admin/user-link";
 import { apiFetch } from "@/lib/api-client";
+import { HELP_QUESTIONS } from "@influnet/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,7 @@ interface Ticket {
   created_at: string;
   last_message_at: string;
   awaiting_admin: boolean;
+  auto_state?: "answered" | "helped" | "person" | null;
   context?: Record<string, string>;
   user: TicketUser | null;
 }
@@ -59,6 +61,7 @@ interface TicketMessage {
   from_admin: boolean;
   internal: boolean;
   created_at: string;
+  auto_key?: string | null;
 }
 
 interface SupportStats {
@@ -70,6 +73,9 @@ interface SupportStats {
   open_reports: number;
   avg_resolution_hours: number | null;
 }
+
+/** The last 30 days of automatic answers (migration 291). */
+interface AutoStats { answered: number; helped: number; person: number; top: { key: string; n: number }[] }
 
 const PRIORITY_VARIANT: Record<string, "danger" | "warning" | "neutral" | "info"> = {
   urgent: "danger",
@@ -93,7 +99,8 @@ export default function AdminSupportPage() {
   const [stats, setStats] = useState<SupportStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<"queue" | "resolved" | "closed">("queue");
+  const [filter, setFilter] = useState<"queue" | "auto" | "resolved" | "closed">("queue");
+  const [auto, setAuto] = useState<AutoStats | null>(null);
 
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
@@ -105,7 +112,7 @@ export default function AdminSupportPage() {
   const loadQueue = useCallback(async (which: string, quiet = false) => {
     if (!quiet) setLoading(true);
     const qs = which === "queue" ? "" : `?status=${which}`;
-    const res = await apiFetch<{ tickets: Ticket[]; stats: SupportStats | null }>(
+    const res = await apiFetch<{ tickets: Ticket[]; stats: SupportStats | null; auto: AutoStats | null }>(
       `/api/admin/support${qs}`,
     );
     if (!res.ok || !res.data) {
@@ -114,6 +121,7 @@ export default function AdminSupportPage() {
       setError("");
       setTickets(res.data.tickets || []);
       if (res.data.stats) setStats(res.data.stats);
+      if (res.data.auto) setAuto(res.data.auto);
     }
     setLoading(false);
   }, []);
@@ -202,7 +210,7 @@ export default function AdminSupportPage() {
       <PageHeader
         eyebrow="Customer support"
         title="Support inbox"
-        subtitle="Everyone who wrote to Influnet Support, longest wait first. Your reply appears in their chat."
+        subtitle="Everyone who wrote to Influnet Support, longest wait first. Simple questions are answered automatically, the rest is here. Your reply appears in their chat."
         icon={<Inbox />}
       />
 
@@ -245,11 +253,19 @@ export default function AdminSupportPage() {
             onValueChange={setFilter}
             size="sm"
             tabs={[
-              { value: "queue", label: "Active" },
+              { value: "queue", label: "For us" },
+              { value: "auto", label: "Automatic" },
               { value: "resolved", label: "Resolved" },
               { value: "closed", label: "Closed" },
             ]}
           />
+
+          {filter === "auto" && auto && (
+            <div className="rounded-xl border border-hairline bg-surface-card px-4 py-3 text-sm text-content-soft">
+              <p><b className="text-content">{auto.answered}</b> got an automatic answer in 30 days. <b className="text-content">{auto.helped}</b> said it helped, <b className="text-content">{auto.person}</b> still needed a person.</p>
+              {auto.top.length > 0 && <p className="mt-1.5 text-xs">Asked most: {auto.top.map((x) => `${HELP_QUESTIONS.find((q) => q.key === x.key)?.ask ?? "Thank you"} (${x.n})`).join(", ")}</p>}
+            </div>
+          )}
 
           {loading ? (
             <div className="flex flex-col gap-2">
@@ -292,6 +308,9 @@ export default function AdminSupportPage() {
                     <Badge variant="outline" size="sm">
                       {t.category}
                     </Badge>
+                    {!t.awaiting_admin && (t.auto_state === "answered" || t.auto_state === "helped") && (
+                      <Badge variant={t.auto_state === "helped" ? "success" : "info"} size="sm">{t.auto_state === "helped" ? "Said it helped" : "Answered automatically"}</Badge>
+                    )}
                     <span className="text-[0.6875rem] text-content-muted">
                       {relative(t.last_message_at)}
                     </span>
@@ -386,6 +405,7 @@ export default function AdminSupportPage() {
                           <Lock className="size-3" /> Internal note
                         </span>
                       )}
+                      {m.auto_key && <span className="mb-1 block text-[0.6875rem] font-bold text-white/80">Automatic answer</span>}
                       <p className="whitespace-pre-wrap">{m.body}</p>
                       <span
                         className={cn(

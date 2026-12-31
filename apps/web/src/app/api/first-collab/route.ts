@@ -1,6 +1,5 @@
 import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isValidIndianPhone, toE164India } from '@influnet/core';
 import { jsonError, withAuth } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
@@ -73,10 +72,7 @@ export async function POST(req: Request) {
       case 'check': done = { ok: true }; break;
       case 'views': done = await sendViews(me, b.url, b.views); break;
       case 'retry': done = await tryAgain(me); break;
-      case 'help': {
-        if (b.way === 'call' && !isValidIndianPhone(b.phone)) return jsonError(400, 'Enter a mobile number we can call');
-        done = await askForHelp(me, { ...b, phone: b.phone ? toE164India(b.phone) : undefined });
-      }
+      case 'help': done = askForHelp(); break;
     }
     if (!done.ok) return jsonError(done.status, done.error);
     if (b.action === 'link') after(() => readReel(me));

@@ -316,6 +316,17 @@ appears among the conversations. The older `/api/support/tickets` routes stay fo
 installed apps. An `internal` message is a note for the team: never notify the
 person about one, and never return one outside `/api/admin/support`.
 
+A simple question gets an automatic answer (migration 291, `support-auto.ts`), and that
+ticket is closed at once with `auto_state = 'answered'`. Anything about a problem, money
+or safety must keep going to a person: add a test when you widen what is answered. A new
+column on `support_tickets` or `ticket_messages` needs its own `GRANT SELECT` (272).
+
+## The first collab's words are data
+
+Every text of the first collab is a key in `packages/core/src/first-collab-text.ts`, drawn
+with `collabSay()`, because the team edits them from the console (migration 290). Never
+write one into a screen. See "First collab screens" in `docs/operations/ADMIN_CRM.md`.
+
 ## Short signup, its lock, and the cards on opening
 
 Migration 245. In the app a creator's account is made from five steps, and

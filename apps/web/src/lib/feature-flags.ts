@@ -64,7 +64,9 @@ export type VendorKey =
   | 'vendor_resend'
   | 'vendor_expo_push'
   /** Not a vendor: phones get the app at /m (migration 241). Same default, ON. */
-  | 'phone_website';
+  | 'phone_website'
+  /** Not a vendor: Support answers simple questions by itself (migration 291). Same default, ON. */
+  | 'support_auto';
 
 export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_apify',
@@ -74,6 +76,7 @@ export const VENDOR_KEYS: readonly VendorKey[] = [
   'vendor_resend',
   'vendor_expo_push',
   'phone_website',
+  'support_auto',
 ] as const;
 
 /**

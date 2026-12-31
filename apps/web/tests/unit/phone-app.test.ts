@@ -24,6 +24,9 @@ describe('who gets the app', () => {
   it('leaves public pages, the api and admin alone', () => {
     for (const p of ['/', '/souravjoshi', '/legal', '/pay/12', '/api/projects', '/dashboard/admin/users', '/messy']) expect(go(p), p).toBeNull();
   });
+  it('leaves the console’s preview of the app alone, on any screen', () => {
+    for (const over of [{ userAgent: MAC }, { userAgent: IPHONE }, { signedIn: false }, { view: 'desktop' }]) expect(go('/m/first-collab/preview', over)).toBeNull();
+  });
   it('can be asked for or refused by hand', () => {
     expect(go('/dashboard?view=desktop')).toBeNull();
     expect(go('/dashboard', { view: 'desktop' })).toBeNull();

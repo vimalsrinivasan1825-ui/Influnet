@@ -28,7 +28,7 @@ const OPTIONS: { role: Role; title: string; sub: string; art: number; aspect: nu
   {
     role: 'creator',
     title: "I'm a creator",
-    sub: 'Get brand deals, get paid',
+    sub: 'Manage your brand deals, get paid',
     art: require('../../../assets/onboarding/v3/il-role-c.png'),
     aspect: 900 / 660,
     color: '#FF068E',

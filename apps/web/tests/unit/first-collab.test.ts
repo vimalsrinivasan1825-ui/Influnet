@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  checkReel, collabChat, collabHelpOpen, collabLetter, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS,
+  checkReel, collabChat, collabLetter, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS,
   type FirstCollab, type FirstCollabTerms,
 } from '@influnet/core';
 
@@ -45,18 +45,16 @@ describe('the guided chat', () => {
   });
 });
 
-describe('asking for our team', () => {
-  const said = (help_open?: boolean) => {
-    const t = { ...terms, help_open };
-    return [collabQuestion('no')!.a(collab, t), ...collabChat({ collab, terms: t, trail: [{ kind: 'later', detail: 'busy' }] }, null).map((l) => l.text)].join(' ');
-  };
-  it('is not offered anywhere in the words when it is off', () => expect(said(false)).not.toMatch(/our team/i));
-  it('is offered when it is on, and by an older server that does not say', () => {
-    expect(said(true)).toMatch(/our team/);
-    expect(said()).toMatch(/our team/);
-    expect([collabHelpOpen({ ...terms, help_open: false }), collabHelpOpen(terms), collabHelpOpen(undefined)]).toEqual([false, true, true]);
+describe('getting help', () => {
+  it('points to Influnet Support, and never promises a call, whatever an older server says', () => {
+    for (const help_open of [true, false, undefined]) {
+      const t = { ...terms, help_open };
+      const said = [...COLLAB_QUESTIONS.map((q) => q.a(collab, t)), ...collabChat({ collab, terms: t, trail: [{ kind: 'later', detail: 'busy' }] }, null).map((l) => l.text)].join(' ');
+      expect(said).not.toMatch(/call you|contact you/i);
+      expect(said).toMatch(/Influnet Support/);
+    }
   });
-  it('is never promised by a reminder, which cannot know', () => {
+  it('is never promised by a reminder', () => {
     for (const reason of NUDGE_REASONS) for (let v = 0; v < 12; v++) expect(nudgeText(reason, v, null)?.body ?? '', reason).not.toMatch(/our team contact/i);
   });
 });

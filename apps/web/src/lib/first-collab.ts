@@ -1,6 +1,6 @@
 import {
   checkReel, collabLetter, collabQuestion, indiaDay, nudgeText, parseReelLink, rewardLength,
-  type FirstCollab, type FirstCollabState, type FirstCollabTerms, type HelpTime, type HelpWay, type LaterReason, type ReelIdeaKey,
+  type FirstCollab, type FirstCollabState, type FirstCollabTerms, type LaterReason, type ReelIdeaKey,
 } from '@influnet/core';
 import { serviceRoleClient } from '@/lib/service-client';
 import { captureException } from '@/lib/observability';
@@ -12,6 +12,7 @@ import { deliverEmail } from '@/lib/email';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
 import { NOT_SENT, readReceipts, recordOnly, sendReminders, type OnPush } from '@/lib/reminders';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
+import { collabExtras } from '@/lib/collab-copy';
 import { logger } from '@/lib/logger';
 
 /**
@@ -42,7 +43,13 @@ const must = <T>({ data, error }: { data: T; error: unknown }): T => {
 };
 
 async function settings(): Promise<FirstCollabTerms & { mode: string }> {
-  return must(await db().from('first_collab_settings').select('mode, min_followers, post_days, count_days, reward_months, consolation_months, help_open').single());
+  return must(await db().from('first_collab_settings').select('mode, min_followers, post_days, count_days, reward_months, consolation_months').single());
+}
+
+/** The rules and the price the console's preview fills the words in with. */
+export async function collabTerms(): Promise<FirstCollabTerms> {
+  const [{ mode: _mode, ...rules }, { pro_price }] = await Promise.all([settings(), collabExtras()]);
+  return { ...rules, help_open: false, pro_price };
 }
 
 async function record(userId: string, kind: string, detail: string | null = null) {
@@ -53,8 +60,9 @@ async function record(userId: string, kind: string, detail: string | null = null
 
 export async function firstCollabState(userId: string): Promise<FirstCollabState> {
   const sb = db();
-  const [terms, collab, trail, help, standing, person] = await Promise.all([
+  const [terms, extras, collab, trail, help, standing, person] = await Promise.all([
     settings(),
+    collabExtras(),
     sb.from('first_collabs').select(COLUMNS).eq('user_id', userId).maybeSingle().then(must),
     // The newest 80, then put back in order: an old chat must still show its end.
     sb.from('first_collab_events').select('kind, detail').eq('user_id', userId).in('kind', CHAT_KINDS).order('id', { ascending: false }).limit(80).then(must),
@@ -74,7 +82,7 @@ export async function firstCollabState(userId: string): Promise<FirstCollabState
     enabled,
     collab: (collab as FirstCollab | null) ?? null,
     locked: enabled ? locked : null,
-    terms: rest,
+    terms: { ...rest, help_open: false, ...extras },
     trail: [...(trail ?? [])].reverse(),
     help: help ?? null,
     handle: at?.handle_key ?? null,
@@ -219,30 +227,8 @@ export async function tryAgain(userId: string): Promise<StepResult> {
   return { ok: true };
 }
 
-/** "Have your team contact me." In the app that is a support ticket the team answers. */
-export async function askForHelp(
-  userId: string,
-  b: { way: HelpWay; phone?: string; best_time?: HelpTime; reason?: LaterReason; note?: string },
-): Promise<StepResult> {
-  const sb = db();
-  // Older apps still show the button, so the switch is enforced here.
-  if (!(await settings()).help_open) return fail(409, 'Our team is not taking requests right now. Tap a question in the chat to get an answer.');
-  const open = must(await sb.from('first_collab_help').select('id, ticket_id').eq('user_id', userId).eq('status', 'open').maybeSingle()) as { id: number; ticket_id: string | null } | null;
-  let ticket = open?.ticket_id ?? null;
-  if (b.way === 'app' && !ticket) {
-    const t = must(await sb.from('support_tickets').insert({ user_id: userId, subject: 'My collab with Influnet', category: 'other', context: { route: 'first-collab' } }).select('id').single()) as { id: string };
-    ticket = t.id;
-    must(await sb.from('ticket_messages').insert({ ticket_id: ticket, author_id: userId, from_admin: false, body: b.note?.trim() || 'Please contact me here about my collab with Influnet.' }));
-  }
-  const row = { way: b.way, phone: b.way === 'call' ? b.phone : null, best_time: b.way === 'call' ? (b.best_time ?? null) : null, reason: b.reason ?? null, note: b.note?.trim() || null, ticket_id: ticket };
-  must(open
-    ? await sb.from('first_collab_help').update(row).eq('id', open.id)
-    : await sb.from('first_collab_help').insert({ user_id: userId, ...row }));
-  // Whoever had them before has something to do again.
-  must(await sb.from('first_collab_followups').update({ done_at: null }).eq('user_id', userId));
-  await record(userId, 'help', b.way);
-  return { ok: true };
-}
+/** Apps from before 2026-12-31 may still have the form open. Creators write to Support now. */
+export const askForHelp = (): StepResult => fail(409, 'Please write to Influnet Support. You find it in Messages.');
 
 // ── The team's side ──────────────────────────────────────────────────────────
 
