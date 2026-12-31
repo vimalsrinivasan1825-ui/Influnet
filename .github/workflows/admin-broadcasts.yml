@@ -1,18 +1,15 @@
-# Admin broadcasts — the send loop (migration 157 + /api/cron/broadcasts)
+# Admin broadcasts — a second way in to the send loop (/api/cron/broadcasts)
 #
-# Every 5 minutes: create runs for broadcasts that are due, send queued push /
-# in-app / email deliveries, poll Expo receipts, refresh run stats. The cycle is
-# idempotent, so an overlapping or repeated run cannot double-send.
+# The database's own timer calls the route every 5 minutes when something is due
+# (migration 243). This schedule stays until that timer is connected on live,
+# where it is still the only thing that finishes a broadcast. GitHub runs it
+# hours late. The cycle is idempotent, so an overlapping run cannot double-send.
 #
-# DISABLED until the founder wires it — it needs two secrets that do not exist
-# yet, exactly like reengagement-nudges.yml:
-#   BROADCAST_ENDPOINT  e.g. https://dev.influnet.io/api/cron/broadcasts
+# It needs two secrets:
+#   BROADCAST_ENDPOINT  https://<host>/api/cron/broadcasts
 #   CRON_SECRET         the same value set as CRON_SECRET on the container
 #
-# Without them the step is a no-op. GitHub's scheduler is also best-effort and
-# can skip or delay a tick under load; that is fine here (a late send is still
-# correct), but if minute-accuracy ever matters, move this to Supabase pg_cron
-# calling the same route.
+# A missing one fails the run: a job that skips must not show green.
 
 name: admin-broadcasts
 
@@ -36,8 +33,8 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$BROADCAST_ENDPOINT" ] || [ -z "$CRON_SECRET" ]; then
-            echo "BROADCAST_ENDPOINT / CRON_SECRET not set — skipping (see docs/operations/ADMIN_CRM.md)"
-            exit 0
+            echo "::error::BROADCAST_ENDPOINT or CRON_SECRET is not set, so nothing ran (see docs/operations/ADMIN_CRM.md)"
+            exit 1
           fi
           code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
             -X POST "$BROADCAST_ENDPOINT" \

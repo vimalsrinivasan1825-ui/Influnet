@@ -31,6 +31,8 @@ import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
+import { ScheduledJobs } from "@/components/dashboard/admin/scheduled-jobs";
+import { ServicePlans } from "@/components/dashboard/admin/service-plans";
 
 interface Health {
   environment: {
@@ -150,6 +152,9 @@ export default function AdminHealthPage() {
               tone={pendingMigrations.length > 0 ? "warning" : "success"}
             />
           </div>
+
+          <ScheduledJobs />
+          <ServicePlans />
 
           <SectionCard eyebrow="Credentials present on this deployment" title="Integrations">
             <div className="grid gap-2 sm:grid-cols-2">

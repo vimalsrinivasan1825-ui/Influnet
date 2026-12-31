@@ -474,6 +474,22 @@ always asks for the authenticator. No page can change who the owner is; only
 - Requests are counted in `proxy.ts` and `withAdmin` (`lib/traffic-log.ts`): numbers
   and page names only. Never add an address, a query or a customer.
 
+## Scheduled jobs run from the database, and every run leaves a row
+
+Migration 251. `scheduled_jobs` holds each job and its switch, `job_runs` one row
+per real run, and `job_health()` is what the health page and alerting read.
+
+- **A product job goes on `pg_cron`, not a GitHub schedule**, which has run hours
+  late. Two GitHub jobs showed green for months while skipping.
+- **A missing setting must be seen.** A tick records `blocked`; it never raises,
+  which would undo the record. A workflow exits 1.
+- **Anything that messages people starts off**, has a dry run that claims nobody,
+  and goes through `holdReason()` in `lib/job-runs.ts` (people limit, 21:00 to
+  09:00 IST). If the run cannot be recorded, send nothing.
+- **Clean-up that deletes** goes in its own `purge_x(p_count_only boolean)`,
+  registered in `cleanup_steps`. Count only is the default.
+- Run records hold counts only, never a name, email or phone.
+
 ## Testing
 
 `tests/e2e/` holds an API-level multi-account harness — far faster than the

@@ -100,6 +100,10 @@ export type AdminAction =
   | 'mcp_action_declined'
   // The owner's control room (migration 266)
   | 'admin_sessions_ended'
+  // Scheduled jobs on the health page (migration 251)
+  | 'scheduled_job_timer_connected'
+  | 'scheduled_job_mode_changed'
+  | 'service_plan_changed'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
