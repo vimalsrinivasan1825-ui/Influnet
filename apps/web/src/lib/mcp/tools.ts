@@ -30,6 +30,7 @@ import { GET as vendors } from '@/app/api/admin/vendors/route';
 import { GET as rateLimits } from '@/app/api/admin/rate-limits/route';
 import { GET as emails } from '@/app/api/admin/emails/route';
 import { GET as errors } from '@/app/api/admin/errors/route';
+import { GET as control } from '@/app/api/admin/control/route';
 import { GET as observability } from '@/app/api/admin/observability/route';
 
 /**
@@ -108,12 +109,13 @@ const SYSTEM = {
   rate_limits: (w: Caller) => read(w, rateLimits, 'rate-limits'),
   emails: (w: Caller) => read(w, emails, 'emails', { view: 'stats' }),
   errors: (w: Caller) => read(w, errors, 'errors'),
+  traffic_and_admin_sessions: (w: Caller) => read(w, control, 'control', { hours: 24 }),
   sentry_and_usage: (w: Caller) => read(w, observability, 'observability'),
 } as const;
 
 const keys = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
-const consoleLink = (requestId: string) => `${publicOrigin()}/dashboard/admin/claude?request=${requestId}`;
+const consoleLink = (requestId: string) => `${publicOrigin()}/dashboard/admin/control?request=${requestId}`;
 
 export const TOOLS: Record<string, Tool> = {
   whats_waiting: tool({
@@ -182,7 +184,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
 
   system_status: tool({
-    description: 'Is anything broken? health: what is set up and whether the database answers. vendors: which outside services are on or failing. errors: open bugs and how many people they hit. sentry_and_usage: the same with code locations, plus app usage. rate_limits: who was slowed down. emails: sent, held back and bounced.',
+    description: 'Is anything broken? health: what is set up and whether the database answers. vendors: which outside services are on or failing. errors: open bugs and how many people they hit. sentry_and_usage: the same with code locations, plus app usage. traffic_and_admin_sessions: requests in the last 24 hours, people signed in, and which admins are signed in on which pages. rate_limits: who was slowed down. emails: sent, held back and bounced.',
     input: z.strictObject({ part: z.enum(keys(SYSTEM)) }),
     run: (p, w) => SYSTEM[p.part](w),
   }),

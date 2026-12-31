@@ -13,8 +13,8 @@ import { useAdminTier } from "@/lib/hooks/use-admin-tier";
  * a route guarded by `withSuperAdmin`, which answers 403 regardless of what
  * this component renders.
  */
-export function DeveloperGate({ children }: { children: React.ReactNode }) {
-  const { isSuperAdmin, loading } = useAdminTier();
+export function DeveloperGate({ children, owner = false }: { children: React.ReactNode; /** Only the one owner (migration 266). */ owner?: boolean }) {
+  const { isSuperAdmin, isOwner, loading } = useAdminTier();
 
   if (loading) {
     return (
@@ -44,6 +44,21 @@ export function DeveloperGate({ children }: { children: React.ReactNode }) {
             <ArrowLeft /> Return to Control Center
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+
+  if (owner && !isOwner) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h2 className="text-xl font-bold text-content">Only the owner can open this</h2>
+        <p className="mt-2 text-sm leading-relaxed text-content-soft">
+          One account owns this console. It is chosen with{" "}
+          <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-xs">scripts/create-admin.mjs --owner</code>.
+        </p>
+        <ButtonLink href="/dashboard/admin" variant="outline" className="mt-6">
+          <ArrowLeft /> Back to the overview
+        </ButtonLink>
       </div>
     );
   }

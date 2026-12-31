@@ -1,21 +1,20 @@
 /**
- * Claude's connection to Influnet, console side. Super admins only.
+ * Claude's connection to Influnet, console side. The owner only.
  *
  * GET                     → { enabled, address, connections, requests }
  *                           `requests` carry the live facts of anything waiting.
- * PATCH  { enabled }      → { enabled }. Turning it on needs a sign-in with the
- *                           authenticator app; turning it off never does.
+ * PATCH  { enabled }      → { enabled }.
  * DELETE { connection_id} → { ok }: ends one connection at once.
  */
 import { z } from 'zod';
-import { adminJson, jsonError, secondFactorAt, withSuperAdmin } from '@/lib/api';
+import { adminJson, jsonError, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { ACTIONS } from '@/lib/mcp/actions';
 import { resourceUrl } from '@/lib/mcp/oauth';
 
 export async function GET(req: Request) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
     const { supabase: sb, user } = auth;
     const [settings, connections, requests] = await Promise.all([
@@ -41,12 +40,11 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
     const parsed = z.strictObject({ enabled: z.boolean() }).safeParse(await req.json().catch(() => null));
     if (!parsed.success) return jsonError(400, 'enabled must be true or false');
     const { enabled } = parsed.data;
-    if (enabled && !secondFactorAt(req)) return jsonError(403, 'Set up two-factor sign-in and sign in with it first.');
     const { error } = await auth.supabase.from('mcp_settings').update({ enabled, updated_by: auth.user.id, updated_at: new Date().toISOString() }).eq('id', true);
     if (error) return jsonError(500, 'Could not save this', error);
     await auditAdmin({ actorId: auth.user.id, actorEmail: auth.user.email, action: 'mcp_switched', targetType: 'mcp', metadata: { enabled }, req });
@@ -58,7 +56,7 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
     const parsed = z.strictObject({ connection_id: z.uuid() }).safeParse(await req.json().catch(() => null));
     if (!parsed.success) return jsonError(400, 'connection_id is required');

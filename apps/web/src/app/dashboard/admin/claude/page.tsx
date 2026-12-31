@@ -1,32 +1,23 @@
 "use client";
 
 /**
- * Claude's access to Influnet: the on/off switch, who is connected, and the
- * changes Claude has asked for. Approving here is the only way one of those
- * happens; it runs with this person's own sign-in (api/admin/mcp/actions/[id]).
+ * Claude's access to Influnet: the on/off switch, how to connect, who is
+ * connected, and what it asked for before. New requests are approved in the
+ * control room.
  */
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { Bot, Copy, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ASK_STATUS, type Ask } from "@/components/dashboard/admin/claude-requests";
 import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
+import { dateTime } from "@/components/dashboard/admin/kit";
 
-interface Ask {
-  id: string;
-  action: string;
-  reason: string;
-  status: "pending" | "running" | "done" | "failed" | "declined" | "expired";
-  result: string | null;
-  created_at: string;
-  decided_at: string | null;
-  about: { title: string; facts: [string, string][]; blocked?: string } | null;
-}
 interface Connection {
   id: string;
   app: "claude" | "this_computer";
@@ -44,17 +35,7 @@ interface Data {
   requests: Ask[];
 }
 
-const when = (t: string | null) =>
-  t ? new Date(t).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "Never";
-const STATUS: Record<Ask["status"], string> = {
-  pending: "Waiting for you",
-  running: "Running",
-  done: "Done",
-  failed: "Not done",
-  declined: "Declined",
-  expired: "Expired",
-};
-
+const when = (t: string | null) => (t ? dateTime(t) : "Never");
 function connectionState(c: Connection) {
   if (c.ended_reason === "removed") return "Removed";
   if (c.ended_at) return "Ended for safety: its key was used twice";
@@ -62,7 +43,6 @@ function connectionState(c: Connection) {
 }
 
 function Claude() {
-  const wanted = useSearchParams().get("request");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -88,11 +68,8 @@ function Claude() {
 
   if (!data) return error ? <p className="text-sm text-danger">{error}</p> : <Skeleton className="h-64 w-full rounded-2xl" />;
 
-  const waiting = data.requests
-    .filter((r) => r.status === "pending")
-    .sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted));
+  const waiting = data.requests.filter((r) => r.status === "pending").length;
   const past = data.requests.filter((r) => r.status !== "pending");
-  const linked = wanted ? past.find((r) => r.id === wanted) : undefined;
 
   return (
     <div className="space-y-6">
@@ -102,52 +79,12 @@ function Claude() {
         </p>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-content">Waiting for you</h2>
-        {linked && (
-          <p className="text-sm text-content-soft">
-            The request you opened: {STATUS[linked.status]}
-            {linked.result ? `. ${linked.result}` : "."}
-          </p>
-        )}
-        {waiting.length === 0 && (
-          <p className="text-sm text-content-muted">Nothing to approve. When Claude asks for a change, it shows here.</p>
-        )}
-        {waiting.map((r) => (
-          <Card key={r.id} className={r.id === wanted ? "p-5 ring-2 ring-brand" : "p-5"}>
-            <h3 className="font-semibold text-content">{r.about?.title ?? r.action}</h3>
-            <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr]">
-              {r.about?.facts.map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="text-content-muted">{label}</dt>
-                  <dd className="whitespace-pre-wrap break-words text-content">{value}</dd>
-                </div>
-              ))}
-              <dt className="text-content-muted">Claude&apos;s reason</dt>
-              <dd className="whitespace-pre-wrap break-words text-content">{r.reason}</dd>
-              <dt className="text-content-muted">Asked</dt>
-              <dd className="text-content">{when(r.created_at)}</dd>
-            </dl>
-            {r.about?.blocked && <p className="mt-3 text-sm text-warn">{r.about.blocked}</p>}
-            <div className="mt-4 flex gap-2">
-              <Button
-                variant="brand"
-                disabled={!!busy || !r.about || !!r.about.blocked}
-                onClick={() => send(r.id, `/api/admin/mcp/actions/${r.id}`, "POST", { approve: true })}
-              >
-                {busy === r.id ? "Working…" : "Approve"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!!busy}
-                onClick={() => send(r.id, `/api/admin/mcp/actions/${r.id}`, "POST", { approve: false })}
-              >
-                Decline
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </section>
+      {waiting > 0 && (
+        <p className="flex flex-wrap items-center gap-3 text-sm text-content">
+          Claude is waiting for you: {waiting} {waiting === 1 ? "request" : "requests"}.
+          <ButtonLink href="/dashboard/admin/control" size="sm" variant="brand">Look at them</ButtonLink>
+        </p>
+      )}
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-3">
@@ -222,7 +159,7 @@ function Claude() {
                   <p className="text-content">{r.result ?? r.action.replaceAll("_", " ")}</p>
                   <p className="text-content-muted">{when(r.decided_at ?? r.created_at)}</p>
                 </div>
-                <Badge>{STATUS[r.status]}</Badge>
+                <Badge>{ASK_STATUS[r.status]}</Badge>
               </li>
             ))}
           </ul>
@@ -238,12 +175,10 @@ function Claude() {
 
 export default function AdminClaudePage() {
   return (
-    <DeveloperGate>
+    <DeveloperGate owner>
       <div className="admin-page">
-        <PageHeader eyebrow="System" title="Claude" subtitle="Ask about Influnet from Claude, and approve what it wants to change" icon={<Bot />} />
-        <Suspense>
-          <Claude />
-        </Suspense>
+        <PageHeader eyebrow="System" title="Claude" subtitle="Ask about Influnet from Claude, on your phone or computer" icon={<Bot />} />
+        <Claude />
       </div>
     </DeveloperGate>
   );

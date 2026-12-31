@@ -130,6 +130,8 @@ export async function onRequestError(
   try {
     const { captureException } = await import('./lib/observability');
     const { logger } = await import('./lib/logger');
+    const { countRequest } = await import('./lib/traffic-log');
+    countRequest('server_error');
 
     const rawId = request.headers?.['x-request-id'];
     const requestId = Array.isArray(rawId) ? rawId[0] : rawId;

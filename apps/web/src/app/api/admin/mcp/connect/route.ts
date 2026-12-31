@@ -7,7 +7,7 @@
  * authenticator app typed within the last 5 minutes, so an open laptop, a stolen
  * session or a click that was tricked out of someone is not enough.
  */
-import { adminJson, jsonError, secondFactorAt, withSuperAdmin } from '@/lib/api';
+import { adminJson, jsonError, secondFactorAt, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { issuer, newToken, readConnectParams, sha256 } from '@/lib/mcp/oauth';
@@ -16,7 +16,7 @@ const RECENT_SECONDS = 5 * 60;
 
 export async function GET(req: Request) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
     const p = readConnectParams(Object.fromEntries(new URL(req.url).searchParams));
     if ('problem' in p) return jsonError(400, p.problem);
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
     const limited = await enforceRateLimit(req, { bucket: 'mcp:connect', key: auth.user.id, limit: 10, windowMs: 60_000 });
     if (limited) return limited;

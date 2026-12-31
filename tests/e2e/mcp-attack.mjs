@@ -57,11 +57,17 @@ const bearer = (t) => ({ authorization: `Bearer ${t}` });
 // ── People ───────────────────────────────────────────────────────────────────
 const owner = await person('super');
 must(await svc.rpc('provision_admin', { p_user_id: owner.id, p_email: owner.email, p_name: 'Scratch Owner', p_is_super_admin: true }));
+must(await svc.rpc('set_console_owner', { p_user: owner.id }));
 const passwordOnly = await owner.token();
 const factor = must(await owner.sb.auth.mfa.enroll({ factorType: 'totp' }));
 must(await owner.sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) }));
 const staff = await person('staff');
 must(await svc.rpc('provision_admin', { p_user_id: staff.id, p_email: staff.email, p_name: 'Staff', p_is_super_admin: false }));
+// A second super admin, with the authenticator too. Still not the owner.
+const second = await person('second');
+must(await svc.rpc('provision_admin', { p_user_id: second.id, p_email: second.email, p_name: 'Second', p_is_super_admin: true }));
+const secondFactor = must(await second.sb.auth.mfa.enroll({ factorType: 'totp' }));
+must(await second.sb.auth.mfa.challengeAndVerify({ factorId: secondFactor.id, code: totp(secondFactor.totp.secret) }));
 const creator = await person('creator');
 const brand = await person('brand');
 const PHONE = '+919812345678';
@@ -104,6 +110,7 @@ check('turning on works for the owner', (await post('/api/admin/mcp', { enabled:
 check('connect: signed out', (await connect(null)).status === 401);
 check('connect: a creator', (await connect(await creator.token())).status === 403);
 check('connect: staff', (await connect(await staff.token())).status === 403);
+check('connect: another super admin', (await connect(await second.token())).status === 403);
 check('connect: the password without the code', (await connect(passwordOnly)).status === 403);
 check('connect: another website', (await connect(me, { redirect_uri: 'https://evil.example/cb' })).status === 400);
 check('connect: no PKCE', (await connect(me, { code_challenge: undefined })).status === 400);
@@ -243,6 +250,7 @@ check('Claude can ask', !!askId && wants.data.approve_here.startsWith(WEB), want
 check('and nothing has changed', (await status()) === 'pending_review');
 check('Claude cannot approve it', (await decide(askId, true, session.access_token)).status === 401);
 check('the password without the code cannot', (await decide(askId, true, passwordOnly)).status === 403);
+check('another super admin cannot', (await decide(askId, true, await second.token())).status === 403);
 check('staff cannot', (await decide(askId, true, await staff.token())).status === 403);
 check('a creator cannot', (await decide(askId, true, await creator.token())).status === 403);
 const changed = await svc.from('mcp_action_requests').update({ params: { user_id: creator.id, decision: 'approved' } }).eq('id', askId);
@@ -312,6 +320,38 @@ check('working again', (await rpc('ping')).status === 200);
 await post('/api/admin/mcp', { enabled: false }, bearer(me), 'PATCH');
 check('switched off: refused at once', (await rpc('ping')).status === 401);
 check('switched off: no refresh either', (await refresh(session.refresh_token)).status === 400);
+
+// ── The owner's control room ─────────────────────────────────────────────────
+console.log('\n# Control room');
+const room = (token, method = 'GET', body) => post(`/api/admin/control${method === 'DELETE' ? '/sessions' : '?hours=1'}`, body, { ...(token ? bearer(token) : {}), referer: `${WEB}/dashboard/admin/control` }, method);
+for (const [name, token] of [['signed out', null], ['a creator', await creator.token()], ['staff', await staff.token()], ['another super admin', await second.token()], ['the owner without the code', passwordOnly]]) {
+  check(`refused: ${name}`, [401, 403].includes((await room(token)).status));
+  check(`refused to end sign-ins: ${name}`, [401, 403].includes((await room(token, 'DELETE', { session_ids: [randomUUID()] })).status));
+}
+for (const fn of ['owner_admin_sessions', 'owner_traffic', 'owner_end_admin_sessions', 'set_console_owner', 'is_console_owner', 'record_traffic']) {
+  const r = await second.sb.rpc(fn, { owner_traffic: { p_hours: 1 }, owner_end_admin_sessions: { p_sessions: [] }, set_console_owner: { p_user: second.id }, is_console_owner: { p_user: second.id }, record_traffic: { p_traffic: [], p_admin: [] } }[fn] ?? {});
+  check(`${fn} cannot be called from a browser`, !!r.error, r.data);
+}
+const sidOf = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).session_id;
+// Something for the second admin to have opened, then one write interval.
+await post('/api/admin/health', undefined, { ...bearer(await second.token()), referer: `${WEB}/dashboard/admin/health?x=secret` }, 'GET');
+await room(me);
+await new Promise((done) => setTimeout(done, 17_000));
+const seen = (await room(me)).json;
+const secondSession = sidOf(await second.token());
+const theirs = seen?.sessions?.find((x) => x.session_id === secondSession);
+check("another super admin cannot change the owner's email", (await post(`/api/admin/users/${owner.id}`, { email: `taken-${Date.now()}@scratch.test` }, bearer(await second.token()), 'PATCH')).status === 403);
+check('it lists every admin signed in, and no customer', !!theirs && seen.sessions.some((x) => x.session_id === seen.current) && !seen.sessions.some((x) => [creator.id, brand.id].includes(x.user_id)), seen);
+check('with the page they opened, without its query', theirs?.pages?.some((x) => x.page === '/dashboard/admin/health'), theirs);
+check('it counts requests', seen?.traffic?.kinds?.admin > 0 && seen.traffic.series.reduce((sum, x) => sum + x.requests, 0) > 0, seen?.traffic?.kinds);
+check('before: the second admin can read reports in the database', !(await second.sb.rpc('admin_customer_tracking', {})).error);
+const heldToken = await second.token();
+check('a customer cannot be signed out from here', (await room(me, 'DELETE', { session_ids: [sidOf(await creator.token())] })).json?.ended === 0);
+check('nor yourself by accident', (await room(me, 'DELETE', { session_ids: [sidOf(me)] })).status === 400);
+check('sign the second admin out', (await room(me, 'DELETE', { session_ids: [sidOf(heldToken)] })).json?.ended === 1);
+check('their next request is refused', (await post('/api/admin/health', undefined, bearer(heldToken), 'GET')).status === 401);
+const held = createClient(API_URL, ANON_KEY, { ...options, global: { headers: bearer(heldToken) } });
+check('and so is the key they still hold, in the database', !!(await held.rpc('admin_customer_tracking', {})).error);
 
 const guesses = await Promise.all(Array.from({ length: 80 }, () => post('/api/mcp/token', 'grant_type=refresh_token&client_id=influnet-claude&refresh_token=x', { 'content-type': 'application/x-www-form-urlencoded' })));
 check('guessing is slowed down', guesses.some((r) => r.status === 429), [...new Set(guesses.map((r) => r.status))]);

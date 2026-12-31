@@ -9,6 +9,7 @@ import { claimSession, endedBody, endedReason, noteBuild } from './account-sessi
 import { localHit } from './local-limit';
 import { createTtlCache } from './ttl-cache';
 import { serviceRoleClient } from './supabase/service';
+import { countAdminVisit, countRequest } from './traffic-log';
 import {
   ADMIN_MODULES,
   ADMIN_MODULE_KEYS,
@@ -57,6 +58,7 @@ export function jsonError(status: number, publicMessage: string, error?: any) {
     );
   }
 
+  if (status >= 500) countRequest('server_error');
   // 5xx are server faults (error); 4xx are expected client errors (warn).
   const level = status >= 500 ? 'error' : 'warn';
   logger[level](publicMessage, { status, ...(error != null ? { err: error } : {}) });
@@ -373,6 +375,11 @@ export async function withAdmin(
   }
 
   accessByRequest.set(req, access);
+  countAdminVisit({
+    sessionId: unverifiedClaims(req.headers.get('Authorization') ?? '').session_id,
+    userId: auth.user.id,
+    referer: req.headers.get('referer'),
+  });
   return { ok: true, supabase, user: auth.user, access };
 }
 
@@ -422,6 +429,41 @@ export async function withSuperAdmin(
     ok: false,
     res: jsonError(403, 'Developer access required. This technical section is restricted to super administrators.'),
   };
+}
+
+/** The sign-in behind an already-verified request. Same caveat as tokenAal. */
+export function sessionIdOf(req: Request): string | null {
+  return unverifiedClaims(req.headers.get('Authorization') ?? '').session_id ?? null;
+}
+
+/** Is this the one owner (migration 266)? Unreadable means no. */
+export async function isConsoleOwner(serviceClient: any, userId: string): Promise<boolean> {
+  const { data, error } = await serviceClient.rpc('is_console_owner', { p_user: userId });
+  return !error && data === true;
+}
+
+/**
+ * The owner only: the control room and Claude. Other super admins are refused,
+ * and so is the owner without the authenticator app, whatever ADMIN_REQUIRE_MFA
+ * says.
+ */
+export async function withOwner(req: Request): ReturnType<typeof withSuperAdmin> {
+  const auth = await withSuperAdmin(req);
+  if (!auth.ok) return auth;
+  if (!(await isConsoleOwner(auth.supabase, auth.user.id))) {
+    return { ok: false, res: jsonError(403, 'Only the owner of this console can open this.') };
+  }
+  // Claude has no sign-in of its own here: mcp_who() has already asked for the factor.
+  if (!mcpReaders.has(req) && !secondFactorAt(req)) {
+    return {
+      ok: false,
+      res: NextResponse.json(
+        { error: 'Set up two-factor sign-in first: this page opens only with your authenticator app.', code: 'mfa_enroll_required' },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
 }
 
 /**
@@ -479,7 +521,7 @@ class AuthRefused extends Error {
 }
 
 /** Claims of a bearer token WITHOUT checking its signature. Proves nothing alone. */
-function unverifiedClaims(authHeader: string): { sub?: string; exp?: number } {
+function unverifiedClaims(authHeader: string): { sub?: string; exp?: number; session_id?: string } {
   try {
     const payload = authHeader.replace(/^Bearer\s+/i, '').split('.')[1];
     return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {};

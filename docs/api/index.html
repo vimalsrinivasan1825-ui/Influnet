@@ -1249,6 +1249,66 @@ const spec = {
         }
       }
     },
+    "/api/admin/control": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_admin_control",
+        "summary": "GET /api/admin/control?hours=1|24|168 → { hours, traffic, sessions, current, server } The owner's control room: requests, people signed in, every admin sign-in",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/control/sessions": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_admin_control_sessions",
+        "summary": "DELETE /api/admin/control/sessions { session_ids } → { ended } Signs admins out.",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/control/sessions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "owner",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/api/admin/dashboard": {
       "get": {
         "tags": [
@@ -2260,13 +2320,13 @@ const spec = {
         ],
         "operationId": "post_admin_mcp_actions_by_id",
         "summary": "POST /api/admin/mcp/actions/[id] { approve } → { status, result } A person decides on something Claude asked for.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/mcp/actions/[id]/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/actions/[id]/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2290,13 +2350,13 @@ const spec = {
         ],
         "operationId": "get_admin_mcp_connect",
         "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
-        "description": "**Access:** Super admin only.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "mcp:connect",
@@ -2328,13 +2388,13 @@ const spec = {
         ],
         "operationId": "post_admin_mcp_connect",
         "summary": "GET /api/admin/mcp/connect?<what Claude sent> → { app, enabled }, or 400 when the request is not a real one.",
-        "description": "**Access:** Super admin only.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Rate limits:** `mcp:connect` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/mcp/connect/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "x-rate-limits": [
           {
             "bucket": "mcp:connect",
@@ -2368,13 +2428,13 @@ const spec = {
         ],
         "operationId": "get_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2396,13 +2456,13 @@ const spec = {
         ],
         "operationId": "patch_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -2424,13 +2484,13 @@ const spec = {
         ],
         "operationId": "delete_admin_mcp",
         "summary": "Claude's connection to Influnet, console side.",
-        "description": "**Access:** Super admin only.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
+        "description": "**Access:** The one console owner only, signed in with the authenticator app.\n\n**Source:** `apps/web/src/app/api/admin/mcp/route.ts`",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "x-access": "superAdmin",
+        "x-access": "owner",
         "responses": {
           "200": {
             "description": "Success. The body shape is route-specific — read the source before consuming it."
@@ -3203,7 +3263,7 @@ const spec = {
           "admin"
         ],
         "operationId": "get_admin_tier",
-        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers } } Which admin workspace to render.",
+        "summary": "GET /api/admin/tier → { isSuperAdmin, access: { tier, permissions, hiddenFields, creatableTiers, isOwner } } Which admin workspace to render.",
         "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **any active console member** (`any`).\n\n**Source:** `apps/web/src/app/api/admin/tier/route.ts`",
         "security": [
           {

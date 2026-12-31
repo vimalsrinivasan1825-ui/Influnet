@@ -50,7 +50,7 @@ describe('OpenAPI spec', () => {
       .filter(([p]) => p.startsWith('/api/admin/'))
       .flatMap(([p, ops]) =>
         Object.entries(ops)
-          .filter(([m, op]) => m !== 'parameters' && !['admin', 'superAdmin'].includes(op['x-access']))
+          .filter(([m, op]) => m !== 'parameters' && !['admin', 'superAdmin', 'owner'].includes(op['x-access']))
           .map(([m]) => `${m.toUpperCase()} ${p}`),
       );
     expect(wrong).toEqual([]);

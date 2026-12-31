@@ -6,15 +6,14 @@
  * cannot reach this address: it is not a Supabase token.
  */
 import { z } from 'zod';
-import { adminJson, jsonError, secondFactorAt, withSuperAdmin } from '@/lib/api';
+import { adminJson, jsonError, withOwner } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 import { ACTIONS } from '@/lib/mcp/actions';
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await withSuperAdmin(req);
+    const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
-    if (!secondFactorAt(req)) return jsonError(403, 'Sign in with your authenticator app to approve this.');
     const { supabase: sb, user } = auth;
     const { id } = await ctx.params;
     const body = z.strictObject({ approve: z.boolean() }).safeParse(await req.json().catch(() => null));

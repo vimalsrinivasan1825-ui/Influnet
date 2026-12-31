@@ -98,6 +98,8 @@ export type AdminAction =
   | 'mcp_tool_used'
   | 'mcp_action_approved'
   | 'mcp_action_declined'
+  // The owner's control room (migration 266)
+  | 'admin_sessions_ended'
   // scripts/reset-admin-mfa.mjs writes this one directly (no admin session).
   | 'admin_mfa_reset';
 
