@@ -292,9 +292,6 @@ export function TeamMemberEditor({
                     </ul>
                   </div>
                 ))}
-                <p className="text-[0.6875rem] text-content-muted">
-                  System health, vendors, rate limits, email, audit log and issues stay with super admins and can't be granted.
-                </p>
               </div>
 
               {/* Fields */}

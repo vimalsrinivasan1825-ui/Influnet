@@ -115,6 +115,18 @@ describe('every admin route and report belongs to a section', () => {
     });
     expect(leaks).toEqual([]);
   });
+
+  it('no text an ordinary admin reads mentions the technical pages', () => {
+    const PARTS = join(ROOT, 'apps/web/src/components/dashboard/admin');
+    // Drawn on the owner's pages only.
+    const own = /(claude-requests|live-checks|scheduled-jobs|service-plans)\.tsx$/;
+    const files = [PARTS, PAGES_ADMIN].flatMap((dir) => (readdirSync(dir, { recursive: true }) as string[]).map((f) => join(dir, f)))
+      .filter((f) => /\.tsx?$/.test(f) && !f.includes('(owner)') && !own.test(f));
+    const told = files.filter((f) => /system health|\bvendors\b|observability\b(?!_)|rate limits|control room|error log|\bclaude\b|developer console/i
+      .test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '').replace(/^import .*$/gm, '')));
+    expect(files.length).toBeGreaterThan(40);
+    expect(told.map((f) => f.slice(ROOT.length))).toEqual([]);
+  });
 });
 
 describe('sectionForApiPath', () => {

@@ -377,7 +377,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
     // Another super admin could otherwise move the owner's email to their own.
     if (before?.role === 'admin' && id !== admin.id && (await isConsoleOwner(supabase, id))) {
-      return jsonError(403, "Only the owner can change the owner's account.");
+      return jsonError(404, 'User not found');
     }
 
     const profileUpdate: Record<string, unknown> = {};
