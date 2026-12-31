@@ -21,7 +21,7 @@ connection has to be allowed again after 90 days.
 |---|---|
 | `whats_waiting` | Everything waiting on the team, and the totals |
 | `run_report` | Every admin report, plus analytics and activity |
-| `list_items` | Businesses, creators to verify, campaigns, requests, projects, support, reports, feedback, issues, Pro requests, audit log |
+| `list_items` | Businesses, creators to verify, campaigns, requests, projects, support, reports, feedback, issues, Pro requests, audit log, and who would get which reminder |
 | `find_person`, `get_person` | One person, and everything they did |
 | `get_project`, `get_ticket` | One project, one support ticket |
 | `system_status` | A live check of every outside service, scheduled jobs, health, outside services, errors, Sentry, rate limits, email |

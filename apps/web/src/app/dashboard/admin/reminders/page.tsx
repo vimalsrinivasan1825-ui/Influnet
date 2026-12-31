@@ -11,7 +11,7 @@ import { BellRing } from "lucide-react";
 import { compareNudgeGroups, NUDGE_COMPARE_MIN, NUDGE_MESSAGES, nudgeMessage, type NudgeMessage } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
-import { AdminPage, Badge, Button, DataTable, DateRangeBar, ExportButton, Input, KpiRow, SectionCard, ago, buildQuery, defaultRange, nf, useInsight } from "@/components/dashboard/admin/kit";
+import { AdminPage, Badge, Button, DataTable, DateRangeBar, ExportButton, Input, KpiRow, SectionCard, ago, buildQuery, dateTime, defaultRange, nf, useInsight } from "@/components/dashboard/admin/kit";
 import { Labeled, Select } from "@/components/dashboard/admin/form";
 import { REACH } from "@/components/dashboard/admin/collab-person";
 import { ReminderEditor } from "@/components/dashboard/admin/reminder-editor";
@@ -105,7 +105,7 @@ export default function RemindersPage() {
                         <span className="block text-sm text-content-soft">{m.who}</span>
                       </button>
                       <Select compact aria-label={`${m.name}: who gets it`} value={k.mode} disabled={!canManage || !data} options={isSuper || k.mode === "everyone" ? MODES : { off: MODES.off, test: MODES.test }} onChange={(v) => setKind(m, v as Mode)} />
-                      <Button variant="surface" size="default" onClick={() => setOpen(m.key)}>{canManage ? "Edit and preview" : "Preview"}</Button>
+                      <Button variant="surface" size="default" onClick={() => setOpen(m.key)}>Open</Button>
                     </li>
                   );
                 })}
@@ -153,7 +153,7 @@ function Switches({ s, on, isSuper, canManage, setMode, change }: {
         <Button className="mt-3" variant="brand" size="lg" onClick={() => void change({ holdout_percent: Number(held), email_daily: Number(daily) }, "Saved.")}>Save</Button>
       )}
       <p className={`mt-3 text-sm ${late ? "font-semibold text-danger" : "text-content-soft"}`}>
-        {s.last_run_at ? `The timer last ran ${ago(s.last_run_at)}.` : "The timer has not run yet."}{late ? " It should run every 10 minutes, so something is wrong." : ""} {on} of {NUDGE_MESSAGES.length} messages are on. Nothing goes out from {s.until_hour > 12 ? s.until_hour - 12 : s.until_hour} PM to {s.from_hour} AM in India.
+        {s.last_run_at ? `The timer last ran ${dateTime(s.last_run_at)}.` : "The timer has not run yet."}{late ? " It should run every 10 minutes, so something is wrong." : ""} {on} of {NUDGE_MESSAGES.length} messages are on. Nothing goes out from {s.until_hour > 12 ? s.until_hour - 12 : s.until_hour} PM to {s.from_hour} AM in India.
         {!isSuper && " Only a super admin can turn these on. Anyone who manages this page can stop them."}
       </p>
     </SectionCard>
@@ -207,18 +207,18 @@ function Results({ data, loading, range, setRange, tests, setTests, open }: { da
 
       <SectionCard eyebrow="What the system sent by itself" title="By message" bodyClassName="px-0 sm:px-0">
         <DataTable loading={loading} rows={(data?.messages ?? []).map((r: any) => ({ ...r, id: r.reason }))} empty={nothing} onRowClick={(r: any) => nudgeMessage(r.reason) && open(r.reason)}
-          columns={[{ key: "reason", label: "Message", render: (r: any) => <span className="font-semibold text-content">{nameOf(r.reason)}</span> }, ...columns]} />
+          columns={[{ key: "reason", label: "Message", className: "min-w-36", render: (r: any) => <span className="font-semibold text-content">{nameOf(r.reason)}</span> }, ...columns]} />
       </SectionCard>
       <SectionCard eyebrow="New means joined in the 30 days before" title="By kind of person" bodyClassName="px-0 sm:px-0">
         <DataTable loading={loading} rows={(data?.audiences ?? []).map((r: any) => ({ ...r, id: `${r.side}${r.new_person}` }))} empty={nothing}
           columns={[{ key: "side", label: "Who", render: (r: any) => <span className="font-semibold text-content">{r.new_person ? "New " : "Earlier "}{r.side}</span> }, ...columns]} />
       </SectionCard>
-      <SectionCard eyebrow="Newest first, sent by hand and collab news included" title="Last 100 sent" bodyClassName="px-0 sm:px-0">
+      <SectionCard eyebrow="Newest first" title="Last 100 sent" bodyClassName="px-0 sm:px-0">
         <DataTable loading={loading} rows={data?.recent ?? []} empty={nothing} columns={[
           { key: "name", label: "Person", render: (r: any) => <span className="flex items-center gap-1.5 font-semibold text-content">{r.name || "No name"}{r.is_test && <Badge size="sm" variant="neutral">Test</Badge>}</span> },
-          { key: "title", label: "Message", render: (r: any) => <><p className="text-content">{r.title || nameOf(r.reason)}</p><p className="text-xs text-content-muted">{nameOf(r.reason)}{r.news ? ", by hand or news" : ""}</p></> },
+          { key: "title", label: "Message", className: "min-w-44", render: (r: any) => <><p className="text-content">{r.title || nameOf(r.reason)}</p><p className="text-xs text-content-muted">{nameOf(r.reason)}{r.news ? ", by hand or news" : ""}</p></> },
           { key: "channel", label: "By", render: (r: any) => CHANNEL[r.channel] ?? r.channel },
-          { key: "sent_at", label: "When", render: (r: any) => ago(r.sent_at) },
+          { key: "sent_at", label: "When", render: (r: any) => dateTime(r.sent_at) },
           { key: "result", label: "What came of it", render: (r: any) => r.acted ? <Badge size="sm" variant="success">Did it</Badge> : r.returned ? <Badge size="sm" variant="success">Came back</Badge> : r.opened ? <Badge size="sm" variant="info">Tapped</Badge>
             : r.failed ? <span className="text-sm text-danger">{r.why_failed ? r.why_failed.charAt(0).toUpperCase() + r.why_failed.slice(1) : "Did not arrive"}</span> : r.delivered ? <Badge size="sm" variant="neutral">Arrived</Badge> : <span className="text-content-muted">Nothing yet</span> },
         ]} />
@@ -256,10 +256,10 @@ function WhoGetsWhat() {
       <DataTable loading={!plan && !error} rows={rows} empty={<p className="px-5 py-10 text-center text-sm text-content-muted">Nobody.</p>} columns={[
         { key: "name", label: "Person", render: (r: Plan) => <span className="flex flex-wrap items-center gap-1.5 font-semibold text-content">{r.name || "No name"}<Badge size="sm" variant="neutral">{r.creator ? "Creator" : "Brand"}</Badge>{r.test && <Badge size="sm" variant="info">Test</Badge>}</span> },
         ...(show === "some" ? [
-          { key: "title", label: "Message", render: (r: Plan) => <><p className="font-semibold text-content">{r.title}</p><p className="text-content-soft">{r.body}</p></> },
+          { key: "title", label: "Message", className: "min-w-52", render: (r: Plan) => <><p className="font-semibold text-content">{r.title}</p><p className="text-content-soft">{r.body}</p></> },
           { key: "channel", label: "By", render: (r: Plan) => r.held ? <Badge size="sm" variant="warning">Held back, to compare</Badge> : CHANNEL[r.channel ?? ""] },
         ] : []),
-        { key: "why", label: "Why", render: (r: Plan) => <span className="text-content-soft">{r.why}</span> },
+        { key: "why", label: "Why", className: "min-w-44", render: (r: Plan) => <span className="text-content-soft">{r.why}</span> },
       ]} />
       <p className="px-5 pt-3 text-sm text-content-soft sm:px-6">Up to 500 people, most recently active first. The hour of the day is ignored here; the timer waits for each person&apos;s own hour.</p>
     </SectionCard>
