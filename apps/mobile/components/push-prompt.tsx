@@ -18,7 +18,7 @@ import { useLevelUp } from '@/lib/level-up';
 import { useHeldForLink } from '@/lib/link-removed';
 import { PopupOpen, usePopupBusy } from '@/lib/popup-busy';
 import { pushRegistered, syncPushToken } from '@/lib/push';
-import { acceptPushPrompt, askForPushSoon, askIfPushOff, dismissPushPrompt, usePushPromptStore } from '@/lib/push-prompt';
+import { acceptPushPrompt, askForPushSoon, askIfPushOff, askOnOpening, dismissPushPrompt, usePushPromptStore } from '@/lib/push-prompt';
 import { useSession } from '@/lib/session';
 import { AWAY_MS } from '@/lib/today';
 import { ART } from '@/lib/topic-art';
@@ -49,7 +49,7 @@ export function PushAskHost({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     usePushPromptStore.getState().hide();
-    askForPushSoon('opened');
+    askOnOpening(!!person);
   }, [person]);
 
   useEffect(() => {

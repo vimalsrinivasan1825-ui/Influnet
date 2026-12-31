@@ -8,9 +8,9 @@
  * sent, a request received, a request accepted, a project started), first shows
  * its own short explanation, and only then triggers the OS prompt.
  *
- * Creators and brands are also asked each time they open the app, the first time
- * right after signing up, until notifications are on (`pushAskOnOpening`, asked for by
- * the owner 2026-12-31): somebody who only signs up meets none of those moments, so most
+ * Creators and brands are also asked while signing up, and each time they open the app
+ * after that, until notifications are on (`pushAskOnOpening`, asked for by the owner
+ * 2026-12-31): somebody who only signs up meets none of those moments, so most
  * could not be reached. Once the phone has been told no, that card leads to the phone's
  * own Settings.
  *

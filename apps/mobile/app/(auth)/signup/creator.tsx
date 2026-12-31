@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, X } from 'lucide-react-native';
@@ -20,6 +20,7 @@ import { usePhoneOtp, useSignupConfig } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
 import { useSocialConnect } from '@/lib/use-social-connect';
 import { WizardStep } from '@/components/wizard';
+import { NotifyStep, useNotifyStep } from '@/components/notify-step';
 import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { SocialConnectField } from '@/components/social-connect-field';
 import { SocialDisclosure } from '@/components/social-disclosure';
@@ -58,6 +59,7 @@ const ART = {
   login: { src: require('../../../assets/onboarding/v3/il-su3.png'), aspect: 800 / 754, height: 150 },
   phone: { src: require('../../../assets/onboarding/v3/il-su4.png'), aspect: 800 / 743, height: 190 },
   social: { src: require('../../../assets/onboarding/v3/il-soc.png'), aspect: 800 / 797, height: 170 },
+  notify: { src: require('../../../assets/onboarding/v3/illus-phone.png'), aspect: 900 / 701, height: 170 },
 };
 /** Green "Available" / amber "Taken" pill shown inside a field, as in the prototype. */
 function StatusPill({ ok, label }: { ok?: boolean; label: string }) {
@@ -74,6 +76,7 @@ function artFor(title: string) {
   if (title.startsWith('Claim')) return ART.link;
   if (title.startsWith('Create')) return ART.login;
   if (title.startsWith('Connect') || title.startsWith('Add') || title.startsWith('Confirm')) return ART.social;
+  if (title.startsWith('Never')) return ART.notify;
   if (title.startsWith('What')) return ART.name;
   if (title.startsWith('Your rate')) return ART.login;
   return ART.phone;
@@ -301,6 +304,8 @@ export default function CreatorSignup() {
     setStep((s) => (s === step ? s + 1 : s));
   }, [step]);
 
+  const notify = useNotifyStep(advanceFromVerify);
+
   // Verified: let the green state sit for a moment, then move on by itself.
   useEffect(() => {
     if (step !== PHONE_STEP || !otp.token || !otpRequired) return;
@@ -462,6 +467,18 @@ export default function CreatorSignup() {
       valid: otpRequired === null ? false : otpRequired ? !!otp.token : true,
       body: <PhoneOtpStep otp={otp} required={otpRequired === true} note="If you stop halfway, we may email you to help you finish." />,
     },
+    ...(Platform.OS === 'web'
+      ? []
+      : [
+          {
+            key: 'notify',
+            title: 'Never miss',
+            accent: 'a brand.',
+            subtitle: 'We tell you on your phone when:',
+            valid: true,
+            body: <NotifyStep who="creator" status={notify.status} />,
+          },
+        ]),
   ];
 
   // Everything else is asked once they are in (app/setup/[item].tsx).
@@ -767,6 +784,8 @@ export default function CreatorSignup() {
   // the one place Continue means "finish the celebration", not "next question".
   const isBioVerifyStep = 'key' in current && current.key === 'bio-verify' && bioVerify.status === 'verified';
 
+  const isNotifyStep = 'key' in current && current.key === 'notify';
+
   return (
     <WizardStep
       step={step}
@@ -775,12 +794,13 @@ export default function CreatorSignup() {
       accent={'accent' in current ? current.accent : undefined}
       subtitle={current.subtitle}
       preview={'preview' in current ? current.preview : undefined}
-      onNext={next}
+      onNext={isNotifyStep ? notify.next : next}
       onBack={step > 0 ? back : undefined}
       isLastStep={step === steps.length - 1}
-      nextLabel={step === steps.length - 1 ? 'Create account' : 'Continue'}
+      nextLabel={isNotifyStep ? notify.label : step === steps.length - 1 ? 'Create account' : 'Continue'}
       nextDisabled={!current.valid || busy}
-      busy={busy}
+      busy={busy || (isNotifyStep && notify.busy)}
+      footer={isNotifyStep ? notify.footer : undefined}
       error={error}
       onSignIn={() => {
         allowLeave();
