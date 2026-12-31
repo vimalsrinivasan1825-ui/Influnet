@@ -109,7 +109,7 @@ export default function RootLayout() {
 
   // Inzu's switch, at every opening. No answer: whatever it said last.
   useEffect(() => {
-    const read = () => void endpoints.getAuthConfig<{ inzu?: boolean }>().then((r) => r.ok && inzuSwitch(r.data?.inzu, Updates.channel === 'preview')).catch(() => {});
+    const read = () => void endpoints.getAuthConfig<{ inzu?: boolean }>().then((r) => r.ok && inzuSwitch(r.data?.inzu ?? true, Updates.channel === 'preview')).catch(() => {});
     read();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
     return () => sub.remove();

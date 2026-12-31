@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 
-import { inzuSwitch, isNewYear, openingTalk, signupCue, useInzu } from '../../../mobile/lib/inzu';
+// Not a plain import: the website's build server has no phone packages, so it must not read this file.
+const FILE = '../../../mobile/lib/inzu';
+const { inzuSwitch, isNewYear, openingTalk, signupCue, useInzu } = await import(/* @vite-ignore */ FILE);
 
 const before = Date.UTC(2026, 11, 31, 18, 29, 59);
 const midnight = Date.UTC(2026, 11, 31, 18, 30);
@@ -63,7 +65,7 @@ describe('Inzu', () => {
   it('keeps every sign-up line short, and offers a free name for a taken one', () => {
     const base = { name: '', username: '', availability: 'idle', onUse: () => {}, password: '' };
     const used: string[] = [];
-    const taken = signupCue({ ...base, title: 'Claim your', username: 'arjun', availability: 'taken', free: 'arjunnair', onUse: (u) => used.push(u) });
+    const taken = signupCue({ ...base, title: 'Claim your', username: 'arjun', availability: 'taken', free: 'arjunnair', onUse: (u: any) => used.push(u) });
     taken?.options?.[0].onPress();
     expect(used).toEqual(['arjunnair']);
     for (const title of ['First, what should', 'Claim your', 'Tell us about', 'Create your', 'Verify your', 'Never miss', 'Add your', 'Your rate', 'Where are', 'Your mobile', 'Connect where', 'Confirm your', 'What do you', 'What does', 'How do you']) {
