@@ -8,7 +8,6 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { logger } from './logger';
 
 export type InzuMood = 'hello' | 'chat' | 'point' | 'proud' | 'cheer' | 'oops' | 'peek' | 'mail' | 'megaphone' | 'sneak' | 'sleep';
 
@@ -68,7 +67,7 @@ void AsyncStorage.getItem(KEY)
 export function inzuSeen(...what: Seen[]) {
   const seen = [...new Set([...(useInzu.getState().seen ?? []), ...what])];
   useInzu.setState({ seen });
-  AsyncStorage.setItem(KEY, JSON.stringify(seen)).catch((err) => logger.warn('[inzu] not saved', { err }));
+  AsyncStorage.setItem(KEY, JSON.stringify(seen)).catch(() => {});
 }
 
 /** From midnight on 1 January 2027 to the end of the 3rd, in India. */

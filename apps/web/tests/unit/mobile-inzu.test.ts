@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
-vi.mock('../../../mobile/lib/logger', () => ({ logger: { warn: () => {} } }));
 
 import { isNewYear, openingTalk, signupCue } from '../../../mobile/lib/inzu';
 
