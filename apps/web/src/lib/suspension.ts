@@ -1,5 +1,5 @@
 /**
- * Who is suspended (migration 268), for the server.
+ * Who is suspended (migration 269), for the server.
  *
  * The database already refuses a suspended login's writes; this is what turns
  * that into one clear message, and keeps our mail from reaching them. The whole

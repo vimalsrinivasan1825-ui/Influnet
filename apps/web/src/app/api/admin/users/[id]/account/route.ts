@@ -1,5 +1,5 @@
 /**
- * What an admin can do to one account (migration 268): suspend and lift, take
+ * What an admin can do to one account (migration 269): suspend and lift, take
  * Verified away and give it back, sign them out everywhere, send the normal
  * password reset mail. Every change needs a reason and is written to the audit
  * log with what it was before and after.

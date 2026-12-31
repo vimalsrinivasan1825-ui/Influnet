@@ -624,7 +624,7 @@ function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
 }
 
 /**
- * The 403 for a suspended account (migration 268), or null. 403 and not 401: an
+ * The 403 for a suspended account (migration 269), or null. 403 and not 401: an
  * app signs out on 401, signs in again and would go round for ever.
  *
  * Two doors stay open on /api/profile. Reading it: every app version loads it at

@@ -452,7 +452,7 @@ enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
 
 ## Suspending an account, and taking Verified away
 
-Migration 268. Both are enforced in the database, because anyone can call
+Migration 269. Both are enforced in the database, because anyone can call
 PostgREST with their own login.
 
 - **Suspended** (`account_suspensions`): a statement trigger on every public table

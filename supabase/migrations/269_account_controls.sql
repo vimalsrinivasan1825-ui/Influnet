@@ -1,4 +1,4 @@
--- Migration 268: what an admin can do to an account.
+-- Migration 269: what an admin can do to an account.
 --
 -- Suspend and lift, take Verified away (and give it back), and sign a person out
 -- of every device. The rules live here, not only in the API: everyone holds the
