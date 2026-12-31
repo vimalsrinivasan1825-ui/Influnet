@@ -14,6 +14,8 @@ const talk = (over: object) => openingTalk({ items: [], name: 'Sourav', isCreato
 describe('Inzu', () => {
   it('stays away until midnight, comes by himself then, and goes when switched off', () => {
     vi.useFakeTimers({ now: midnight - 60_000 });
+    inzuSwitch(true, true);
+    expect(useInzu.getState().on).toBe(true); // the preview app
     inzuSwitch(true);
     expect(useInzu.getState().on).toBe(false);
     vi.advanceTimersByTime(61_000);
