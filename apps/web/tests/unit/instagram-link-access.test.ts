@@ -64,3 +64,20 @@ describe('the server code', () => {
     expect(tables.filter((t) => !own.test(t))).toEqual([]);
   });
 });
+
+describe('checking one creator (migration 263)', () => {
+  const strip = (file: string) => read(`supabase/migrations/${file}`).replace(/--.*$/gm, '').replace(/\s+/g, ' ');
+  const record = (text: string) => text.slice(text.indexOf('FUNCTION public.instagram_link_record('), text.indexOf('$$;', text.indexOf('FUNCTION public.instagram_link_record(')));
+  const now = strip('263_check_one_creators_link.sql');
+
+  it('changes only the switch in how an answer is saved', () => {
+    const was = record(strip('258_instagram_link_must_stay.sql'));
+    expect(record(now)).toBe(was.replace("IF s.mode = 'off' THEN RETURN NULL;", "IF s.mode = 'off' AND p_caller <> 'admin' THEN RETURN NULL;"));
+    expect(record(now)).not.toBe(was);
+  });
+  it('keeps the new functions away from clients', () => {
+    for (const f of ['instagram_link_look(uuid)', 'instagram_link_people(text, boolean, integer)']) expect(now).toContain(`'${f}'`);
+    expect(now).toMatch(/REVOKE ALL ON FUNCTION public\.%s FROM PUBLIC, anon, authenticated/);
+    expect(now).toMatch(/GRANT EXECUTE ON FUNCTION public\.%s TO service_role/);
+  });
+});

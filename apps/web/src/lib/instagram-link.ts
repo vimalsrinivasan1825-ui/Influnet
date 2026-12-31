@@ -110,6 +110,10 @@ interface ExpectRow {
 export async function expectationFor(db: SupabaseClient, userId: string): Promise<LinkExpectation | null> {
   const { data, error } = await db.rpc('instagram_link_expect', { p_user: userId });
   if (error) throw new Error(error.message);
+  return asExpectation(data);
+}
+
+function asExpectation(data: unknown): LinkExpectation | null {
   const row = data as ExpectRow | null;
   if (!row?.handle) return null;
   return {
@@ -164,6 +168,33 @@ export async function tellCreator(db: SupabaseClient, userId: string): Promise<v
   }
 }
 
+/** What an admin's look found: the answer, and the links that are on the profile. */
+export interface AdminLook extends LinkAnswer {
+  links: string[];
+}
+
+/**
+ * One creator, because an admin asked: it works while the checks are off too, and is
+ * then only written down (migration 263). `not_verified` when there is no proven
+ * Instagram, `unreadable` when Instagram gave nothing; neither changes anything.
+ */
+export async function lookForAdmin(
+  db: SupabaseClient,
+  userId: string,
+  read: (handle: string) => Promise<HikerInstagramUser | null>,
+): Promise<AdminLook | 'not_verified' | 'unreadable'> {
+  const { data, error } = await db.rpc('instagram_link_look', { p_user: userId });
+  if (error) throw new Error(error.message);
+  const expected = asExpectation(data);
+  if (!expected) return 'not_verified';
+  const profile = await read(expected.handle).catch(() => null);
+  if (!profile) return 'unreadable';
+  const answer = judgeLink(profile, expected);
+  await recordLinkAnswer(db, userId, answer, { source: 'free', caller: 'admin', provider: activeProvider() });
+  // Links of an account that is not theirs would only mislead.
+  return { ...answer, links: answer.reason === 'wrong_account' ? [] : (profile.externalUrls ?? []).slice(0, 10) };
+}
+
 export interface LinkForApp {
   state: 'removed' | 'paused';
   handle: string;
@@ -202,7 +233,7 @@ export async function linkIsBack(userId: string, profile: HikerInstagramUser | n
 export async function checkLinkForFree(
   userId: string,
   profile: HikerInstagramUser | null,
-  caller: 'snapshot' | 'reel' | 'admin',
+  caller: 'snapshot' | 'reel',
 ): Promise<void> {
   try {
     if (!profile) return;
