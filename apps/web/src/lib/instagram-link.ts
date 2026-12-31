@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HikerInstagramUser } from './hikerapi';
 import { activeProvider } from './instagram';
 import { logger } from './logger';
+import { deliverEmail } from './email/policy';
 import { notifyUser } from './notify';
 import { serviceRoleClient } from './service-client';
 import { bioLinksToUsername, profileLinksToUsername } from './verification-ownership';
@@ -157,12 +158,28 @@ const NEWS = {
   },
 } as const;
 
-/** One notification when they are asked for it, one if the verification ends. Never throws. */
+/**
+ * One notification when they are asked for it, one if the verification ends; an email
+ * instead when no phone of theirs could be reached. Never throws.
+ */
 export async function tellCreator(db: SupabaseClient, userId: string): Promise<void> {
   try {
     const { data } = await db.rpc('instagram_link_take_news', { p_user: userId });
     const news = NEWS[data as keyof typeof NEWS] as (typeof NEWS)[keyof typeof NEWS] | undefined;
-    if (news) await notifyUser({ userId, type: 'verification', ...news, link: '/dashboard/verification', inline: true });
+    if (!news) return;
+    const link = '/dashboard/verification';
+    let reached = false;
+    await notifyUser({
+      userId, type: 'verification', ...news, link, inline: true,
+      onPush: (sent) => { reached = !!sent?.some((s) => s.ticket?.status === 'ok'); },
+    });
+    if (!reached) {
+      await deliverEmail({
+        userId, templateId: 'generic', categoryOverride: 'account',
+        data: { ...news, link, ctaLabel: 'Put my link back' },
+        dedupeKey: `instagram-link:${userId}:${String(data)}:${new Date().toISOString().slice(0, 10)}`,
+      });
+    }
   } catch (error) {
     logger.warn('[instagram-link] could not tell the creator', { err: error instanceof Error ? error.message : String(error) });
   }

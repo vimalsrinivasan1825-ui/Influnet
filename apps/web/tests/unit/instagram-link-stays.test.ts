@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   setup: null as null | Record<string, unknown>,
   calls: [] as [string, Record<string, unknown>][],
   notify: vi.fn(),
+  email: vi.fn(),
   fetchProfile: vi.fn(),
   nextCard: vi.fn(),
   isSuper: true,
@@ -49,7 +50,7 @@ vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: async () => null }));
 vi.mock('@/lib/notify', () => ({ notifyUser: h.notify }));
 vi.mock('@/lib/admin-audit', () => ({ auditAdmin: async () => {} }));
 vi.mock('@/lib/analytics-server', () => ({ captureServer: () => {} }));
-vi.mock('@/lib/email/policy', () => ({ deliverEmail: async () => {} }));
+vi.mock('@/lib/email/policy', () => ({ deliverEmail: h.email }));
 vi.mock('@/lib/social-snapshot', () => ({ captureInstagramSnapshot: async () => {}, captureSocialSnapshot: async () => {} }));
 vi.mock('@/lib/instagram', async (real) => ({ ...(await real<object>()), fetchInstagramProfile: h.fetchProfile, activeProvider: () => 'apify' }));
 vi.mock('@/lib/creator-setup', () => ({ nextAppCard: h.nextCard, creatorSetup: async () => h.setup, markAppCard: async () => {}, tellLostInstagram: async () => {} }));
@@ -70,6 +71,7 @@ const gone = { state: 'removed', handle: 'asha', days_left: 5 };
 beforeEach(() => {
   Object.assign(h, { link: null, news: null, one: { ok: true, user_id: 'c1' }, look: { handle: 'asha', instagram_id: null, username: 'asha_in', previous: [] }, claim: { status: 'verified' }, setup: null, calls: [], isSuper: true });
   h.notify.mockReset();
+  h.email.mockReset();
   h.fetchProfile.mockReset();
   h.nextCard.mockReset().mockResolvedValue({ id: 'card' });
 });
@@ -125,6 +127,20 @@ describe('telling the creator', () => {
     expect(h.notify).toHaveBeenCalledTimes(1);
     expect(h.notify.mock.calls[0][0]).toMatchObject({ userId: 'c1', type: 'verification', link: '/dashboard/verification' });
     expect(h.notify.mock.calls[0][0]).not.toHaveProperty('email');
+  });
+  it('emails them only when no phone of theirs could be reached', async () => {
+    h.news = 'removed';
+    const phones = (sent: unknown) => h.notify.mockImplementation(async (n: { onPush?: (s: unknown) => void }) => { n.onPush?.(sent); return true; });
+    phones([{ token: 't', ticket: { status: 'ok' } }]);
+    await recordLinkAnswer({ rpc } as never, 'c1', answer, context);
+    expect(h.email).not.toHaveBeenCalled();
+    for (const sent of [[], null, [{ token: 't', ticket: { status: 'error' } }]]) {
+      h.email.mockClear();
+      phones(sent);
+      await recordLinkAnswer({ rpc } as never, 'c1', answer, context);
+      expect(h.email).toHaveBeenCalledTimes(1);
+      expect(h.email.mock.calls[0][0]).toMatchObject({ userId: 'c1', categoryOverride: 'account', data: { link: '/dashboard/verification' } });
+    }
   });
   it('a notification that fails does not lose the answer', async () => {
     h.news = 'paused';

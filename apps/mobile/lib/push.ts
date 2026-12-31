@@ -61,8 +61,8 @@ async function getExpoPushToken(prompt: boolean): Promise<string | null> {
   if (status !== 'granted') {
     // The OS shows its permission prompt ONCE; a "Don't allow" given without
     // context is permanent. So nothing asks here on app open: only the
-    // explanation in components/push-prompt.tsx (shown after a meaningful
-    // action) or the Settings switch passes `prompt: true`. Everyone who
+    // explanation in components/push-prompt.tsx or the Settings switch passes
+    // `prompt: true`. Everyone who
     // already granted it, and every Android below 13, still registers silently.
     if (!prompt) return null;
     const requested = await Notifications.requestPermissionsAsync();
@@ -109,6 +109,9 @@ function deviceMeta() {
     osVersion: Device.osVersion ?? undefined,
   } as const;
 }
+
+/** This install has told the server where to reach it. */
+export const pushRegistered = () => registeredToken !== null;
 
 /**
  * Registers this device's token with the server. Safe to call repeatedly — e.g.
@@ -224,7 +227,10 @@ export async function getPushOsStatus(): Promise<'undetermined' | 'granted' | 'd
     // showed on any modern Android phone (found on the first Play Store install,
     // 2026-10-15). What tells "never asked" from "said no" there is canAskAgain;
     // on iOS a real denial always comes back with canAskAgain false.
-    if (status === 'denied' && canAskAgain) return 'undetermined';
+    // Before Android 13 there is no question to show: "denied" there means switched
+    // off in the phone's Settings, whatever canAskAgain says.
+    const canPrompt = Platform.OS !== 'android' || Number(Platform.Version) >= 33;
+    if (status === 'denied' && canAskAgain && canPrompt) return 'undetermined';
     return status === 'granted' || status === 'denied' ? status : 'undetermined';
   } catch {
     return 'undetermined';

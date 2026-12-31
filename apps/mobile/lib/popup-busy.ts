@@ -2,7 +2,11 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-export const usePopupBusy = create<{ open: number }>(() => ({ open: 0 }));
+export const usePopupBusy = create<{
+  open: number;
+  /** The notifications card is up (lib/push-prompt.ts): it is not covered by another. */
+  asking: boolean;
+}>(() => ({ open: 0, asking: false }));
 
 /** Call in the pop-up that takes the screen. */
 export function usePopupOpen(open: boolean) {

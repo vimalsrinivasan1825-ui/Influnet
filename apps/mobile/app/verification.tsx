@@ -21,6 +21,7 @@ import { useTheme } from '@/lib/theme';
 import { useIsCreator, useSession } from '@/lib/session';
 import { publicProfileUrl } from '@/lib/site';
 import { openInstagramProfile } from '@/lib/instagram';
+import { askForPushSoon } from '@/lib/push-prompt';
 import { endpoints } from '@/lib/api';
 import { refreshSetup, useAppCards, useInstagramLocked } from '@/lib/app-cards';
 import { useFetch } from '@/lib/use-fetch';
@@ -233,6 +234,7 @@ export default function VerificationScreen() {
     }
     if (res.data?.verified) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      askForPushSoon('verified');
       if (res.data.link_back) {
         await Promise.all([refreshSetup(), loadProfile()]);
         refresh();

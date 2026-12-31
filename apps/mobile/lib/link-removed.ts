@@ -74,9 +74,10 @@ export function linkPopupAway() {
   useLinkRemoved.setState(counted ? { due: null, sure: false, up: false } : { up: false });
 }
 
-/** True while another pop-up must wait. One already on the screen is never taken away. */
+/** True while another pop-up must wait: for this one, or for the notifications card. One already on the screen is never taken away. */
 export function useHeldForLink() {
   const { due, up } = useLinkRemoved();
   const open = usePopupBusy((s) => s.open > 0);
-  return !!due && (up || !open);
+  const asking = usePopupBusy((s) => s.asking);
+  return asking || (!!due && (up || !open));
 }

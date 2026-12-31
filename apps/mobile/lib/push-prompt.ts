@@ -9,6 +9,10 @@
  * which shows components/push-prompt.tsx: a short explanation, then the OS
  * prompt only if the person says yes.
  *
+ * Creators are also asked each time they open the app, and right after they verify
+ * their Instagram, until notifications are on: `due` says so, and PushAskHost in
+ * components/push-prompt.tsx shows it once no other pop-up has the screen.
+ *
  * The decision rules are pure and tested in packages/core/src/push-prompt.ts;
  * this file supplies the inputs (OS status, device, stored state) and the store
  * the prompt component reads. State is per account in AsyncStorage, for the same
@@ -17,13 +21,17 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
+import { Linking } from 'react-native';
 import { create } from 'zustand';
 import {
   afterPushDismissed,
   parsePushPromptState,
+  pushAskOnOpening,
   shouldAskForPush,
+  type PushAsk,
   type PushMoment,
 } from '@influnet/core';
+import { usePopupBusy } from './popup-busy';
 import { useSession } from './session';
 import { getPushOsStatus, syncPushToken } from './push';
 
@@ -33,15 +41,25 @@ const SETTLE_MS = 700;
 
 interface PushPromptStore {
   moment: PushMoment | null;
-  show: (moment: PushMoment) => void;
+  /** What the button does: the phone's own question, or its Settings. */
+  how: PushAsk;
+  /** A creator still has to be asked for this opening. */
+  due: PushMoment | null;
+  show: (moment: PushMoment, how?: PushAsk) => void;
   hide: () => void;
 }
 
 export const usePushPromptStore = create<PushPromptStore>((set) => ({
   moment: null,
-  show: (moment) => set({ moment }),
+  how: 'ask',
+  due: 'opened',
+  show: (moment, how = 'ask') => set({ moment, how, due: null }),
   hide: () => set({ moment: null }),
 }));
+
+usePushPromptStore.subscribe((s, was) => {
+  if (!s.moment !== !was.moment) usePopupBusy.setState({ asking: !!s.moment });
+});
 
 // One prompt per app run: a second meaningful action in the same session must
 // not ask again while the first is still on screen or was just answered.
@@ -69,15 +87,35 @@ export async function maybeAskForPush(moment: PushMoment): Promise<void> {
   }
 }
 
-/** "Turn on notifications": the OS prompt now, then register this device. */
+/** Ask a creator at the next quiet moment on a tab, whatever they answered before. */
+export const askForPushSoon = (moment: PushMoment) => usePushPromptStore.setState({ due: moment });
+
+/** Puts the card up if notifications are off on this phone. `still` is false when the moment has passed. */
+export async function askIfPushOff(still: () => boolean): Promise<void> {
+  const { due } = usePushPromptStore.getState();
+  if (!due) return;
+  const how = pushAskOnOpening({ osStatus: await getPushOsStatus(), isPhysicalDevice: Device.isDevice });
+  if (!still() || usePushPromptStore.getState().due !== due) return;
+  if (!how) return usePushPromptStore.setState({ due: null });
+  askedThisRun = true;
+  usePushPromptStore.getState().show(due, how);
+}
+
+/** The button: the OS prompt now, then register this device. Or the phone's Settings, after a no. */
 export async function acceptPushPrompt(): Promise<void> {
+  const { how } = usePushPromptStore.getState();
   usePushPromptStore.getState().hide();
+  // Coming back with them on registers this phone (PushAskHost).
+  if (how === 'settings') return void Linking.openSettings().catch(() => {});
   await syncPushToken({ prompt: true });
 }
 
 /** "Not now": remember it so we do not nag. */
 export async function dismissPushPrompt(): Promise<void> {
+  const { moment } = usePushPromptStore.getState();
   usePushPromptStore.getState().hide();
+  // These come back at the next opening, so they are not counted.
+  if (moment === 'opened' || moment === 'verified') return;
   const uid = userId();
   if (!uid) return;
   const raw = await AsyncStorage.getItem(KEY_PREFIX + uid).catch(() => null);
