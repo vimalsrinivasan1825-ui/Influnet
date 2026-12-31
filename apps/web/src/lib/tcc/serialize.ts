@@ -58,6 +58,8 @@ export interface CustomerFacts {
   price_currency: string | null;
   open_tickets: { id: string; subject: string; status: string; created_at: string }[];
   payment_failed_at: string | null;
+  /** Filled by withPlanDates (migration 281): what they paid, per month of what it bought. */
+  plan_monthly_paise?: number | null;
   /** Filled by withPlanDates (migration 203): first order of the current Pro run. */
   plan_started_at?: string | null;
   /** When the last Pro run ran out, for someone no longer Pro. */
@@ -154,7 +156,6 @@ export function toCustomer(f: CustomerFacts) {
     ? (f.languages.find((l): l is string => typeof l === 'string' && TCC_LANGUAGES.includes(l)) ?? null)
     : null;
   const sub = f.subscription;
-  const price = money(f.price_paise, f.price_currency);
 
   return {
     id: f.id,
@@ -198,7 +199,8 @@ export function toCustomer(f: CustomerFacts) {
           started_at: iso(f.plan_started_at),
           renews_at: sub && !sub.cancel_at_period_end ? iso(sub.current_period_end) : null,
           cancelled_at: null,
-          monthly_value: price,
+          // A year for Rs 999 is Rs 83.25 a month. Given free: null.
+          monthly_value: money(f.plan_monthly_paise ?? null, f.price_currency),
         }
       : {
           name: 'Free',

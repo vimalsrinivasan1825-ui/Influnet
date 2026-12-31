@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, PhoneCall } from "lucide-react";
+import { formatPrice, periodLength, type Entitlements } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,7 +23,7 @@ interface SubRequest {
  * them, takes the money, and switches Pro on from the console. Shown under the
  * upgrade card for anyone on Free.
  */
-export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
+export function SubscriptionRequestCard({ offer, onPaid }: { /** The special price, while it is open to them. */ offer?: Entitlements['offer']; onPaid?: () => void }) {
   const [request, setRequest] = useState<SubRequest | null | undefined>(undefined);
   const [months, setMonths] = useState(1);
   const [phone, setPhone] = useState("");
@@ -41,11 +42,12 @@ export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
     setBusy(true);
     const r = await apiFetch("/api/billing/requests", {
       method: "POST",
-      body: JSON.stringify({ months, contactPhone: phone.trim() || undefined, note: note.trim() || undefined }),
+      body: JSON.stringify({ ...(offer ? { offer: true } : { months }), contactPhone: phone.trim() || undefined, note: note.trim() || undefined }),
     });
     setBusy(false);
     if (!r.ok) {
       toast.error(r.error || "Could not send your request.");
+      if (r.status === 409) onPaid?.();
       return;
     }
     toast.success("Request sent. The team will reach out to you.");
@@ -85,7 +87,7 @@ export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
           <p className="mt-2 text-sm text-content-soft">
             {request.status === "contacted"
               ? "The team has been in touch about your request. Pro switches on as soon as your payment is confirmed."
-              : `Request sent on ${new Date(request.created_at).toLocaleDateString()} for ${request.months} month${request.months === 1 ? "" : "s"}. The team will send your payment details here.`}
+              : `Request sent on ${new Date(request.created_at).toLocaleDateString()} for ${request.months === 12 ? "1 year" : `${request.months} month${request.months === 1 ? "" : "s"}`}. The team will send your payment details here.`}
           </p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={withdraw} disabled={busy}>
             Withdraw request
@@ -99,7 +101,9 @@ export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
               How long
-              <select
+              {offer ? (
+                <span className="flex h-9 items-center text-sm font-normal text-content">{periodLength(offer.days)} for {formatPrice(offer.paise, offer.currency)}</span>
+              ) : <select
                 value={months}
                 onChange={(e) => setMonths(Number(e.target.value))}
                 className="h-9 rounded-lg border border-hairline-strong bg-surface-card px-2 text-sm text-content"
@@ -107,7 +111,7 @@ export function SubscriptionRequestCard({ onPaid }: { onPaid?: () => void }) {
                 {[1, 3, 6, 12].map((m) => (
                   <option key={m} value={m}>{m === 12 ? "1 year" : `${m} month${m === 1 ? "" : "s"}`}</option>
                 ))}
-              </select>
+              </select>}
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
               Phone (optional)

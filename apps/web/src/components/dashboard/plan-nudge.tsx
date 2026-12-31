@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, X } from 'lucide-react';
 import { useEntitlements } from '@/lib/hooks/use-entitlements';
-import { formatPrice } from '@influnet/core';
+import { formatPrice, periodWord, proTerms } from '@influnet/core';
 import { cn } from '@/lib/utils';
 
 /**
@@ -110,6 +110,7 @@ export function PlanNudge({ className }: { className?: string }) {
   if (dismissed.length > 0) return null;
 
   const { limits, usage } = entitlements;
+  const terms = proTerms(entitlements);
 
   const candidates: {
     reason: Reason;
@@ -208,7 +209,7 @@ export function PlanNudge({ className }: { className?: string }) {
             )}
           >
             <Sparkles className="size-3" />
-            See Pro — {formatPrice(entitlements.price.paise, entitlements.price.currency)}/month
+            See Pro, {formatPrice(terms.paise, terms.currency)} / {periodWord(terms.days)}
           </Link>
         </div>
 

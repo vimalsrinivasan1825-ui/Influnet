@@ -434,6 +434,36 @@ button {
   }
 }
 
+/* The special price for Pro: the old word is struck out, lifts away, and the new
+   one lands letter by letter. Only transform and opacity move. */
+@keyframes offer-strike { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes offer-leave { to { opacity: 0; transform: translateY(-60%) scale(0.88); } }
+@keyframes offer-land { from { opacity: 0; transform: translateY(70%) scale(0.7); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes offer-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes offer-spark {
+  0%   { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(0.2); }
+  20%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(45deg) scale(0.3); }
+}
+.offer-was { animation: offer-leave 0.32s 1.32s ease-in-out both; }
+.offer-was::after {
+  content: "";
+  position: absolute;
+  inset: 54% -3px auto;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--brand);
+  transform-origin: left;
+  animation: offer-strike 0.38s 0.7s ease-in-out both;
+}
+.offer-letter { animation: offer-land 0.46s calc(1.46s + var(--i) * 45ms) cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.offer-foot { animation: offer-rise 0.4s 1.88s ease-out both; }
+.offer-spark { opacity: 0; animation: offer-spark 0.8s 1.62s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .offer-was { animation: none; opacity: 0; }
+  .offer-letter, .offer-foot, .offer-spark { animation: none; }
+}
+
 /* Stream Chat in Influnet's colours and font. Its whole palette hangs off the
    brand scale. Doubled selector: its own stylesheet loads after this one. */
 .str-chat.str-chat {

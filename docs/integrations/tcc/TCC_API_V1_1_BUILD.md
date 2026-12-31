@@ -34,7 +34,7 @@ Pro is bought by influencers through Razorpay. Events are in `billing_events` (`
 | `plan.started_at` | The first captured Pro payment of the **current** paid run: earliest `billing_events.received_at` with `kind = 'payment.captured'` for that user after the last gap in paid access. If that's hard, the first captured Pro payment ever is acceptable. Say which you chose in the handover. |
 | `plan.renews_at` | Already sent (`subscriptions.current_period_end`, unless cancelling). Keep it. |
 | `plan.cancelled_at` (new) | For a user now on free who paid before: when paid access ended (`current_period_end` after `cancel_at_period_end`, or `grace_until` after `halted`, or the cancellation event's time). `null` while paid or never paid. |
-| `plan.monthly_value` | Already sent (`billing_settings.pro_price_paise`). If Pro is ever sold yearly, divide by 12. |
+| `plan.monthly_value` | What they paid ÷ the months it covers (`tcc_plan_values`, migration 281). |
 
 Add `started_at` and `cancelled_at` to the facts row and map them in `serialize.ts` (`toCustomer`, the `plan` block).
 

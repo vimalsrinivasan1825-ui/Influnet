@@ -74,6 +74,7 @@ import {
   type BottomTabBarProps,
 } from 'expo-router/js-tabs';
 import { useIntro } from '@/lib/intro';
+import { usePopupBusy } from '@/lib/popup-busy';
 import { useTheme } from '@/lib/theme';
 import { useTabBarVisibility } from '@/lib/tab-bar-visibility';
 import { Txt } from '@/components/ui';
@@ -203,7 +204,7 @@ function Glass({ routeKey }: { routeKey: string }) {
 
 /**
  * Puts the other tabs' empty shells in place (components/tab-shell.tsx) once the
- * first is up and the phone is idle, so there is something to slide in at once. The
+ * first is up, nothing covers it and the phone is idle, so there is something to slide in at once. The
  * screens themselves are built, and load, on their first visit.
  */
 function usePreparedTabs(state: BottomTabBarProps['state'], navigation: BottomTabBarProps['navigation']) {
@@ -214,7 +215,9 @@ function usePreparedTabs(state: BottomTabBarProps['state'], navigation: BottomTa
   useEffect(() => {
     latest.current = { state, navigation };
   });
-  const opening = useIntro((s) => s.playing);
+  const intro = useIntro((s) => s.playing);
+  const covered = usePopupBusy((s) => s.open > 0);
+  const opening = intro || covered;
   useEffect(() => {
     if (opening) return;
     let idle: number | undefined;

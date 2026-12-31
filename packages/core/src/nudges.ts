@@ -7,10 +7,15 @@
  * Rules for a new line: say what they get or who is waiting, use the real number, never
  * a guilt trip, and keep the title under 45 characters or phones cut it.
  *
+ * What Influnet is, in every line (the owner, 2026-12-31): a creator sends their Influnet
+ * link to a brand that wants to work with them, the brand opens it and sends the request,
+ * and the project is run here. Influnet does not hand out projects, so no line may hint
+ * that brands or work are waiting unless a real request or campaign is there.
+ *
  * A new reminder needs a row here, an option in `notify_people()` and its goal in
  * `nudge_goal_met()`. It stays off until someone turns it on in the console.
  */
-import { followersShort, reelIdea } from './first-collab';
+import { followersShort, reelIdea, rewardLength } from './first-collab';
 import { isSetupKey, SETUP } from './setup';
 import type { ProjectAct } from './project-moment';
 
@@ -106,7 +111,7 @@ const LIST: NudgeMessage[] = [
     vars: (d) => ({ brand: text(d.brand, 24) || 'A brand', count: n(d.count) }),
     words: {
       one: [['{brand} wants to work with you', 'See the request and answer it.'], ['{brand} is waiting for your reply', 'Yes or no, a quick answer helps you both.']],
-      many: [['{count} brands are waiting for you', '{brand} was the last to ask.'], ['{count} requests need an answer', 'Quick replies get creators picked more often.']],
+      many: [['{count} brands are waiting for you', '{brand} was the last to ask.'], ['{count} requests need an answer', 'Open each one and say yes or no.']],
     },
     sample: { count: 1, brand: 'Chai Co' },
   },
@@ -167,17 +172,17 @@ const LIST: NudgeMessage[] = [
   // ── The Influnet collab ───────────────────────────────────────────────
   collab({
     key: 'collab_offered', name: 'Collab offered', who: 'Creators who have not answered the Influnet collab.',
-    vars: (d) => ({ goal: n(d.goal), followers: num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : '' }),
+    vars: (d) => ({ goal: n(d.goal), prize: num(d.months) ? `Influnet Pro free for ${rewardLength(num(d.months))}` : 'Influnet Pro free', followers: num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : '' }),
     words: { one: [
-      ['Your first collab is still open', 'One reel from you, Influnet Pro free for you.'],
+      ['Your first collab is still open', 'One reel from you. {prize} if it reaches the goal.'],
       ['A reel idea for you', 'Your creator page in 20 seconds. Say yes and it is yours.'],
       ['{goal} views to free Pro', 'That is the goal for your reel. See how it works.'],
-      ['Not sure about it? Ask us', 'Tap any question and read the answer right away.'],
+      ['Questions about your collab?', 'Tap one and read the answer right away.'],
       ['Learn how brand deals work', 'Your Influnet collab takes you through one, step by step.'],
       ['Influnet still wants to collab', '{followers}One reel is all it takes.'],
-      ['Pro is waiting for your reel', 'Unlimited campaign applications come with it.'],
+      ['Your reel can earn you Pro', '{prize}, once it reaches {goal} views.'],
     ] },
-    sample: { goal: 5000, followers: 14_200 },
+    sample: { goal: 5000, followers: 14_200, months: 12 },
   }),
   collab({
     key: 'collab_accepted', name: 'Said yes, no idea picked', who: 'Creators who said yes and have not picked an idea.',
@@ -232,9 +237,9 @@ const LIST: NudgeMessage[] = [
       handle: handle(d), stars: d.stars ? ' You get 10 stars.' : '',
     }),
     words: { one: [
-      ['{left} to verify your Instagram', 'Verify {handle} so brands can find you. After that your account gets flagged.'],
+      ['{left} to verify your Instagram', 'Brands who open your link will see {handle} is really you. After that day your account gets flagged.'],
       ['{left} to verify your Instagram', 'Typed the wrong Instagram? You can change it, then verify.{stars}'],
-      ['{left} to verify your Instagram', 'It takes about a minute, and it opens campaigns and requests for you.'],
+      ['{left} to verify your Instagram', 'It takes about a minute. Then you can accept requests and apply to campaigns.'],
     ] },
     sample: { days_left: 3, handle: 'neha', stars: true },
   },
@@ -257,11 +262,11 @@ const LIST: NudgeMessage[] = [
     stops: 'When they verify, or after 6 reminders in two months.',
     opens: 'Verification', goal: 'Verified their Instagram',
     link: '/dashboard/verification',
-    vars: (d) => ({ stars: d.stars ? 'It takes about a minute and gives you 10 stars.' : 'It takes about a minute. Brands look for it.' }),
+    vars: (d) => ({ stars: d.stars ? 'It takes about a minute and gives you 10 stars.' : 'It takes about a minute. Brands who open your link see it is really you.' }),
     words: { one: [
       ['Verify your Instagram', '{stars}'],
-      ['Open your first collab', 'Creators with 10K followers or more get one when they verify.'],
-      ['Let brands see your Instagram', 'It stays hidden on your profile until you verify it.'],
+      ['Before you send your link to a brand', 'Verify your Instagram, so they know the page is yours.'],
+      ['Show your Instagram on your page', 'It stays hidden there until you verify it.'],
     ] },
     sample: { stars: true },
   },
@@ -273,7 +278,7 @@ const LIST: NudgeMessage[] = [
     link: (d) => `/dashboard/settings?setup=${isSetupKey(d.item) ? d.item : 'price'}`,
     vars: (d) => ({
       things: plural(d.count, 'thing'), item: isSetupKey(d.item) ? SETUP[d.item].title : 'Finish your profile',
-      stars: num(d.stars) ? `Finish and collect ${plural(d.stars, 'star')}.` : 'Finished profiles are easier for brands to say yes to.',
+      stars: num(d.stars) ? `Finish and collect ${plural(d.stars, 'star')}.` : 'This is what a brand sees when it opens your link.',
     }),
     words: { one: [['{things} left on your profile', '{stars}'], ['{item}', 'It takes less than a minute.']] },
     sample: { count: 3, item: 'price', stars: 13 },
@@ -284,9 +289,24 @@ const LIST: NudgeMessage[] = [
     stops: 'When they have 5, or after 3 reminders with nothing added.',
     opens: 'Add past work', goal: 'Added a piece of work',
     link: '/dashboard/settings?add=work',
-    vars: (d) => ({ what: num(d.count) ? 'Add one more work' : 'Add your first work', why: d.stars ? 'You get a star for each one, up to five.' : 'Brands look at past work first.' }),
+    vars: (d) => ({ what: num(d.count) ? 'Add one more work' : 'Add your first work', why: d.stars ? 'You get a star for each one, up to five.' : 'A brand sees it when it opens your link.' }),
     words: { one: [['{what}', '{why}'], ['Show brands your best reel', 'Paste its link and it is on your profile.']] },
     sample: { count: 0 },
+  },
+  {
+    key: 'share_link', name: 'Send your link to a brand', audience: 'creator', group: 'steps', tier: 3, rank: 3, every: 7, times: 4,
+    who: 'Creators with a verified Instagram that no brand has sent a request yet.',
+    stops: 'When a first request arrives, or after 4 reminders.',
+    opens: 'Their profile, where the link is copied', goal: 'A brand sent them a request',
+    link: '/dashboard/profile',
+    vars: () => ({}),
+    words: { one: [
+      ['Next time a brand messages you', 'Send them your Influnet link. They sign up there and send you the request.'],
+      ['Your Influnet link is ready to send', 'Copy it from your profile and paste it in your reply to a brand.'],
+      ['Run your brand deals in one place', 'Agreement, chat, work and payment. It starts with the link you send.'],
+      ['One link that shows your work', 'Your numbers and past work, for any brand you talk to.'],
+    ] },
+    sample: {},
   },
   {
     key: 'first_campaign', name: 'Start a first campaign', audience: 'brand', group: 'steps', tier: 3, rank: 3, every: 7, times: 3,
@@ -295,7 +315,7 @@ const LIST: NudgeMessage[] = [
     opens: 'New campaign', goal: 'Made a campaign or sent a request',
     link: '/dashboard/campaigns/new',
     vars: () => ({}),
-    words: { one: [['Tell creators what you need', 'Post a campaign and let them come to you.'], ['Your first campaign takes 5 minutes', 'Say what you want made, and creators apply.']] },
+    words: { one: [['Tell creators what you need', 'Post a campaign and creators can apply to it.'], ['Your first campaign takes 5 minutes', 'Say what you want made and who it is for.']] },
     sample: {},
   },
   {
@@ -337,7 +357,7 @@ const LIST: NudgeMessage[] = [
     opens: 'Campaigns', goal: 'Applied to a campaign',
     link: '/dashboard/campaigns',
     vars: (d) => ({ campaigns: plural(d.count, 'campaign'), are: plural(d.count, 'campaign is', 'campaigns are') }),
-    words: { one: [['{campaigns} you can apply to', 'Brands are choosing creators now.'], ['Find your next paid collab', '{are} open to you.'], ['Apply to one campaign today', 'It takes about two minutes.']] },
+    words: { one: [['{campaigns} you can apply to', 'They are open now. See if one suits you.'], ['See the open campaigns', '{are} open to you.'], ['Apply to one campaign today', 'It takes about two minutes.']] },
     sample: { count: 6 },
   },
   {

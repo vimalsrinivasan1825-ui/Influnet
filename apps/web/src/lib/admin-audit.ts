@@ -77,6 +77,8 @@ export type AdminAction =
   | 'manual_payment_voided'
   // Collecting for Pro requests (migration 236)
   | 'pro_payment_details_updated'
+  // The special price for Pro (migration 280)
+  | 'pro_offer_updated'
   | 'pro_payment_card_sent'
   | 'pro_receipt_sent_back'
   // Level Up (migration 216)

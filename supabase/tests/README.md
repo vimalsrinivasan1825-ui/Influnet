@@ -106,3 +106,8 @@ flow logic under test.
   directly. Also the switch, once-only celebrations and who on the team may
   remove a star. Runs in one transaction and rolls back; it needs the real
   `auth.uid()` (a database from `supabase db start`, not `_harness.sql`).
+
+- `pro_year_offer_test.sql` and `pro_year_offer_race.sh` — migrations 280 and 281:
+  the limit, one offer for each customer, 365 days on every way of paying, and what
+  the reports count. The race script opens many checkouts at the same moment for a few
+  places. It commits, so only ever run it against a throwaway database.

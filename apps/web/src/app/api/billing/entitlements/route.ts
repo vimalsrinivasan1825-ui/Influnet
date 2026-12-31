@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/api';
 import { resolveEntitlements } from '@/lib/entitlements';
+import { readProTerms } from '@/lib/payments/subscription';
+import { serviceRoleClient } from '@/lib/supabase/service';
+import { logger } from '@/lib/logger';
 
 /**
  * What the signed-in caller is entitled to, resolved at runtime.
@@ -23,7 +26,21 @@ export async function GET(req: Request) {
 
   const ent = await resolveEntitlements(auth.supabase, auth.user.id, { fresh: true });
 
-  return NextResponse.json(ent, {
+  // The special price, while it is open to this person (migration 280). How many
+  // are left is never said here: nobody is shown that it is limited.
+  let offer = null;
+  const admin = ent.tier === 'free' && ent.subscriptionsEnabled ? serviceRoleClient() : null;
+  if (admin) {
+    try {
+      const terms = await readProTerms(admin, auth.user.id);
+      if (terms.offer) offer = { paise: terms.paise, currency: terms.currency, days: terms.days };
+    } catch (err) {
+      // The plan matters more than the offer: show the normal price.
+      logger.error('could not read the Pro offer', { userId: auth.user.id, err });
+    }
+  }
+
+  return NextResponse.json({ ...ent, offer }, {
     // `no-store`, not a short max-age.
     //
     // A 30-second browser cache here meant that immediately after paying, the
