@@ -5,6 +5,8 @@
 --     so the second reminder of a day went out at 7:30 PM instead of 7.
 --   * "been away for 3 days" counted 72 hours, so it could miss that person's morning.
 
+-- An earlier file may have left its own in this session (it stopped the release of 2026-12-31).
+DROP FUNCTION IF EXISTS pg_temp.change(TEXT, TEXT, TEXT);
 CREATE FUNCTION pg_temp.change(p_fn TEXT, p_find TEXT, p_with TEXT)
 RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE def TEXT := pg_get_functiondef(('public.' || p_fn)::regproc);
