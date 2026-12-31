@@ -21,7 +21,6 @@ import { loadProRequest, useProRequest } from '@/lib/pro-request';
 import { useTheme } from '@/lib/theme';
 import { useEntitlements, waitForPro } from '@/lib/use-entitlements';
 import { usePlayBilling } from '@/lib/use-play-billing';
-import { HIDE_PRO_PURCHASE } from '@/lib/use-upgrade';
 import { useSession } from '@/lib/session';
 import { TintGround } from '@/components/level-up/tint-ground';
 import { MemberCard, planDates } from '@/components/pro/member-card';
@@ -208,8 +207,7 @@ export default function BillingScreen() {
                 <FloatingCrown size={184} />
                 <Txt variant="display" center accessibilityRole="header" style={{ marginTop: 14 }}>Influnet Pro</Txt>
                 <Txt variant="callout" tone="soft" center style={{ marginTop: 4 }}>Apply more, reach more brands and wear the gold.</Txt>
-                {/* No price and no offer in the store apps: see HIDE_PRO_PURCHASE. */}
-                {offer ? <OfferPrice price={ent.price} offer={offer} name={name} /> : HIDE_PRO_PURCHASE ? null : (
+                {offer ? <OfferPrice price={ent.price} offer={offer} name={name} /> : (
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 14 }}>
                     <Txt variant="title1">{formatPrice(ent.price.paise, ent.price.currency)}</Txt>
                     <Txt variant="callout" tone="soft">a month</Txt>

@@ -27,11 +27,11 @@ type Play = ReturnType<typeof usePlayBilling>;
 export interface WayRow { key: Way; title: string; hint: string }
 
 /**
- * The special price, where this app may show it. Not in the store apps (Apple and
- * Google allow no price or offer for something they do not sell), and not where Google
- * Play takes the payment, because Play charges its own price.
+ * The special price. In the store apps too, since the owner asked for it on 2026-12-31;
+ * only paying inside the app stays out of them (HIDE_PRO_PURCHASE). Not where Google Play
+ * takes the payment, because Play charges its own price.
  */
-export const offerShown = (ent: Entitlements, playAvailable: boolean) => (HIDE_PRO_PURCHASE || playAvailable ? null : ent.offer ?? null);
+export const offerShown = (ent: Entitlements, playAvailable: boolean) => (playAvailable ? null : ent.offer ?? null);
 
 const forTime = (days: number) => (periodWord(days) === 'month' ? 'a month' : `for ${periodLength(days)}`);
 

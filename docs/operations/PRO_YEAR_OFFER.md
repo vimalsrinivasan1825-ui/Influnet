@@ -28,12 +28,14 @@ The card also shows how many bought it.
 | Place | What people see |
 |---|---|
 | Phone website, computer website, test app | The offer, their first name and the animation |
-| App Store and Play Store apps | The Plan screen as before: no price, no offer |
+| App Store and Play Store apps | The offer on the Plan screen. No "Pay now": they pay on the website or through the team |
 | Android with Google Play billing on | Google Play's own price, no offer |
 
-The store apps hide it on purpose. Apple's rule 3.1.1 and Google's Payments policy do
-not allow an app that does not use their billing to advertise a price or lead people to
-pay elsewhere. A creator who pays on the website, or asks the team, still gets the year.
+The store apps hid the price and the offer until the owner asked for them there on
+2026-12-31. Apple's rule 3.1.1 and Google's Payments policy do not allow an app that does
+not use their billing to advertise a price or lead people to pay elsewhere, so either store
+may object. Switching the offer off in the console takes the offer away at once; the normal
+price needs an app update to hide again.
 
 ## How it is kept right
 
