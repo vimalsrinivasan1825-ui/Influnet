@@ -99,6 +99,10 @@ export type AdminAction =
   | 'first_collab_reviewed'
   | 'first_collab_help_done'
   | 'first_collab_reward_done'
+  | 'first_collab_assigned'
+  | 'first_collab_contacted'
+  | 'first_collab_emailed'
+  | 'first_collab_language_set'
   | 'nudge_sent_now'
   // Claude through /api/mcp (migration 265)
   | 'mcp_switched'

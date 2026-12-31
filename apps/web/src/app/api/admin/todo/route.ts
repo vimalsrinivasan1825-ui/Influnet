@@ -39,8 +39,11 @@ export async function GET(req: Request) {
         query: () => oldest('product_feedback', 'created_at').eq('status', 'new') },
       { key: 'calls', module: 'calls', label: 'Follow-up calls due', hint: 'Due today or already late.', href: `${BASE}/calls`, column: 'follow_up_on',
         query: () => oldest('admin_calls', 'follow_up_on').lte('follow_up_on', today).eq('follow_up_done', false) },
+      { key: 'collab_help', module: 'first_collab', label: 'Creators who asked our team to contact them', hint: 'About their collab with Influnet.', href: `${BASE}/first-collab?show=help`, column: 'created_at',
+        query: () => oldest('first_collab_help', 'created_at').eq('status', 'open') },
     ];
 
+    // The same for everyone, so it is shared between them.
     const all = await cached('todo', () =>
       Promise.all(
         queues.map(async (q) => {
@@ -57,6 +60,15 @@ export async function GET(req: Request) {
         const found = all.find((a) => a.key === q.key)!;
         return { key: q.key, label: q.label, hint: q.hint, href: q.href, count: found.count, oldestAt: found.oldestAt };
       });
+
+    // Theirs alone, so never from the shared copy.
+    if (allows(access, 'first_collab', 'view')) {
+      const { data, count, error } = await oldest('first_collab_followups', 'assigned_at').eq('assigned_to', auth.user.id).is('done_at', null);
+      if (error || count) {
+        items.unshift({ key: 'collab_mine', label: 'Creators given to you', hint: 'Call or write to them about their collab.', href: `${BASE}/first-collab?show=mine`,
+          count: error ? null : (count ?? 0), oldestAt: (data?.[0]?.assigned_at as string) ?? null });
+      }
+    }
 
     return adminJson(req, { items });
   } catch (error) {

@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
-import { collabChat, collabQuestion, COLLAB_QUESTIONS, firstCollabCard, QUICK_QUESTIONS } from '@influnet/core';
+import { collabChat, collabHelpOpen, collabQuestion, COLLAB_QUESTIONS, firstCollabCard, QUICK_QUESTIONS } from '@influnet/core';
 import { noteCollabOpen, useFirstCollab } from '@/lib/first-collab';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
@@ -92,7 +92,7 @@ export default function FirstCollabChat() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {[...quick.map((k) => ({ key: k, label: collabQuestion(k)!.q, onPress: () => void ask(k) })),
               { key: 'more', label: 'Ask something else', onPress: () => more.current?.expand() },
-              { key: 'team', label: 'Talk to a person', onPress: () => router.push('/first-collab/help') }].map((b) => (
+              ...(collabHelpOpen(state?.terms) ? [{ key: 'team', label: 'Talk to a person', onPress: () => router.push('/first-collab/help') }] : [])].map((b) => (
               <Pressable key={b.key} onPress={b.onPress} disabled={!!asking} accessibilityRole="button"
                 style={({ pressed }) => ({ minHeight: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: t.color.hairlineStrong, paddingHorizontal: 14, opacity: pressed || asking ? 0.5 : 1 })}>
                 <Txt variant="footnote" style={{ fontWeight: '700' }}>{b.label}</Txt>

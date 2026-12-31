@@ -1,22 +1,23 @@
 "use client";
 
 /**
- * The first collab with Influnet, and the daily reminders: the two switches, who
- * is interested and who is stuck, who to call, screenshots to check, and which
- * reminders bring people back.
+ * The first collab with Influnet, and the daily reminders. The list comes first:
+ * who has to be contacted, by whom, and what came of it. Settings and figures are
+ * below it.
  */
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Rocket } from "lucide-react";
-import { collabQuestion, LATER_REASONS, REEL_CHECK_TEXT, reelIdea, type ReelCheck } from "@influnet/core";
+import { collabQuestion } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
-import { AdminPage, Badge, Button, DataTable, FunnelBars, Input, KpiRow, SectionCard, ago, dateOnly, dateTime, nf, useInsight } from "@/components/dashboard/admin/kit";
+import { Switch } from "@/components/ui/switch";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { AdminPage, Badge, Button, DataTable, FunnelBars, Input, KpiRow, SectionCard, ago, dateOnly, nf, useInsight } from "@/components/dashboard/admin/kit";
 import { Labeled, SearchBox, Select } from "@/components/dashboard/admin/form";
+import { CollabPerson, LastContact, REACH, reasonLabel, speaks, STATUS } from "@/components/dashboard/admin/collab-person";
 
 type Mode = "off" | "test" | "everyone";
 const MODES: Record<Mode, string> = { off: "Off", test: "Test accounts only", everyone: "Everyone" };
-const STATUS: Record<string, string> = { offered: "Asked", accepted: "Said yes", planned: "Planned", counting: "Reel is up", won: "Won", missed: "Missed" };
 const INTEREST: Record<string, { label: string; tone: "success" | "warning" | "neutral" | "danger" | "info" }> = {
   started: { label: "Started", tone: "success" },
   interested: { label: "Interested", tone: "info" },
@@ -25,16 +26,13 @@ const INTEREST: Record<string, { label: string; tone: "success" | "warning" | "n
   pushed_back: { label: "Keeps putting it off", tone: "danger" },
   unopened: { label: "Not opened", tone: "neutral" },
 };
-const FILTERS = { proof: "Screenshots to check", help: "Wants our team", ...STATUS, interested: "Interested, not started", pushed_back: "Keeps putting it off", unopened: "Not opened", unreachable: "Phone can't be reached" };
-/** push_reach() in migration 248. */
-const REACH: Record<string, { label: string; tone: "success" | "warning" | "danger"; why: string }> = {
-  on: { label: "Yes", tone: "success", why: "Notifications are on for their phone." },
-  signed_out: { label: "No, logged out", tone: "warning", why: "They logged out of the app, so notifications can't reach them." },
-  gone: { label: "No, app removed", tone: "danger", why: "The app is no longer on their phone, so notifications can't reach them." },
-  off: { label: "No, turned off", tone: "warning", why: "They turned notifications off." },
-  none: { label: "No phone", tone: "danger", why: "No phone was ever registered. They may only use the website, or never allowed notifications." },
+const FILTERS = { ...STATUS, interested: "Interested, not started", pushed_back: "Keeps putting it off", unopened: "Not opened", unreachable: "Phone can't be reached", unassigned: "To contact, nobody on it" };
+const TABS = ["needs", "mine", "call_back", "help", "proof"] as const;
+const EMPTY: Record<string, string> = {
+  needs: "Nobody has to be contacted right now.", mine: "No creators are given to you.", call_back: "No call backs are due.", help: "Nobody asked for our team.", proof: "No screenshots are waiting.",
 };
-const reasonLabel = (k: string | null) => LATER_REASONS.find((r) => r.key === k)?.label ?? "No reason given";
+/** One email each, and the daily limit is small (Admin → Emails). */
+const MAX_EMAILS = 30;
 const SENT: Record<string, string> = {
   collab_offer: "The first request", collab_offered: "Request still open", collab_accepted: "Pick an idea", collab_tomorrow: "Reel day is tomorrow", collab_today: "Reel day",
   collab_late: "Send the link", collab_counting: "Send your views", collab_final: "Final views", result_won: "Won", result_missed: "Missed", views_updated: "Views updated",
@@ -46,74 +44,148 @@ export default function FirstCollabAdminPage() {
   const { access } = useAdminAccess();
   const isSuper = access?.tier === "super";
   const canManage = isSuper || access?.permissions?.first_collab === "manage";
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState("needs");
+  const [language, setLanguage] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<any>(null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
-  const { data, loading, error, reload } = useInsight<any>("first_collab", null, { filter, search: query, limit: 50, offset: page * 50 });
+  const { data, loading, error, reload } = useInsight<any>("first_collab", null, { filter, language, search: query, limit: 50, offset: page * 50 });
+  // The to-do list opens this page on one queue.
+  useEffect(() => {
+    const show = new URLSearchParams(window.location.search).get("show");
+    if (show && (TABS as readonly string[]).includes(show)) setFilter(show);
+  }, []);
   const f = data?.funnel ?? {};
   const w = data?.waiting ?? {};
-  const row = data?.rows?.find((r: any) => r.user_id === open);
+  const rows: any[] = data?.rows ?? [];
+  const team: { id: string; name: string; open: number; done: number }[] = data?.team ?? [];
+  const show = (next: { filter?: string; language?: string; query?: string }) => {
+    if (next.filter !== undefined) setFilter(next.filter);
+    if (next.language !== undefined) setLanguage(next.language);
+    if (next.query !== undefined) setQuery(next.query);
+    setPage(0);
+    setPicked([]);
+  };
 
-  const send = async (method: "PATCH" | "POST", body: Record<string, unknown>, done: string): Promise<boolean> => {
-    setMsg(body.action === "start" || body.action === "nudge" ? "Sending, and checking whether their phone got it…" : "");
+  const call = async (method: "PATCH" | "POST", body: Record<string, unknown>, done: string) => {
     const res = await apiFetch<any>("/api/admin/first-collab", { method, body: JSON.stringify(body) });
-    setMsg(res.ok ? (res.data?.push ? `“${res.data.outcome}”. ${res.data.push}` : done) : res.error || "That did not work.");
     if (res.ok) reload();
+    return { ok: res.ok, text: res.ok ? (res.data?.push ? `“${res.data.outcome}”. ${res.data.push}` : done) : res.error || "That did not work.", data: res.data };
+  };
+  const send: Send = async (method, body, done) => {
+    setMsg(body.action === "start" || body.action === "nudge" ? "Sending, and checking whether their phone got it…" : "");
+    const res = await call(method, body, done);
+    setMsg(res.text);
     return res.ok;
+  };
+  const assignPicked = async (to: string) => {
+    const name = team.find((m) => m.id === to)?.name;
+    if (await send("POST", { action: "assign", user_ids: picked, to: to === "nobody" ? null : to }, name ? `${picked.length} given to ${name}. They are on their to-do list.` : `${picked.length} given to nobody.`)) setPicked([]);
+  };
+  const emailPicked = async () => {
+    if (!window.confirm(`Email ${picked.length} ${picked.length === 1 ? "creator" : "creators"} about their collab? Each gets one email about the step they are on.`)) return;
+    setMsg("Sending the emails…");
+    const res = await call("POST", { action: "email", user_ids: picked }, "");
+    if (!res.ok) return setMsg(res.text);
+    const failed: { user_id: string; why: string }[] = res.data?.failed ?? [];
+    const why = [...new Set(failed.map((x) => x.why))].map((reason) => `${failed.filter((x) => x.why === reason).length} not sent because ${reason}.`);
+    setMsg([`${res.data?.sent ?? 0} ${res.data?.sent === 1 ? "email" : "emails"} sent.`, ...why].join(" "));
+    setPicked(failed.map((x) => x.user_id));
   };
 
   return (
-    <AdminPage eyebrow="Engagement" title="First collab & nudges" subtitle="Influnet's own collab, and the daily reminders" icon={<Rocket />} error={error}
+    <AdminPage eyebrow="Engagement" title="First collab & nudges" subtitle="Who to contact about Influnet's own collab, and the daily reminders" icon={<Rocket />} error={error}
       actions={<Button variant="surface" size="lg" onClick={reload}>Refresh</Button>}>
-      {data?.settings && <Switches data={data} isSuper={isSuper} send={send} />}
       {msg && (
         <p role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-4 rounded-lg bg-content px-4 py-3 text-sm font-semibold text-surface-card shadow-lg">
           {msg}<button type="button" className="shrink-0 underline underline-offset-4" onClick={() => setMsg("")}>Close</button>
         </p>
       )}
 
-      <KpiRow loading={loading} columns={4} items={[
-        { label: "Screenshots to check", value: nf.format(w.proof ?? 0), tone: w.proof ? "warning" : "success" },
-        { label: "Want our team", value: nf.format(w.help ?? 0), tone: w.help ? "warning" : "success" },
+      <KpiRow loading={loading && !data} columns={4} items={[
+        { label: "To contact", value: nf.format(w.needs ?? 0), tone: w.needs ? "warning" : "success", hint: "They asked, a call back is due, or their phone can't be reached" },
+        { label: "To contact, nobody on it", value: nf.format(w.unassigned ?? 0), tone: w.unassigned ? "warning" : "success" },
+        { label: "Phone can't be reached", value: nf.format(w.unreachable ?? 0), tone: "info", hint: "Call, WhatsApp or email them" },
         { label: "Free Pro to add by hand", value: nf.format(w.reward ?? 0), tone: w.reward ? "warning" : "success", hint: "They already pay by autopay" },
-        { label: "Interested, not started", value: nf.format(data?.interest?.interested ?? 0), tone: "info" },
       ]} />
-
-      {canManage && <StartForm send={send} />}
-      {row && <Person key={row.user_id} row={row} canManage={canManage} send={send} onClose={() => setOpen(null)} />}
 
       <SectionCard eyebrow={`${nf.format(data?.total ?? 0)} creators`} title="Creators" bodyClassName="px-0 sm:px-0"
         action={<div className="flex flex-wrap items-center gap-2">
-          <SearchBox placeholder="Name, username or email…" onSearch={(q) => { setPage(0); setQuery(q); }} />
-          <Select compact all="Everyone" aria-label="Show" value={filter} options={FILTERS} onChange={(v) => { setFilter(v); setPage(0); }} />
+          <SearchBox placeholder="Name, username or email…" onSearch={(q) => show({ query: q, ...(q ? { filter: "" } : {}) })} />
+          <Select compact all="Any language" aria-label="Language" value={language} options={Object.fromEntries((data?.languages ?? []).map((l: string) => [l, l]))} onChange={(v) => show({ language: v })} />
+          <Select compact all="Any step" aria-label="Step" value={filter in FILTERS ? filter : ""} options={FILTERS} onChange={(v) => show({ filter: v })} />
         </div>}>
-        <DataTable loading={loading} rows={data?.rows ?? []} total={data?.total} page={page} onPage={setPage} onRowClick={(r: any) => setOpen(r.user_id)}
+        <div className="overflow-x-auto pb-3">
+          <SegmentedTabs size="sm" className="w-max" value={(TABS as readonly string[]).includes(filter) ? filter : filter === "" ? "" : "other"} onValueChange={(v) => show({ filter: v })}
+            tabs={[
+              { value: "needs", label: "To contact", count: w.needs ?? 0 }, { value: "mine", label: "Given to me", count: w.mine ?? 0 }, { value: "call_back", label: "Call back today", count: w.call_back ?? 0 },
+              { value: "help", label: "Asked for us", count: w.help ?? 0 }, { value: "proof", label: "Screenshots", count: w.proof ?? 0 }, { value: "", label: "Everyone" },
+            ]} />
+        </div>
+        {canManage && picked.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-surface-muted px-3 py-2 text-sm">
+            <b className="text-content">{picked.length} selected</b>
+            <Select compact all="Give to…" aria-label="Give the selected creators to" value="" options={{ ...Object.fromEntries(team.map((m) => [m.id, m.name])), nobody: "Nobody" }} onChange={(v) => v && void assignPicked(v)} />
+            <Button variant="surface" size="default" disabled={picked.length > MAX_EMAILS} onClick={() => void emailPicked()}>Email them</Button>
+            <Button variant="ghost" size="default" onClick={() => setPicked([])}>Clear</Button>
+            {picked.length > MAX_EMAILS && <span className="text-content-soft">Emails go to {MAX_EMAILS} at a time.</span>}
+          </div>
+        )}
+        <DataTable loading={loading && !data} rows={rows} total={data?.total} page={page} onPage={(p) => { setPage(p); setPicked([]); }} onRowClick={(r: any) => setOpen(r)}
+          empty={<p className="px-5 py-10 text-center text-sm text-content-muted">{query || language ? "No creator matches." : EMPTY[filter] ?? "No creators here."}</p>}
           columns={[
+            ...(canManage ? [{ key: "pick", label: "", className: "w-10", render: (r: any) => (
+              // The whole cell takes the tap, so a near miss does not open the creator.
+              <label className="-m-3 flex cursor-pointer p-3" onClick={(e) => e.stopPropagation()}>
+                <input type="checkbox" className="size-4 accent-[var(--brand)]" aria-label={`Select ${r.name || "creator"}`} checked={picked.includes(r.user_id)}
+                  onChange={(e) => setPicked((p) => (e.target.checked ? [...p, r.user_id] : p.filter((x) => x !== r.user_id)))} />
+              </label>
+            ) }] : []),
             { key: "name", label: "Creator", render: (r: any) => (
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 font-semibold text-content"><span className="truncate">{r.name || "—"}</span>{r.is_test && <Badge size="sm" variant="neutral">Test</Badge>}</p>
-                <p className="truncate text-xs text-content-muted">{r.username ? `@${r.username}` : r.email}</p>
+                {/* A button, so the keyboard can open them too. */}
+                <button type="button" className="flex max-w-full items-center gap-1.5 text-left font-semibold text-content hover:underline"><span className="truncate">{r.name || "—"}</span>{r.is_test && <Badge size="sm" variant="neutral">Test</Badge>}</button>
+                <p className="truncate text-xs text-content-muted">{r.username ? `@${r.username}` : r.email}, {nf.format(r.followers)} followers</p>
               </div>
             ) },
+            { key: "languages", label: "Speaks", render: (r: any) => speaks(r).length ? speaks(r).join(", ") : <span className="text-content-muted">Not known</span> },
             { key: "status", label: "Step", render: (r: any) => (
-              <span className="flex flex-wrap gap-1">{STATUS[r.status]}
+              <span className="flex flex-wrap items-center gap-1">{STATUS[r.status]}
+                {r.status === "offered" && <Badge size="sm" variant={INTEREST[r.interest]?.tone ?? "neutral"}>{INTEREST[r.interest]?.label ?? r.interest}</Badge>}
                 {r.proof_status === "pending" && <Badge size="sm" variant="warning">Check views</Badge>}
-                {r.help_id && <Badge size="sm" variant="warning">{r.help_way === "call" ? "Call them" : "Write to them"}</Badge>}
+                {r.help_id && r.status !== "offered" && <Badge size="sm" variant="warning">Wants help</Badge>}
                 {r.reward_manual && <Badge size="sm" variant="danger">Add Pro by hand</Badge>}
               </span>
             ) },
-            { key: "interest", label: "Interest", render: (r: any) => <Badge size="sm" variant={INTEREST[r.interest]?.tone ?? "neutral"}>{INTEREST[r.interest]?.label ?? r.interest}</Badge> },
-            { key: "reach", label: "Can we reach their phone?", render: (r: any) => REACH[r.reach] ? <Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge> : "—" },
+            { key: "reach", label: "Notifications reach them?", render: (r: any) => REACH[r.reach] ? <Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge> : "—" },
+            { key: "contact_at", label: "Last contact", render: (r: any) => <><LastContact row={r} />{r.call_back_on && <p className="text-xs font-semibold text-content-soft">Call back {dateOnly(r.call_back_on)}</p>}</> },
+            { key: "assigned_to", label: "Given to", render: (r: any) => r.assigned_name ? <span className={r.done_at ? "text-content-muted" : "text-content"}>{r.assigned_name}{r.done_at ? ", done" : ""}</span> : <span className="text-content-muted">Nobody</span> },
             { key: "last_active_at", label: "Last used Influnet", render: (r: any) => (r.last_active_at ? ago(r.last_active_at) : "—") },
-            { key: "followers", label: "Followers", align: "right", render: (r: any) => nf.format(r.followers) },
-            { key: "views", label: "Views", align: "right", render: (r: any) => `${nf.format(r.views)} / ${nf.format(r.goal_views)}` },
-            { key: "opens", label: "Looks", align: "right", render: (r: any) => nf.format(r.opens) },
-            { key: "questions", label: "Questions", align: "right", render: (r: any) => nf.format(r.questions) },
-            { key: "last_at", label: "Last tap on the collab", align: "right", render: (r: any) => (r.last_at ? ago(r.last_at) : "—") },
           ]} />
+        {canManage && rows.length > 1 && (
+          <div className="pt-3"><Button variant="surface" size="sm" onClick={() => setPicked(picked.length === rows.length ? [] : rows.map((r) => r.user_id))}>{picked.length === rows.length ? "Select none" : `Select all ${rows.length} on this page`}</Button></div>
+        )}
       </SectionCard>
+      {open && <CollabPerson key={open.user_id} first={open} canManage={canManage} act={(body, done) => call("POST", body, done)} onClose={() => setOpen(null)} />}
+
+      <SectionCard eyebrow="Our team" title="Who has whom">
+        <ul className="divide-y divide-hairline text-sm">
+          {team.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <span className="font-semibold text-content">{m.name}</span>
+              <span className="flex items-center gap-3 text-content-soft">{nf.format(m.open)} to contact, {nf.format(m.done)} done
+                {m.open > 0 && <Button variant="surface" size="sm" onClick={() => { show({ filter: m.id }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Show them</Button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm text-content-soft">Someone missing? Give them “First collab & nudges” at manage in Team & roles. Then they can be picked here, and creators given to them show in their to-do list.</p>
+      </SectionCard>
+
+      {canManage && <StartForm send={send} />}
+      {data?.settings && <Switches data={data} isSuper={isSuper} send={send} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <SectionCard eyebrow="Test accounts left out" title="How far they get">
@@ -126,7 +198,7 @@ export default function FirstCollabAdminPage() {
       </div>
 
       <SectionCard eyebrow="Last 30 days" title="Which reminders bring people back" bodyClassName="px-0 sm:px-0">
-        <DataTable loading={loading} rows={data?.sends ?? []} columns={[
+        <DataTable loading={loading && !data} rows={data?.sends ?? []} columns={[
           { key: "reason", label: "Reminder", render: (r: any) => SENT[r.reason] ?? r.reason },
           { key: "sent", label: "Sent", align: "right", render: (r: any) => nf.format(r.sent) },
           { key: "opened", label: "Tapped", align: "right", render: (r: any) => `${nf.format(r.opened)} (${Math.round((r.opened / Math.max(1, r.sent)) * 100)}%)` },
@@ -155,12 +227,17 @@ function Switches({ data, isSuper, send }: { data: any; isSuper: boolean; send: 
     void send("PATCH", { [key]: mode }, "Saved.");
   };
   return (
-    <SectionCard eyebrow="The switches" title={on ? "Running" : "Everything is off"}>
+    <SectionCard eyebrow="Settings" title={on ? "Running" : "Everything is off"}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Labeled label="First collab goes to"><Select value={s.mode} options={MODES} disabled={!isSuper} onChange={(v) => change("collab_mode", v as Mode)} /></Labeled>
         <Labeled label="Daily reminders go to"><Select value={n.mode} options={MODES} disabled={!isSuper} onChange={(v) => change("nudge_mode", v as Mode)} /></Labeled>
         <Labeled label="Followers needed"><Input inputMode="numeric" value={followers} disabled={!isSuper} onChange={(e) => setFollowers(e.target.value.replace(/\D/g, ""))} /></Labeled>
         <Labeled label="Minutes to wait"><Input inputMode="numeric" value={delay} disabled={!isSuper} onChange={(e) => setDelay(e.target.value.replace(/\D/g, ""))} /></Labeled>
+      </div>
+      <div className="mt-4 flex items-start gap-3">
+        <Switch label="Creators can ask our team to contact them" checked={!!s.help_open} disabled={!isSuper} onCheckedChange={(v) => void send("PATCH", { help_open: v }, v ? "On. Creators see “Have the team contact me”." : "Off. The button is gone, and the chat answers them.")} />
+        <div className="text-sm"><p className="font-semibold text-content">Creators can ask our team to contact them</p>
+          <p className="text-content-soft">{s.help_open ? "The app shows “Have the team contact me”. Give each request to someone below." : "The app does not show the button. Requests already sent stay in the list."}</p></div>
       </div>
       {isSuper && (followers !== String(s.min_followers) || delay !== String(s.delay_minutes)) && followers && delay && (
         <Button className="mt-3" variant="brand" size="lg" onClick={() => void send("PATCH", { min_followers: Number(followers), delay_minutes: Number(delay) }, "Saved.")}>Save rules</Button>
@@ -213,85 +290,5 @@ function Counts({ title, rows, label }: { title: string; rows?: { key: string; n
       {rows?.length ? <ul>{rows.map((r) => <li key={r.key} className="flex justify-between gap-4 py-1 text-sm text-content"><span>{label(r.key)}</span><b className="tabular-nums">{nf.format(r.n)}</b></li>)}</ul>
         : <p className="text-sm text-content-muted">Nothing yet.</p>}
     </div>
-  );
-}
-
-const EVENT: Record<string, (d: string | null) => string> = {
-  open: (d) => `Opened ${d === "chat" ? "the chat" : d === "help" ? "Talk to our team" : "the collab"}`,
-  question: (d) => `Asked: ${collabQuestion(d ?? "")?.q ?? d}`,
-  later: (d) => `Put it off: ${reasonLabel(d)}`,
-  accept: () => "Said yes", plan: (d) => `Planned the reel (${d})`, link: () => "Sent the reel link", check: (d) => `Reel read: ${d}`,
-  views: (d) => `Sent views: ${nf.format(Number(d) || 0)}`, retry: () => "Started a second try", help: (d) => `Asked our team to ${d === "call" ? "call" : "write"}`,
-  result: (d) => `Checked: ${d}`, sent: (d) => `We sent: ${d ?? "a reminder"}`,
-};
-
-function Person({ row: r, canManage, send, onClose }: { row: any; canManage: boolean; send: Send; onClose: () => void }) {
-  const [history, setHistory] = useState<any[] | null>(null);
-  const [views, setViews] = useState(String(r.proof_views ?? ""));
-  const [note, setNote] = useState("");
-  const load = useCallback(async () => {
-    const res = await apiFetch<any>(`/api/admin/first-collab?user_id=${r.user_id}`);
-    if (res.ok) setHistory(res.data?.rows ?? []);
-  }, [r.user_id]);
-  useEffect(() => { void load(); }, [load]);
-  const act = async (body: Record<string, unknown>, done: string) => { if (await send("POST", { ...body, user_id: r.user_id }, done)) await load(); };
-  const link = "text-sm font-semibold text-brand underline-offset-4 hover:underline";
-
-  return (
-    <SectionCard eyebrow={r.username ? `@${r.username}` : "Creator"} title={r.name || "Creator"}
-      action={<div className="flex flex-wrap gap-2">
-        <Link href={`/dashboard/admin/users/${r.user_id}`} className="inline-flex h-8 items-center rounded-lg px-3 text-sm font-semibold text-content-soft underline-offset-4 hover:underline">Open account</Link>
-        {canManage && r.status !== "won" && r.status !== "missed" && <Button variant="brand" size="sm" onClick={() => void act({ action: "nudge", about: "collab" }, "Sent.")}>Remind about the collab</Button>}
-        {canManage && <Button variant="surface" size="sm" onClick={() => void act({ action: "nudge" }, "Sent.")}>Send today&apos;s reminder</Button>}
-        {canManage && r.is_test && <Button variant="surface" size="sm" onClick={() => { if (window.confirm("Start this test account again from nothing?")) void act({ action: "reset" }, "Reset.").then(onClose); }}>Start again</Button>}
-        <Button variant="surface" size="sm" onClick={onClose}>Close</Button>
-      </div>}>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4 text-sm text-content">
-          <p>{STATUS[r.status]}. Goal {nf.format(r.goal_views)} views, counted {nf.format(r.views)}.{r.idea ? ` Idea: ${reelIdea(r.idea)?.title}, on ${dateOnly(r.post_on)}.` : ""}{r.count_until ? ` Counting until ${dateOnly(r.count_until)}.` : ""}</p>
-          {REACH[r.reach] && <p className="flex flex-wrap items-center gap-2"><b>Can we reach their phone?</b> <Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge> <span className="text-content-soft">{REACH[r.reach].why}{r.reach !== "on" ? " Call or message them instead." : ""}</span></p>}
-          {r.last_reason && <p className="text-content-soft">Last reason for waiting: {reasonLabel(r.last_reason)}</p>}
-          {r.reel_url && <p><a className={link} href={r.reel_url} target="_blank" rel="noopener noreferrer">Open the reel</a></p>}
-          {r.reel_checks && <ul>{(r.reel_checks as ReelCheck[]).map((k) => <li key={k.key}>{k.ok === null ? `Please check: ${REEL_CHECK_TEXT[k.key].name}` : k.ok ? REEL_CHECK_TEXT[k.key].good : REEL_CHECK_TEXT[k.key].bad}</li>)}</ul>}
-          {r.help_id && (
-            <div className="rounded-lg border border-hairline p-3">
-              <p className="font-semibold">{r.help_way === "call" ? `Wants a call${r.help_phone ? ` on ${r.help_phone}` : ""}${r.help_time ? `, ${r.help_time}` : ""}` : "Wants a message in the app"}</p>
-              <p className="text-content-soft">Asked {ago(r.help_at)}.{r.help_reason ? ` ${reasonLabel(r.help_reason)}.` : ""}{r.help_note ? ` “${r.help_note}”` : ""}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                {r.ticket_id && <Link className={link} href="/dashboard/admin/support">Answer in Support</Link>}
-                {canManage && <Button variant="brand" size="sm" onClick={() => void act({ action: "help_done" }, "Marked as done.")}>We reached them</Button>}
-              </div>
-            </div>
-          )}
-          {r.reward_manual && canManage && <Button variant="brand" size="lg" onClick={() => void act({ action: "reward_done" }, "Marked as done.")}>I added their free Pro</Button>}
-          {r.proof_status === "pending" && (
-            <div className="space-y-2 rounded-lg border border-hairline p-3">
-              <p className="font-semibold">They say {nf.format(r.proof_views ?? 0)} views</p>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <a href={r.proof_url} target="_blank" rel="noopener noreferrer"><img src={r.proof_url} alt="Screenshot of their reel insights" className="max-h-72 rounded-lg border border-hairline" /></a>
-              {canManage && <>
-                <Labeled label="Views on the screenshot"><Input inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value.replace(/\D/g, ""))} /></Labeled>
-                <Button variant="brand" size="lg" disabled={!views} onClick={() => void act({ action: "review", ok: true, views: Number(views) }, "Saved. They have been told.")}>{Number(views) >= r.goal_views ? "Confirm, and give free Pro" : "Confirm these views"}</Button>
-                <Labeled label="Or say what is wrong with it"><Input maxLength={300} value={note} placeholder="The number is cut off" onChange={(e) => setNote(e.target.value)} /></Labeled>
-                <Button variant="surface" size="lg" disabled={!note.trim()} onClick={() => void act({ action: "review", ok: false, note: note.trim() }, "Sent back to them.")}>Ask for another screenshot</Button>
-              </>}
-            </div>
-          )}
-        </div>
-        <div>
-          <p className="mb-1 text-xs font-semibold text-content-muted">Everything they did and were sent</p>
-          {!history ? <p className="text-sm text-content-muted">Loading…</p> : history.length === 0 ? <p className="text-sm text-content-muted">Nothing yet.</p> : (
-            <ul className="max-h-96 divide-y divide-hairline overflow-y-auto">
-              {history.map((h, i) => (
-                <li key={i} className="flex justify-between gap-4 py-2 text-sm">
-                  <span className="text-content">{(EVENT[h.kind] ?? ((d) => `${h.kind} ${d ?? ""}`))(h.detail)}{h.kind === "sent" && <span className="text-content-muted">{h.opened_at ? " (tapped)" : h.returned_at ? " (came back)" : ""}</span>}{h.push && <span className="block text-xs text-content-soft">{h.push}</span>}</span>
-                  <span className="shrink-0 text-xs text-content-muted">{dateTime(h.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </SectionCard>
   );
 }

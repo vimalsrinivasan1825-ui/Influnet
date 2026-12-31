@@ -47,6 +47,8 @@ is('timer with a wrong token', (await fetch(BASE + '/api/cron/engage', { method:
 is('creator cannot use the admin route', (await maya.call('PATCH', '/api/admin/first-collab', { collab_mode: 'everyone' })).status, 403);
 is('an admin without the section is refused', (await staff.call('POST', '/api/admin/first-collab', { action: 'start', user_id: maya.id })).status, 403);
 is('super admin turns it on', (await boss.call('PATCH', '/api/admin/first-collab', { collab_mode: 'everyone', nudge_mode: 'everyone' })).status, 200);
+is('asking for the team is off at first', sql('select help_open from first_collab_settings'), 'f');
+is('super admin opens it', (await boss.call('PATCH', '/api/admin/first-collab', { help_open: true })).status, 200);
 is('timer address saved', sql('select base_url from nudge_settings'), BASE);
 const run = async () => (await fetch(BASE + '/api/cron/engage', { method: 'POST', headers: { Authorization: `Bearer ${sql('select token from nudge_settings')}` } })).json();
 const r1 = await run();

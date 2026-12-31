@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  checkReel, collabChat, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS,
+  checkReel, collabChat, collabHelpOpen, collabLetter, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS,
   type FirstCollab, type FirstCollabTerms,
 } from '@influnet/core';
 
@@ -42,6 +42,41 @@ describe('the guided chat', () => {
     expect(chat.map((l) => l.from)).toEqual(['influnet', 'influnet', 'me', 'influnet', 'me', 'influnet', 'me', 'influnet']);
     expect(chat[1].text).toContain('5,000 views');
     expect(chat[6].text).toContain('Wed, 30 Dec');
+  });
+});
+
+describe('asking for our team', () => {
+  const said = (help_open?: boolean) => {
+    const t = { ...terms, help_open };
+    return [collabQuestion('no')!.a(collab, t), ...collabChat({ collab, terms: t, trail: [{ kind: 'later', detail: 'busy' }] }, null).map((l) => l.text)].join(' ');
+  };
+  it('is not offered anywhere in the words when it is off', () => expect(said(false)).not.toMatch(/our team/i));
+  it('is offered when it is on, and by an older server that does not say', () => {
+    expect(said(true)).toMatch(/our team/);
+    expect(said()).toMatch(/our team/);
+    expect([collabHelpOpen({ ...terms, help_open: false }), collabHelpOpen(terms), collabHelpOpen(undefined)]).toEqual([false, true, true]);
+  });
+  it('is never promised by a reminder, which cannot know', () => {
+    for (const reason of NUDGE_REASONS) for (let v = 0; v < 12; v++) expect(nudgeText(reason, v, null)?.body ?? '', reason).not.toMatch(/our team contact/i);
+  });
+});
+
+describe('the letter to someone whose phone cannot be reached', () => {
+  const at = (p: Partial<FirstCollab>, name: string | null = 'Maya Rao') => collabLetter({ ...collab, ...p }, terms, name, '2026-12-27');
+  it('has words for every step that is still open, and none for a finished one', () => {
+    for (const p of [{}, { status: 'accepted' }, { status: 'planned', post_on: '2026-12-29' }, { status: 'planned', post_on: '2026-12-20' }, { status: 'planned' }, { status: 'counting' }, { status: 'missed' }] as Partial<FirstCollab>[]) {
+      const l = at(p)!;
+      expect(l.title.length).toBeLessThanOrEqual(120);
+      expect(l.body).toMatch(/^Hi Maya, /);
+      expect(`${l.title}${l.body}`).not.toMatch(/undefined|null|NaN| {2}/);
+    }
+    expect(at({ status: 'won' })).toBeNull();
+    expect(at({ status: 'missed', attempt: 2 })).toBeNull();
+  });
+  it('says the right day, and greets someone without a name', () => {
+    expect(at({ status: 'planned', post_on: '2026-12-29' })!.body).toContain('Tue, 29 Dec');
+    expect(at({ status: 'planned', post_on: '2026-12-20' })!.title).toBe('Is your Influnet reel up?');
+    expect(at({}, '  ')!.body).toMatch(/^Hi there, /);
   });
 });
 
