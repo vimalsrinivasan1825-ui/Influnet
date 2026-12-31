@@ -11,7 +11,7 @@ import { originFromHeaders } from '@/lib/site';
  *
  * GET    ?as=now|everyone&hour=any → { plan }: who would get what, and why. Sends nothing.
  *        as=everyone judges it as if every switch were on; hour=any ignores the clock.
- * PATCH  { mode?, email_mode?, holdout_percent?, email_daily?, email_gap_days? } → { ok }
+ * PATCH  { mode?, email_mode?, holdout_percent?, email_daily?, email_gap_days?, per_day? } → { ok }
  *        SUPER ADMIN ONLY, except { mode: 'off' }, the full stop: anyone who can manage
  *        this section may press it.
  *        { key, mode?, words? } → { ok }: one message. words: null brings back the built-in
@@ -23,7 +23,7 @@ const mode = z.enum(['off', 'test', 'everyone']);
 const Settings = z
   .object({
     mode, email_mode: mode, holdout_percent: z.number().int().min(0).max(50), email_daily: z.number().int().min(0).max(1000),
-    email_gap_days: z.number().int().min(1).max(30),
+    email_gap_days: z.number().int().min(1).max(30), per_day: z.number().int().min(1).max(2),
   })
   .partial().strict().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const line = z.tuple([z.string().trim().max(120), z.string().trim().max(300)]);

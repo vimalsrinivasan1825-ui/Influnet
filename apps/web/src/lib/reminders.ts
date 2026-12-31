@@ -1,5 +1,5 @@
 import {
-  istDay, NUDGE_MESSAGES, nudgeMessage, nudgeText, pickNudge, turnOption,
+  istDay, NUDGE_MESSAGES, nudgeMessage, nudgeText, nudgeWhen, pickNudge, turnOption,
   type NudgeDecision, type NudgeMode, type NudgePerson, type NudgeProject, type NudgeRules, type NudgeWords, type PickOptions,
 } from '@influnet/core';
 import { deliverEmail, emailsEnabled, type SkipReason } from '@/lib/email';
@@ -48,7 +48,7 @@ export async function reminderRules(): Promise<NudgeRules> {
   const sb = db();
   const endOfToday = new Date(Date.parse(`${istDay(Date.now())}T00:00:00+05:30`) + DAY).toISOString();
   const [s, kinds, emails, broadcasts] = await Promise.all([
-    sb.from('nudge_settings').select('mode, email_mode, email_daily, email_gap_days, holdout_percent, from_hour, until_hour, usual_hour').single().then(must),
+    sb.from('nudge_settings').select('mode, email_mode, email_daily, email_gap_days, holdout_percent, from_hour, until_hour, usual_hour, per_day').single().then(must),
     sb.from('nudge_kinds').select('key, mode, words').then(must),
     sb.from('nudge_log').select('id', { count: 'exact', head: true }).eq('channel', 'email').eq('day', istDay(Date.now())),
     sb.from('broadcasts').select('id', { count: 'exact', head: true }).eq('status', 'scheduled').overlaps('channels', ['push', 'email'])
@@ -56,7 +56,7 @@ export async function reminderRules(): Promise<NudgeRules> {
   ]);
   if (emails.error) throw emails.error;
   return {
-    mode: s.mode, from_hour: s.from_hour, until_hour: s.until_hour, usual_hour: s.usual_hour,
+    mode: s.mode, from_hour: s.from_hour, until_hour: s.until_hour, usual_hour: s.usual_hour, per_day: s.per_day,
     holdout_percent: s.holdout_percent, email_gap_days: s.email_gap_days,
     email_mode: emailsEnabled() ? s.email_mode : 'off',
     email_left: Math.max(0, s.email_daily - (emails.count ?? 0)),
@@ -190,6 +190,8 @@ export interface PlannedReminder {
   user_id: string; name: string | null; creator: boolean; test: boolean; reach: string;
   /** null: nothing today, and `why` says so. */
   message: string | null; title: string | null; body: string | null; channel: string | null; held: boolean; why: string;
+  /** The hours that are theirs. */
+  when: string;
   waiting: string[];
 }
 
@@ -211,7 +213,7 @@ export async function planReminders({ asIf, anyHour }: { asIf: 'now' | 'everyone
     if (d.pick?.channel === 'email' && !d.pick.held) rules.email_left -= 1;
     return {
       user_id: p.id, name: p.name, creator: p.creator, test: p.test, reach: p.reach,
-      message: d.pick?.reason ?? null, title: text?.title ?? null, body: text?.body ?? null, channel: d.pick?.channel ?? null, held: d.pick?.held ?? false, why: d.why,
+      message: d.pick?.reason ?? null, title: text?.title ?? null, body: text?.body ?? null, channel: d.pick?.channel ?? null, held: d.pick?.held ?? false, why: d.why, when: nudgeWhen(p, rules),
       waiting: p.options.map((o) => o.reason),
     };
   });

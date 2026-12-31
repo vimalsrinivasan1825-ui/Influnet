@@ -5,13 +5,17 @@
  * console. The dry run, the real run and the tests all call this same function, so what
  * the team is shown is what is sent.
  *
- *   1. Nobody hears from us twice in a day, broadcasts and live notices included.
- *   2. Only between from_hour and until_hour in India, from the person's usual hour on.
- *   3. Someone or something waiting comes first. Everything else takes turns.
- *   4. Three reminders in a row that brought nothing back: every second day. Seven: weekly.
- *   5. A small group gets nothing, so the console can show whether reminders help.
+ *   1. The first one goes out in the hour this person usually first opens Influnet: 6 for
+ *      one, 11 for another. Only between from_hour and until_hour in India.
+ *   2. Ignored, and still not here by their evening: a second, different one. Never a third.
+ *   3. A broadcast or a live notice today means no reminder today.
+ *   4. Someone or something waiting comes first. The rest takes turns, and what this person
+ *      has answered before goes ahead.
+ *   5. Days of silence change the plan (nudgePace): five days of asking twice, then another
+ *      time of day, then we say we will send fewer, and do.
+ *   6. A small group gets nothing, so the console can show whether reminders help.
  */
-import { nudgeMessage, type NudgeDetail, type NudgeMessage, type NudgeWords } from './nudges';
+import { morningPlan, nudgeMessage, type NudgeDetail, type NudgeMessage, type NudgeWords } from './nudges';
 import { projectMoment, type MomentProject } from './project-moment';
 
 export type NudgeMode = 'off' | 'test' | 'everyone';
@@ -23,12 +27,16 @@ export interface NudgePast { reason: string; subject: string | null; day: string
 
 export interface NudgePerson {
   id: string;
+  name: string | null;
   test: boolean;
   opted_out: boolean;
   suspended: boolean;
   joined_at: string;
   last_active_at: string | null;
+  /** The hour they usually first open Influnet. */
   usual_hour: number | null;
+  /** The evening hour they are most often here. */
+  evening_hour: number | null;
   /** push_reach(): only 'on' can be reached by push. */
   reach: string;
   /** A confirmed address that never bounced or complained. */
@@ -36,8 +44,10 @@ export interface NudgePerson {
   /** Email choices they turned off. */
   email_off: string[];
   last_email_on: string | null;
-  /** What already went out to them today, if anything. */
-  told_today: 'reminder' | 'broadcast' | 'notice' | null;
+  /** When reminders went out to them today, oldest first. */
+  sent_today: string[];
+  /** A broadcast or a live notice reached them today. */
+  heard_today: boolean;
   history: NudgePast[];
   options: NudgeOption[];
 }
@@ -47,7 +57,10 @@ export interface NudgeRules {
   email_mode: NudgeMode;
   from_hour: number;
   until_hour: number;
+  /** For people whose own hour is not known yet. */
   usual_hour: number;
+  /** Reminders to one person in a day, at most: 1 or 2. */
+  per_day: number;
   holdout_percent: number;
   email_gap_days: number;
   /** Reminder emails still allowed today. */
@@ -64,6 +77,8 @@ export interface NudgePick {
   detail: NudgeDetail;
   variant: number;
   channel: NudgeChannel;
+  /** 1: the first of the day. 2: the one after it was ignored. */
+  slot: 1 | 2;
   /** In the group that gets nothing: written down, not sent. */
   held: boolean;
 }
@@ -87,27 +102,66 @@ export function nudgeBucket(id: string): number {
 /** Test accounts are never held back: they exist to receive things. */
 export const isHeldBack = (p: Pick<NudgePerson, 'id' | 'test'>, percent: number) => !p.test && nudgeBucket(p.id) < percent;
 
-/** Days to leave between reminders for someone who does not react to them. */
-export function nudgeSlowdown(history: NudgePast[]): number {
-  let ignored = 0;
-  for (const h of history) {
-    if (h.by_hand || h.reason.startsWith('collab_')) continue;
-    if (h.answered) break;
-    ignored += 1;
-  }
-  return ignored >= 7 ? 7 : ignored >= 3 ? 2 : 1;
+const lastSeen = (p: Pick<NudgePerson, 'last_active_at' | 'joined_at'>) => istDay(p.last_active_at ?? p.joined_at);
+
+/** Earlier days on which we reminded them and they have not opened Influnet since. */
+export function nudgeQuietDays(p: Pick<NudgePerson, 'history' | 'last_active_at' | 'joined_at'>, today: string): number {
+  const seen = lastSeen(p);
+  return new Set(p.history.filter((h) => !h.by_hand && h.day > seen && h.day < today).map((h) => h.day)).size;
+}
+
+export interface NudgePace {
+  /** A second one the same day, if the first brought nothing. */
+  twice: boolean;
+  /** Try their evening instead of their usual hour. */
+  evening: boolean;
+  /** Days between reminders. */
+  gap: number;
+  why: string;
+}
+
+/** What days of silence change. More at first, and never for ever: people who are asked too long turn notifications off. */
+export function nudgePace(quiet: number): NudgePace {
+  if (quiet < 5) return { twice: true, evening: false, gap: 1, why: quiet ? `Quiet for ${quiet} reminder day${quiet === 1 ? '' : 's'}: twice a day` : 'Normal: a second one only if the first is ignored' };
+  if (quiet < 10) return { twice: false, evening: true, gap: 1, why: `Quiet for ${quiet} reminder days: trying the evening` };
+  return { twice: false, evening: true, gap: quiet < 15 ? 3 : 7, why: `Quiet for ${quiet} reminder days: every ${quiet < 15 ? '3 days' : 'week'}` };
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
+const EVENING = 19;
+/** Hours between the first and the second. */
+const APART = 5;
 
-/** The hour this person's reminder may go out from. */
+/** The hour this person's first reminder may go out from. */
 export const nudgeHour = (p: Pick<NudgePerson, 'usual_hour'>, r: Pick<NudgeRules, 'from_hour' | 'until_hour' | 'usual_hour'>) =>
   clamp(p.usual_hour ?? r.usual_hour, r.from_hour, r.until_hour - 1);
+/** And the second. */
+export const nudgeEvening = (p: Pick<NudgePerson, 'evening_hour'>, r: Pick<NudgeRules, 'from_hour' | 'until_hour'>) =>
+  clamp(p.evening_hour ?? EVENING, r.from_hour, r.until_hour - 1);
+
+/** When this person hears from us, in words for the console. */
+export function nudgeWhen(p: NudgePerson, r: NudgeRules, now: number | Date = Date.now()): string {
+  const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  const pace = nudgePace(nudgeQuietDays(p, istDay(now)));
+  const evening = nudgeEvening(p, r);
+  const first = pace.evening ? Math.max(nudgeHour(p, r), evening) : nudgeHour(p, r);
+  const second = pace.twice && r.per_day > 1 && evening - first >= APART ? `, again at ${clock(evening)} if ignored` : '';
+  return `${clock(first)}${p.usual_hour == null ? ' (their hour is not known yet)' : ''}${second}${pace.gap > 1 ? `, every ${pace.gap} days` : ''}`;
+}
+
+/** How often this person answers this kind of message, 0 to 1. A half when we do not know. */
+export function nudgePull(history: NudgePast[], group: NudgeMessage['group']): number {
+  const same = history.filter((h) => !h.by_hand && nudgeMessage(h.reason)?.group === group);
+  return (same.filter((h) => h.answered).length + 1) / (same.length + 2);
+}
+
+/** It said this, itself or as the thing in a good morning. */
+const said = (h: NudgePast, key: string) => h.reason === key || (h.reason === 'morning' && h.subject === key);
 
 /** Why this one is not said again yet, or null when it may be. */
 function resting(m: NudgeMessage, o: NudgeOption, history: NudgePast[], today: string): string | null {
   if (m.group === 'collab') return null; // first_collab_gap() keeps its rhythm
-  const same = history.filter((h) => h.reason === m.key);
+  const same = history.filter((h) => said(h, m.key));
   if (same[0] && daysBetween(same[0].day, today) < m.every) return `sent ${daysBetween(same[0].day, today) || 'less than a'} day${daysBetween(same[0].day, today) > 1 ? 's' : ''} ago`;
   if (m.times != null && same.filter((h) => o.subject == null || h.subject === o.subject).length >= m.times) return `already said ${m.times === 1 ? 'once' : `${m.times} times`}`;
   return null;
@@ -128,22 +182,33 @@ export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Da
 
   if (p.suspended) return no('Their account is suspended.');
   if (p.opted_out) return no('They turned reminders off.');
+  const openedToday = istDay(active) === today;
+  const pace = nudgePace(nudgeQuietDays(p, today));
+  const slot = !byHand && p.sent_today.length ? 2 : 1;
+  const hour = istHour(at);
+  const opening = pace.evening ? Math.max(nudgeHour(p, r), nudgeEvening(p, r)) : nudgeHour(p, r);
+
   if (!byHand) {
     if (!covers(r.mode, p.test)) return no(r.mode === 'off' ? 'Reminders are switched off.' : 'Reminders are on for test accounts only.');
     if (at - Date.parse(p.joined_at) < 20 * HOUR) return no('They joined less than a day ago.');
     if (at - active > 60 * DAY) return no('Away for more than 60 days, so we stopped.');
-    if (p.told_today) return no({ reminder: 'They already got a reminder today.', broadcast: 'They already got a broadcast today.', notice: 'They already heard from Influnet today.' }[p.told_today]);
+    if (p.heard_today) return no('They already heard from Influnet today.');
+    if (slot === 2) {
+      if (p.sent_today.length >= Math.min(r.per_day, 2)) return no(`They already got ${p.sent_today.length === 1 ? 'a reminder' : 'two reminders'} today.`);
+      if (openedToday) return no('They got a reminder today, and they have been here.');
+      if (!pace.twice) return no('One a day is enough for them now.');
+      const sent = istHour(p.sent_today[0]);
+      if (nudgeEvening(p, r) - sent < APART) return no('They already got a reminder today, too late for a second one.');
+    }
     if (!anyHour) {
-      const hour = istHour(at);
       if (hour < r.from_hour || hour >= r.until_hour) return no('Quiet hours.');
-      if (hour < nudgeHour(p, r)) return no(`Waiting for their usual hour, ${nudgeHour(p, r)}:00.`);
+      const from = slot === 2 ? nudgeEvening(p, r) : opening;
+      if (hour < from) return no(slot === 2 ? `If they do not open Influnet, a second one at ${from}:00.` : `Waiting for their hour, ${from}:00.`);
       if (at - active < 3 * HOUR) return no('They were just here.');
     }
   }
 
-  const slow = byHand ? 1 : nudgeSlowdown(p.history);
-  const last = p.history.find((h) => !h.by_hand);
-  const openedToday = istDay(active) === today;
+  const last = p.history.find((h) => !h.by_hand && h.day < today);
   const push = p.reach === 'on';
   const mayEmail = !byHand && covers(r.email_mode, p.test) && p.email_ok;
   const emailResting = !!p.last_email_on && daysBetween(p.last_email_on, today) < r.email_gap_days;
@@ -152,17 +217,31 @@ export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Da
   let first = true;
   const skip = (why: string) => { if (first) reason = why; first = false; };
 
-  const week = (key: string) => p.history.filter((h) => h.reason === key && daysBetween(h.day, today) < 7).length;
-  const ranked = p.options
-    .flatMap((o) => { const m = nudgeMessage(o.reason); return m ? [{ o, m }] : []; })
-    .filter(({ m }) => covers(r.messages[m.key]?.mode, p.test))
-    .sort((a, b) => a.m.tier - b.m.tier || (a.m.tier === 3 ? week(a.m.key) - week(b.m.key) : 0) || a.m.rank - b.m.rank);
+  const on = (m: NudgeMessage | null): m is NudgeMessage => !!m && covers(r.messages[m.key]?.mode, p.test);
+  const week = (key: string) => p.history.filter((h) => said(h, key) && daysBetween(h.day, today) < 7).length;
+  // Said less this week goes first, and a kind they answer counts for up to one time less.
+  // A good morning, when it may be said again, goes before both.
+  const turn = (m: NudgeMessage) => m.key === 'morning' ? -9 : week(m.key) - 2 * (nudgePull(p.history, m.group) - 0.5);
+  const rank = (list: NudgeOption[]) => list
+    .flatMap((o) => { const m = nudgeMessage(o.reason); return on(m) ? [{ o, m }] : []; })
+    .sort((a, b) => a.m.tier - b.m.tier || (a.m.tier === 3 ? turn(a.m) - turn(b.m) : 0) || a.m.rank - b.m.rank);
+
+  // What only this moment knows: it is their morning, the day is ending, or we are giving up for a while.
+  const moment: NudgeOption[] = [];
+  const streak = p.options.find((o) => o.reason === 'streak');
+  if (slot === 2 && streak) moment.push({ reason: 'streak_tonight', subject: null, detail: streak.detail });
+  if (pace.gap > 1 && !p.history.some((h) => h.reason === 'quieter' && h.day > lastSeen(p))) moment.push({ reason: 'quieter', subject: null, detail: {} });
+  if (slot === 1 && !byHand && (anyHour ? opening : hour) < 12) {
+    const plan = rank(p.options).find(({ o, m }) => m.tier === 3 && morningPlan(o.reason, o.detail) && !resting(m, o, p.history, today));
+    if (plan) moment.push({ reason: 'morning', subject: plan.o.reason, detail: { name: p.name, plan: plan.o.reason, about: plan.o.detail } });
+  }
+  const ranked = rank([...p.options, ...moment]);
 
   for (const { o, m } of ranked) {
     if (!byHand) {
       const rest = resting(m, o, p.history, today);
       if (rest) { skip(`${m.name}: ${rest}.`); continue; }
-      if (m.tier > 1 && last && daysBetween(last.day, today) < slow) { skip(`They did not react to the last ones, so we wait ${slow} days between them.`); continue; }
+      if (m.tier > 1 && last && daysBetween(last.day, today) < pace.gap) { skip(`They did not react to the last ones, so we wait ${pace.gap} days between them.`); continue; }
       if (m.tier === 3 && openedToday) { skip('They already opened Influnet today.'); continue; }
       if (m.tier === 3 && r.broadcast_later) { skip('A broadcast goes out later today.'); continue; }
     }
@@ -181,7 +260,7 @@ export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Da
     }
     return {
       pick: {
-        reason: m.key, subject: o.subject, detail: o.detail, channel,
+        reason: m.key, subject: o.subject, detail: o.detail, channel, slot,
         variant: p.history.filter((h) => h.reason === m.key).length % 100,
         held: !byHand && m.group !== 'collab' && isHeldBack(p, r.holdout_percent),
       },

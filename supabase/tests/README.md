@@ -111,3 +111,8 @@ flow logic under test.
   the limit, one offer for each customer, 365 days on every way of paying, and what
   the reports count. The race script opens many checkouts at the same moment for a few
   places. It commits, so only ever run it against a throwaway database.
+
+- `personal_mornings_test.sql` — migration 292, reminders on each person's own day.
+  The hour they first open Influnet (and the evening one), two reminders a day at most
+  whoever asks, the held-back group the same, the timer looking again only in the
+  second half of the day, and the older Instagram job that shares the daily place.

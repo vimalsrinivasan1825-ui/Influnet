@@ -11,8 +11,8 @@ import { recordRun, timerBody } from '@/lib/job-runs';
  * nudge_settings; CRON_SECRET works too, for running it by hand. Each run is
  * recorded (251).
  *
- * Safe to call as often as you like: who gets what is claimed in SQL, and one
- * reminder a day per person is a unique index.
+ * Safe to call as often as you like: who gets what is claimed in SQL, and
+ * two reminders a day per person at most is a unique index (292).
  */
 export const runtime = 'nodejs';
 export const maxDuration = 300;

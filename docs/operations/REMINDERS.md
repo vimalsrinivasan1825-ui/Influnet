@@ -1,6 +1,6 @@
-# Reminders: one personal message a day
+# Reminders: one personal message a day, two if it is ignored
 
-Built 2026-12-31 (migrations 285 to 287). It replaces the picker inside the First
+Built 2026-12-31 (migrations 285 to 287; personal hours and the second message, 292). It replaces the picker inside the First
 collab engine (224) and grows it from creators to brands as well. It builds on the
 owner's notification plans of 25 and 27 December 2026 (kept out of this public repo).
 
@@ -12,11 +12,18 @@ Every 10 minutes the database timer calls `/api/cron/engage`. For each person wh
 has come, `notify_people()` lists what is really waiting for them, and `pickNudge()` in
 `packages/core/src/nudge-pick.ts` chooses one or says why not:
 
-1. One a day. A broadcast, a live notice (a request, a message) or a reminder already
-   sent today means nothing more today.
-2. From 9 AM to 9 PM in India, from the hour that person usually opens Influnet.
+1. **Their own morning.** The first one goes out in the hour that person usually *first*
+   opens Influnet (the middle one of the last 30 days, from 3 days of use on). Unknown: 9 AM.
+   Never before 6 AM or from 9 PM in India. If they are already here, only what is waiting is said.
+2. **Ignored? A second, different one** in their evening (7 PM when unknown), at least 5
+   hours later, only if they have not opened Influnet that day. "In a day, at most" on the
+   console turns this off. A broadcast or a live notice today means no reminder at all.
 3. Someone waiting comes first, then steps that open Influnet up, new work, and habit last.
-4. Three in a row that brought nothing back: every second day. Seven: once a week.
+   Among the last ones, the kind this person has answered before goes ahead.
+4. **Silence changes the plan** (`nudgePace()`), counted in days we reminded them since they
+   were last here: under 5, up to two a day; 5 to 9, one, in the evening instead; 10 to 14,
+   every 3 days, and we say once that we send fewer; 15 on, weekly. After 60 days away
+   nothing. Opening Influnet once starts it from the top.
 5. Each message has its own gap and its own limit, and stops when the thing is done.
 6. Reminders turned off by the person, and suspended accounts, are always respected.
 
@@ -37,12 +44,13 @@ The console's "Who gets what", the timer and the tests all call the same functio
 |---|---|---|
 | Stop everything | anyone who manages the section | Nothing goes out from the next run |
 | Reminders go to | super admin | Off, test accounts only, everyone |
+| In a day, at most | super admin | One, or two when the first is ignored |
 | Email when no phone | super admin | The same three |
 | Get nothing, of every 100 | super admin | Held back, to compare. 0 until it is set; 10 is a good start |
 | Each message | section managers; "everyone" super admin only | Off, test accounts only, everyone |
 
 A message reaches real people only when **both** the main switch and its own are on
-everyone. The 11 new messages ship off. The 20 that already existed keep "everyone",
+everyone. The 11 messages new in 285 ship off, and the 5 new in 292 ship for test accounts. The 20 that already existed keep "everyone",
 which means nothing until the main switch does too.
 
 `BROADCAST_DRY_RUN=true` on a server records messages and sends none.
@@ -71,12 +79,14 @@ which means nothing until the main switch does too.
 ## Changing it
 
 - A new message: a row in `NUDGE_MESSAGES` (`packages/core/src/nudges.ts`), its rows in
-  `notify_people()`, and its goal in `nudge_goal_met()`. A test checks its words, its
+  `notify_people()`, and its goal in `nudge_goal_met()`. Four are worked out in `pickNudge()`
+  instead, because they depend on the moment: `turn`, `morning`, `streak_tonight`, `quieter`. A test checks its words, its
   length, and that a tap opens a screen the app has. It is off until switched on.
 - Say only what the database knows. No invented counts, no "brands are looking for you".
 - **What Influnet is, in every line** (the owner, 2026-12-31): a brand that wants to work
   with a creator gets their Influnet link, opens it, signs up and sends the request, and the
-  project is run here. Influnet does not hand out projects, so nothing may hint that work is
+  project is run here: agree, get paid properly, and end with a stronger page for the next
+  brand. Influnet does not hand out projects, so nothing may hint that work is
   waiting unless a real request or campaign is there.
 - The collab reward comes from `first_collab_settings.reward_months`. Never write a period.
 - Tables: `nudge_settings`, `nudge_kinds` (switch and words per message), `nudge_log`

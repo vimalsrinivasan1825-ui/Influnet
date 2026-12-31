@@ -401,7 +401,89 @@ const LIST: NudgeMessage[] = [
     sample: { count: 4 },
   },
 
+  {
+    key: 'one_place', name: 'Run your own deals here', audience: 'creator', group: 'steps', tier: 3, rank: 1, every: 5, times: 8,
+    who: 'Creators who can take a request and have no project running.',
+    stops: 'While a project is running, or after 8 reminders in two months.',
+    opens: 'Their profile, where the link is copied', goal: 'A brand sent them a request',
+    link: '/dashboard/profile',
+    vars: () => ({}),
+    words: { one: [
+      ['Got a brand in your DMs?', 'Send them your Influnet link. Price, work and payment stay in one place.'],
+      ['Agree the price before you shoot', 'Run the deal here, and both of you say yes to the amount first.'],
+      ['Know what is paid and what is not', 'Run your next deal on Influnet and follow every payment.'],
+      ['A deal deserves more than a DM', 'Terms, drafts and payment, step by step. It starts with your link.'],
+      ['Finish a deal, get a rating', 'Run it here and the brand can rate you. The next one sees it on your page.'],
+    ] },
+    sample: {},
+  },
+
   // ── Coming back ───────────────────────────────────────────────────────
+  {
+    key: 'morning', name: 'Good morning, and one thing for today', audience: 'both', group: 'habit', tier: 3, rank: 0.5, every: 2,
+    who: 'Anyone whose usual first hour is before noon, in that hour, when there is something small to do.',
+    stops: 'When they have been here, or there is nothing to do. Every second morning at most.',
+    opens: 'The thing it is about', goal: 'Opened Influnet',
+    link: (d) => {
+      const m = nudgeMessage(text(d.plan));
+      return !m ? '/dashboard/home' : typeof m.link === 'function' ? m.link((d.about ?? {}) as NudgeDetail) : m.link;
+    },
+    vars: (d) => ({ name: firstName(d.name), today: morningPlan(text(d.plan), (d.about ?? {}) as NudgeDetail) ?? 'Open Influnet and see where you are.' }),
+    words: { one: [
+      ['Good morning{name}', '{today}'],
+      ['One thing for today{name}', '{today}'],
+      ['Start your day with this{name}', '{today}'],
+      ['Morning{name}. Two minutes?', '{today}'],
+    ] },
+    sample: { name: 'Maya Rao', plan: 'portfolio', about: { count: 2 } },
+  },
+  {
+    key: 'streak_tonight', name: 'The streak ends tonight', audience: 'creator', group: 'habit', tier: 2, rank: 7, every: 1,
+    who: 'Creators on a run of 2 days or more who let the first reminder pass and have not been here by their evening.',
+    stops: 'When they open Influnet, or the run ends.',
+    opens: 'Home', goal: 'Opened Influnet',
+    link: '/dashboard/home',
+    vars: (d) => ({ days: n(d.days) }),
+    words: { one: [
+      ['Your {days} day streak ends tonight', 'One tap keeps it going.'],
+      ['{days} days in a row. Not today?', 'There is still time. Open Influnet before midnight.'],
+      ['Still time to save your streak', 'You are {days} days in. Open Influnet today to keep it.'],
+    ] },
+    sample: { days: 6 },
+  },
+  {
+    key: 'away', name: 'Been away for a few days', audience: 'creator', group: 'habit', tier: 3, rank: 0, every: 3, times: 6,
+    who: 'Creators who have not opened Influnet for 3 days or more.',
+    stops: 'When they come back, or after 6 reminders in two months.',
+    opens: 'Who viewed their profile when several people did, or Home', goal: 'Opened Influnet',
+    link: (d) => (num(d.count) > 1 ? '/dashboard/profile-viewers' : '/dashboard/home'),
+    vars: (d) => ({ days: plural(d.days, 'day'), people: plural(d.count, 'person', 'people') }),
+    words: {
+      one: [
+        ['{days} since you were here', 'Take two minutes and see if your page still shows your best work.'],
+        ['Posted something good lately?', 'Add it to your Influnet page, so the next brand you talk to sees it.'],
+        ['Did your price change?', 'Check what your page says before you send it to a brand.'],
+      ],
+      many: [
+        ['{people} saw your page', 'That was while you were away. See who looked.'],
+        ['While you were away', '{people} opened your page. Is it up to date?'],
+      ],
+    },
+    sample: { days: 4, count: 0 },
+  },
+  {
+    key: 'quieter', name: 'We will send fewer', audience: 'both', group: 'habit', tier: 2, rank: 8, every: 30,
+    who: 'Anyone who ignored reminders on 10 days in a row. Said once, and from then on it is true.',
+    stops: 'After one. When they come back, everything starts again.',
+    opens: 'Home', goal: 'Opened Influnet',
+    link: '/dashboard/home',
+    vars: () => ({}),
+    words: { one: [
+      ['These reminders are not helping', 'So we will send fewer. Open Influnet any time and carry on where you left off.'],
+      ['We will be quieter from now on', 'Want them back? Open Influnet and we start again.'],
+    ] },
+    sample: {},
+  },
   {
     key: 'streak', name: 'Keep the streak', audience: 'creator', group: 'habit', tier: 3, rank: 1, every: 2,
     who: 'Creators on a run of 2 days or more who have not opened Influnet today.',
@@ -433,6 +515,32 @@ const LIST: NudgeMessage[] = [
     sample: { person: 'Maya Rao', title: 'Diwali reel' },
   },
 ];
+
+/** ", Maya", or nothing when the name would not read well on a lock screen. */
+function firstName(name: unknown) {
+  const first = text(name, 60).split(' ')[0] ?? '';
+  return /^[\p{L}\p{M}]{2,14}$/u.test(first) ? `, ${first.charAt(0).toUpperCase()}${first.slice(1)}` : '';
+}
+
+const DM = 'Talking to a brand in your DMs? Send your Influnet link and run the deal here.';
+const PLAN: Record<string, (d: NudgeDetail) => string> = {
+  setup: (d) => `Finish your profile: ${isSetupKey(d.item) ? SETUP[d.item].short.toLowerCase() : 'one small thing'}. A stronger page helps every brand you send it to.`,
+  portfolio: (d) => `Add ${num(d.count) ? 'one more piece' : 'a first piece'} of past work. A brand who opens your link sees it first.`,
+  verify: () => 'Verify your Instagram. It takes about a minute, and brands see the page is really yours.',
+  share_link: () => DM,
+  one_place: () => DM,
+  viewed: (d) => `${plural(d.count, 'person', 'people')} opened your page in the last three days. See who.`,
+  campaigns: (d) => `${plural(d.count, 'campaign is', 'campaigns are')} open to you. See if one suits you.`,
+  streak: (d) => `Make it ${n(num(d.days) + 1)} days in a row. One tap does it.`,
+  star: () => "Collect today's star. One tap does it.",
+  draft_campaign: (d) => `${text(d.title, 30) || 'Your campaign'} is still a draft. Publish it when it is ready.`,
+  quiet_campaign: (d) => `Nobody applied to ${text(d.title, 30) || 'your campaign'} yet. Send a request to a creator you like.`,
+  first_campaign: () => 'Tell creators what you need. A first campaign takes about 5 minutes.',
+  saved_creators: (d) => `You saved ${text(d.person, 20) || 'a creator'}. Send a request and see if they are free.`,
+  looked_creators: (d) => `You looked at ${plural(d.count, 'creator')} this week. Send one a request.`,
+};
+/** One small thing for this morning, or null when it is not a morning kind of thing. */
+export const morningPlan = (reason: string, d: NudgeDetail): string | null => PLAN[reason]?.(d) ?? null;
 
 function handle(d: NudgeDetail) {
   const h = text(d.handle, 30).replace(/^@/, '');

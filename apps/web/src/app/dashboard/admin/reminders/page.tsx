@@ -20,7 +20,7 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 
 type Mode = "off" | "test" | "everyone";
 type Tab = "results" | "messages" | "plan" | "reach";
-type Plan = { user_id: string; name: string | null; creator: boolean; test: boolean; message: string | null; title: string | null; body: string | null; channel: string | null; held: boolean; why: string };
+type Plan = { user_id: string; name: string | null; creator: boolean; test: boolean; message: string | null; title: string | null; body: string | null; channel: string | null; held: boolean; why: string; when: string };
 
 const MODES: Record<Mode, string> = { off: "Off", test: "Test accounts only", everyone: "Everyone" };
 const GROUPS: [NudgeMessage["group"], string][] = [["waiting", "Someone is waiting"], ["work", "New work and interest"], ["steps", "Steps that open Influnet up"], ["habit", "Coming back"], ["collab", "The Influnet collab"]];
@@ -64,7 +64,7 @@ export default function RemindersPage() {
   };
 
   return (
-    <AdminPage eyebrow="Engagement" title="Reminders" subtitle="One useful message a day at most, picked from what each person did" icon={<BellRing />} error={error}
+    <AdminPage eyebrow="Engagement" title="Reminders" subtitle="One useful message at the hour each person opens Influnet, and a second one if they ignore it" icon={<BellRing />} error={error}
       actions={<Button variant="surface" size="lg" onClick={reload}>Refresh</Button>}>
       {msg && (
         <p role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start justify-between gap-4 rounded-lg bg-content px-4 py-3 text-sm font-semibold text-surface-card shadow-lg">
@@ -81,7 +81,7 @@ export default function RemindersPage() {
         { label: "Did it", value: nf.format(t.acted ?? 0), tone: "success", hint: "The thing the message was about" },
       ]} />
       <p className="text-sm text-content-soft">
-        Also today: {nf.format(o.notices ?? 0)} live notices such as requests and messages, {nf.format(o.broadcast ?? 0)} people got a broadcast, {nf.format(o.by_hand ?? 0)} sent by hand or as collab news. Anyone who got one of these gets no reminder today.
+        Also today: {nf.format(o.notices ?? 0)} live notices such as requests and messages, {nf.format(o.broadcast ?? 0)} people got a broadcast, {nf.format(o.by_hand ?? 0)} sent by hand or as collab news. Anyone who got a notice or a broadcast gets no reminder today.
       </p>
 
       <div className="overflow-x-auto pb-1">
@@ -143,9 +143,10 @@ function Switches({ s, on, isSuper, canManage, setMode, change }: {
   return (
     <SectionCard eyebrow="Switches" title={s.mode === "off" ? "Stopped. Nobody gets a reminder." : s.mode === "test" ? "On for test accounts only" : "On for everyone"}
       action={canManage && s.mode !== "off" ? <Button variant="destructive" size="lg" onClick={() => void change({ mode: "off" }, "Stopped. Nothing more goes out.")}>Stop everything</Button> : undefined}>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Labeled label="Reminders go to"><Select value={s.mode} options={MODES} disabled={!isSuper} onChange={(v) => setMode("mode", v as Mode)} /></Labeled>
         <Labeled label="Email when no phone"><Select value={s.email_mode} options={MODES} disabled={!isSuper} onChange={(v) => setMode("email_mode", v as Mode)} /></Labeled>
+        <Labeled label="In a day, at most"><Select value={String(s.per_day)} options={{ 1: "One", 2: "Two, if ignored" }} disabled={!isSuper} onChange={(v) => void change({ per_day: Number(v) }, "Saved.")} /></Labeled>
         <Labeled label="Get nothing, of every 100"><Input inputMode="numeric" value={held} disabled={!isSuper} onChange={(e) => setHeld(digits(e.target.value))} /></Labeled>
         <Labeled label="Reminder emails a day"><Input inputMode="numeric" value={daily} disabled={!isSuper} onChange={(e) => setDaily(digits(e.target.value))} /></Labeled>
       </div>
@@ -259,6 +260,7 @@ function WhoGetsWhat() {
           { key: "title", label: "Message", className: "min-w-52", render: (r: Plan) => <><p className="font-semibold text-content">{r.title}</p><p className="text-content-soft">{r.body}</p></> },
           { key: "channel", label: "By", render: (r: Plan) => r.held ? <Badge size="sm" variant="warning">Held back, to compare</Badge> : CHANNEL[r.channel ?? ""] },
         ] : []),
+        { key: "when", label: "Their hours", className: "min-w-40", render: (r: Plan) => r.when },
         { key: "why", label: "Why", className: "min-w-44", render: (r: Plan) => <span className="text-content-soft">{r.why}</span> },
       ]} />
       <p className="px-5 pt-3 text-sm text-content-soft sm:px-6">Up to 500 people, most recently active first. The hour of the day is ignored here; the timer waits for each person&apos;s own hour.</p>
