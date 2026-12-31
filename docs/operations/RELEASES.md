@@ -3,6 +3,21 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, third: `3ee5df5f` (PR 134), and an update for iPhone 1.0.2
+
+- **New in the app:** App Store iPhones below 1.0.3 see "Update Influnet" at each opening, first of the
+  pop-ups, with a button to the App Store. No other phone sees it.
+- **New in the console:** broadcasts can go to "iPhones older than 1.0.3".
+- **Published by hand after the merge:** the update job with `iphone_version=1.0.2`, group
+  `b52d7607-d135-4a38-b2df-0592a73d6dc6`. Those iPhones had been on the code of 2026-12-29 and now have
+  this release too. Later releases skip them again unless the job is run for them.
+- **Released from** `release/2026-12-31-3`, so newer work on dev was left out. No migrations.
+- **Checked:** unit tests; the card on dev in a browser posing as iPhone 1.0.2 and 1.0.3; all three live
+  updates downloaded whole and pointing at the live server.
+- **Not checked:** a real iPhone on 1.0.2. No notification was sent.
+- **Way back:** tag `before-2026-12-31-3` (website `1cb28168`). For the app, the groups of PR 132 below; for
+  iPhone 1.0.2, republish the group that holds update `01a2c080-70d3-7f0f-9f8b-eb3448a4547b`.
+
 ## 2026-12-31, second: `1cb28168` (PR 132)
 
 - **New in the app:** creators are asked to turn on notifications each time they open it until they are
