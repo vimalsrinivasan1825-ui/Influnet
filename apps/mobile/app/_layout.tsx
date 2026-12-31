@@ -360,7 +360,7 @@ export default function RootLayout() {
           <AppRatingHost />
 
           {/* The explanation shown before the OS notification prompt: after a meaningful
-              action, and to a creator at each opening until they are on (lib/push-prompt.ts). */}
+              action, and to creators and brands at each opening until they are on (lib/push-prompt.ts). */}
           <PushAskHost enabled={introDone} />
           <PushPrompt />
 
