@@ -1,10 +1,11 @@
-// Prove migration 270 WITHOUT applying it (one transaction that always aborts).
+// Prove migrations 270 and 271 WITHOUT applying it (one transaction that always aborts).
 //   Assigning, calls, call backs, notes, the filters, and who may read them.
 // Usage: node --env-file=apps/web/.env.local tests/e2e/prove-270-rollback.mjs
 import { readFileSync } from 'node:fs';
 import { sql, PROJECT_REF } from './lib/sql.mjs';
 
-const migration = readFileSync(new URL('../../supabase/migrations/270_first_collab_followup.sql', import.meta.url), 'utf8');
+const migration = ['270_first_collab_followup', '271_first_collab_report_city']
+  .map((f) => readFileSync(new URL(`../../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n');
 const body = `
 SET LOCAL lock_timeout = '3s';
 ${migration}
@@ -16,13 +17,13 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM public.push_devices d WHERE d.user_id = ip.user_id) LIMIT 1;
   DELETE FROM public.first_collab_help; DELETE FROM public.first_collabs;
   INSERT INTO public.first_collabs (user_id, followers, goal_views) VALUES (maker, 12000, 5000);
-  UPDATE public.influencer_profiles SET languages = '["Tamil","English"]' WHERE user_id = maker;
+  UPDATE public.influencer_profiles SET languages = '["Tamil","English"]', city = 'Madurai' WHERE user_id = maker;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', boss, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   PERFORM set_config('request.jwt.claim.sub', boss::text, true);
 
   r := r || jsonb_build_object('help_off_at_first', (SELECT NOT help_open FROM public.first_collab_settings));
   rep := public.admin_first_collab_report(p_filter => 'needs');
-  r := r || jsonb_build_object('unreachable_needs_us', rep -> 'total', 'languages', rep -> 'languages', 'boss_on_team', rep -> 'team' @> jsonb_build_array(jsonb_build_object('id', boss)));
+  r := r || jsonb_build_object('unreachable_needs_us', rep -> 'total', 'languages', rep -> 'languages', 'city', rep -> 'rows' -> 0 -> 'location', 'boss_on_team', rep -> 'team' @> jsonb_build_array(jsonb_build_object('id', boss)));
   r := r || jsonb_build_object('tamil', public.admin_first_collab_report(p_language => 'Tamil') -> 'total', 'hindi', public.admin_first_collab_report(p_language => 'Hindi') -> 'total');
 
   r := r || jsonb_build_object('assigned', public.first_collab_assign(ARRAY[maker], boss, boss));
@@ -56,6 +57,7 @@ const want = {
   no_answer_keeps_request: 1, call_back_due: 1, used_their_number: '+919876543210',
   after_answer: { needs: false, last: 'connected', done: true, help: null, back: null },
   history: ['team_call', 'team_call', 'team_note'], creator_reads_report: '42501', direct_rpc: false, direct_table: false,
+  city: 'Madurai',
 };
 const sorted = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
 let got;
