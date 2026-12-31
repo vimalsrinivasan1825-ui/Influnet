@@ -41,7 +41,7 @@ export function isActivePage(pathname: string, href: string) {
   return pathname === href || (href !== "/dashboard/admin" && pathname.startsWith(href + "/"));
 }
 
-const TIER_LABEL = { super: "Developer console", admin: "Admin console", staff: "Staff console" } as const;
+const TIER_LABEL = { super: "Admin console", admin: "Admin console", staff: "Staff console" } as const;
 
 function Panel({
   access,

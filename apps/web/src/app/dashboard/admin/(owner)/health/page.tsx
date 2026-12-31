@@ -142,7 +142,7 @@ export default function AdminHealthPage() {
             />
             <StatCard
               label="Supabase project"
-              value={health.environment.supabase_project ?? "—"}
+              value={<span className="text-base [overflow-wrap:anywhere]">{health.environment.supabase_project ?? "—"}</span>}
               tone="info"
             />
             <StatCard

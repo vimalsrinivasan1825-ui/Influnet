@@ -221,7 +221,7 @@ export default function TeamPage() {
       </SectionCard>
 
       {data && data.me.tier === "super" && data.supers.length > 0 && (
-        <SectionCard eyebrow="Developer" title="Super admins">
+        <SectionCard eyebrow="Full access" title="Super admins">
           <ul className="-mx-5 divide-y divide-hairline sm:-mx-6">
             {data.supers.map((s) => (
               <li key={s.user_id} className="flex items-center gap-3 px-5 py-3 sm:px-6">
