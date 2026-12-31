@@ -13,7 +13,7 @@ export async function DELETE(req: Request) {
   try {
     const auth = await withOwner(req);
     if (!auth.ok) return auth.res;
-    const parsed = z.strictObject({ session_ids: z.array(z.uuid()).min(1).max(200) }).safeParse(await req.json().catch(() => null));
+    const parsed = z.strictObject({ session_ids: z.array(z.uuid()).min(1).max(5000) }).safeParse(await req.json().catch(() => null));
     if (!parsed.success) return jsonError(400, 'session_ids is required');
     const ids = parsed.data.session_ids.filter((id) => id !== sessionIdOf(req));
     if (ids.length === 0) return jsonError(400, 'This is the sign-in you are using now. Use Sign out instead.');

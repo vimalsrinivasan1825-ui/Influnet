@@ -25,6 +25,8 @@ import { DeveloperGate } from "@/components/dashboard/admin/developer-gate";
 import { dateTime } from "@/components/dashboard/admin/kit";
 
 const REFRESH_MS = 30_000;
+/** How many of a person's sign-ins show before "Show all". */
+const FIRST = 3;
 const RANGES = [
   { hours: 1, label: "Last hour" },
   { hours: 24, label: "24 hours" },
@@ -44,6 +46,7 @@ const TIER: Record<string, string> = { owner: "Owner", super: "Super admin", adm
 
 interface Session {
   session_id: string;
+  user_id: string;
   name: string | null;
   email: string | null;
   tier: string;
@@ -244,7 +247,14 @@ function Admins({ data, reload }: { data: Control; reload: () => Promise<void> }
   const [sure, setSure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** People whose every sign-in is listed, not only the newest. */
+  const [all, setAll] = useState<string[]>([]);
   const others = data.sessions.filter((s) => s.session_id !== data.current);
+  // Newest first already, so a person is placed by their latest sign-in.
+  const people = [...new Set(data.sessions.map((s) => s.user_id))].map((id) => {
+    const theirs = data.sessions.filter((s) => s.user_id === id);
+    return { id, theirs, endable: theirs.filter((s) => s.session_id !== data.current).map((s) => s.session_id) };
+  });
 
   const pageName = (path: string) => {
     if (path === "other") return "Not known";
@@ -264,7 +274,7 @@ function Admins({ data, reload }: { data: Control; reload: () => Promise<void> }
 
   return (
     <Section
-      title={`Admins signed in (${data.sessions.length})`}
+      title={`Admins signed in (${people.length})`}
       note="Every sign-in that still works, with the pages it opened in the last 30 days."
       action={
         others.length > 0 && (
@@ -275,55 +285,74 @@ function Admins({ data, reload }: { data: Control; reload: () => Promise<void> }
       }
     >
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <Card className="divide-y divide-hairline p-0">
-        {data.sessions.map((s) => {
-          const mine = s.session_id === data.current;
-          return (
-            <div key={s.session_id} className="p-4">
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-                <div className="min-w-0 flex-1 basis-64">
-                  <p className="flex flex-wrap items-center gap-2 font-medium text-content">
-                    {s.name || s.email}
-                    <Badge>{TIER[s.tier] ?? s.tier}</Badge>
-                    {mine && <Badge variant="success">You, now</Badge>}
-                    {!s.two_step && <Badge variant="warning">Password only</Badge>}
-                  </p>
-                  <p className="mt-0.5 break-words text-sm text-content-muted">
-                    {s.email}. {deviceName(s.user_agent)}{s.ip ? `, ${s.ip}` : ""}
-                  </p>
-                  <p className="mt-0.5 text-sm text-content-soft">
-                    Signed in {dateTime(s.created_at)}. Last active {lastSeen(s.last_seen_at)}.
-                  </p>
-                </div>
-                <div className="text-sm text-content-soft">
-                  <p>{duration(s.minutes_today)} today</p>
-                  <p>{count(s.requests)} requests</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" aria-expanded={open === s.session_id} disabled={s.pages.length === 0} onClick={() => setOpen(open === s.session_id ? null : s.session_id)}>
-                    {s.pages.length === 0 ? "No pages yet" : `Pages (${s.pages.length})`}
-                  </Button>
-                  {!mine && (
-                    <Button size="sm" variant={sure === s.session_id ? "destructive" : "outline"} disabled={busy} onClick={() => end(s.session_id, [s.session_id])}>
-                      {sure === s.session_id ? "Yes, sign out" : "Sign out"}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {open === s.session_id && (
-                <ul className="mt-3 space-y-1.5 border-t border-hairline pt-3 text-sm">
-                  {s.pages.map((p) => (
-                    <li key={p.page} className="flex flex-wrap justify-between gap-x-4">
-                      <span className="text-content">{pageName(p.page)}</span>
-                      <span className="text-content-muted">{duration(p.minutes)}, last {lastSeen(p.last_at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+      {people.map(({ id, theirs, endable }) => (
+        <Card key={id} className="divide-y divide-hairline p-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+            <div className="min-w-0 flex-1 basis-64">
+              <h3 className="flex flex-wrap items-center gap-2 font-semibold text-content">
+                {theirs[0].name || theirs[0].email}
+                <Badge>{TIER[theirs[0].tier] ?? theirs[0].tier}</Badge>
+              </h3>
+              <p className="mt-0.5 break-words text-sm text-content-muted">
+                {theirs[0].email}. {count(theirs.length)} {theirs.length === 1 ? "sign-in" : "sign-ins"}.
+              </p>
             </div>
-          );
-        })}
-      </Card>
+            {endable.length > 1 && (
+              <Button size="sm" variant={sure === id ? "destructive" : "outline"} disabled={busy} onClick={() => end(id, endable)}>
+                {sure === id ? `Yes, sign out ${endable.length}` : `Sign out all ${endable.length}`}
+              </Button>
+            )}
+          </div>
+          {(all.includes(id) ? theirs : theirs.slice(0, FIRST)).map((s) => {
+            const mine = s.session_id === data.current;
+            return (
+              <div key={s.session_id} className="p-4">
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+                  <div className="min-w-0 flex-1 basis-64 text-sm">
+                    <p className="flex flex-wrap items-center gap-2 text-content">
+                      {deviceName(s.user_agent)}{s.ip ? `, ${s.ip}` : ""}
+                      {mine && <Badge variant="success">You, now</Badge>}
+                      {!s.two_step && <Badge variant="warning">Password only</Badge>}
+                    </p>
+                    <p className="mt-0.5 text-content-soft">
+                      Signed in {dateTime(s.created_at)}. Last active {lastSeen(s.last_seen_at)}.
+                    </p>
+                  </div>
+                  <div className="text-sm text-content-soft">
+                    <p>{duration(s.minutes_today)} today</p>
+                    <p>{count(s.requests)} requests</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" aria-expanded={open === s.session_id} disabled={s.pages.length === 0} onClick={() => setOpen(open === s.session_id ? null : s.session_id)}>
+                      {s.pages.length === 0 ? "No pages yet" : `Pages (${s.pages.length})`}
+                    </Button>
+                    {!mine && (
+                      <Button size="sm" variant={sure === s.session_id ? "destructive" : "outline"} disabled={busy} onClick={() => end(s.session_id, [s.session_id])}>
+                        {sure === s.session_id ? "Yes, sign out" : "Sign out"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {open === s.session_id && (
+                  <ul className="mt-3 space-y-1.5 border-t border-hairline pt-3 text-sm">
+                    {s.pages.map((p) => (
+                      <li key={p.page} className="flex flex-wrap justify-between gap-x-4">
+                        <span className="text-content">{pageName(p.page)}</span>
+                        <span className="text-content-muted">{duration(p.minutes)}, last {lastSeen(p.last_at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+          {theirs.length > FIRST && !all.includes(id) && (
+            <div className="p-4">
+              <Button size="sm" variant="ghost" onClick={() => setAll([...all, id])}>Show all {count(theirs.length)}</Button>
+            </div>
+          )}
+        </Card>
+      ))}
     </Section>
   );
 }
