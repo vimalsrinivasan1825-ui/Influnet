@@ -202,8 +202,8 @@ describe('the readers', () => {
     let queries = 0;
     const costs = { properties: { columns: [{ name: 'Cost' }, { name: 'ServiceName' }, { name: 'Currency' }], rows: [[10, 'Registry', 'INR']] } };
     const fetch = vi.fn(async (url: string) => {
-      if (url.includes('login.microsoftonline.com')) return Response.json({ access_token: 'tok' });
-      if (!url.includes('management.azure.com')) return Response.json({});
+      if (new URL(url).hostname === 'login.microsoftonline.com') return Response.json({ access_token: 'tok' });
+      if (new URL(url).hostname !== 'management.azure.com') return Response.json({});
       queries += 1;
       return queries === 1 ? new Response('{}', { status: 429 }) : Response.json(costs);
     });
