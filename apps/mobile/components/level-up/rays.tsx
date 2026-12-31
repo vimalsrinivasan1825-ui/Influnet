@@ -16,17 +16,16 @@ import Animated, {
 
 const WEDGES = 14;
 
-/** `halo` is the white glow in the middle. `pace` 2 is half speed. */
-export function Rays({ size, color, halo = true, pace = 1 }: { size: number; color: string; halo?: boolean; pace?: number }) {
+export function Rays({ size, color }: { size: number; color: string }) {
   const still = useReducedMotion();
   const turn = useSharedValue(0);
   const grow = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     if (still) return;
-    grow.value = withDelay(180 * pace, withTiming(1, { duration: 700 * pace, easing: Easing.out(Easing.cubic) }));
-    turn.value = withRepeat(withTiming(1, { duration: 32_000 * pace, easing: Easing.linear }), -1);
+    grow.value = withDelay(180, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    turn.value = withRepeat(withTiming(1, { duration: 32_000, easing: Easing.linear }), -1);
     return () => cancelAnimation(turn);
-  }, [still, turn, grow, pace]);
+  }, [still, turn, grow]);
   const style = useAnimatedStyle(() => ({
     opacity: grow.value,
     transform: [{ rotate: `${turn.value * 360}deg` }, { scale: 0.6 + grow.value * 0.4 }],
@@ -56,7 +55,7 @@ export function Rays({ size, color, halo = true, pace = 1 }: { size: number; col
         </Defs>
         <G>
           <Path d={wedges} fill={`url(#ray${id})`} />
-          {halo ? <Circle cx={c} cy={c} r={c * 0.62} fill={`url(#halo${id})`} /> : null}
+          <Circle cx={c} cy={c} r={c * 0.62} fill={`url(#halo${id})`} />
         </G>
       </Svg>
     </Animated.View>
@@ -66,7 +65,7 @@ export function Rays({ size, color, halo = true, pace = 1 }: { size: number; col
 const PIECES = 34;
 
 /** One scrap of paper: thrown up from behind the medal, then drifting down. */
-function Scrap({ i, color, from, width, height, pace }: { pace: number; i: number; color: string; from: { x: number; y: number }; width: number; height: number }) {
+function Scrap({ i, color, from, width, height }: { i: number; color: string; from: { x: number; y: number }; width: number; height: number }) {
   const v = useSharedValue(0);
   // Fixed per scrap, from its index: no Math.random in render.
   const r = (n: number) => {
@@ -80,7 +79,7 @@ function Scrap({ i, color, from, width, height, pace }: { pace: number; i: numbe
   const h = r(5) > 0.5 ? w * 0.5 : w;
 
   useEffect(() => {
-    v.value = withDelay(r(6) * 260 * pace, withTiming(1, { duration: (2300 + r(7) * 1500) * pace, easing: Easing.out(Easing.quad) }));
+    v.value = withDelay(r(6) * 260, withTiming(1, { duration: 2300 + r(7) * 1500, easing: Easing.out(Easing.quad) }));
     return () => cancelAnimation(v);
     // Each scrap is thrown once, when it mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,14 +97,14 @@ function Scrap({ i, color, from, width, height, pace }: { pace: number; i: numbe
   return <Animated.View style={[{ position: 'absolute', left: from.x, top: from.y, width: w, height: h, borderRadius: r(8) > 0.7 ? w / 2 : 1.5, backgroundColor: color }, style]} />;
 }
 
-export function PaperBurst({ colors, top, pace = 1 }: { colors: string[]; top: number; pace?: number }) {
+export function PaperBurst({ colors, top }: { colors: string[]; top: number }) {
   const still = useReducedMotion();
   const { width, height } = useWindowDimensions();
   if (still) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {Array.from({ length: PIECES }, (_, i) => (
-        <Scrap key={i} i={i} pace={pace} color={colors[i % colors.length]} from={{ x: width / 2, y: top }} width={width} height={height} />
+        <Scrap key={i} i={i} color={colors[i % colors.length]} from={{ x: width / 2, y: top }} width={width} height={height} />
       ))}
     </View>
   );
