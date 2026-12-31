@@ -46,7 +46,7 @@ async function viewerFrom(req: Request): Promise<string | null> {
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } },
+      { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } },
     );
     const { data } = await supabase.auth.getUser();
     return data.user?.id ?? null;
