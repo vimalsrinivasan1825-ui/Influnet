@@ -17,6 +17,11 @@ is the locked version: **every new picture is drawn from it**, never from an ear
 
 Drawn but not used in the app yet: `camera`, `link`, `money`, `search`, `waiting`, and `newyear` (the poster).
 
+## Turning him off
+
+Admin → App cards & signup → **Inzu**. Phones follow within two minutes, at the next opening. The app asks
+`/api/auth/config` for `inzu`; while he is off, Home uses `components/today-list.tsx`, the card from before him.
+
 ## How he behaves (owner, 2026-12-31)
 
 He is an assistant on top of the app. **He never replaces or restyles a screen.** Sign-up and Home only.

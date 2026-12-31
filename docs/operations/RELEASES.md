@@ -3,6 +3,24 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01: `38088c49` (PR 140, then PR 141)
+
+- **New in the app:** Inzu, the mascot, on login, sign-up and Home. He appeared by himself at 12:00 AM IST;
+  the preview app shows him without waiting. Phones on older code get the "Update ready" bar.
+- **On/off:** Admin → App cards & signup → **Inzu** (super admin), also in Vendors. No row means on. Off brings
+  back the earlier opening card.
+- **New in the console:** "Send it even at night" on a broadcast. Without it, announcements still wait for 9 AM.
+- **Migration:** 296 (the switch's name).
+- **What went wrong:** the website build of PR 140 failed: a unit test imported a phone file, and the build
+  server has no phone packages. PR Checks do not see this; only the container build does. The website stayed on
+  `539a5493` until PR 141. **Wait for "Deploy Dev" to be green before merging to staging.**
+- **Notification:** "Happy New Year! 🎉 Meet Inzu" went to 147 people with the app at 12:05 AM, five minutes late
+  because of the failed build.
+- **Checked:** type checks, 1,926 unit tests, the screens in a phone-sized browser.
+- **Not checked:** a real phone.
+- **Way back:** switch Inzu off. For the code, tag `before-2027-01-01`; for the app, roll back groups
+  `735627bf-e2ae-4e58-9dbb-8c493d23b2db` (Android) and `a137a582-fda6-43f9-ab72-31fe493b74e8` (iPhone 1.0.3).
+
 ## 2026-12-31, sixth: `539a5493` (PR 139)
 
 - **New:** the Plan screen of the Play Store app shows the Pro price and the year offer. The App Store
