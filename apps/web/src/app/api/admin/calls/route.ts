@@ -19,7 +19,7 @@ const CallSchema = z.object({
   contact_phone: z.string().trim().max(40).optional(),
   email: z.string().email().optional(),
   direction: z.enum(['outgoing', 'incoming']).default('outgoing'),
-  purpose: z.enum(['onboarding', 'sales', 'renewal', 'payment', 'support', 'other']),
+  purpose: z.enum(['onboarding', 'sales', 'renewal', 'payment', 'support', 'first_collab', 'other']),
   outcome: Outcome,
   duration_minutes: z.number().int().min(0).max(600).nullable().optional(),
   notes: z.string().trim().max(2000).optional(),

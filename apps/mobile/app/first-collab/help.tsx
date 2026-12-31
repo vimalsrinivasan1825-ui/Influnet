@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { HELP_TIMES, isValidIndianPhone, sanitizePhoneInput, type HelpTime, type HelpWay } from '@influnet/core';
+import { collabHelpOpen, HELP_TIMES, isValidIndianPhone, sanitizePhoneInput, type HelpTime, type HelpWay } from '@influnet/core';
 import { noteCollabOpen, useFirstCollab } from '@/lib/first-collab';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
@@ -38,6 +38,12 @@ export default function FirstCollabHelp() {
           <Txt variant="body" tone="soft" center>{way === 'call' ? 'Someone from Influnet calls you about your collab.' : 'You will find our answer in Help & support, and we send you a notification.'}</Txt>
           {way === 'app' ? <Button variant="secondary" label="Open support" onPress={() => router.replace('/support')} /> : null}
           <Button variant="brand" label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/first-collab'))} />
+        </View>
+      ) : state && !collabHelpOpen(state.terms) ? (
+        <View style={{ gap: t.spacing.lg }}>
+          <Txt variant="title1" center accessibilityRole="header">{state.help ? 'We have your request' : 'Ask in the chat'}</Txt>
+          <Txt variant="body" tone="soft" center>{state.help ? (state.help.way === 'call' ? 'Someone from Influnet calls you about your collab.' : 'You will find our answer in Help & support.') : 'Our team is not taking requests right now. The chat answers your questions right away.'}</Txt>
+          <Button variant="brand" label="Open the chat" onPress={() => router.replace('/first-collab/chat')} />
         </View>
       ) : (
         <View style={{ gap: t.spacing.lg }}>

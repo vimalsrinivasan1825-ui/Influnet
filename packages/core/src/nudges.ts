@@ -37,7 +37,7 @@ const REASONS: Record<string, { link: string | ((d: Detail) => string); lines: (
       ['Your first collab is still open', 'One reel from you, Influnet Pro free for you.'],
       ['A reel idea for you', 'Your creator page in 20 seconds. Say yes and it is yours.'],
       [`${n(d.goal)} views to free Pro`, 'That is the goal for your reel. See how it works.'],
-      ['Not sure about it? Ask us', 'Tap any question, or have our team contact you.'],
+      ['Not sure about it? Ask us', 'Tap any question and read the answer right away.'],
       ['Learn how brand deals work', 'Your Influnet collab takes you through one, step by step.'],
       ['Influnet still wants to collab', `${num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : ''}One reel is all it takes.`],
       ['Pro is waiting for your reel', 'Unlimited campaign applications come with it.'],

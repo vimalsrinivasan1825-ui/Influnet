@@ -245,7 +245,7 @@ export const MODULES: Record<string, InsightModule> = {
   first_collab: {
     rpc: 'admin_first_collab_report',
     tier: 'admin',
-    args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 20), ...page(q) }),
+    args: (q) => ({ p_search: strParam(q, 'search'), p_filter: strParam(q, 'filter', 40), p_language: strParam(q, 'language', 40), ...page(q) }),
     csv: (d) => d?.rows ?? [],
   },
   first_collab_people: {
