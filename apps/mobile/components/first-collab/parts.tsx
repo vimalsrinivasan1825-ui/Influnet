@@ -73,7 +73,7 @@ export function ReelChecks({ checks }: { checks: ReelCheck[] }) {
 }
 
 /** "Not now": never a dead end. One tap says why, or asks for a person. */
-export function LaterSheet({ sheet, step, onDone }: { sheet: RefObject<SheetRef | null>; step: (b: CollabAction) => Promise<boolean>; onDone: () => void }) {
+export function LaterSheet({ sheet, step, help, onDone }: { sheet: RefObject<SheetRef | null>; step: (b: CollabAction) => Promise<boolean>; help: boolean; onDone: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const [reason, setReason] = useState<LaterReason | null>(null);
@@ -87,8 +87,10 @@ export function LaterSheet({ sheet, step, onDone }: { sheet: RefObject<SheetRef 
     <Sheet ref={sheet} title={saved ? 'It stays open for you' : 'What is holding you back?'} onClose={() => { setSaved(false); setReason(null); if (saved) onDone(); }}>
       {saved ? (
         <>
-          <Txt variant="body" tone="soft">We will remind you tomorrow. Want to talk it through with someone from Influnet?</Txt>
-          <Button variant="brand" label="Have the team contact me" onPress={() => { close(); router.push({ pathname: '/first-collab/help', params: reason ? { reason } : {} }); }} />
+          <Txt variant="body" tone="soft">{help ? 'We will remind you tomorrow. Want to talk it through with someone from Influnet?' : 'We will remind you tomorrow. Questions? The chat has the answers.'}</Txt>
+          {help
+            ? <Button variant="brand" label="Have the team contact me" onPress={() => { close(); router.push({ pathname: '/first-collab/help', params: reason ? { reason } : {} }); }} />
+            : <Button variant="brand" label="Ask a question" onPress={() => { close(); router.push('/first-collab/chat'); }} />}
           <Button variant="secondary" label="Remind me tomorrow" onPress={close} />
         </>
       ) : (

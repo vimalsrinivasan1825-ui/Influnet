@@ -1,7 +1,7 @@
 /**
  * The explanation shown BEFORE the OS notification prompt (see lib/push-prompt.ts
  * for why). Rendered once from the root layout. It shows after a meaningful action
- * called maybeAskForPush(), and to a creator at each opening until notifications are
+ * called maybeAskForPush(), and to creators and brands at each opening until notifications are
  * on (PushAskHost). The button triggers the real OS prompt, or opens the phone's
  * Settings once the phone has been told no.
  */
@@ -14,11 +14,12 @@ import { nextCelebration, PUSH_SETTINGS_STEP, pushPromptLead, type PushAsk, type
 import { useTheme } from '@/lib/theme';
 import { useAppCards } from '@/lib/app-cards';
 import { SCENE_TINT } from '@/lib/home-art';
-import { useLevelUp, useLevelUpPlayer } from '@/lib/level-up';
+import { useLevelUp } from '@/lib/level-up';
 import { useHeldForLink } from '@/lib/link-removed';
 import { PopupOpen, usePopupBusy } from '@/lib/popup-busy';
 import { pushRegistered, syncPushToken } from '@/lib/push';
-import { acceptPushPrompt, askForPushSoon, askIfPushOff, dismissPushPrompt, usePushPromptStore } from '@/lib/push-prompt';
+import { acceptPushPrompt, askForPushSoon, askIfPushOff, askOnOpening, dismissPushPrompt, usePushPromptStore } from '@/lib/push-prompt';
+import { useSession } from '@/lib/session';
 import { AWAY_MS } from '@/lib/today';
 import { ART } from '@/lib/topic-art';
 import { useGuides } from '@/components/guides/use-guides';
@@ -31,9 +32,13 @@ const TABS = ['/home', '/campaigns', '/requests', '/messages', '/projects'];
 /** Short, so it is up before the day's star has its answer. */
 const SETTLE = 300;
 
-/** Asks a creator at each opening, before the other pop-ups: they wait for `asking`. Draws nothing. */
+/** Who is asked: every creator and brand. An admin is not. */
+const useAsked = () =>
+  useSession((s) => (s.profile?.role === 'influencer' || s.profile?.role === 'business_owner' ? (s.session?.user.id ?? null) : null));
+
+/** Asks at each opening, before the other pop-ups: they wait for `asking`. Draws nothing. */
 export function PushAskHost({ enabled }: { enabled: boolean }) {
-  const player = useLevelUpPlayer();
+  const person = useAsked();
   const due = usePushPromptStore((s) => s.due);
   const path = usePathname();
   const starCard = useLevelUp((s) => !!s.card || !!nextCelebration(s.levelUp));
@@ -44,11 +49,11 @@ export function PushAskHost({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     usePushPromptStore.getState().hide();
-    askForPushSoon('opened');
-  }, [player]);
+    askOnOpening(!!person);
+  }, [person]);
 
   useEffect(() => {
-    if (!player || Platform.OS === 'web') return;
+    if (!person || Platform.OS === 'web') return;
     let left: number | null = null;
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') left = Date.now();
@@ -60,10 +65,10 @@ export function PushAskHost({ enabled }: { enabled: boolean }) {
       }
     });
     return () => sub.remove();
-  }, [player]);
+  }, [person]);
 
   const ready =
-    enabled && Platform.OS !== 'web' && !!player && !!due && TABS.includes(path) &&
+    enabled && Platform.OS !== 'web' && !!person && !!due && TABS.includes(path) &&
     !starCard && !guideOpen && !busy && !appCard && !held;
   useEffect(() => {
     if (!ready) return;
@@ -80,7 +85,9 @@ export function PushAskHost({ enabled }: { enabled: boolean }) {
 function PromptCard({ moment, how }: { moment: PushMoment; how: PushAsk }) {
   const t = useTheme();
   const size = useWindowDimensions().height < 640 ? 132 : 160;
-  const brand = moment === 'opened' || moment === 'verified';
+  const isBrand = useSession((s) => s.profile?.role === 'business_owner');
+  const opening = moment === 'opened' || moment === 'verified';
+  const title = !opening ? 'Know when it’s your move' : isBrand ? 'Don’t miss a creator' : 'Don’t miss a brand';
   const close = () => void dismissPushPrompt();
   useEffect(() => Keyboard.dismiss(), []);
   return (
@@ -92,8 +99,8 @@ function PromptCard({ moment, how }: { moment: PushMoment; how: PushAsk }) {
         ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
         head={
           <Appear index={4} distance={10} style={{ alignItems: 'center', gap: 6 }}>
-            <Txt variant="title1" center accessibilityRole="header">{brand ? 'Don’t miss a brand' : 'Know when it’s your move'}</Txt>
-            <Txt variant="body" tone="soft" center>{pushPromptLead(moment)}</Txt>
+            <Txt variant="title1" center accessibilityRole="header">{title}</Txt>
+            <Txt variant="body" tone="soft" center>{pushPromptLead(moment, isBrand)}</Txt>
           </Appear>
         }
       >

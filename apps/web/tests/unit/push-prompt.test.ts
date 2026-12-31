@@ -50,7 +50,7 @@ describe('shouldAskForPush', () => {
   });
 });
 
-describe('pushAskOnOpening (a creator, at every opening until they are on)', () => {
+describe('pushAskOnOpening (a creator or a brand, at every opening until they are on)', () => {
   it('asks with the phone\'s own question while it still can', () => {
     expect(pushAskOnOpening({ osStatus: 'undetermined', isPhysicalDevice: true })).toBe('ask');
   });
@@ -87,6 +87,12 @@ describe('parsePushPromptState', () => {
 });
 
 describe('pushPromptLead', () => {
+  it('talks to a brand about creators, and to a creator about brands', () => {
+    expect(pushPromptLead('opened', true)).toMatch(/creator/);
+    expect(pushPromptLead('opened', true)).not.toMatch(/brand/);
+    expect(pushPromptLead('opened')).toMatch(/brand/);
+  });
+
   it.each<PushMoment>(['request_sent', 'request_received', 'request_accepted', 'project_started', 'opened', 'verified'])(
     'has a line for %s that says why, not just "allow notifications"',
     (moment) => {

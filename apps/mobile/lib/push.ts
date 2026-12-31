@@ -38,13 +38,8 @@ Notifications.setNotificationHandler({
   }),
 });
 
-async function getExpoPushToken(prompt: boolean): Promise<string | null> {
-  // Simulators/emulators have no push service to register with.
-  if (!Device.isDevice) {
-    console.warn('[push] not a physical device — push tokens are unavailable here');
-    return null;
-  }
-
+/** Is this phone allowing notifications? With `prompt`, asks if it has not been asked. */
+async function permitted(prompt: boolean): Promise<boolean> {
   if (Platform.OS === 'android') {
     // MAX, not DEFAULT. Android only shows a heads-up banner for HIGH and
     // above; at DEFAULT a new message lands silently in the shade, which for a
@@ -62,17 +57,30 @@ async function getExpoPushToken(prompt: boolean): Promise<string | null> {
   if (status !== 'granted') {
     // The OS shows its permission prompt ONCE; a "Don't allow" given without
     // context is permanent. So nothing asks here on app open: only the
-    // explanation in components/push-prompt.tsx or the Settings switch passes
-    // `prompt: true`. Everyone who
+    // explanation in components/push-prompt.tsx, the sign-up step
+    // (components/notify-step.tsx) or the Settings switch passes `prompt: true`. Everyone who
     // already granted it, and every Android below 13, still registers silently.
-    if (!prompt) return null;
+    if (!prompt) return false;
     const requested = await Notifications.requestPermissionsAsync();
     status = requested.status;
   }
   if (status !== 'granted') {
     console.warn(`[push] notification permission not granted (status: ${status})`);
+    return false;
+  }
+  return true;
+}
+
+/** The phone's own question, before there is an account to register it for (sign-up). */
+export const askPushPermission = () => permitted(true);
+
+async function getExpoPushToken(prompt: boolean): Promise<string | null> {
+  // Simulators/emulators have no push service to register with.
+  if (!Device.isDevice) {
+    console.warn('[push] not a physical device — push tokens are unavailable here');
     return null;
   }
+  if (!(await permitted(prompt))) return null;
 
   const projectId: string | undefined =
     Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;

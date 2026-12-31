@@ -9,9 +9,10 @@
  * which shows components/push-prompt.tsx: a short explanation, then the OS
  * prompt only if the person says yes.
  *
- * Creators are also asked each time they open the app, and right after they verify
- * their Instagram, until notifications are on: `due` says so, and PushAskHost in
- * components/push-prompt.tsx shows it once no other pop-up has the screen.
+ * Creators and brands are also asked while signing up (components/notify-step.tsx),
+ * each time they open the app after that, and creators once they verify their
+ * Instagram, until notifications are on: `due` says so, and PushAskHost in components/push-prompt.tsx shows it once no
+ * other pop-up has the screen.
  *
  * The decision rules are pure and tested in packages/core/src/push-prompt.ts;
  * this file supplies the inputs (OS status, device, stored state) and the store
@@ -43,7 +44,7 @@ interface PushPromptStore {
   moment: PushMoment | null;
   /** What the button does: the phone's own question, or its Settings. */
   how: PushAsk;
-  /** A creator still has to be asked for this opening. */
+  /** They still have to be asked for this opening. */
   due: PushMoment | null;
   show: (moment: PushMoment, how?: PushAsk) => void;
   hide: () => void;
@@ -87,7 +88,22 @@ export async function maybeAskForPush(moment: PushMoment): Promise<void> {
   }
 }
 
-/** Ask a creator at the next quiet moment on a tab, whatever they answered before. */
+/** They answered on the sign-up step: the card does not ask again until the next opening. */
+let signupAnswer = false;
+export function answeredInSignup() {
+  signupAnswer = true;
+  askedThisRun = true;
+}
+/** Somebody is signed in: ask them for this opening, unless signing up just did. */
+export function askOnOpening(signedIn: boolean) {
+  if (signedIn && signupAnswer) {
+    signupAnswer = false;
+    return usePushPromptStore.setState({ due: null });
+  }
+  askForPushSoon('opened');
+}
+
+/** Ask at the next quiet moment on a tab, whatever they answered before. */
 export const askForPushSoon = (moment: PushMoment) => usePushPromptStore.setState({ due: moment });
 
 /** Puts the card up if notifications are off on this phone. `still` is false when the moment has passed. */

@@ -8,10 +8,11 @@
  * sent, a request received, a request accepted, a project started), first shows
  * its own short explanation, and only then triggers the OS prompt.
  *
- * Creators are also asked each time they open the app until notifications are on
- * (`pushAskOnOpening`, asked for by the owner 2026-12-31): a creator who only
- * signs up and verifies meets none of those moments, so most could not be reached. Once
- * the phone has been told no, that card leads to the phone's own Settings.
+ * Creators and brands are also asked while signing up, and each time they open the app
+ * after that, until notifications are on (`pushAskOnOpening`, asked for by the owner
+ * 2026-12-31): somebody who only signs up meets none of those moments, so most
+ * could not be reached. Once the phone has been told no, that card leads to the phone's
+ * own Settings.
  *
  * This file is the rules, kept pure so they can be tested. The mobile app
  * (apps/mobile/lib/push-prompt.ts) supplies the inputs and does the asking.
@@ -60,7 +61,7 @@ export function shouldAskForPush(input: {
 /** What can turn notifications on: the phone's own question, or only its Settings. */
 export type PushAsk = 'ask' | 'settings';
 
-/** For a creator opening the app. "Not now" counts for that opening only. Null: nothing to ask. */
+/** For a creator or a brand opening the app. "Not now" counts for that opening only. Null: nothing to ask. */
 export function pushAskOnOpening(input: { osStatus: PushOsStatus; isPhysicalDevice: boolean }): PushAsk | null {
   if (!input.isPhysicalDevice || input.osStatus === 'granted') return null;
   return input.osStatus === 'denied' ? 'settings' : 'ask';
@@ -84,8 +85,8 @@ export function parsePushPromptState(raw: string | null | undefined): PushPrompt
   }
 }
 
-/** The one line that ties the prompt to the thing that just happened. */
-export function pushPromptLead(moment: PushMoment): string {
+/** The one line that ties the prompt to the thing that just happened. `brand`: a brand is reading it. */
+export function pushPromptLead(moment: PushMoment, brand = false): string {
   switch (moment) {
     case 'request_sent':
       return "Your request is on its way. We'll tell you the moment they reply.";
@@ -96,6 +97,7 @@ export function pushPromptLead(moment: PushMoment): string {
     case 'project_started':
       return 'Your project has started. Each step needs both of you, so we can tell you when it is your move.';
     case 'opened':
+      if (brand) return 'Notifications are off on this phone, so you could miss a creator who replies to you. Turn them on to hear right away.';
       return 'Notifications are off on this phone, so you could miss a brand that writes to you. Turn them on to hear right away.';
     case 'verified':
       return "Your Instagram is verified, so brands can find you now. We'll tell you the moment one writes.";

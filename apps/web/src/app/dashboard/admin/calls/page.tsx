@@ -16,7 +16,7 @@ const OUTCOMES = {
   busy: "Busy", not_interested: "Not interested", wrong_number: "Wrong number",
 };
 const PURPOSES = {
-  onboarding: "Onboarding", sales: "Sales", renewal: "Pro renewal", payment: "Payment", support: "Support", other: "Other",
+  onboarding: "Onboarding", sales: "Sales", renewal: "Pro renewal", payment: "Payment", support: "Support", first_collab: "First collab", other: "Other",
 };
 const VARIANT: Record<string, any> = {
   connected: "info", converted: "success", call_back: "warning", not_interested: "danger", wrong_number: "danger",

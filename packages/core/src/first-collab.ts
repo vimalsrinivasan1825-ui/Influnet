@@ -39,7 +39,11 @@ export interface FirstCollabTerms {
   count_days: number;
   reward_months: number;
   consolation_months: number;
+  /** "Have the team contact me" is offered (migration 270). Missing on an older server: it was then always offered. */
+  help_open?: boolean;
 }
+
+export const collabHelpOpen = (t: FirstCollabTerms | undefined) => t?.help_open !== false;
 
 /** What GET /api/first-collab answers. */
 export interface FirstCollabState {
@@ -112,7 +116,7 @@ export const COLLAB_QUESTIONS: CollabQuestion[] = [
   { key: 'money', group: 'Before saying yes', q: 'Is there money for this one?', a: () => 'Not for this one. The reward is Pro. Collabs with brands on Influnet can pay you money.' },
   { key: 'why', group: 'Before saying yes', q: 'Why did I get this?', a: (c, t) => (c.followers >= t.min_followers ? `Your Instagram is verified and has ${followersShort(c.followers)} followers. Every verified creator with ${followersShort(t.min_followers)} or more gets this once.` : 'Our team picked you for it.') },
   { key: 'goal', group: 'Before saying yes', q: 'How is my goal set?', a: (c) => `By your follower count. Yours is ${views(c.goal_views)} views, and it does not change.` },
-  { key: 'no', group: 'Before saying yes', q: 'What if now is not a good time?', a: () => 'Tap Not now and we will remind you later. Or ask our team to contact you, and we will find a way that works for you.' },
+  { key: 'no', group: 'Before saying yes', q: 'What if now is not a good time?', a: (_c, t) => `Tap Not now and we will remind you later.${collabHelpOpen(t) ? ' Or ask our team to contact you, and we will find a way that works for you.' : ' It stays open for you.'}` },
   { key: 'charge', group: 'Before saying yes', q: 'Will I be charged after it ends?', a: () => 'No. You go back to Free when it ends, unless you choose to pay.' },
   { key: 'must', group: 'Making the reel', q: 'What must be in it?', a: () => 'Show Influnet on screen, tag @influnet, and start your caption with #ad.' },
   { key: 'ad', group: 'Making the reel', q: 'Why do I write #ad?', a: () => 'You get something in return, so advertising rules in India ask for a clear label. Brands will ask you for it too.' },
@@ -229,7 +233,7 @@ export function collabChat(state: Pick<FirstCollabState, 'collab' | 'terms' | 't
         lines.push(me('Yes, I am in.'), us('Great, your first collab has started. Pick a reel idea and the day you will post.'));
         break;
       case 'later':
-        lines.push(me(LATER_REASONS.find((r) => r.key === detail)?.label ?? 'Not now'), us('No problem, it stays open for you. We will remind you. If you want to talk it through, ask our team to contact you.'));
+        lines.push(me(LATER_REASONS.find((r) => r.key === detail)?.label ?? 'Not now'), us(`No problem, it stays open for you. We will remind you.${collabHelpOpen(t) ? ' If you want to talk it through, ask our team to contact you.' : ''}`));
         break;
       case 'plan': {
         const [idea, day] = (detail ?? '').split(' ');
@@ -258,6 +262,38 @@ export function collabChat(state: Pick<FirstCollabState, 'collab' | 'terms' | 't
     }
   }
   return lines;
+}
+
+/**
+ * What the team writes to a creator whose phone gets no notifications: the first
+ * draft of an email or a WhatsApp message. Null when there is nothing left to ask.
+ */
+export function collabLetter(
+  c: Pick<FirstCollab, 'status' | 'attempt' | 'followers' | 'goal_views' | 'post_on'>,
+  t: Pick<FirstCollabTerms, 'min_followers' | 'count_days' | 'reward_months'>,
+  name: string | null | undefined,
+  today = indiaDay(),
+): { title: string; body: string } | null {
+  const first = name?.trim().split(/\s+/)[0];
+  const say = (title: string, body: string) => ({ title, body: `Hi ${first || 'there'}, ${body}` });
+  const goal = `${views(c.goal_views)} views in ${t.count_days} days`;
+  const prize = `Influnet Pro free for ${rewardLength(t.reward_months)}`;
+  switch (c.status) {
+    case 'offered':
+      return say('Influnet wants to collab with you', `your first collab request on Influnet is here, and it is from us. Post one reel about Influnet. If it reaches ${goal}, you get ${prize}. Open the Influnet app to say yes or to ask a question.`);
+    case 'accepted':
+      return say('Pick your reel idea', `you said yes to a collab with Influnet. The next step is small: open the Influnet app, pick one of three reel ideas and the day you will post. Reach ${goal} and you get ${prize}.`);
+    case 'planned':
+      return c.post_on && c.post_on > today
+        ? say('Your reel day is coming up', `you planned your Influnet reel for ${dayLabel(c.post_on)}. Show Influnet on screen, tag @influnet and start the caption with #ad. Once it is up, send us the link in the Influnet app.`)
+        : say('Is your Influnet reel up?', `you planned your Influnet reel for ${dayLabel(c.post_on) || 'this week'}. If it is posted, send us the link in the Influnet app so your views start to count. If not, you can pick a new day there.`);
+    case 'counting':
+      return say('How many views does your reel have?', `your Influnet reel is counting. Open the Influnet app and send a screenshot of your views. At ${views(c.goal_views)} views you get ${prize}.`);
+    case 'missed':
+      return c.attempt === 1 ? say('One more try is open', `your last reel did not reach its goal, and you can post one more. Reach ${goal} and you get ${prize}. Open the Influnet app to try again.`) : null;
+    case 'won':
+      return null;
+  }
 }
 
 /** Something is still to be done, so it belongs on Home and in Projects. */

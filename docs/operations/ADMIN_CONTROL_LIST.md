@@ -11,6 +11,8 @@ Written 2026-12-30. Three lists: what works today, what we could add, and what a
 | Messages to users | Broadcasts | Phone notifications, cards in the app, and email, to a group you choose |
 | First collab from Influnet | First collab & nudges | The collab, who gets it, and its settings |
 | Daily reminders | First collab & nudges | Off, test accounts only, or everyone |
+| "Have the team contact me" in the app | First collab & nudges | On or off; off since migration 270 until someone can call |
+| Who contacts a creator | First collab & nudges | Give creators to a team member; save calls, WhatsApp, notes; email them |
 | Levels, stars and badges | Level Up | On or off |
 | Pro requests | Premium subscribers | Answer people who paid the team directly, and send renewal reminders |
 | Phones per account | Login access | The login limit on or off, and a higher limit for one account |

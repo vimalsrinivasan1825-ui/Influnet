@@ -98,14 +98,19 @@ export default function RootLayout() {
     }
   }, [skipIntro, appReady, fontsReady]);
 
-  // Register (or re-register) this device's push token whenever a session
+  // Register (or re-register) this device's push token whenever an account
   // becomes active — covers first sign-in, a later app open with a stored
   // session, and switching accounts on the same device. SILENT: it registers only
   // if the person already allowed notifications and never shows the OS prompt;
   // asking is the notifications card's job (components/push-prompt.tsx).
+  // It waits for the profile: while signing up the login exists a few seconds before
+  // it, the server refuses the phone until then ("Profile not found"), and nothing
+  // tried again. New accounts got no notifications until the app was reopened
+  // (2026-12-31).
+  const hasProfile = !!profile;
   useEffect(() => {
-    if (session) void syncPushToken();
-  }, [session]);
+    if (session && hasProfile) void syncPushToken();
+  }, [session, hasProfile]);
 
   // Attach analytics events to the signed-in user, and detach on sign-out so
   // the next account on a shared device is not merged into the previous one.
@@ -360,7 +365,7 @@ export default function RootLayout() {
           <AppRatingHost />
 
           {/* The explanation shown before the OS notification prompt: after a meaningful
-              action, and to a creator at each opening until they are on (lib/push-prompt.ts). */}
+              action, and to creators and brands at each opening until they are on (lib/push-prompt.ts). */}
           <PushAskHost enabled={introDone} />
           <PushPrompt />
 

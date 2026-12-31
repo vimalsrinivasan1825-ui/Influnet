@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
-import { dayLabel, followersShort, indiaDay, reelIdea, rewardLength } from '@influnet/core';
+import { collabHelpOpen, dayLabel, followersShort, indiaDay, reelIdea, rewardLength } from '@influnet/core';
 import { noteCollabOpen, useFirstCollab } from '@/lib/first-collab';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useTheme } from '@/lib/theme';
@@ -140,12 +140,12 @@ export default function FirstCollabScreen() {
 
           <CollabSteps c={c} t={terms} />
 
-          {c.status === 'won' || (c.status === 'missed' && c.attempt === 2) ? null : (
+          {c.status === 'won' || (c.status === 'missed' && c.attempt === 2) || !(state.help || collabHelpOpen(terms)) ? null : (
             <Button variant="ghost" label={state.help ? (state.help.way === 'call' ? 'Our team will call you' : 'Our team will write to you') : 'Have the team contact me'} onPress={() => router.push('/first-collab/help')} />
           )}
         </Appear>
       </DetailScreen>
-      <LaterSheet sheet={later} step={step} onDone={() => router.back()} />
+      <LaterSheet sheet={later} step={step} help={collabHelpOpen(terms)} onDone={() => router.back()} />
     </>
   );
 }

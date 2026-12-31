@@ -1,5 +1,5 @@
 import {
-  checkReel, collabQuestion, indiaDay, nudgeText, parseReelLink, rewardLength,
+  checkReel, collabLetter, collabQuestion, indiaDay, nudgeText, parseReelLink, rewardLength,
   type FirstCollab, type FirstCollabState, type FirstCollabTerms, type HelpTime, type HelpWay, type LaterReason, type ReelIdeaKey,
 } from '@influnet/core';
 import { serviceRoleClient } from '@/lib/service-client';
@@ -8,6 +8,7 @@ import { fetchInstagramProfile, isInstagramProviderConfigured } from '@/lib/inst
 import { checkLinkForFree } from '@/lib/instagram-link';
 import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
+import { deliverEmail, type SkipReason } from '@/lib/email';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
 import { logger } from '@/lib/logger';
@@ -43,7 +44,7 @@ const must = <T>({ data, error }: { data: T; error: unknown }): T => {
 const dryRun = () => (process.env.BROADCAST_DRY_RUN || '').trim() === 'true';
 
 async function settings(): Promise<FirstCollabTerms & { mode: string }> {
-  return must(await db().from('first_collab_settings').select('mode, min_followers, post_days, count_days, reward_months, consolation_months').single());
+  return must(await db().from('first_collab_settings').select('mode, min_followers, post_days, count_days, reward_months, consolation_months, help_open').single());
 }
 
 async function record(userId: string, kind: string, detail: string | null = null) {
@@ -228,6 +229,8 @@ export async function askForHelp(
   b: { way: HelpWay; phone?: string; best_time?: HelpTime; reason?: LaterReason; note?: string },
 ): Promise<StepResult> {
   const sb = db();
+  // Older apps still show the button, so the switch is enforced here.
+  if (!(await settings()).help_open) return fail(409, 'Our team is not taking requests right now. Tap a question in the chat to get an answer.');
   const open = must(await sb.from('first_collab_help').select('id, ticket_id').eq('user_id', userId).eq('status', 'open').maybeSingle()) as { id: number; ticket_id: string | null } | null;
   let ticket = open?.ticket_id ?? null;
   if (b.way === 'app' && !ticket) {
@@ -239,6 +242,8 @@ export async function askForHelp(
   must(open
     ? await sb.from('first_collab_help').update(row).eq('id', open.id)
     : await sb.from('first_collab_help').insert({ user_id: userId, ...row }));
+  // Whoever had them before has something to do again.
+  must(await sb.from('first_collab_followups').update({ done_at: null }).eq('user_id', userId));
   await record(userId, 'help', b.way);
   return { ok: true };
 }
@@ -319,6 +324,57 @@ export function remindCollab(userId: string): Promise<SentByHand | null> {
     await news(userId, reason, title, t!.body, onPush);
     return title;
   });
+}
+
+const NOT_SENT: Record<SkipReason, string> = {
+  disabled: 'emails are switched off on this server',
+  template_disabled: 'this kind of email is switched off',
+  no_recipient: 'they have no email address',
+  unverified: 'they never confirmed their email address',
+  suppressed: 'emails to them came back or were marked as spam',
+  opted_out: 'they turned these emails off',
+  daily_cap: 'they already got enough emails today',
+  monthly_cap: 'they already got enough emails this month',
+  global_cap: 'Influnet reached its email limit for today',
+  duplicate: 'they already got this email today',
+  unknown_template: 'the email could not be built',
+  send_failed: 'the email service refused it',
+};
+
+/**
+ * Email creators about their collab, each about the step they are on, or with the
+ * words a team member wrote. One a day each; opt-outs and limits hold as always.
+ */
+export async function emailCollab(userIds: string[], by: string, words?: { title: string; body: string }): Promise<{ sent: string[]; failed: { user_id: string; why: string }[] }> {
+  const sb = db();
+  const terms = await settings();
+  const rows = must(await sb.from('first_collabs').select(`user_id, ${COLUMNS}, profiles!inner(name)`).in('user_id', userIds)) as (FirstCollab & { user_id: string; profiles: { name: string | null } })[];
+  const out = { sent: [] as string[], failed: [] as { user_id: string; why: string }[] };
+  for (const id of userIds) {
+    const c = rows.find((r) => r.user_id === id);
+    const letter = c && (words ?? collabLetter(c, terms, c.profiles?.name));
+    if (!letter) {
+      out.failed.push({ user_id: id, why: c ? 'their collab is finished' : 'they do not have the collab' });
+      continue;
+    }
+    if (dryRun()) {
+      out.failed.push({ user_id: id, why: 'this server only records messages' });
+      continue;
+    }
+    const res = await deliverEmail({
+      userId: id, templateId: 'generic', categoryOverride: 'collab', dedupeKey: `first-collab:${id}:${indiaDay()}`,
+      data: { ...letter, link: LINK, ctaLabel: 'Open your collab' },
+    });
+    if (!res.sent) {
+      out.failed.push({ user_id: id, why: NOT_SENT[res.reason] });
+      continue;
+    }
+    out.sent.push(id);
+    // The email has gone: failing to write it down must not read as "not sent".
+    const { error } = await sb.rpc('first_collab_contacted', { p_user: id, p_by: by, p_channel: 'email', p_result: 'sent', p_note: letter.title });
+    if (error) captureException(error, { tags: { feature: 'first_collab', step: 'email' } });
+  }
+  return out;
 }
 
 async function sendNudges(userId: string | null, limit: number, onPush?: OnPush): Promise<{ sent: number; titles: string[] }> {
