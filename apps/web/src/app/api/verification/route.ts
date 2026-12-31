@@ -117,6 +117,14 @@ export async function POST(req: Request) {
     const limited = await enforceRateLimit(req, { bucket: 'verification:run', limit: 6, windowMs: 60_000, key: user.id });
     if (limited) return limited;
 
+    // Taken away by the team (268): the database keeps it off, so do not spend a
+    // paid check saying otherwise.
+    const { data: hold } = await ((privileged(supabase) as any)
+      .from('verified_holds').select('user_id').eq('user_id', user.id).maybeSingle());
+    if (hold) {
+      return jsonError(409, 'Your Verified badge was removed by Influnet. Write to support@influnet.io.');
+    }
+
     // Gather the user's own submitted data as scraper input.
     const { data: baseProfile } = await supabase.rpc('get_own_profile');
     const phone = (baseProfile as any)?.phone ?? null;

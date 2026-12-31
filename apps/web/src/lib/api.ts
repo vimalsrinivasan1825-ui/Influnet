@@ -6,6 +6,7 @@ import type { Database, UserRole } from '@/types';
 import { logger } from './logger';
 import { captureException } from './observability';
 import { claimSession, endedBody, endedReason, noteBuild } from './account-sessions';
+import { SUSPENDED_CODE, suspendedMessage, suspensionFor } from './suspension';
 import { localHit } from './local-limit';
 import { createTtlCache } from './ttl-cache';
 import { serviceRoleClient } from './supabase/service';
@@ -622,6 +623,17 @@ function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
   return res;
 }
 
+/**
+ * The 403 for a suspended account (migration 268), or null. 403 and not 401: an
+ * app signs out on 401, signs in again and would go round for ever. Deleting
+ * your own account stays open, which the app stores require.
+ */
+export async function refuseSuspended(req: Request, userId: string): Promise<NextResponse | null> {
+  if (req.method === 'DELETE' && new URL(req.url).pathname === '/api/profile') return null;
+  const held = await suspensionFor(userId);
+  return held ? NextResponse.json({ code: SUSPENDED_CODE, error: suspendedMessage(held.endsAt) }, { status: 403 }) : null;
+}
+
 export async function withAuth(
   req: Request,
   opts?: {
@@ -665,6 +677,9 @@ export async function withAuth(
 
     const tooMany = overUserLimit(user.id, isRead);
     if (tooMany) return { ok: false, res: tooMany };
+
+    const refused = await refuseSuspended(req, user.id);
+    if (refused) return { ok: false, res: refused };
 
     // One phone and one browser per account, unless allowed more (migration 210).
     const client = parseClientHeader(req);

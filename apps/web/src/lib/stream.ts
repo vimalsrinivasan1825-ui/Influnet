@@ -149,3 +149,29 @@ export async function deleteStreamChannels(conversationIds: string[]): Promise<{
   }
   return firstError ? { deleted, error: firstError } : { deleted };
 }
+
+/**
+ * Stops a suspended account sending in chat, also with a token it already holds.
+ * The other person keeps the history. Stream lifts a timed ban itself. Never
+ * throws: someone who has never opened chat has nothing to ban, and the server
+ * refuses them a token anyway.
+ */
+export async function setChatBan(userId: string, ban: { minutes: number | null } | null): Promise<boolean> {
+  if (!vendorEnabled('vendor_stream')) return false;
+  try {
+    const client = getStreamClient();
+    if (!ban) {
+      await client.unbanUser(userId);
+      return true;
+    }
+    await client.upsertUser({ id: 'influnet-team', name: 'Influnet' });
+    await client.banUser(userId, {
+      banned_by_id: 'influnet-team',
+      reason: 'account_suspended',
+      ...(ban.minutes ? { timeout: ban.minutes } : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

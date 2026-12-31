@@ -3,14 +3,16 @@
  *
  * Envelope: `campaign`.
  *
- * Admin-only: approve (pending_review → live), reject, or remove a campaign.
+ * Admin-only: approve (pending_review → live), reject, remove, close (no more
+ * applications), or bring a removed or closed one back. There is no "paused"
+ * status; closing is the nearest thing.
  */
 import { z } from 'zod';
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
 const PatchSchema = z.object({
-  action: z.enum(['approve', 'reject', 'remove']),
+  action: z.enum(['approve', 'reject', 'remove', 'close', 'restore']),
   reason: z.string().max(500).optional(),
 });
 
@@ -40,7 +42,26 @@ export async function PATCH(
       approve: 'live',
       reject: 'draft',
       remove: 'removed',
+      close: 'closed',
+      restore: 'live',
     };
+
+    const { data: was } = await supabase
+      .from('campaigns')
+      .select('status, expires_at, published_at')
+      .eq('id', id)
+      .maybeSingle();
+    if (!was) return jsonError(404, 'Campaign not found');
+    if (action === 'restore') {
+      if (was.status !== 'removed' && was.status !== 'closed') {
+        return jsonError(409, 'Only a removed or closed campaign can be brought back.');
+      }
+      // One that never went live goes back to its draft, not straight to creators.
+      if (!was.published_at) statusMap.restore = 'draft';
+      else if (was.expires_at && Date.parse(was.expires_at) <= Date.now()) {
+        return jsonError(409, 'Its closing date has passed, so it cannot go live again.');
+      }
+    }
 
     const updates: Record<string, unknown> = {
       status: statusMap[action],
@@ -52,6 +73,9 @@ export async function PATCH(
     }
     if (action === 'remove' && reason) {
       updates.removed_reason = reason;
+    }
+    if (action === 'restore') {
+      updates.removed_reason = null;
     }
 
     const { data: campaign, error } = await supabase
@@ -73,7 +97,7 @@ export async function PATCH(
       action: 'campaign_moderated',
       targetId: id,
       targetType: 'campaign',
-      metadata: { action, status: statusMap[action], reason: reason ?? null },
+      metadata: { action, before: was.status, after: statusMap[action], reason: reason ?? null },
       req,
     });
 

@@ -182,6 +182,9 @@ export async function POST(
       if (error.code === '23505') {
         return jsonError(409, 'You have already applied to this campaign');
       }
+      if (error.message?.includes('recipient_unavailable')) {
+        return jsonError(409, 'This campaign is not available right now.');
+      }
       return jsonError(500, 'Failed to submit application', error);
     }
 

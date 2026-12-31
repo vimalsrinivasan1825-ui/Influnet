@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { isSuspendedEmail } from '../suspension';
 import { vendorEnabled } from '../feature-flags';
 import { withBreaker, isCircuitOpen } from '../circuit-breaker';
 import { supportEmail } from './theme';
@@ -55,7 +56,7 @@ export interface SendEmailInput {
 
 export type SendResult =
   | { sent: true; id: string | null }
-  | { sent: false; reason: 'disabled' | 'no_key' | 'not_allowlisted' | 'invalid_address' | 'error'; error?: string };
+  | { sent: false; reason: 'disabled' | 'no_key' | 'not_allowlisted' | 'invalid_address' | 'suspended' | 'error'; error?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -110,6 +111,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendResult> {
   if (!allowlisted(input.to)) {
     console.warn('[email] blocked by EMAIL_ALLOWLIST', { to: input.to });
     return { sent: false, reason: 'not_allowlisted' };
+  }
+  // Every mail of ours passes here: broadcasts, daily messages and reminders.
+  if (await isSuspendedEmail(input.to)) {
+    return { sent: false, reason: 'suspended' };
   }
 
   // Separate from emailsEnabled() above on purpose. That one is the PRODUCT

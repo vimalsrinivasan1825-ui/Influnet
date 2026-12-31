@@ -196,6 +196,14 @@ export async function PATCH(req: Request) {
       return adminJson(req, { error: `status must be one of ${VALID.join(', ')}` }, { status: 400 });
     }
 
+    if (status === 'verified') {
+      // The database would keep the badge off and still send "you are verified".
+      const { data: hold } = await auth.supabase.from('verified_holds').select('user_id').eq('user_id', user_id).maybeSingle();
+      if (hold) {
+        return adminJson(req, { error: 'An admin removed this badge. Use “Give Verified back” on their page.' }, { status: 409 });
+      }
+    }
+
     const notif = VERIFICATION_NOTIFICATION[status as keyof typeof VERIFICATION_NOTIFICATION];
     const { data, error } = await supabase.rpc('admin_decide_verification', {
       p_user_id: user_id,
@@ -206,6 +214,12 @@ export async function PATCH(req: Request) {
       p_notif_body: notif.body,
     });
     if (error) throw error;
+
+    // A decision that is not "verified" must also take the creator's tick: the
+    // badge is stored in two places and the database function changes one.
+    if (status !== 'verified') {
+      await auth.supabase.from('influencer_profiles').update({ is_verified: false }).eq('user_id', user_id).eq('is_verified', true);
+    }
 
     await auditAdmin({
       actorId: user.id, actorEmail: user.email, action: 'verification_decided',
