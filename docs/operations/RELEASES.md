@@ -3,6 +3,27 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, fourth: `fc739db0` (PR 136)
+
+- **New in the app:** notifications are asked for inside sign-up, for creators and brands; brands are
+  asked at every opening too. A new account's phone is registered as soon as its profile exists.
+  "Have the team contact me" on the First collab is hidden while its switch is off.
+- **New in the console, First collab & nudges:** a side panel per creator (language, city, phone, email,
+  Call, WhatsApp, Instagram, Email, what came of it, a day to call back, notes); creators can be given to
+  a team member and show in that person's to-do; email to one creator or up to 30. A team member needs
+  the section at manage. The contact switch is off; only a super admin can turn it on.
+- **Migrations:** 270 and 271. Two new tables, one setting, one more call purpose; no data removed. 271
+  corrects 270, whose report named a column that does not exist. Found on dev, before the merge.
+- **Released from** `release/2026-12-31-4`: migrations 264 to 269 and the work around them stay on dev.
+- **Checked:** unit tests; the page and panel with made-up data at two sizes; the app screens with the
+  switch on, off and on an older server; the report on dev with real data; smoke tests; 30-minute watch,
+  180 checks, none failed, no errors in the server's log.
+- **Not checked:** the section on live while signed in, a real phone, an email being sent.
+- **iPhones on 1.0.2** do not get this until they update from the App Store.
+- **Way back:** tag `before-2026-12-31-4` (website `3ee5df5f`). The migrations can stay. For the app, roll
+  back groups `9442b07d-b43a-4160-b77f-0453e09c701a` (Android) and
+  `0f656dcd-ca3f-4d46-9a76-a6ae206e92ae` (iPhone 1.0.3).
+
 ## 2026-12-31, third: `3ee5df5f` (PR 134), and an update for iPhone 1.0.2
 
 - **New in the app:** App Store iPhones below 1.0.3 see "Update Influnet" at each opening, first of the
