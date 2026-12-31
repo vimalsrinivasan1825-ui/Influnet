@@ -20,6 +20,7 @@ import { usePhoneOtp, useSignupConfig } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
 import { useSocialConnect } from '@/lib/use-social-connect';
 import { WizardStep } from '@/components/wizard';
+import { signupCue } from '@/lib/inzu';
 import { NotifyStep, useNotifyStep } from '@/components/notify-step';
 import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { SocialConnectField } from '@/components/social-connect-field';
@@ -128,7 +129,7 @@ export default function CreatorSignup() {
   const [instagramFollowers, setInstagramFollowers] = useState<number | null>(null);
 
   const availability = useUsernameAvailability(username);
-  const { suggestions, loading: suggestionsLoading } = useUsernameSuggestions(name, username.length === 0);
+  const { suggestions, loading: suggestionsLoading } = useUsernameSuggestions(name, username.length === 0 || availability === 'taken');
   const emailAvailability = useEmailAvailability(email);
   const instagramAvailability = useInstagramAvailability(instagram);
   const otp = usePhoneOtp({ email, name, role: 'influencer' });
@@ -369,7 +370,7 @@ export default function CreatorSignup() {
             ) : null
           }
         />
-        {suggestions.length > 0 && (
+        {username.length === 0 && suggestions.length > 0 && (
           <View style={{ gap: t.spacing.sm, marginTop: t.spacing.md }}>
             <Txt variant="footnote" tone="soft">Try:</Txt>
             <ChipWrap>
@@ -784,6 +785,17 @@ export default function CreatorSignup() {
   const isBioVerifyStep = 'key' in current && current.key === 'bio-verify' && bioVerify.status === 'verified';
 
   const isNotifyStep = 'key' in current && current.key === 'notify';
+  const inzu = signupCue({
+    title: current.title,
+    name,
+    username,
+    availability,
+    free: suggestions.find((s) => s !== username),
+    onUse: setUsername,
+    password,
+    otpSent: !!otp.notice,
+    phoneVerified: !!otp.token,
+  });
 
   return (
     <WizardStep
@@ -801,6 +813,7 @@ export default function CreatorSignup() {
       busy={busy || (isNotifyStep && notify.busy)}
       footer={isNotifyStep ? notify.footer : undefined}
       error={error}
+      inzu={busy ? null : inzu}
       onSignIn={() => {
         allowLeave();
         router.replace('/login');

@@ -20,6 +20,7 @@ import { completeSignup, useUsernameAvailability, useEmailAvailability, useUsern
 import { usePhoneOtp, useOtpRequirement } from '@/lib/use-phone-otp';
 import { useWizardBack } from '@/lib/use-wizard-back';
 import { WizardStep } from '@/components/wizard';
+import { signupCue } from '@/lib/inzu';
 import { NotifyStep, useNotifyStep } from '@/components/notify-step';
 import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { Chip, ChipWrap, Field, OptionRow, Txt } from '@/components/ui';
@@ -62,7 +63,7 @@ export default function BusinessSignup() {
   const otpRequired = useOtpRequirement();
 
   const usernameAvailability = useUsernameAvailability(username);
-  const { suggestions, loading: suggestionsLoading } = useUsernameSuggestions(company || name, username.length === 0);
+  const { suggestions, loading: suggestionsLoading } = useUsernameSuggestions(company || name, username.length === 0 || usernameAvailability === 'taken');
   const emailAvailability = useEmailAvailability(email);
 
   const usernameOk = usernameAvailability === 'available' || usernameAvailability === 'error';
@@ -231,7 +232,7 @@ export default function BusinessSignup() {
               ) : null
             }
           />
-          {suggestions.length > 0 && (
+          {username.length === 0 && suggestions.length > 0 && (
             <View style={{ gap: t.spacing.sm, marginTop: t.spacing.md }}>
               <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>Try:</Txt>
               <ChipWrap>
@@ -453,6 +454,17 @@ export default function BusinessSignup() {
 
   const current = steps[step];
   const isNotifyStep = 'key' in current && current.key === 'notify';
+  const inzu = signupCue({
+    title: current.title,
+    name: company || name,
+    username,
+    availability: usernameAvailability,
+    free: suggestions.find((s) => s !== username),
+    onUse: setUsername,
+    password,
+    otpSent: !!otp.notice,
+    phoneVerified: !!otp.token,
+  });
 
   return (
     <WizardStep
@@ -471,6 +483,7 @@ export default function BusinessSignup() {
       busy={busy || (isNotifyStep && notify.busy)}
       footer={isNotifyStep ? notify.footer : undefined}
       error={error}
+      inzu={busy ? null : inzu}
       onSignIn={() => {
         allowLeave();
         router.replace('/login');

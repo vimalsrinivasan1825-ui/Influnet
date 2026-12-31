@@ -32,6 +32,7 @@ import { useSideMenu } from '@/lib/use-side-menu';
 import { FOLD_FOOT, HERO_FOOT, useHeroFolded, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
 import { LEVEL_ART } from '@/lib/level-up-art';
 import { Txt } from '@/components/ui';
+import { InzuShadow } from './inzu';
 import { HeroGround, HeroMotion } from './home-hero-motion';
 import { LevelBar } from './level-up/level-bar';
 import { ClockMedal, leaveMedalAt } from './level-up/medal';
@@ -54,6 +55,8 @@ export interface HeroSlide {
   level?: LevelUp;
   /** Instead of one picture: all ten level badges stacked, this one in front. */
   stack?: number;
+  /** The picture is someone standing: give him a shadow. */
+  stands?: boolean;
 }
 
 /** One line at full size, or two smaller ones: a project step can be a sentence. */
@@ -249,7 +252,10 @@ function Slide({ slide, on, clock, playing, still, size, room, wide, tall, onSte
           {here ? (
             <View ref={medal} collapsable={false}><ClockMedal level={here.key} size={size} clock={clock} still={still} /></View>
           ) : slide.art ? (
-            <Image source={slide.art} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
+            <View>
+              {slide.stands ? <InzuShadow size={size} /> : null}
+              <Image source={slide.art} contentFit="contain" accessible={false} style={{ width: size, height: size }} />
+            </View>
           ) : null}
         </Animated.View>
         </>}

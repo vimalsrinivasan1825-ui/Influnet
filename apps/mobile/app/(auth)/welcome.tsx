@@ -19,6 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, ChevronLeft } from 'lucide-react-native';
 import { SchemeThemeProvider } from '@/lib/theme';
+import { inzuSeen, useInzu, type InzuTalkCard } from '@/lib/inzu';
+import { useIntro } from '@/lib/intro';
+import { InzuTalk } from '@/components/inzu-talk';
 import { Button, Txt } from '@/components/ui';
 import { CREATOR_PINK, Hero, Pop, Rise, useV3 } from '@/components/onboarding/v3-hero';
 
@@ -51,6 +54,9 @@ const SLIDES = [
   },
 ] as const;
 
+const HELLO: InzuTalkCard = { mood: 'hello', say: "Hi, I'm Inzu!", more: "I'll help you set up.", options: [{ label: "Let's go", onPress: () => {} }] };
+const metInzu = () => inzuSeen('met');
+
 function Intro() {
   const v = useV3();
   const router = useRouter();
@@ -62,6 +68,10 @@ function Intro() {
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;
   const slide = SLIDES[index];
+  // Said once on this phone, when the logo has gone.
+  const intro = useIntro((s) => s.playing);
+  const seen = useInzu((s) => s.seen);
+  const meet = !intro && !!seen && !seen.includes('met');
 
   // The prototype is drawn at 390x844: hero 470 of 844, copy starting 86 below
   // it. The hero then gives up whatever the copy and buttons really need, so a
@@ -169,6 +179,8 @@ function Intro() {
           </Txt>
         </Pressable>
       </View>
+
+      {meet ? <InzuTalk card={HELLO} onClose={metInzu} /> : null}
     </View>
   );
 }
