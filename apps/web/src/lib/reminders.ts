@@ -48,7 +48,7 @@ export async function reminderRules(): Promise<NudgeRules> {
   const sb = db();
   const endOfToday = new Date(Date.parse(`${istDay(Date.now())}T00:00:00+05:30`) + DAY).toISOString();
   const [s, kinds, emails, broadcasts] = await Promise.all([
-    sb.from('nudge_settings').select('mode, email_mode, email_daily, email_gap_days, holdout_percent, from_hour, until_hour, usual_hour, per_day').single().then(must),
+    sb.from('nudge_settings').select('mode, email_mode, email_daily, email_gap_days, holdout_percent, share_percent, from_hour, until_hour, usual_hour, per_day').single().then(must),
     sb.from('nudge_kinds').select('key, mode, words').then(must),
     sb.from('nudge_log').select('id', { count: 'exact', head: true }).eq('channel', 'email').eq('day', istDay(Date.now())),
     sb.from('broadcasts').select('id', { count: 'exact', head: true }).eq('status', 'scheduled').overlaps('channels', ['push', 'email'])
@@ -57,7 +57,7 @@ export async function reminderRules(): Promise<NudgeRules> {
   if (emails.error) throw emails.error;
   return {
     mode: s.mode, from_hour: s.from_hour, until_hour: s.until_hour, usual_hour: s.usual_hour, per_day: s.per_day,
-    holdout_percent: s.holdout_percent, email_gap_days: s.email_gap_days,
+    holdout_percent: s.holdout_percent, share_percent: s.share_percent, email_gap_days: s.email_gap_days,
     email_mode: emailsEnabled() ? s.email_mode : 'off',
     email_left: Math.max(0, s.email_daily - (emails.count ?? 0)),
     broadcast_later: (broadcasts.count ?? 0) > 0,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  compareNudgeGroups, isHeldBack, morningPlan, NUDGE_MESSAGES, nudgeBucket, nudgePace, nudgeQuietDays, nudgeText, nudgeWhen, nudgeWordsProblem, pickNudge, turnOption,
+  compareNudgeGroups, isHeldBack, isOutsideShare, morningPlan, NUDGE_MESSAGES, nudgeBucket, nudgePace, nudgeQuietDays, nudgeText, nudgeWhen, nudgeWordsProblem, pickNudge, turnOption,
   type NudgePast, type NudgePerson, type NudgeProject, type NudgeRules,
 } from '@influnet/core';
 
@@ -19,7 +19,7 @@ const person = (more: Partial<NudgePerson> = {}): NudgePerson => ({
   email_ok: true, email_off: [], last_email_on: null, sent_today: [], heard_today: false, history: [], options: [option('request', 'r1', { count: 1, brand: 'Chai Co' })], ...more,
 });
 const rules = (more: Partial<NudgeRules> = {}): NudgeRules => ({
-  mode: 'everyone', email_mode: 'everyone', from_hour: 9, until_hour: 21, usual_hour: 18, per_day: 2, holdout_percent: 0, email_gap_days: 3, email_left: 30, broadcast_later: false,
+  mode: 'everyone', email_mode: 'everyone', from_hour: 9, until_hour: 21, usual_hour: 18, per_day: 2, holdout_percent: 0, share_percent: 100, email_gap_days: 3, email_left: 30, broadcast_later: false,
   messages: Object.fromEntries(NUDGE_MESSAGES.map((m) => [m.key, { mode: 'everyone' as const }])), ...more,
 });
 const got = (p: Partial<NudgePerson> = {}, r: Partial<NudgeRules> = {}, now = NOW) => pickNudge(person(p), rules(r), now).pick?.reason ?? null;
@@ -248,6 +248,43 @@ describe('the group that gets nothing', () => {
     expect(pickNudge(person(), all, NOW).pick?.held).toBe(true);
     expect(pickNudge(person({ test: true }), all, NOW).pick?.held).toBe(false);
     expect(pickNudge(person({ options: [option('collab_today')] }), all, NOW).pick?.held).toBe(false);
+  });
+});
+
+describe('reminders for a share of real people first', () => {
+  const ids = Array.from({ length: 4000 }, (_, i) => `${i.toString(16).padStart(8, '0')}-0000-4000-8000-${(i * 7919).toString(16).padStart(12, '0')}`);
+  const inside = (share: number) => ids.filter((id) => !isOutsideShare({ id, test: false }, share));
+  const first = rules({ share_percent: 5 });
+  const inId = inside(5)[0];
+  const outId = ids.find((id) => isOutsideShare({ id, test: false }, 5))!;
+  it('is about as many as asked for, and a bigger share keeps the same people', () => {
+    expect(inside(0)).toHaveLength(0);
+    expect(inside(100)).toHaveLength(4000);
+    expect(inside(5).length / 4000).toBeGreaterThan(0.035);
+    expect(inside(5).length / 4000).toBeLessThan(0.065);
+    const wider = new Set(inside(20));
+    expect(inside(5).every((id) => wider.has(id))).toBe(true);
+    // The comparison group is let in last.
+    expect(inside(90).some((id) => isHeldBack({ id, test: false }, 10))).toBe(false);
+  });
+  it('sends to the people inside it and to test accounts, and only writes the rest down', () => {
+    expect(pickNudge(person({ id: inId }), first, NOW).pick?.held).toBe(false);
+    expect(pickNudge(person({ id: outId }), first, NOW).pick).toMatchObject({ reason: 'request', held: true });
+    expect(pickNudge(person({ id: outId, test: true }), first, NOW).pick?.held).toBe(false);
+    expect(pickNudge(person({ id: outId }), first, NOW, { byHand: true }).pick?.held).toBe(false);
+  });
+  it('keeps the Influnet collab inside it too', () => {
+    const options = [option('collab_today')];
+    expect(pickNudge(person({ id: inId, options }), first, NOW).pick?.reason).toBe('collab_today');
+    expect(pickNudge(person({ id: outId, options }), first, NOW)).toMatchObject({ pick: null, why: expect.stringMatching(/first group/) });
+    expect(pickNudge(person({ id: outId, options }), rules(), NOW).pick?.reason).toBe('collab_today');
+  });
+  it('does not count what was never sent once somebody is let in', () => {
+    const history = Array.from({ length: 12 }, (_, i) => past('star', i + 1, { answered: false, held: true }));
+    const quiet = person({ id: outId, usual_hour: 9, last_active_at: '2026-12-10T06:00:00Z', options: [option('star')], history });
+    expect(pickNudge(quiet, first, at(9)).pick).toBeNull();
+    expect(pickNudge(quiet, rules(), at(9)).pick).toMatchObject({ reason: 'morning', subject: 'star', held: false, variant: 0 });
+    expect(nudgeWhen(quiet, rules(), at(9))).toBe('9 AM, again at 7 PM if ignored');
   });
 });
 
