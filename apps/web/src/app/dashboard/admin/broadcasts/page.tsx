@@ -228,6 +228,7 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
     grouped: true,
     group_size: 50,
     group_minutes: 30,
+    at_night: false,
     frequency: "once",
     send_at: "",
     time_ist: "10:00",
@@ -282,6 +283,7 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
       audience,
       group_size: form.grouped && !toOne ? form.group_size : null,
       group_minutes: form.group_minutes,
+      respect_quiet_hours: !form.at_night,
       frequency: form.frequency,
       send_at: form.frequency === "once" && form.send_at ? new Date(form.send_at).toISOString() : null,
       time_ist: form.frequency === "once" ? null : form.time_ist,
@@ -550,6 +552,12 @@ function Composer({ popup, source, onClose, onSaved }: { popup: boolean; source?
             Announcements, promotions and tutorials are held between 9pm and 9am IST, and capped at one push per
             person per day. System messages and reminders are not.
           </p>}
+          {!toOne && ["announcement", "promo", "tutorial"].includes(form.kind) && (
+            <label className="flex min-h-10 items-center gap-2 text-sm font-semibold text-content">
+              <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={form.at_night} onChange={(e) => setForm({ ...form, at_night: e.target.checked })} />
+              Send it even at night
+            </label>
+          )}
           </Step>
         </div>
 
