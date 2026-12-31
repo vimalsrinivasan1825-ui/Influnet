@@ -78,11 +78,13 @@ export function inzuSeen(...what: Seen[]) {
 export const INZU_FROM = Date.UTC(2026, 11, 31, 18, 30);
 const ON_KEY = 'influnet.inzu.on';
 let allowed = false;
+/** The preview app shows him right away; only the live one waits for midnight. */
+let early = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function settle() {
   clearTimeout(timer);
-  const wait = INZU_FROM - Date.now();
+  const wait = early ? 0 : INZU_FROM - Date.now();
   useInzu.setState({ on: allowed && wait <= 0 });
   // Already open when he arrives.
   if (allowed && wait > 0 && wait < 86_400_000) timer = setTimeout(settle, wait + 50);
@@ -97,8 +99,9 @@ void AsyncStorage.getItem(ON_KEY)
   .catch(() => {});
 
 /** What the admin's switch says (Vendors, "Inzu"). No answer keeps what it said last. */
-export function inzuSwitch(on: boolean | undefined) {
+export function inzuSwitch(on: boolean | undefined, preview = false) {
   if (on === undefined) return;
+  early = preview;
   allowed = on;
   AsyncStorage.setItem(ON_KEY, on ? '1' : '0').catch(() => {});
   settle();
