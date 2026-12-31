@@ -4,7 +4,7 @@ import { create } from 'zustand';
 
 export const usePopupBusy = create<{
   open: number;
-  /** The notifications card is up (lib/push-prompt.ts): it is not covered by another. */
+  /** The notifications card or the App Store card is up (lib/push-prompt.ts, lib/store-update.ts): it is not covered by another. */
   asking: boolean;
 }>(() => ({ open: 0, asking: false }));
 
