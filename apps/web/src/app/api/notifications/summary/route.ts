@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { COUNTED_ELSEWHERE } from '@influnet/core';
 import { withAuth, jsonError } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 export async function GET(req: Request) {
   const auth = await withAuth(req);
@@ -61,8 +62,12 @@ async function streamUnreadCount(userId: string): Promise<number | null> {
     return counts.total_unread_count ?? 0;
   } catch (streamErr) {
     // A Stream outage costs the badge, not the endpoint — but log it, because
-    // silence here previously looked identical to "you have no messages".
-    console.error('[notifications/summary] Stream unread lookup failed:', streamErr);
+    // silence here previously looked identical to "you have no messages". Only
+    // the message: the whole error holds our Stream token, and someone who has
+    // never opened chat gets here on every check.
+    logger.warn('[notifications/summary] Stream unread lookup failed', {
+      error: streamErr instanceof Error ? streamErr.message : 'unknown error',
+    });
     return null;
   }
 }

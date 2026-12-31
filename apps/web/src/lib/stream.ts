@@ -14,7 +14,9 @@ export function getStreamClient(): StreamChat {
     throw new Error('Missing Stream Chat credentials (STREAM_API_KEY / STREAM_API_SECRET)');
   }
 
-  serverClient = StreamChat.getInstance(apiKey, apiSecret);
+  // One client serves everybody for the life of the server. By default it keeps
+  // every channel and user it has ever read, about 35 KB per conversation.
+  serverClient = StreamChat.getInstance(apiKey, apiSecret, { disableCache: true });
   return serverClient;
 }
 

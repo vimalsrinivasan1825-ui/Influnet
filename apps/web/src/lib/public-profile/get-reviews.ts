@@ -8,6 +8,7 @@ import type { ReviewSummary } from './creator-profile';
 const supabaseAnon = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
 export async function getPublicReviews(userId: string, limit = 6): Promise<ReviewSummary | null> {
