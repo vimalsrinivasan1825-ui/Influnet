@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
+import { SegmentedTabs } from "@/components/ui/tabs";
 
 interface Campaign {
   id: string;
@@ -22,26 +23,37 @@ interface Campaign {
   business_user?: { id: string; name: string | null } | null;
 }
 
+type Status = "pending_review" | "live" | "closed" | "removed";
+const STATUSES: { value: Status; label: string }[] = [
+  { value: "pending_review", label: "Waiting" },
+  { value: "live", label: "Live" },
+  { value: "closed", label: "Closed" },
+  { value: "removed", label: "Removed" },
+];
+const DONE = { approve: "Campaign approved", reject: "Campaign rejected", remove: "Campaign removed", close: "Closed to new applications", restore: "Campaign brought back" };
+
 export default function AdminCampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>("");
+  const [status, setStatus] = useState<Status>("pending_review");
 
   useEffect(() => {
     fetchCampaigns();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   const fetchCampaigns = async () => {
     setLoading(true);
-    const res = await apiFetch<{ campaigns: Campaign[] }>("/api/admin/campaigns?status=pending_review");
+    const res = await apiFetch<{ campaigns: Campaign[] }>(`/api/admin/campaigns?status=${status}`);
     if (res.ok && res.data) {
       setCampaigns(res.data.campaigns || []);
     }
     setLoading(false);
   };
 
-  const handleAction = async (id: string, action: "approve" | "reject" | "remove", reason?: string) => {
+  const handleAction = async (id: string, action: "approve" | "reject" | "remove" | "close" | "restore", reason?: string) => {
     setActing(id);
     try {
       const res = await apiFetch<{ campaign: Campaign }>(`/api/admin/campaigns/${id}`, {
@@ -50,7 +62,7 @@ export default function AdminCampaignsPage() {
       });
       if (res.ok) {
         setCampaigns((prev) => prev.filter((c) => c.id !== id));
-        toast.success(`Campaign ${action}d`);
+        toast.success(DONE[action]);
       } else {
         toast.error(res.error || `Failed to ${action} campaign`);
       }
@@ -72,15 +84,17 @@ export default function AdminCampaignsPage() {
     <div className="admin-page">
       <PageHeader
         title="Campaign moderation"
-        subtitle="Review campaigns before they go live."
+        subtitle="Review campaigns before they go live, close them or bring one back."
       />
+
+      <SegmentedTabs<Status> className="w-max max-w-full" value={status} onValueChange={setStatus} tabs={STATUSES} />
 
       {campaigns.length === 0 ? (
         <Card>
           <EmptyState
             icon={<Megaphone />}
-            title="All caught up"
-            description="No campaigns pending review."
+            title={status === "pending_review" ? "All caught up" : "None"}
+            description={status === "pending_review" ? "No campaigns pending review." : "No campaign in this list."}
           />
         </Card>
       ) : (
@@ -93,7 +107,9 @@ export default function AdminCampaignsPage() {
                     <AdminUserLink id={c.business_user?.id} className="text-xs font-bold text-brand">
                       {c.business_user?.name || "Unknown brand"}
                     </AdminUserLink>
-                    <Badge variant="warning" size="sm">Pending review</Badge>
+                    <Badge variant={status === "pending_review" ? "warning" : status === "live" ? "success" : "neutral"} size="sm">
+                      {STATUSES.find((s) => s.value === status)?.label}
+                    </Badge>
                   </div>
                   <h3 className="mt-1 text-lg font-semibold text-content">{c.title}</h3>
                   {c.description && (
@@ -103,6 +119,7 @@ export default function AdminCampaignsPage() {
                     Submitted {new Date(c.created_at).toLocaleDateString("en-IN")}
                   </span>
                 </div>
+                {status === "pending_review" ? (
                 <div className="flex shrink-0 flex-col gap-2">
                   <div className="flex gap-2">
                     <Button
@@ -136,6 +153,19 @@ export default function AdminCampaignsPage() {
                     className="text-xs"
                   />
                 </div>
+                ) : (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {status === "live" && (
+                      <Button variant="surface" size="sm" disabled={acting === c.id} onClick={() => window.confirm(`Close “${c.title}” to new applications?`) && handleAction(c.id, "close")}>Close</Button>
+                    )}
+                    {status === "live" && (
+                      <Button variant="destructive" size="sm" disabled={acting === c.id} onClick={() => { const why = window.prompt(`Why remove “${c.title}”?`); if (why?.trim()) void handleAction(c.id, "remove", why.trim()); }}>Remove</Button>
+                    )}
+                    {status !== "live" && (
+                      <Button variant="surface" size="sm" disabled={acting === c.id} onClick={() => window.confirm(`Bring “${c.title}” back?`) && handleAction(c.id, "restore")}>Bring back</Button>
+                    )}
+                  </div>
+                )}
               </div>
             </Card>
           ))}

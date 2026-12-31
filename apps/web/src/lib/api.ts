@@ -625,11 +625,14 @@ function overUserLimit(userId: string, isRead: boolean): NextResponse | null {
 
 /**
  * The 403 for a suspended account (migration 268), or null. 403 and not 401: an
- * app signs out on 401, signs in again and would go round for ever. Deleting
- * your own account stays open, which the app stores require.
+ * app signs out on 401, signs in again and would go round for ever.
+ *
+ * Two doors stay open on /api/profile. Reading it: every app version loads it at
+ * launch, and takes a refusal to mean the signup was never finished. Deleting
+ * it: the app stores require that.
  */
 export async function refuseSuspended(req: Request, userId: string): Promise<NextResponse | null> {
-  if (req.method === 'DELETE' && new URL(req.url).pathname === '/api/profile') return null;
+  if ((req.method === 'GET' || req.method === 'DELETE') && new URL(req.url).pathname === '/api/profile') return null;
   const held = await suspensionFor(userId);
   return held ? NextResponse.json({ code: SUSPENDED_CODE, error: suspendedMessage(held.endsAt) }, { status: 403 }) : null;
 }

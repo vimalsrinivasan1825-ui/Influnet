@@ -32,7 +32,10 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
+import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -119,6 +122,20 @@ export default function AdminProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [reason, setReason] = useState("");
+  const [changing, setChanging] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  async function setRunning(action: "cancel" | "reopen") {
+    setChanging(true);
+    const res = await apiFetch(`/api/admin/projects/${id}`, { method: "PATCH", body: JSON.stringify({ action, reason: reason.trim() }) });
+    setChanging(false);
+    if (!res.ok) return void toast.error(res.error || "That did not work.");
+    toast.success(action === "cancel" ? "Project cancelled. No payment or sign-off was changed." : "Project reopened.");
+    setReason("");
+    setVersion((v) => v + 1);
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -139,7 +156,7 @@ export default function AdminProjectDetailPage() {
         setLoading(false);
       }
     })();
-  }, [id]);
+  }, [id, version]);
 
   if (loading) {
     return (
@@ -227,6 +244,23 @@ export default function AdminProjectDetailPage() {
           </span>
         </div>
       </Card>
+
+      {(project.status === "active" || project.status === "cancelled") && (
+        <Card className="flex flex-col gap-3 p-5">
+          <h2 className="text-sm font-bold text-content">{project.status === "active" ? "Cancel this project" : "Reopen this project"}</h2>
+          <p className="text-sm text-content-soft">
+            {project.status === "active"
+              ? "Both sides see it as cancelled by Influnet. Payments, approvals and sign-offs stay exactly as they are, and nothing is refunded."
+              : "It runs again from the stage it was on. Payments, approvals and sign-offs stay as they are."}
+          </p>
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void setRunning(project.status === "active" ? "cancel" : "reopen"); }}>
+            <Input className="min-w-0 flex-1 basis-52" required minLength={3} maxLength={500} placeholder="Reason (kept in the audit log)" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Button type="submit" size="sm" variant={project.status === "active" ? "destructive" : "brand"} disabled={changing || reason.trim().length < 3}>
+              {changing ? "Working…" : project.status === "active" ? "Cancel project" : "Reopen project"}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <Card className="flex flex-col gap-3 p-5">
         <h2 className="text-sm font-bold text-content">Stage</h2>

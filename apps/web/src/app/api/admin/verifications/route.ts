@@ -204,6 +204,8 @@ export async function PATCH(req: Request) {
       }
     }
 
+    const { data: was } = await auth.supabase.from('profiles').select('verification_status').eq('id', user_id).maybeSingle();
+
     const notif = VERIFICATION_NOTIFICATION[status as keyof typeof VERIFICATION_NOTIFICATION];
     const { data, error } = await supabase.rpc('admin_decide_verification', {
       p_user_id: user_id,
@@ -224,7 +226,7 @@ export async function PATCH(req: Request) {
     await auditAdmin({
       actorId: user.id, actorEmail: user.email, action: 'verification_decided',
       targetId: user_id, targetType: 'profile',
-      metadata: { status, notes: notes ?? null }, req,
+      metadata: { status, before: was?.verification_status ?? null, notes: notes ?? null }, req,
     });
 
     // Attributed to the CREATOR, not the admin: it is their funnel step. No

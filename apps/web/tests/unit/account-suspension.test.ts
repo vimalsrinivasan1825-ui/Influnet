@@ -34,8 +34,9 @@ describe('a suspended account', () => {
     expect(await refuseSuspended(request('GET', '/api/home'), 'u2')).toBeNull();
   });
 
-  it('can still delete its own account', async () => {
+  it('can still load and delete its own profile', async () => {
     rows.push({ user_id: 'u1', email: null, ends_at: null });
+    expect(await refuseSuspended(request('GET', '/api/profile'), 'u1')).toBeNull();
     expect(await refuseSuspended(request('DELETE', '/api/profile'), 'u1')).toBeNull();
     expect(await refuseSuspended(request('PATCH', '/api/profile'), 'u1')).not.toBeNull();
   });

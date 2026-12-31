@@ -28,7 +28,8 @@ async function leaveEndedSession(token: string, code: string) {
     await clearSavedChats();
     removeWebActive();
     localStorage.removeItem('influnet_user');
-    window.location.assign(`/login?ended=${code === 'session_removed' ? 'removed' : 'replaced'}`);
+    const why = code === 'session_removed' ? 'removed' : code === 'account_suspended' ? 'suspended' : 'replaced';
+    window.location.assign(`/login?ended=${why}`);
   }
 }
 
@@ -68,6 +69,11 @@ export async function apiFetch<T = any>(
   // This browser's login was ended by a newer one, or from the account's own
   // device list. Nothing on this page can work any more, so say why and leave.
   if (res.status === 401 && token && (data?.code === 'session_replaced' || data?.code === 'session_removed')) {
+    void leaveEndedSession(token, data.code);
+  }
+
+  // Suspended by the team (268): say so on the way out.
+  if (res.status === 403 && token && data?.code === 'account_suspended') {
     void leaveEndedSession(token, data.code);
   }
 

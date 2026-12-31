@@ -54,6 +54,8 @@ export async function PATCH(req: Request) {
       return adminJson(req, { error: 'approval_status must be "approved" or "rejected"' }, { status: 400 });
     }
 
+    const { data: was } = await supabase.from('business_profiles').select('approval_status').eq('user_id', user_id).maybeSingle();
+
     const { data: updated, error } = await supabase
       .from('business_profiles')
       .update({ approval_status, updated_at: new Date().toISOString() })
@@ -66,7 +68,7 @@ export async function PATCH(req: Request) {
     await auditAdmin({
       actorId: user.id, actorEmail: user.email, action: 'business_approval_changed',
       targetId: user_id, targetType: 'business_profile',
-      metadata: { approval_status }, req,
+      metadata: { approval_status, before: was?.approval_status ?? null, reason: typeof reason === 'string' ? reason.slice(0, 500) : null }, req,
     });
 
     // Tell them. Until now an approval decision was completely silent — the

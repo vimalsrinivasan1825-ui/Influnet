@@ -34,6 +34,8 @@ function LoginContent() {
       ? "You were signed out because your account was opened in another browser."
       : ended === "removed"
         ? "This browser was signed out from your account settings."
+        : ended === "suspended"
+        ? "Your Influnet account is suspended. Write to support@influnet.io if you think this is a mistake."
         : searchParams.get("message")?.slice(0, 120) || null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
