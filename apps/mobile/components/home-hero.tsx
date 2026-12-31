@@ -27,6 +27,7 @@ import Animated, {
 import { levelByNumber, LEVELS, levelCountUp, levelProgress, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useIntro } from '@/lib/intro';
+import { usePopupBusy } from '@/lib/popup-busy';
 import { useSideMenu } from '@/lib/use-side-menu';
 import { FOLD_FOOT, HERO_FOOT, useHeroFolded, type HeroLook, type HeroScroll, type HeroSize } from '@/lib/home-hero';
 import { LEVEL_ART } from '@/lib/level-up-art';
@@ -323,15 +324,17 @@ export function HomeHero({ slides, look, size, scroll, focused, loading }: {
     }
   }, false);
   useEffect(() => {
-    // Still while the side menu covers it. Listened to, not read as state: a
+    // Still while the side menu or a pop-up covers it: under the verified moment it
+    // took frames from what is being watched. Listened to, not read as state: a
     // redraw of the whole top just as the menu starts to slide would cost frames.
-    const run = (covered: boolean) => frame.setActive(playing && !covered);
-    run(useSideMenu.getState().shown);
-    const off = useSideMenu.subscribe((now, was) => {
-      if (now.shown !== was.shown) run(now.shown);
-    });
+    const run = () => frame.setActive(playing && !useSideMenu.getState().shown && !usePopupBusy.getState().open);
+    run();
+    const off = [
+      useSideMenu.subscribe((now, was) => { if (now.shown !== was.shown) run(); }),
+      usePopupBusy.subscribe((now, was) => { if (!now.open !== !was.open) run(); }),
+    ];
     return () => {
-      off();
+      off.forEach((stop) => stop());
       frame.setActive(false);
     };
   }, [frame, playing]);

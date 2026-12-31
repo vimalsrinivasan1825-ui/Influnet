@@ -30,6 +30,7 @@ import { useAccountSheet } from '@/lib/use-account-sheet';
 import { useEntitlements } from '@/lib/use-entitlements';
 import { closeSideMenu, dropMenu, menuAt, resetSideMenu, slideMenu, useSideMenu } from '@/lib/use-side-menu';
 import { useIntro } from '@/lib/intro';
+import { usePopupBusy } from '@/lib/popup-busy';
 import { useTheme } from '@/lib/theme';
 import { Avatar, Txt, VerifiedBadge } from '@/components/ui';
 import { ProBar } from './pro-bar';
@@ -68,13 +69,14 @@ function Rule() {
 export function SideMenu() {
   const shown = useSideMenu((s) => s.shown);
   const intro = useIntro((s) => s.playing);
-  // Built a moment after the opening animation, when the phone is free, then kept.
+  const covered = usePopupBusy((s) => s.open > 0);
+  // Built a moment after the opening animation or a pop-up, when the phone is free, then kept.
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (intro || ready) return;
+    if (intro || covered || ready) return;
     const timer = setTimeout(() => setReady(true), 600);
     return () => clearTimeout(timer);
-  }, [intro, ready]);
+  }, [intro, covered, ready]);
   // Leaving the tabs (sign-out, another account) must not leave it open for the next time.
   useEffect(() => resetSideMenu, []);
   return ready || shown ? <Panel /> : null;
