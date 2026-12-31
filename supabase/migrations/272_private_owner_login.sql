@@ -140,7 +140,7 @@ RETURNS TEXT[] LANGUAGE sql IMMUTABLE SET search_path = public AS $$
     'founder', 'activity', 'analytics', 'customers', 'app_activity',
     'campaigns', 'projects', 'requests', 'marketplace',
     'payments', 'subscribers',
-    'broadcasts', 'leads', 'early_access', 'events', 'level_up', 'first_collab',
+    'broadcasts', 'reminders', 'leads', 'early_access', 'events', 'level_up', 'first_collab',
     'approvals', 'users', 'access', 'support', 'moderation', 'feedback',
     'report_builder', 'otp',
     'team'

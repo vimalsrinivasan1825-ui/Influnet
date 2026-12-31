@@ -17,7 +17,7 @@ AS $$
     'payments', 'subscribers',
     'broadcasts', 'reminders', 'leads', 'early_access', 'events', 'level_up', 'first_collab',
     'approvals', 'users', 'access', 'support', 'moderation', 'feedback',
-    'report_builder', 'errors', 'otp',
+    'report_builder', 'otp',
     'team'
   ]::TEXT[];
 $$;
