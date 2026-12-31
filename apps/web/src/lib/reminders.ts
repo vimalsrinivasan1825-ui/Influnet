@@ -228,7 +228,8 @@ export async function sendTestReminder(userId: string, key: string, version: num
   const [rules, [p]] = await Promise.all([reminderRules(), people({ p_user: userId })]);
   // Their own real details when there are any, the example ones when not.
   const own = p?.options.find((o) => o.reason === key);
-  const text = nudgeText(key, version, own?.detail ?? m.sample, rules.messages[key]?.words)!;
+  const example = m.sample.name && p?.name ? { ...m.sample, name: p.name } : m.sample;
+  const text = nudgeText(key, version, own?.detail ?? example, rules.messages[key]?.words)!;
   const [row] = must(await sb.rpc('notify_claim', {
     p_rows: [{ user_id: userId, reason: key, variant: version % 100, title: text.title, subject: own?.subject ?? null, detail: own?.detail ?? null, channel: 'push', held: false, news: true }],
   })) as { id: number }[];
