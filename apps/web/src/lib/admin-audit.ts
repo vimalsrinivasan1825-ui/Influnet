@@ -104,6 +104,10 @@ export type AdminAction =
   | 'first_collab_emailed'
   | 'first_collab_language_set'
   | 'nudge_sent_now'
+  // The reminder system (migration 285)
+  | 'reminder_settings_updated'
+  | 'reminder_message_updated'
+  | 'reminder_test_sent'
   // Claude through /api/mcp (migration 265)
   | 'mcp_switched'
   | 'mcp_connected'

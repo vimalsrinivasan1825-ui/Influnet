@@ -253,6 +253,13 @@ export const MODULES: Record<string, InsightModule> = {
     tier: 'admin',
     args: (q) => ({ p_search: strParam(q, 'search') }),
   },
+  reminders: {
+    rpc: 'admin_reminders_report',
+    tier: 'admin',
+    title: 'Reminders sent',
+    args: (q, r) => ({ p_from: r.from, p_to: r.to, p_tests: q.get('tests') === '1' }),
+    csv: (d) => d?.messages ?? [],
+  },
   // ── Comms ────────────────────────────────────────────────────────────────
   app_cards: {
     rpc: 'admin_app_cards_report',

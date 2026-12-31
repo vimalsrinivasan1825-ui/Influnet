@@ -57,6 +57,7 @@ const SERVICE_ROLE_FILES = [
   /^app\/api\/projects\/\[id\]\/documents\/route\.tsx$/, // `admin` client
   /^lib\/first-collab\.ts$/, // db() is always the service client
   /^lib\/mcp\/actions\.ts$/, // describe(sb) receives the service client
+  /^lib\/reminders\.ts$/, // db() is always the service client
   /^lib\/notify\.ts$/, // sendPush(sb) receives its service client
 ];
 

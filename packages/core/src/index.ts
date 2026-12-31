@@ -37,6 +37,7 @@ export * from './store-update';
 export * from './wait-text';
 export * from './first-collab';
 export * from './nudges';
+export * from './nudge-pick';
 export * from './setup';
 export * from './places';
 export * from './outside-payment';

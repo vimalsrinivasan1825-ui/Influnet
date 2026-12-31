@@ -33,6 +33,7 @@ fold, and the fold state is remembered per browser.
 | Payments | **Payments** | Both money flows: paid, failed, pending, abandoned | `admin_payments_ledger` (155) |
 | | **Pro subscribers** | Who pays, who is about to lapse, MRR, churn, renewals | `admin_pro_subscribers` (155) |
 | Engagement | **Broadcasts** | Compose / schedule / send push, in-app, tutorials, email | 157 |
+| | **Reminders** | The one personal message a day: sent, arrived, came back, did it, who cannot be reached, and every switch. Guide: [REMINDERS.md](REMINDERS.md) | `admin_reminders_report` (286) |
 | | **Leads** | People the team talks to before they sign up | `admin_crm_leads` (160) |
 | People & support | Approvals, Users, Support, Reports, Feedback | unchanged | |
 | Reports & logs | **Report builder** | Any whitelisted dataset → table → CSV | `admin_report_dataset` (160) |
@@ -211,7 +212,7 @@ counted and, when it is not working, why.
 | Reminders | 10:30, retried until 13:15 | Pro renewal (7, 3, 1 days and once after), and creators who signed up while Instagram checks were down | Off / Dry run / On |
 | Service summary | 09:00, retried until 12:15 | Every service's state, what is left, this month's cost and recharge advice, to the Teams channel and by email | Off / Dry run / On |
 | Broadcasts | every 5 min, when something is due | Sends and finishes broadcasts | The broadcast itself |
-| Daily engine | every 10 min | First collab offers and one reminder a day | First collab screen |
+| Daily engine | every 10 min | First collab offers, one reminder a day, and whether earlier ones arrived | First collab and Reminders screens |
 | Waiting email | every minute, inside the server | Activity mail that went unseen | `notify_emails` flag |
 
 - Daily messages send **nothing from 21:00 to 09:00**, and **to nobody** when more
