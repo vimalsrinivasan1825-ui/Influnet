@@ -24,6 +24,7 @@ import { endpoints } from './api';
 import { appVersion } from './build-info';
 import { toMobileHref } from './notification-link';
 import { useNotificationToast } from './notification-toast';
+import { askForStoreUpdate } from './store-update';
 
 // Foreground behaviour: still show something (banner + sound) rather than the
 // default of swallowing it silently just because the app happens to be open.
@@ -181,6 +182,8 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
         void endpoints.markNotificationOpened(deliveryId).catch(() => {});
         // Its card opens inside the app too, over the screen it leads to.
         checkAnnouncements();
+        // On an iPhone that is behind, "update Influnet" leads to its card.
+        askForStoreUpdate();
       }
       // The same for a daily reminder (migration 224).
       const nudgeId = Number(data?.nudge_id);

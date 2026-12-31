@@ -189,6 +189,16 @@ counts as taken and signing up again is impossible. So:
 inside the same lookup (`apps/web/src/lib/apify-keys.ts`). Call Apify only through
 `withApifyKey()`, or a call will stop when the first account runs out.
 
+## An app update only reaches the store version it was made for
+
+`mobile-update.yml` publishes for the versions in `app.json` (`version` is Android's,
+`ios.version` is the iPhone's), so an iPhone on an older App Store version gets no
+release at all. Those phones show an "Update Influnet" card that opens the App Store
+(`packages/core/src/store-update.ts`), and the console has the audience "iPhones older
+than ...". When a new iPhone version is **out** in the App Store, change `ios.version`
+and `IPHONE_APP_WANTED` together, then run the workflow by hand on `staging` with
+`iphone_version` set to the old version, so the old phones get the card.
+
 ## The stage machine has three exits and one way back
 
 Leaving a stage is not always `advance`:

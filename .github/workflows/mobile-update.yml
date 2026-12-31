@@ -36,6 +36,10 @@ on:
         description: 'Update message shown in the EAS dashboard.'
         required: false
         default: 'Manual production OTA update'
+      iphone_version:
+        description: 'Leave empty for a normal update. An older App Store version, e.g. 1.0.2, sends this code ONLY to iPhones still on it, which no other update reaches.'
+        required: false
+        default: ''
 
 jobs:
   update-preview:
@@ -96,6 +100,26 @@ jobs:
           fi
           echo "Rolling out to $p% of production users."
 
+      # Updates go to the version app.json names. Naming an older one here, in this
+      # run's copy only, is what makes them reach the iPhones still on it.
+      - name: Aim at an older iPhone version
+        id: aim
+        env:
+          IPHONE_VERSION: ${{ inputs.iphone_version }}
+        run: |
+          [ -z "$IPHONE_VERSION" ] && exit 0
+          if ! printf '%s' "$IPHONE_VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::iphone_version must look like 1.0.2"
+            exit 1
+          fi
+          node -e "
+            const fs = require('fs'), f = 'apps/mobile/app.json', a = JSON.parse(fs.readFileSync(f, 'utf8'));
+            if (a.expo.ios.version === process.env.IPHONE_VERSION) throw new Error('That is the current version: leave iphone_version empty.');
+            a.expo.ios.version = process.env.IPHONE_VERSION;
+            fs.writeFileSync(f, JSON.stringify(a, null, 2));
+          "
+          echo "platform=ios" >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -112,11 +136,12 @@ jobs:
         # rollout", which is the default when the flag is omitted entirely.
         run: |
           if [ "$ROLLOUT" = "100" ]; then
-            npx eas-cli update --channel production --message "$MESSAGE ($GITHUB_SHA)" --non-interactive
+            npx eas-cli update --channel production --platform "$PLATFORM" --message "$MESSAGE ($GITHUB_SHA)" --non-interactive
           else
-            npx eas-cli update --channel production --rollout-percentage "$ROLLOUT" --message "$MESSAGE ($GITHUB_SHA)" --non-interactive
+            npx eas-cli update --channel production --platform "$PLATFORM" --rollout-percentage "$ROLLOUT" --message "$MESSAGE ($GITHUB_SHA)" --non-interactive
           fi
         env:
+          PLATFORM: ${{ steps.aim.outputs.platform || 'all' }}
           ROLLOUT: ${{ github.event_name == 'workflow_dispatch' && inputs.rollout_percentage || '100' }}
           MESSAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.message || 'Production automated update' }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

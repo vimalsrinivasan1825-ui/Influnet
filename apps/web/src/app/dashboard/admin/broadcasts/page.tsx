@@ -15,6 +15,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, ImagePlus, Megaphone, Pencil, Plus, Send, Users, X } from "lucide-react";
+import { IPHONE_APP_WANTED } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { shrinkForBroadcast } from "@/lib/broadcast-image";
 import { BROADCAST_LINKS } from "@/lib/broadcast-links";
@@ -196,6 +197,8 @@ const AUDIENCE_PRESETS: { key: string; label: string; audience: Record<string, u
   // API — so soon after a release these two under-count, and "Has the app
   // installed" is the safer reach for anything everyone must see.
   { key: "ios", label: "iPhone users", audience: { role: "both", platforms: ["ios"] } },
+  // They cannot update themselves: the app shows them the App Store (core/store-update.ts).
+  { key: "ios_old", label: `iPhones older than ${IPHONE_APP_WANTED}`, audience: { role: "both", platforms: ["ios"], app_version_below: IPHONE_APP_WANTED, has_push_device: true } },
   { key: "android", label: "Android users", audience: { role: "both", platforms: ["android"] } },
 ];
 

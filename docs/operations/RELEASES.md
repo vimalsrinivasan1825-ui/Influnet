@@ -3,6 +3,23 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2026-12-31, second: `1cb28168` (PR 132)
+
+- **New in the app:** creators are asked to turn on notifications each time they open it until they are
+  on, and right after they verify their Instagram. The card goes before the daily star. After a no, it
+  opens the phone's Settings, and coming back registers the phone.
+- **New in the console:** Link checks starts with a creator search; one creator can be checked while
+  the checks are off, and the answer is only written down.
+- **Missing link:** an email goes out when no phone could be reached. The checks are still off on live.
+- **Migration:** 263. Replaces one function, adds two; no data changes.
+- **Checked:** unit tests; the card on dev in a browser at two phone sizes, with the phone's answer
+  faked (never asked, refused, allowed); the live update downloaded whole for iPhone 1.0.3 and Android
+  1.0.2, with the card in it; live site watched for 25 minutes after the release, 165 checks, none failed.
+- **Not checked:** the phone's own question and its Settings on a real phone; the email being sent.
+- **iPhones on 1.0.2** do not get this until they update from the App Store.
+- **Way back:** tag `before-2026-12-31-2` (website `9f35a0fa`). For the app, roll back groups
+  `3febcd26-9e77-45da-a6dd-7afeddd295e5` (Android) and `62be3c1e-511a-45cf-8d0d-6ad5a273c5a1` (iPhone).
+
 ## 2026-12-31: `9f35a0fa` (PR 131)
 
 - **New:** Threads accounts, with LinkedIn "coming soon"; reading a social account again waits 24

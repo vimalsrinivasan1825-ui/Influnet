@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { IPHONE_APP_WANTED } from '@influnet/core';
 
 /**
  * The store build (eas.json `production` profile) and the over-the-air update job
@@ -52,5 +53,17 @@ describe('production OTA job vs the eas.json production profile', () => {
     // A push has no inputs, so each falls back to a fixed value — still only via env.
     expect(prodJob).toMatch(/ROLLOUT:\s*\$\{\{[^}\n]*inputs\.rollout_percentage[^}\n]*\}\}/);
     expect(prodJob).toMatch(/MESSAGE:\s*\$\{\{[^}\n]*inputs\.message[^}\n]*\}\}/);
+  });
+
+  it('reaches every phone by default, and only iPhones when an older version is named', () => {
+    expect(prodJob).toContain("PLATFORM: ${{ steps.aim.outputs.platform || 'all' }}");
+    expect(prodJob.match(/eas-cli update .*--platform "\$PLATFORM"/g)).toHaveLength(2);
+    // Checked before it is written anywhere.
+    expect(prodJob.indexOf('grep -Eqx')).toBeLessThan(prodJob.indexOf('writeFileSync'));
+  });
+
+  it('asks nobody to update to a version newer than the one updates are made for', () => {
+    const app = JSON.parse(readFileSync(join(ROOT, 'apps/mobile/app.json'), 'utf8')).expo;
+    expect(app.ios.version).toBe(IPHONE_APP_WANTED);
   });
 });

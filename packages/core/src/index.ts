@@ -33,6 +33,7 @@ export * from './visit-sources';
 export * from './inbox';
 export * from './support-chat';
 export * from './app-rating';
+export * from './store-update';
 export * from './wait-text';
 export * from './first-collab';
 export * from './nudges';

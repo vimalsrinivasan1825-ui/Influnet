@@ -1,3 +1,5 @@
+import { APP_STORE_URL } from './store-update';
+
 /**
  * When to ask someone to rate the app, and where that happens.
  *
@@ -6,7 +8,7 @@
  * brings the next ask forward. We never ask "do you like it?" first, and never
  * give anything for a rating: both stores forbid it.
  */
-export const APP_STORE_REVIEW_URL = 'https://apps.apple.com/app/id6793490788?action=write-review';
+export const APP_STORE_REVIEW_URL = `${APP_STORE_URL}?action=write-review`;
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.influnet.app';
 
 export interface AppRatingState {

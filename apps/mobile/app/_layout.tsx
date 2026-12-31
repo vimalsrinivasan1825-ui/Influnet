@@ -25,6 +25,7 @@ import { AppCardHost } from '@/components/app-card';
 import { AppRatingHost } from '@/components/app-rating-prompt';
 import { AnnouncementHost } from '@/components/announcement-host';
 import { PushAskHost, PushPrompt } from '@/components/push-prompt';
+import { StoreUpdateHost } from '@/components/store-update';
 import { GuideRoot } from '@/components/guides/guide-root';
 import { LevelUpHost } from '@/components/level-up/level-up-host';
 import { TodayHost } from '@/components/today-card';
@@ -327,6 +328,10 @@ export default function RootLayout() {
           {/* Only after the intro has played — a download nudge fighting the
               splash animation for attention is the wrong first impression. */}
           <AppUpdateBanner enabled={introDone} />
+
+          {/* An iPhone too old to update itself: the App Store, before the other
+              pop-ups (lib/store-update.ts). */}
+          <StoreUpdateHost enabled={introDone} />
 
           {/* Level, stars and badges: the daily star, "+5 stars" and the
               celebrations (migration 216). Under the notification card. */}
