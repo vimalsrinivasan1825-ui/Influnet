@@ -450,6 +450,24 @@ enforced in SQL (`admin_grant_problem`, `admin_can_manage`) and mirrored in
   is refused; a database where the table does not exist yet (176 unapplied)
   keeps the pre-team behaviour.
 
+## Suspending an account, and taking Verified away
+
+Migration 268. Both are enforced in the database, because anyone can call
+PostgREST with their own login.
+
+- **Suspended** (`account_suspensions`): a statement trigger on every public table
+  refuses that login's writes, and `attach_suspension_guard()` adds it to tables
+  created later, at the next suspension. The API answers **403 with
+  `code: account_suspended`, never 401** (an app signs out on 401 and would loop).
+  `GET` and `DELETE /api/profile` stay open: apps read a refusal there as "signup
+  not finished". A new list or public page of people needs
+  `account_suspended()` in it; a new way of mailing that skips `sendEmail()` must
+  skip suspended addresses itself. Projects and money are never touched.
+- **Verified removed** (`verified_holds`): triggers keep both
+  `profiles.verified_badge` and `influencer_profiles.is_verified` off, so no check
+  or link restore (258) brings it back. Only `admin_restore_verified()` does, and
+  only where the Instagram proof still stands. It is not the 258 pause.
+
 ## Claude reads Influnet through `/api/mcp`
 
 Migration 265, `apps/web/src/lib/mcp/`, guide in
