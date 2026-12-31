@@ -312,7 +312,7 @@ export function remindCollab(userId: string): Promise<SentByHand | null> {
     const reason = `collab_${step}`;
     const { count } = await sb.from('nudge_log').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('reason', reason);
     const t = nudgeText(reason, count ?? 0, {
-      goal: c.goal_views, followers: c.followers, idea: c.idea, views: c.views,
+      months: (await settings()).reward_months, goal: c.goal_views, followers: c.followers, idea: c.idea, views: c.views,
       days_left: c.count_until ? Math.max(0, Math.ceil((Date.parse(c.count_until) - Date.now()) / DAY)) : 0,
     });
     // "Tomorrow is reel day" would be untrue for a day further off.

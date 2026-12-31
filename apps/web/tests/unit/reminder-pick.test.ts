@@ -204,6 +204,20 @@ describe('the words', () => {
   it('built in pass the check the team’s own words go through', () => {
     for (const m of NUDGE_MESSAGES) expect(nudgeWordsProblem(m.key, m.words), m.key).toBeNull();
   });
+  // The owner, 2026-12-31: Influnet does not hand out projects, so nothing may hint at it.
+  it('hint at waiting brands or work only where a request, a deal or a campaign is real', () => {
+    const real = ['request', 'proposal', 'turn', 'unread', 'applicants', 'said_yes', 'campaign_closing', 'campaign_match', 'campaigns', 'viewed'];
+    for (const m of NUDGE_MESSAGES.filter((x) => !real.includes(x.key))) {
+      for (const [title, body] of [...m.words.one, ...(m.words.many ?? [])]) {
+        expect(`${title} ${body}`, m.key).not.toMatch(/brands? (are|is) (waiting|looking|choosing)|find (you|work|projects?)|paid collab|new projects?|come to you|picked more/i);
+      }
+    }
+  });
+  it('say the collab reward from its setting, never a fixed period', () => {
+    const said = (months?: number) => nudgeText('collab_offered', 0, { goal: 5000, months })!.body;
+    expect(said(6)).toContain('6 months');
+    expect(said()).not.toMatch(/month|year/);
+  });
   it('written by the team are used, and checked first', () => {
     expect(nudgeText('request', 0, { count: 1, brand: 'Chai Co' }, { one: [['Say hi to {brand}', 'They asked.']] })?.title).toBe('Say hi to Chai Co');
     expect(nudgeWordsProblem('request', { one: [['Hi {name}', 'x']] })).toMatch(/\{brand\}/);
@@ -214,12 +228,13 @@ describe('the words', () => {
   });
 });
 
-describe('the database and the list agree (migration 285)', () => {
+describe('the database and the list agree (migrations 285 and 287)', () => {
   const sql = readFileSync(join(__dirname, '../../../../supabase/migrations/285_reminder_system.sql'), 'utf8');
+  const added = readFileSync(join(__dirname, '../../../../supabase/migrations/287_reminder_share_link.sql'), 'utf8');
   const keys = NUDGE_MESSAGES.map((m) => m.key);
   it('every message has facts behind it, and every goal is measured', () => {
-    const facts = sql.slice(sql.indexOf('options AS ('), sql.indexOf('-- ── 4.'));
-    const goals = sql.slice(sql.indexOf('FUNCTION public.nudge_goal_met'), sql.indexOf('-- Every 10 minutes'));
+    const facts = sql.slice(sql.indexOf('options AS ('), sql.indexOf('-- ── 4.')) + added;
+    const goals = sql.slice(sql.indexOf('FUNCTION public.nudge_goal_met'), sql.indexOf('-- Every 10 minutes')) + added.slice(added.indexOf("'nudge_goal_met'"));
     for (const k of keys) {
       if (k !== 'turn') expect(facts, k).toContain(k.startsWith('collab_') ? "'collab_'" : `'${k}'`);
       if (!['viewed', 'streak', 'star'].includes(k)) expect(goals, k).toMatch(k.startsWith('collab_') ? /'collab%'/ : k.startsWith('verify') ? /'verify%'/ : new RegExp(`'${k}'`));
@@ -227,7 +242,7 @@ describe('the database and the list agree (migration 285)', () => {
   });
   it('the new messages start off', () => {
     const on = sql.slice(sql.indexOf('INSERT INTO public.nudge_kinds'), sql.indexOf('ON CONFLICT DO NOTHING'));
-    for (const k of ['proposal', 'said_yes', 'campaign_match', 'campaign_closing', 'quiet_campaign', 'draft_campaign', 'first_campaign', 'saved_creators', 'looked_creators', 'rate']) expect(on, k).not.toContain(`'${k}'`);
+    for (const k of ['proposal', 'said_yes', 'campaign_match', 'campaign_closing', 'quiet_campaign', 'draft_campaign', 'first_campaign', 'saved_creators', 'looked_creators', 'rate', 'share_link']) expect(on, k).not.toContain(`'${k}'`);
   });
 });
 
