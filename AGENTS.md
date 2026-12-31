@@ -482,7 +482,7 @@ Migration 265, `apps/web/src/lib/mcp/`, guide in
 
 ## One owner above the super admins, whom nobody else can see
 
-Migrations 266 and 272, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
+Migrations 266, 272 and 273, guide in [docs/operations/CONTROL_ROOM.md](docs/operations/CONTROL_ROOM.md).
 `console_owner` holds one row. No page can change who the owner is; only
 `scripts/create-admin.mjs --owner` can. The owner always needs the authenticator.
 
@@ -491,6 +491,8 @@ Migrations 266 and 272, guide in [docs/operations/CONTROL_ROOM.md](docs/operatio
   admin, super admins included, the page and the API answer exactly like an address that
   does not exist. A new one goes in `app/dashboard/admin/(owner)/`, in `OWNER_NAV` and
   `OWNER_API`, and exports `adminNoRoute` for the methods it does not have.
+  `proxy.ts` sends every console page that has no section to one "not found", because a
+  `notFound()` inside the page answers 200.
 - **No other admin may learn that this login exists.** A report that names team members
   joins `app_private.member_names`, never `profiles`, and a list of people leaves out
   `app_private.hidden_admin()`. A table column holding who did it (`granted_by`,
