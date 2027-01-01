@@ -5,7 +5,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { creatorSetup, markAppCard, nextAppCard } from '@/lib/creator-setup';
 
 /**
- * GET ?seen=links,designs → { card, setup }
+ * GET ?seen=links,designs&can=niche → { card, setup }
  *   `card`: the one card to show at this opening, or null. Null whenever a
  *   broadcast is waiting, one was shown too recently, or today's are used up.
  *   `setup`: what a creator still has to fill in and whether they are locked;
@@ -13,6 +13,8 @@ import { creatorSetup, markAppCard, nextAppCard } from '@/lib/creator-setup';
  *   link back instead, so no card is due.
  *   `seen`: the new features this phone has already opened (lib/feature-seen.ts in
  *   the app). Without it no new-feature card is offered.
+ *   `can`: what this app can draw. `niche` is the card that gives a creator the
+ *   design for their topic (migration 299); an older app is never sent it.
  * POST { card, action: shown|tapped } → { ok }
  *
  * Reading changes nothing. A card counts once the app says it is on the screen.
@@ -23,8 +25,10 @@ export async function GET(req: Request) {
   try {
     const auth = await withAuth(req);
     if (!auth.ok) return auth.res;
-    const raw = new URL(req.url).searchParams.get('seen');
+    const query = new URL(req.url).searchParams;
+    const raw = query.get('seen');
     const seen = raw === null ? null : raw.split(',').filter((k) => /^[a-z_]{1,30}$/.test(k)).slice(0, 40).map((k) => `new_${k}`);
+    if (seen && query.get('can') === 'niche') seen.push('can_niche');
     const [card, setup] = await Promise.all([
       nextAppCard(auth.user.id, seen),
       auth.role === 'influencer' ? creatorSetup(auth.user.id) : null,

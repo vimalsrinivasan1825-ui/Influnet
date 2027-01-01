@@ -14,39 +14,39 @@
  * With `live` set (the public page) buttons and links are real and the tabs work
  * without scripts. Without it (the app's preview, the prototype) they are inert.
  */
-import type { DesignPerson, DesignKind } from './person';
+import type { DesignPerson, StarDesignKind } from './person';
 
 const P = { check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', out: '<path d="M7 17 17 7M8 7h9v9"/>', pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>', share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' };
-const I = (n, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
-const TICK = (s = 24, c = '#1D7CF2') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="${c}" d="m12 1.500 2.700 2 3.400-.2 1 3.200 2.800 1.900-1.100 3.200 1.100 3.200-2.800 1.900-1 3.200-3.400-.2-2.700 2-2.700-2-3.400.2-1-3.200-2.800-1.900 1.100-3.200-1.100-3.200 2.800-1.900 1-3.200 3.400.2Z"/><path d="m8 12 2.800 2.800L16 9.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const I = (n, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+export const TICK = (s = 24, c = '#1D7CF2') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="${c}" d="m12 1.500 2.700 2 3.400-.2 1 3.200 2.800 1.900-1.100 3.200 1.100 3.200-2.800 1.900-1 3.200-3.400-.2-2.700 2-2.700-2-3.400.2-1-3.200-2.800-1.900 1.100-3.200-1.100-3.200 2.800-1.900 1-3.200 3.400.2Z"/><path d="m8 12 2.800 2.800L16 9.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-const LV = '\u0001lv/', SO = '\u0001so/', LOGO = '\u0001logo';
-const esc = (v) => v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const unesc = (v) => v.replace(/&(amp|lt|gt|quot);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"' })[n]);
+export const LV = '\u0001lv/', SO = '\u0001so/', OB = '\u0001ob/', LOGO = '\u0001logo';
+export const esc = (v) => v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const unesc = (v) => v.replace(/&(amp|lt|gt|quot);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"' })[n]);
 /** Whole letters as a reader sees them, so a Tamil or Hindi vowel sign stays on its letter. */
-const letterList = (w) => {
+export const letterList = (w) => {
   if (typeof Intl !== 'undefined' && Intl.Segmenter) return Array.from(new Intl.Segmenter().segment(w), (x) => x.segment);
   // Some phones' engines have no segmenter: split plain Latin, and keep anything else whole.
   return /^[\u0000-\u024F]*$/.test(w) ? [...w] : w ? [w] : [];
 };
-const initial = (escaped) => esc(letterList(unesc(escaped))[0] ?? '');
-const len = (escaped) => letterList(unesc(escaped)).length;
+export const initial = (escaped) => esc(letterList(unesc(escaped))[0] ?? '');
+export const len = (escaped) => letterList(unesc(escaped)).length;
 
 /** Only web addresses, or a path on our own site. Anything else is no link. */
-const href = (v) => (typeof v === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(v) ? v : '');
+export const href = (v) => (typeof v === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(v) ? v : '');
 const OUT = 'target="_blank" rel="noopener noreferrer nofollow ugc"';
 const counted = (h) => (/youtube\.com|youtu\.be/i.test(h) ? 'youtube' : /instagram\.com/i.test(h) ? 'instagram' : 'other');
 /** `<a>` when there is somewhere to go on the live page, else the inert element the preview uses. */
-const box = (live, to, cls, inner, { tag = 'div', attrs = '', count } = {}) =>
+export const box = (live, to, cls, inner, { tag = 'div', attrs = '', count } = {}) =>
   live && href(to)
     ? `<a class="${cls}" href="${to}" ${OUT} data-count="${count ?? counted(to)}">${inner}</a>`
     : `<${tag} class="${cls}"${attrs}>${inner}</${tag}>`;
 
 /** A picture, or a tile with the first letter when there is none. */
-const pic = (src, name = '') => src || `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><path fill="#2A2A33" d="M0 0h300v360H0z"/><circle cx="235" cy="70" r="130" fill="#3A3A46"/><text x="150" y="205" text-anchor="middle" font-family="system-ui,sans-serif" font-size="150" font-weight="800" fill="#fff">${unesc(initial(name)).replace(/[&<>]/g, '')}</text></svg>`)}`;
+export const pic = (src, name = '') => src || `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><path fill="#2A2A33" d="M0 0h300v360H0z"/><circle cx="235" cy="70" r="130" fill="#3A3A46"/><text x="150" y="205" text-anchor="middle" font-family="system-ui,sans-serif" font-size="150" font-weight="800" fill="#fff">${unesc(initial(name)).replace(/[&<>]/g, '')}</text></svg>`)}`;
 
 const PROOF = { done: ['Done on Influnet', 'y'], yes: ['Confirmed by the brand', 'y'], self: ['Added by', ''] };
-const proof = (p, k) => (k === 'self' ? `Added by ${p.first}` : PROOF[k][0]);
+export const proof = (p, k) => (k === 'self' ? `Added by ${p.first}` : PROOF[k][0]);
 const job = (p, [im, br, t, rs, pf, to], live) => box(live, to, 'job cc', `<img class="im" src="${pic(im, br)}" alt=""${live ? ' loading="lazy" width="353" height="210"' : ''}><div class="tx"><small class="br">${br}</small><h3>${t}</h3>${rs.length ? `<div class="rs">${rs.map(([n, l]) => `<div><b>${n}</b>${l}</div>`).join('')}</div>` : ''}<span class="pf ${PROOF[pf][1]}">${pf === 'self' ? '' : I('check', 15, 2.8)}${proof(p, pf)}</span></div>`, { tag: 'article', attrs: live ? '' : ' data-go="new-page-work"' });
 const parts = (p, live) => ({
   proof: p.level || p.ratings || p.badges.length ? `<section aria-label="Level and badges">${p.level ? `<div class="cc proof"><img class="lv" src="${LV}${p.key}" alt=""><div><b>${p.name}</b><small>Level ${p.level}. ${p.range}.</small></div></div>` : ''}${p.ratings ? `<div class="cc proof stp">${five(Math.round(p.score))}<div><b>${p.score}</b><small>${ratingsSay(p)}</small></div></div>` : ''}
@@ -78,7 +78,7 @@ ${half.length ? `<div class="pair">${half.map(([im, b, s, , to]) => box(live, to
 };
 const odo = (v) => `<span class="odo" role="img" aria-label="${v}">${[...v].map((ch, k) => (/\d/.test(ch) ? `<i style="--to:${+ch + 10};--k:${k}">${Array.from({ length: 20 }, (_, n) => `<u>${n % 10}</u>`).join('')}</i>` : `<span>${ch}</span>`)).join('')}</span>`;
 const letters = (w, from = 0) => `<span>${letterList(unesc(w)).map((l, i) => `<i style="--i:${i + from}">${esc(l)}</i>`).join('')}</span>`;
-const BDG = {
+export const BDG = {
   verified: ['Verified creator', 'Proved that this Instagram belongs to them.', '#2563EB'],
   top_rated: ['Top rated', 'People they worked with rate 4.5 or more.', '#7C3AED'],
   fast_replier: ['Fast replier', 'Usually answers a brand within the hour.', '#D99A06'],
@@ -86,9 +86,9 @@ const BDG = {
   portfolio_pro: ['Portfolio pro', 'Five or more pieces of work to look at.', '#E8683F'],
   first_collab: ['First collab', 'Finished a project with a brand on Influnet.', '#D65A7A'],
 };
-const five = (n) => `<span class="five" role="img" aria-label="${n} out of 5 stars">${Array.from({ length: 5 }, (_, i) => `<img class="${i < n ? '' : 'no'}" src="${LV}star" alt="">`).join('')}</span>`;
+export const five = (n) => `<span class="five" role="img" aria-label="${n} out of 5 stars">${Array.from({ length: 5 }, (_, i) => `<img class="${i < n ? '' : 'no'}" src="${LV}star" alt="">`).join('')}</span>`;
 // Ratings are counted, not brands: one brand can rate twice, and creators can rate each other.
-const ratingsSay = (p) => (p.ratings === 1 ? '1 rating' : `${p.ratings} ratings`);
+export const ratingsSay = (p) => (p.ratings === 1 ? '1 rating' : `${p.ratings} ratings`);
 const starLine = (p) => !p.ratings ? '' : `<span class="sl"><img src="${LV}star" alt=""><b>${p.score}</b>${ratingsSay(p)}</span>`;
 const who = (p) => (p.dp ? `<img src="${p.dp}" alt="">` : `<em class="d">${initial(p.first)}</em>`);
 const rating = (p) => !p.ratings ? '' : `<section class="rate" aria-label="${p.score} out of 5, ${ratingsSay(p)}"><div class="wrap"><div class="sts" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<div style="--f:${Math.round(Math.min(1, Math.max(0, p.score - i)) * 100)}%"><img src="${LV}star" alt=""><span><img src="${LV}star" alt=""></span></div>`).join('')}</div>
@@ -171,7 +171,7 @@ ${t === 'post' ? `<svg class="stamp" viewBox="0 0 92 108" aria-hidden="true"><pa
   return `<div class="scroll"${tab === 'links' ? ' data-top="640"' : ''}><div class="pp t-${t}"><div class="left">${hero}</div><div class="right">${tabs}${body}</div></div></div>`;
 };
 
-const safe = (v) => (typeof v === 'string' ? esc(v)
+export const safe = (v) => (typeof v === 'string' ? esc(v)
   : Array.isArray(v) ? v.map(safe) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, safe(x)])) : v);
 
 /** Where buttons go on the public page. */
@@ -186,9 +186,15 @@ export interface LivePage {
   embedded?: boolean;
 }
 
-/** Everything inside <body>. `art` says where our own pictures are. */
-export function renderDesign(kind: DesignKind | 'links' | 'cut', person: DesignPerson, art: { level: (key: string) => string; social: (name: string) => string; logo: string }, opts: { tab?: 'work' | 'links'; live?: LivePage } = {}): string {
+/** Where our own pictures are. `object` is only needed by the topic designs. */
+export interface DesignPictures { level: (key: string) => string; social: (name: string) => string; logo: string; object?: (name: string) => string }
+
+/** Swaps the markers for the caller's addresses. */
+export const paint = (html: string, art: DesignPictures): string =>
+  html.replace(/\u0001lv\/(\w+)/g, (_, k) => art.level(k)).replace(/\u0001so\/(\w+)/g, (_, k) => art.social(k)).replace(/\u0001ob\/(\w+)/g, (_, k) => art.object?.(k) ?? '').replace(/\u0001logo/g, () => art.logo);
+
+/** Everything inside <body>, for the general designs. */
+export function renderDesign(kind: StarDesignKind | 'links' | 'cut', person: DesignPerson, art: DesignPictures, opts: { tab?: 'work' | 'links'; live?: LivePage } = {}): string {
   const p = safe(person);
-  const html = kind === 'spotlight' ? folio(p) : kind === 'cut' ? folio({ ...p, cutout: true }) : kind === 'gallery' ? gallery(p) : kind === 'story' ? story(p) : kind === 'links' ? treePage(p) : page(kind, p, opts, opts.live && safe(opts.live));
-  return html.replace(/\u0001lv\/(\w+)/g, (_, k) => art.level(k)).replace(/\u0001so\/(\w+)/g, (_, k) => art.social(k)).replace(/\u0001logo/g, () => art.logo);
+  return paint(kind === 'spotlight' ? folio(p) : kind === 'cut' ? folio({ ...p, cutout: true }) : kind === 'gallery' ? gallery(p) : kind === 'story' ? story(p) : kind === 'links' ? treePage(p) : page(kind, p, opts, opts.live && safe(opts.live)), art);
 }

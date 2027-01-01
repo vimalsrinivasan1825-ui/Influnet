@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { DESIGN_KEYS } from '@influnet/core/page-designs';
+import { STAR_DESIGN_KEYS } from '@influnet/core/page-designs';
 import { jsonError, withAuth } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { myDesignPerson } from '@/lib/page-designs/mine';
@@ -12,9 +12,11 @@ import { getDesign } from '@/lib/page-designs/server';
  * Asking again for one they have costs nothing. A refusal is a 409 with a `reason`:
  * off, unavailable, verify_instagram, add_photo, price_changed, not_enough.
  *
+ * The designs that go with a topic are not for sale (migration 299).
+ *
  * It does not change the page: PUT /api/page-designs/active does.
  */
-const Body = z.object({ design: z.enum(DESIGN_KEYS), stars: z.number().int().min(0).max(100_000) }).strict();
+const Body = z.object({ design: z.enum(STAR_DESIGN_KEYS), stars: z.number().int().min(0).max(100_000) }).strict();
 
 export async function POST(req: Request) {
   try {

@@ -88,6 +88,14 @@ describe('putting a design on the page', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'Verify your Instagram first', reason: 'verify_instagram' });
   });
+  it.each([['finish_profile', /rest of your profile/], ['not_your_topic', /topic/]])('says why a design for a topic is refused: %s', async (reason, words) => {
+    h.put.mockResolvedValue({ ok: false, reason });
+    const res = await put({ design: 'fitness' });
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.reason).toBe(reason);
+    expect(body.error).toMatch(words);
+  });
   it('asks for a photo first, but always allows going back', async () => {
     h.person = { dp: '' };
     expect(await (await put({ design: 'studio' })).json()).toMatchObject({ reason: 'add_photo' });
@@ -119,6 +127,8 @@ describe('getting a design with stars', () => {
     h.role = 'influencer';
     expect((await get({ design: 'bento' })).status).toBe(400);
     expect((await get({ design: 'nope', stars: 1 })).status).toBe(400);
+    // It goes with a topic, so it is not for sale, at 0 stars either.
+    expect((await get({ design: 'fitness', stars: 0 })).status).toBe(400);
   });
   it('pays for their own account only', async () => {
     h.get.mockResolvedValue({ ok: true, paid: 40, left: 60 });

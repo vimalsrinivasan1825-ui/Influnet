@@ -1,0 +1,43 @@
+.n-fashion{--bg:#DEDDD8;--fg:#15110F;--mut:#57504B;--ac:#A30D1C;--card:#F4F3EF}
+.n-fashion .hero{padding-bottom:30px}
+.n-fashion .nv{z-index:8}
+.n-fashion .ib{background:#F4F3EF}
+.n-fashion .shot{position:absolute;left:0;top:0;width:calc(84*var(--u));height:calc(124*var(--u) + var(--st,0px));max-height:640px}
+.n-fashion .shot img{width:100%;height:100%;object-fit:cover}
+.n-fashion .slab{position:absolute;right:0;top:calc(34*var(--u));width:calc(34*var(--u));height:calc(74*var(--u));background:#A30D1C;overflow:visible}
+.n-fashion .lipstick{position:absolute;width:calc(58*var(--u));left:calc(-20*var(--u));top:calc(13*var(--u));filter:drop-shadow(0 14px 10px rgba(0,0,0,.45));transform:rotate(8deg)}
+.n-fashion h1{position:relative;z-index:3;margin-top:calc(min(124*var(--u),640px) - 52px - .9em);font-size:min(150px,calc(150*var(--u)/var(--c)));line-height:.86;letter-spacing:-.02em;color:#fff;mix-blend-mode:normal;text-shadow:0 0 30px rgba(0,0,0,.35)}
+.n-fashion h1>span:last-child{color:#15110F;text-shadow:none}
+.n-fashion h1>span:first-child:last-child{color:#15110F;text-shadow:none}
+.n-fashion .say{margin-top:22px;padding-left:22%}
+.n-fashion .cta{margin-left:-28%}
+.n-fashion .go1{border-radius:0;background:#15110F}
+.n-fashion h2{font-size:42px;letter-spacing:-.01em}
+.n-fashion .nums{grid-template-columns:repeat(4,minmax(0,auto));justify-content:space-between;gap:16px 10px;padding:18px 0;border-top:1px solid #15110F;border-bottom:1px solid #15110F}
+.n-fashion .num b{font-size:min(34px,calc(8.400*var(--u)))}
+.n-fashion .num small{font-size:12px;max-width:84px;line-height:1.25}
+.n-fashion .jobs{gap:44px}
+.n-fashion .job:nth-child(odd){margin-right:12%}.n-fashion .job:nth-child(even){margin-left:22%}
+.n-fashion .job .im{height:auto;aspect-ratio:4/5}
+.n-fashion .job .tx{padding-top:14px}
+.n-fashion .job h3{font-family:var(--nf),serif;font-weight:400;font-size:27px;line-height:1.08}
+.n-fashion .tag{position:absolute;z-index:2;top:-8px;right:18px;width:66px;padding:30px 6px 12px;background:#F4F3EF;text-align:center;font-style:normal;font-size:13px;clip-path:polygon(22% 0,78% 0,100% 15%,100% 100%,0 100%,0 15%);transform:rotate(5deg);transform-origin:50% 0;animation:nd-sway 5s ease-in-out infinite alternate}
+.n-fashion .tag:before{content:'';position:absolute;left:50%;top:10px;width:9px;height:9px;margin-left:-5px;border-radius:50%;background:#57504B}
+.n-fashion .job:nth-child(even) .tag{right:auto;left:18px;transform:rotate(-4deg)}
+@keyframes nd-sway{from{rotate:-2deg}to{rotate:3deg}}
+.n-fashion .s-said{margin-top:60px;padding:46px 26px;background:#A30D1C;color:#fff}
+.n-fashion .s-said h2{font-size:20px;font-family:inherit;font-weight:600}
+.n-fashion .qt blockquote{font-family:var(--nf),serif;font-size:34px;line-height:1.14}
+.n-fashion .s-said small{color:#F6D3D0}
+.n-fashion .reels{gap:0}
+.n-fashion .reel{width:150px;height:222px;border:solid #15110F;border-width:20px 5px;background:#15110F}
+.n-fashion .s-reels .reel>span{bottom:5px;left:5px}
+.n-fashion .rt{border-bottom:1px solid #15110F}
+.n-fashion .rt b{font-family:var(--nf),serif;font-weight:400;font-size:28px}
+.n-fashion .aud i{height:3px}
+.n-fashion .lk{background:none;border-bottom:1px solid #15110F;padding-left:0}.n-fashion .lk .im{width:60px;height:76px}
+.n-fashion .end h2{font-size:52px}
+.n-fashion .mk{padding:5px 12px 5px 7px;background:#F4F3EF}
+.n-fashion h1>span:first-child:last-child{padding-top:.9em}
+.n-fashion.pv h1{margin-top:calc(min(124*var(--u),640px) - 20px - .9em)}
+.n-fashion.em h1{margin-top:calc(min(124*var(--u),640px) - 12px - .9em)}

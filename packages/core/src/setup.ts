@@ -49,6 +49,8 @@ export interface AppCard {
   art: string;
   need: string | null;
   stars: number;
+  /** Only with need 'niche_design': the page design that is now theirs. */
+  design?: string;
 }
 
 /** `title` asks, `short` names it in a list, `earned` is the star history. */

@@ -558,6 +558,24 @@ console's dry run and the tests all call it. Do not send a daily reminder any ot
 - Anything new that reaches people the same day must show up in `told_today` in
   `notify_people()`, or they get two.
 
+## Page designs: some cost stars, some go with a topic
+
+Classic is what everyone starts with. Studio, Cover, Bento and the rest are `STAR_DESIGN_KEYS`
+and can be priced. The 18 in `NICHE_DESIGNS` (one per entry in `NICHES`, migration 299) are
+never sold: a creator gets the ones for their own topics once Instagram is verified and
+`creator_setup_items` is all done. What they have used stays theirs if they change topic.
+
+- A topic design costs 0 stars, so `page_design_get` refuses any design with a `niche`.
+  Keep that line, or anyone can have them all for nothing.
+- `page_design_all_topics` lists accounts that may use every one. It is for testing.
+- The looks are `docs/design/mobile-v3/niches/<key>.css` and the drawing is
+  `packages/core/src/page-designs/niche-render.ts`. After either CSS changes, run
+  `node scripts/build-page-designs.mjs` and commit what it writes for both clients.
+- Pictures live in `apps/web/public/page-designs`. The app loads them by address; the
+  website imports them in `design/art.ts`, because influnet.io only forwards `/_next/static`.
+- A new topic needs: `NICHES`, `NICHE_DESIGNS`, a CSS file, a `DRAW` entry, a font in
+  `niche-fonts.ts`, a still in the app, and a row in a migration. A unit test compares them.
+
 ## Testing
 
 `tests/e2e/` holds an API-level multi-account harness — far faster than the

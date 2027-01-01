@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DESIGN_KEYS } from '@influnet/core/page-designs';
+import { STAR_DESIGN_KEYS } from '@influnet/core/page-designs';
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
 
@@ -11,11 +11,11 @@ import { auditAdmin } from '@/lib/admin-audit';
  * PATCH { mode }   → { mode }. 'off' | 'test' | 'everyone'. SUPER ADMIN ONLY:
  *                    it changes creators' public pages.
  * PATCH { design, stars } → { design, stars }. The price of one that is open.
- *                    Whoever has it already keeps it. 0 is free. SUPER ADMIN ONLY.
+ *                    Whoever has it already keeps it. 0 is free. A design that goes with a topic has no price. SUPER ADMIN ONLY.
  */
 const Body = z.union([
   z.object({ mode: z.enum(['off', 'test', 'everyone']) }).strict(),
-  z.object({ design: z.enum(DESIGN_KEYS), stars: z.number().int().min(0).max(10_000) }).strict(),
+  z.object({ design: z.enum(STAR_DESIGN_KEYS), stars: z.number().int().min(0).max(10_000) }).strict(),
 ]);
 
 export async function GET(req: Request) {
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
     if (!auth.ok) return auth.res;
     const [settings, designs] = await Promise.all([
       auth.supabase.from('page_design_settings').select('mode, updated_at').eq('id', true).maybeSingle(),
-      auth.supabase.from('page_designs').select('key, stars, available, sort').order('sort'),
+      auth.supabase.from('page_designs').select('key, stars, available, sort').in('key', [...STAR_DESIGN_KEYS]).order('sort'),
     ]);
     const missing = settings.error?.code === '42P01' || settings.error?.code === 'PGRST205';
     if (missing) return adminJson(req, { mode: null, designs: [] });

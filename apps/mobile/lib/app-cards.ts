@@ -24,7 +24,7 @@ interface Store {
 export const useAppCards = create<Store>(() => ({ userId: null, setup: null, fresh: false, card: null }));
 
 let latest = 0;
-/** Asks the server. Returns the card that is due; only the host puts it on the screen. */
+/** Asks the server. Returns the card that is due; the host puts it on the screen. */
 export async function askAppCards(): Promise<AppCard | null> {
   const { userId } = useAppCards.getState();
   if (!userId) return null;
@@ -33,6 +33,9 @@ export async function askAppCards(): Promise<AppCard | null> {
   if (!res?.ok || !res.data || mine !== latest || useAppCards.getState().userId !== userId) return null;
   useAppCards.setState({ setup: res.data.setup, fresh: true });
   writeSnapshot(userId, SNAPSHOT, res.data.setup);
+  // The design for their topic, just earned. Kept for Home whoever asked: it is often the
+  // last thing filled in that asks, and the next look would be ten minutes away.
+  if (res.data.card?.need === 'niche_design') useAppCards.setState({ card: res.data.card });
   return res.data.card;
 }
 

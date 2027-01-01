@@ -4,17 +4,18 @@
  * or anything going wrong. A design can change a page's look, never break it.
  */
 import type { PublicLevelUp } from '@influnet/core';
-import { renderDesign, type DesignKind } from '@influnet/core/page-designs';
+import { NICHE_DESIGN_KEYS, renderDesign, type DesignKind } from '@influnet/core/page-designs';
 import { captureException } from '@/lib/observability';
 import type { CreatorProfileView } from '@/lib/public-profile/creator-profile';
 import { designPerson } from './person';
 
 /** The designs the website draws. The others are not available yet. */
-export const LIVE_DESIGNS: readonly DesignKind[] = ['studio', 'cover', 'bento', 'night', 'post'];
+export const LIVE_DESIGNS: readonly DesignKind[] = ['studio', 'cover', 'bento', 'night', 'post', ...NICHE_DESIGN_KEYS];
 
 export interface DesignArt {
   level: (key: string) => string;
   social: (name: string) => string;
+  object: (name: string) => string;
   logo: string;
 }
 

@@ -83,6 +83,7 @@ export function PageDesignsSwitch({ isSuper }: { isSuper: boolean }) {
           ))}
         </ul>
       )}
+      {current && <p className="mt-3 text-sm text-content-muted">There are 18 more, one per topic. They are free once a creator verifies Instagram and fills in their profile.</p>}
       {msg && <p role="alert" className="mt-2 text-sm font-semibold text-danger">{msg}</p>}
     </SectionCard>
   );

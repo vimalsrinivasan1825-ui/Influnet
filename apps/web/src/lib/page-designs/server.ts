@@ -25,8 +25,11 @@ export async function publicDesign(userId: string): Promise<string | null> {
 export interface DesignState {
   enabled: boolean;
   instagram_verified: boolean;
+  /** Everything in the setup list is filled in, which the topic designs ask for (migration 299). */
+  profile_done: boolean;
   active: string | null;
-  designs: { key: string; stars: number | null; available: boolean; owned: boolean }[];
+  /** `niche`: the topic it is for. Only the creator's own topics are in the list. */
+  designs: { key: string; stars: number | null; available: boolean; owned: boolean; niche: string | null }[];
   stars: { earned: number; used: number; left: number };
 }
 
@@ -38,7 +41,7 @@ export async function designState(userId: string): Promise<DesignState | null> {
   return data as DesignState;
 }
 
-export type UseRefusal = 'off' | 'unavailable' | 'verify_instagram' | 'not_owned';
+export type UseRefusal = 'off' | 'unavailable' | 'verify_instagram' | 'not_owned' | 'finish_profile' | 'not_your_topic';
 
 /** Puts a design on the page. `null` goes back to today's page. */
 export async function putDesignOnPage(userId: string, design: string | null): Promise<{ ok: true; active: string | null } | { ok: false; reason: UseRefusal }> {

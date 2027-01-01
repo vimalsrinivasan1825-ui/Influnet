@@ -1,0 +1,31 @@
+.n-decor{--bg:#8FA79B;--fg:#1C2A25;--mut:#33463F;--ac:#1C2A25;--card:#F1F0EA;--ok:#1C5A40;background:linear-gradient(180deg,#9DB3A8,#8AA397 700px)}
+.n-decor .ib{background:#F1F0EA}
+.n-decor .hang{position:relative;width:80%;margin:30px auto 0}
+.n-decor .nail{position:absolute;left:50%;top:-24px;width:9px;height:9px;margin-left:-4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F3DC9F,#8A6522);box-shadow:0 2px 2px rgba(0,0,0,.35)}
+.n-decor .hang:before{content:'';position:absolute;left:12%;right:12%;top:-20px;height:24px;background:linear-gradient(to top right,transparent 48%,#3E4B45 48.500% 51%,transparent 51.500%) 0 0/50% 100% no-repeat,linear-gradient(to top left,transparent 48%,#3E4B45 48.500% 51%,transparent 51.500%) 100% 0/50% 100% no-repeat}
+.n-decor .frm{position:relative;filter:drop-shadow(0 22px 16px rgba(28,42,37,.45))}
+.n-decor .frame{position:relative;width:100%;height:calc(96*var(--u));object-fit:fill}
+.n-decor .art{position:absolute;inset:7% 10%;padding:0}.n-decor .art .dp{width:100%;height:100%;object-fit:cover}
+.n-decor .art:after{content:'';position:absolute;inset:0;box-shadow:inset 0 8px 14px rgba(0,0,0,.45)}
+.n-decor h1{margin-top:26px;text-align:center;font-size:min(64px,calc(146*var(--u)/var(--c)));line-height:1;letter-spacing:-.01em}
+.n-decor .say{text-align:center;margin-top:14px}.n-decor .meta{justify-content:center}.n-decor .go1{border-radius:3px}
+.n-decor .skirt{display:block;margin:34px calc(var(--pad)*-1) -28px;height:26px;background:linear-gradient(#FBFAF6 0 4px,#DCDAD1 4px 6px,#F1F0EA 6px)}
+.n-decor .body{background:#EFEDE6;--mut:#56605B;padding-top:1px}
+.n-decor h2{font-size:34px;letter-spacing:-.01em}
+.n-decor .nums{display:flex;gap:0;box-shadow:0 12px 20px -8px rgba(28,42,37,.35);background:#fff;padding:8px}
+.n-decor .num{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:196px;background:linear-gradient(var(--chip,#33594C) 0 54%,#fff 54%);padding:0 6px 8px}
+.n-decor .num:nth-child(2){--chip:#8FA79B}.n-decor .num:nth-child(3){--chip:#C98B5E}.n-decor .num:nth-child(4){--chip:#E0C36B}.n-decor .num:nth-child(5){--chip:#50697A}
+.n-decor .num+.num{border-left:5px solid #fff}
+.n-decor .num b{font-size:min(28px,calc(112px/var(--c)))}.n-decor .num small{flex-direction:column;align-items:flex-start;gap:3px;font-size:12px;line-height:1.2;min-height:40px}
+.n-decor .jobs{grid-template-columns:repeat(6,1fr);gap:30px 14px}
+.n-decor .job{grid-column:span 6}.n-decor .job:nth-child(3n+2):not(:last-child),.n-decor .job:nth-child(3n+3){grid-column:span 3}
+.n-decor .job .im{height:230px;padding:12px;background:#fff;border:9px solid #2B2622;box-shadow:0 12px 18px -7px rgba(28,42,37,.5)}.n-decor .job:nth-child(3n+2) .im,.n-decor .job:nth-child(3n+3) .im{border-color:#B0793F;height:178px;padding:9px}
+.n-decor .job .tx{padding-top:14px}.n-decor .job h3{font-family:var(--nf),serif;font-weight:400;font-size:22px;line-height:1.12}
+.n-decor .s-said{margin-left:0;margin-right:0;padding-top:38px;padding-bottom:38px;background:#33594C;color:#fff;--mut:#CFE0D8}.n-decor .qt blockquote{font-family:var(--nf),serif;font-size:28px;line-height:1.2}.n-decor .s-said h2{font-size:22px}
+.n-decor .rt{border-bottom:1px solid #BDBBB1}.n-decor .rt b{font-family:var(--nf),serif;font-weight:400;font-size:24px}
+.n-decor .reels{gap:3px}.n-decor .aud i{height:16px}.n-decor .aud div:nth-child(1) i:after{background:#33594C}.n-decor .aud div:nth-child(2) i:after{background:#C98B5E}.n-decor .aud div:nth-child(3) i:after{background:#E0C36B}
+.n-decor .lks{gap:0;padding:10px;background:#9A6534;box-shadow:0 16px 20px -10px rgba(28,42,37,.5)}
+.n-decor .lk{min-height:84px;padding:12px 66px 12px 14px;background:linear-gradient(#BE8549,#AE763C);color:#22140A;--mut:#3F2813;border:solid #7D4E24;border-width:0 0 5px;box-shadow:inset 0 2px 0 #D6A166}.n-decor .lk>svg{display:none}
+.n-decor .knob{position:absolute;right:18px;top:50%;width:30px;margin-top:-16px;filter:drop-shadow(0 5px 3px rgba(40,20,5,.6))}
+.n-decor .prf{padding-bottom:18px;border-bottom:12px solid #9A6534}
+@media (min-width:900px){.n-decor .skirt{display:none}}

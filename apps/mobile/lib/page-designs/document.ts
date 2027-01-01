@@ -1,7 +1,7 @@
 /** A design as one complete HTML page, for the app's preview. */
 import { SOCIAL_LOGO_PATHS } from '@influnet/core';
-import { renderDesign } from '@influnet/core/page-designs';
-import { CSS, JS, PICTURES } from './runtime';
+import { nicheDesign, renderDesign } from '@influnet/core/page-designs';
+import { CSS, JS, NICHE_CSS, PICTURES } from './runtime';
 import { samplePerson } from './sample';
 import type { DesignKind, DesignPerson } from '@influnet/core/page-designs';
 
@@ -15,6 +15,9 @@ function mark(name: string): string {
   if (!logo) return '';
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${logo.color}" d="${logo.path}"/></svg>`)}`;
 }
+
+/** What a topic design starts from; its own file does the rest. */
+const PLAIN = `*{box-sizing:border-box;margin:0;padding:0;scrollbar-width:none}html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body{font:500 15px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;background:none;border:0}img{-webkit-user-drag:none;pointer-events:none}svg{flex:none;display:block}[hidden]{display:none!important}`;
 
 /** Edge to edge: `--st` is the phone's status bar, so nothing important sits under the clock or our buttons. */
 const FIT = `html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}img{-webkit-user-drag:none;pointer-events:none}
@@ -36,15 +39,17 @@ export function exampleCreator(): DesignPerson {
 }
 
 export function designDocument(kind: DesignKind, person: DesignPerson, { base, top = 0, still = false }: { base: string; top?: number; still?: boolean }): string {
+  const niche = nicheDesign(kind);
   const site = WEB.includes(kind);
-  const css = site ? CSS.folio + (kind === 'spotlight' ? '' : CSS[kind]) : CSS.page;
-  const js = kind === 'spotlight' ? [JS.scroll, JS.folio] : kind === 'gallery' ? [JS.scroll, JS.gallery] : kind === 'story' ? [JS.story] : [JS.page];
-  const art = { level: (k: string) => `${base}/level-up/${k}.webp`, social: (n: string) => (LOGOS[n] ? `${base}${LOGOS[n]}` : mark(n)), logo: `${base}/influet_logo.png` };
+  const css = niche ? `${PLAIN}${NICHE_CSS._base}${NICHE_CSS[kind]}` : site ? CSS.folio + (kind === 'spotlight' ? '' : CSS[kind]) : CSS.page;
+  const js = niche ? [] : kind === 'spotlight' ? [JS.scroll, JS.folio] : kind === 'gallery' ? [JS.scroll, JS.gallery] : kind === 'story' ? [JS.story] : [JS.page];
+  const art = { level: (k: string) => `${base}/level-up/${k}.webp`, social: (n: string) => (LOGOS[n] ? `${base}${LOGOS[n]}` : mark(n)), logo: `${base}/influet_logo.png`, object: (k: string) => `${base}/page-designs/${k}.webp` };
+  const font = niche ? `&family=${niche.font.replace(/ /g, '+')}${niche.weights === '400' ? '' : `:wght@${niche.weights}`}` : site ? '&family=Archivo:wdth,wght@62..125,400..900' : FONT[kind] ?? '';
   const body = renderDesign(kind, person, art);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800${site ? '&family=Archivo:wdth,wght@62..125,400..900' : FONT[kind] ?? ''}&display=swap">
-<style>:root{--st:${Math.round(top)}px}${css}${FIT}${still ? 'html,body{overflow:hidden}' : ''}</style>${still ? STOP : ''}</head><body style="--hot:${person.hot};--dk:${person.dk};--glow:${person.glow}">${body}<script>${js.join('\n')}</script></body></html>`;
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800${font}&display=swap">
+<style>:root{--st:${Math.round(top)}px${niche ? `;--nf:'${niche.font}'` : ''}}${css}${niche ? `html,body{background:${niche.paper}}` : FIT}${still ? 'html,body{overflow:hidden}' : ''}</style>${still ? STOP : ''}</head><body style="--hot:${person.hot};--dk:${person.dk};--glow:${person.glow}">${body}<script>${js.join('\n')}</script></body></html>`;
 }
 
 export interface StillBox { kind: DesignKind; x: number; y: number; w: number; h: number }

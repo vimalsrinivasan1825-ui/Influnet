@@ -12,6 +12,7 @@ import { usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight } from 'lucide-react-native';
 import { nextCelebration, type AppCard } from '@influnet/core';
+import { designById } from '@/lib/page-designs/catalog';
 import { askAppCards, setAppCardsUser, setupOpen, useAppCards } from '@/lib/app-cards';
 import { endpoints } from '@/lib/api';
 import { SCENE_TINT } from '@/lib/home-art';
@@ -26,6 +27,7 @@ import { ART } from '@/lib/topic-art';
 import { useGuides } from '@/components/guides/use-guides';
 import { InstagramIcon } from '@/components/social-icons';
 import { MedalPopup } from '@/components/level-up/medal-popup';
+import { NewLook } from '@/components/page-designs/new-look';
 import { TintGround } from '@/components/level-up/tint-ground';
 import { Appear, Button, Txt } from '@/components/ui';
 
@@ -41,7 +43,10 @@ const artFor = (key: string) => (key === 'badge' ? BADGE_ART.verified : (ART as 
 function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
   const t = useTheme();
   const router = useRouter();
-  const size = useWindowDimensions().height < 640 ? 140 : 172;
+  const tall = useWindowDimensions().height;
+  const size = tall < 640 ? 140 : 172;
+  // The design for their topic: their own page in it, instead of an object.
+  const look = card.need === 'niche_design' ? designById(card.design) : null;
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void endpoints.markAppCard(card.id, 'shown');
@@ -55,7 +60,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
   return (
     <MedalPopup
       onClose={onClose}
-      medal={card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
+      medal={look ? <NewLook design={look.id} height={Math.round(Math.min(300, tall * 0.34))} /> : card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
       short={card.need === 'verify' ? size * 0.68 : undefined}
       ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
       head={
@@ -151,6 +156,6 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
     void askAppCards();
   }, [enabled, userId, path, looks]);
 
-  if (!card || other || path !== '/home') return null;
+  if (!enabled || !card || other || path !== '/home') return null;
   return <Card key={card.id} card={card} onClose={() => useAppCards.setState({ card: null })} />;
 }

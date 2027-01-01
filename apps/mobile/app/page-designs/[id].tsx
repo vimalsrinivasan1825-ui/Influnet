@@ -26,7 +26,7 @@ export default function PageDesignScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const design = designById(id);
-  const { page, person, on: active, offered, price, left, get, put, error, refresh } = useMyPage();
+  const { page, person, on: active, offered, waiting, price, left, get, put, error, refresh } = useMyPage();
   const [full, setFull] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -45,7 +45,9 @@ export default function PageDesignScreen() {
   if (!design) return <Screen><EmptyState title="That look is not here" body="Pick another one from your public page." /></Screen>;
   const on = active === design.id;
   const cost = price(design.id);
-  const label = on ? 'On your page' : !page ? 'One moment' : mine ? 'Use this look' : cost ? `Get it for ${cost} stars` : 'Coming soon';
+  // For their topic, with something still to fill in: the list of looks says what.
+  const almost = !!design && waiting(design.id);
+  const label = on ? 'On your page' : !page ? 'One moment' : mine ? 'Use this look' : cost ? `Get it for ${cost} stars` : almost ? 'Finish your profile' : design.niche ? `For ${design.niche}` : 'Coming soon';
   const use = async (pay?: number) => {
     setSaving(true);
     const done = (pay == null || await get(design.id, pay)) && await put(design.id);
@@ -107,8 +109,8 @@ export default function PageDesignScreen() {
               label={label}
               icon={on ? <Check size={18} color={t.color.surfaceCard} /> : cost ? <Image source={STAR_ART} contentFit="contain" style={{ width: 20, height: 20 }} /> : undefined}
               loading={saving}
-              disabled={on || saving || (!mine && !cost)}
-              onPress={() => (cost ? buy(cost) : void use())}
+              disabled={on || saving || (!mine && !cost && !almost)}
+              onPress={() => (almost ? router.dismissTo('/page-designs') : cost ? buy(cost) : void use())}
               style={{ alignSelf: 'center', flexShrink: 1, ...t.shadows.card, ...(on ? { opacity: 1 } : null) }}
             />
             {person ? <RoundButton label="See it in full screen" onPress={() => setFull(true)}><Maximize2 size={19} color={t.color.content} /></RoundButton> : <View style={{ width: 44 }} />}
