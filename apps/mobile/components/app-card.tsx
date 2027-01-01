@@ -33,6 +33,8 @@ import { Appear, Button, Txt } from '@/components/ui';
 
 /** Another pop-up showed, or we just asked: leave Home alone this long. */
 const QUIET = 10 * 60_000;
+/** The design they just earned waits this long after another pop-up, not ten minutes. */
+const BREATH = 45_000;
 /** Let Home settle, and the other pop-ups speak up, before asking. */
 const SETTLE = 1500;
 /** Offline, Home and the star never answer. */
@@ -91,6 +93,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
 export function AppCardHost({ enabled }: { enabled: boolean }) {
   const userId = useSession((s) => (s.profile ? s.session?.user.id ?? null : null));
   const card = useAppCards((s) => s.card);
+  const gift = useAppCards((s) => s.gift);
   const path = usePathname();
   const player = useLevelUpPlayer();
   const starAsked = useLevelUp((s) => s.asked);
@@ -103,6 +106,7 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
   const [waited, setWaited] = useState(false);
   const [looks, setLooks] = useState(0);
   const quietUntil = useRef(0);
+  const passedAt = useRef(0);
   const setupAsked = useRef(0);
 
   useEffect(() => {
@@ -130,6 +134,8 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
     if (!passed) return;
     quietUntil.current = Date.now() + QUIET;
     useAppCards.setState({ card: null });
+    // From when it closes, however long they looked at it.
+    return () => { passedAt.current = Date.now(); };
   }, [passed]);
 
   const ready = enabled && !!userId && path === '/home' && !other && !card && (waited || ((!player || starAsked) && homeKnown));
@@ -148,6 +154,15 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
     };
   }, [ready, looks]);
 
+  useEffect(() => {
+    if (!ready || !gift) return;
+    const timer = setTimeout(() => {
+      quietUntil.current = Date.now() + QUIET;
+      useAppCards.setState({ card: gift, gift: null });
+    }, Math.max(SETTLE, passedAt.current + BREATH - Date.now()));
+    return () => clearTimeout(timer);
+  }, [ready, gift]);
+
   // A creator who just verified must not keep seeing the lock.
   useEffect(() => {
     if (!enabled || !userId || !['/home', '/campaigns', '/requests'].includes(path)) return;
@@ -156,6 +171,6 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
     void askAppCards();
   }, [enabled, userId, path, looks]);
 
-  if (!enabled || !card || other || path !== '/home') return null;
+  if (!card || other || path !== '/home') return null;
   return <Card key={card.id} card={card} onClose={() => useAppCards.setState({ card: null })} />;
 }

@@ -43,7 +43,7 @@ const results = (rs) => (rs.length ? `<div class="rs">${rs.map(([n, l]) => `<spa
 const proved = (p, k) => `<span class="pf ${k === 'self' ? '' : 'y'}">${k === 'self' ? '' : I('check', 14, 3)}${proof(p, k)}</span>`;
 const work = (p, live, title, { pre = () => '', post = () => '' } = {}) => sec('work', title, p.jobs.length ? `<div class="jobs">${p.jobs.map((j, i) => {
   const [im, br, t, rs, pf, to] = j;
-  return box(live, to, 'job', `${pre(i, j)}<div class="im"><img src="${pic(im, br)}" alt=""${lazy(live)}></div><div class="tx"><small class="br">${br}</small><h3>${t}</h3>${results(rs)}${proved(p, pf)}</div>${post(i, j)}`, { tag: 'article', attrs: ` style="--i:${i}"` }).replace('<a class="job"', `<a style="--i:${i}" class="job"`);
+  return box(live, to, 'job', `${pre(i, j)}<div class="im"><img src="${pic(im, br, true)}" alt=""${lazy(live)}></div><div class="tx"><small class="br">${br}</small><h3>${t}</h3>${results(rs)}${proved(p, pf)}</div>${post(i, j)}`, { tag: 'article', attrs: ` style="--i:${i}"` }).replace('<a class="job"', `<a style="--i:${i}" class="job"`);
 }).join('')}</div>` : '');
 const reels = (p, live, title = 'Reels and videos', extra = () => '') => sec('reels', title, p.reels.length ? `<div class="reels">${p.reels.map(([i, v, to], n) => box(live, to, 'reel', `<img src="${i}" alt="${live ? 'Post' : ''}"${lazy(live)}>${extra(n)}${v ? `<span>${I('eye', 13)}${v.replace(' views', '')}</span>` : ''}`)).join('')}</div>` : '');
 const watch = (p, title = 'Who watches') => sec('aud', title, p.ages?.length ? `<div class="aud">${p.ages.map(([l, n]) => `<div><span>${l}</span><i style="--w:${Number(n) || 0}%"></i><em>${n}%</em></div>`).join('')}</div>${p.places ? `<p class="asof">Mostly from ${p.places}.</p>` : ''}` : '');
@@ -87,7 +87,7 @@ const DRAW = {
   fitness: (p, live) => {
     const reps = Math.max(1, Math.round(52 / (len(full(p)) + 3)));
     return {
-      hero: `${nav(live)}<div class="iron">${ob('weight')}${face(p, live)}<svg class="ring" viewBox="0 0 400 400" aria-hidden="true"><path id="nd-ring" fill="none" d="M200 32a168 168 0 1 1-.01 0"/><text textLength="1040" lengthAdjust="spacing"><textPath href="#nd-ring">${Array.from({ length: reps }, () => `${full(p)} / `).join('')}</textPath></text></svg></div>${name(p, 26)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+      hero: `${nav(live)}<div class="iron">${ob('weight')}${face(p, live)}<svg class="turn" viewBox="0 0 400 400" aria-hidden="true"><path id="nd-ring" fill="none" d="M200 32a168 168 0 1 1-.01 0"/><text textLength="1040" lengthAdjust="spacing"><textPath href="#nd-ring">${Array.from({ length: reps }, () => `${full(p)} / `).join('')}</textPath></text></svg></div>${name(p, 26)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
       main: `${nums(p, 'On the bar')}${work(p, live, 'Brand work', { pre: (i) => `<i class="set">Set ${i + 1}</i>` })}${said(p, 'From the corner')}${reels(p, live, 'Training tape')}${rates(p, 'Price per set')}${watch(p, 'Who trains with me')}${proofs(p, 'Personal bests')}${links(p, live, 'Gym bag')}${end(p, live, 'Got something heavy to lift?')}`,
     };
   },

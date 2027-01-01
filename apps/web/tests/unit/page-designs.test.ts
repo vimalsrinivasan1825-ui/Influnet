@@ -238,6 +238,16 @@ describe('the designs that go with a topic', () => {
     }
   });
 
+  it('use no class name that is also one of the website’s own styles', () => {
+    // `ring` drew a white square around a page: Tailwind has a utility of that name.
+    const taken = /^(ring|border|shadow|outline|blur|filter|transition|container|static|fixed|absolute|relative|sticky|block|inline|flex|grid|table|hidden|visible|truncate|underline|uppercase|italic|transform|resize|rounded|grow|shrink|invert|sepia|grayscale)$/;
+    for (const { key } of NICHE_DESIGNS) {
+      const html = renderDesign(key, person(), ART, { live: LIVE });
+      const used = [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/));
+      expect(used.filter((c) => taken.test(c)), key).toEqual([]);
+    }
+  });
+
   it('cannot be had for 0 stars', () => {
     const get = sql.slice(sql.indexOf('FUNCTION public.page_design_get'));
     expect(get.slice(0, get.indexOf('$$;'))).toContain('d.niche IS NOT NULL');

@@ -2,9 +2,9 @@
 .n-fitness .iron{position:relative;width:calc(112*var(--u));margin:0 0 0 calc(-6*var(--u) - var(--pad)*0);left:50%;transform:translateX(-50%);margin-left:0;filter:drop-shadow(0 24px 22px rgba(0,0,0,.6))}
 .n-fitness .iron .ob{width:100%}
 .n-fitness .iron .dp{position:absolute;left:17.500%;top:17.500%;width:65%;height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;box-shadow:0 0 0 5px #2B2E31,0 0 0 8px #8F9497,inset 0 0 30px #000}
-.n-fitness .ring{position:absolute;left:0;top:0;width:100%;height:auto;aspect-ratio:400/408;animation:nd-spin 60s linear infinite}
+.n-fitness .turn{position:absolute;left:0;top:0;width:100%;height:auto;aspect-ratio:400/408;animation:nd-spin 60s linear infinite}
 @keyframes nd-spin{to{transform:rotate(360deg)}}
-.n-fitness .ring text{font:400 27px/1 var(--nf),sans-serif;fill:#17130A;text-transform:uppercase}
+.n-fitness .turn text{font:400 27px/1 var(--nf),sans-serif;fill:#17130A;text-transform:uppercase}
 .n-fitness h1{position:relative;z-index:2;margin-top:calc(-13*var(--u));font-size:min(150px,calc(190*var(--u)/var(--c)));line-height:1.02;text-transform:uppercase;transform:rotate(-4deg);transform-origin:0 50%;text-shadow:0 6px 18px rgba(0,0,0,.6)}
 .n-fitness h1>span{line-height:1.04}
 .n-fitness .say{margin-top:20px}

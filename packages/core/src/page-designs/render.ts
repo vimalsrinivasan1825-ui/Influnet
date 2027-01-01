@@ -42,8 +42,8 @@ export const box = (live, to, cls, inner, { tag = 'div', attrs = '', count } = {
     ? `<a class="${cls}" href="${to}" ${OUT} data-count="${count ?? counted(to)}">${inner}</a>`
     : `<${tag} class="${cls}"${attrs}>${inner}</${tag}>`;
 
-/** A picture, or a tile with the first letter when there is none. */
-export const pic = (src, name = '') => src || `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><path fill="#2A2A33" d="M0 0h300v360H0z"/><circle cx="235" cy="70" r="130" fill="#3A3A46"/><text x="150" y="205" text-anchor="middle" font-family="system-ui,sans-serif" font-size="150" font-weight="800" fill="#fff">${unesc(initial(name)).replace(/[&<>]/g, '')}</text></svg>`)}`;
+/** A picture, or a tile with the first letter when there is none. `wide`: it will be cut to a wide shape. */
+export const pic = (src, name = '', wide = false) => src || `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><path fill="#2A2A33" d="M0 0h300v360H0z"/><circle cx="235" cy="70" r="130" fill="#3A3A46"/><text x="150" y="${wide ? 217 : 205}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${wide ? 104 : 150}" font-weight="800" fill="#fff">${unesc(initial(name)).replace(/[&<>]/g, '')}</text></svg>`)}`;
 
 const PROOF = { done: ['Done on Influnet', 'y'], yes: ['Confirmed by the brand', 'y'], self: ['Added by', ''] };
 export const proof = (p, k) => (k === 'self' ? `Added by ${p.first}` : PROOF[k][0]);
