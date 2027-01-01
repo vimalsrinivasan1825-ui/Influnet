@@ -93,7 +93,8 @@ fail-silently switches** (Sentry DSN, Upstash, `RESEND_WEBHOOK_SECRET`,
 
 ## G. Build later
 
-- [ ] **Phone alerts for every account signed in on one phone** *(added 2026-12-28)*.
+- [x] **Phone alerts for every account signed in on one phone** *(added 2026-12-28; on dev
+  2027-01-01, migration 302, live waits for the owner's go)*.
   Today a phone is linked only to the account that is open, so after switching
   accounts the other one gets no phone alerts, and missed ones are not sent again.
   Wanted: alerts for all signed-in accounts, with the account name shown

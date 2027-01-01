@@ -20,6 +20,8 @@ vi.mock('@/lib/email/outbox', () => ({
   queueEmail: (...a: unknown[]) => queueEmail(...a),
 }));
 vi.mock('@/lib/feature-flags', () => ({ vendorEnabled: () => true }));
+/** Another account is signed in on the same phone. */
+let shared = false;
 let insertError: { message: string } | null = null;
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
@@ -28,8 +30,11 @@ vi.mock('@supabase/supabase-js', () => ({
         return { insert: async () => { order.push('row'); return { error: insertError }; } };
       }
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q;
-      q.limit = async () => ({ data: [{ expo_token: 'ExponentPushToken[x]' }], error: null });
+      let others = false;
+      for (const m of ['select', 'eq', 'is', 'order', 'in']) q[m] = () => q;
+      q.neq = () => { others = true; return q; };
+      q.limit = async () => ({ data: others && !shared ? [] : [{ expo_token: 'ExponentPushToken[x]' }], error: null });
+      q.maybeSingle = async () => ({ data: table === 'profiles' ? { name: 'Vimal' } : null, error: null });
       return q;
     },
   }),
@@ -45,6 +50,7 @@ describe('notifyUser', () => {
     queued.length = 0;
     inRequest = true;
     insertError = null;
+    shared = false;
     vi.clearAllMocks();
   });
 
@@ -82,6 +88,17 @@ describe('notifyUser', () => {
     await notifyUser({ ...input, inline: true });
     expect(deliverEmail).not.toHaveBeenCalled();
     expect((queueEmail.mock.calls[0]![1] as { notificationId: string }).notificationId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('puts the account in front only on a phone with two accounts, and says whose it is', async () => {
+    const { notifyUser } = await import('@/lib/notify');
+    const sentTo = () => (sendExpoBatch.mock.calls.at(-1)![0] as { title: string; data: unknown; richContent?: unknown }[])[0]!;
+    await notifyUser({ ...input, title: 'New message from Kamalesh', inline: true, link: '/x' });
+    expect(sentTo()).toMatchObject({ title: 'New message from Kamalesh', data: { account: 'u1', link: '/x' } });
+    expect(sentTo().richContent).toBeUndefined();
+    shared = true;
+    await notifyUser({ ...input, title: 'New message from Kamalesh', inline: true, image: 'https://t/inzu/mail.jpg' });
+    expect(sentTo()).toMatchObject({ title: 'Vimal: New message from Kamalesh', richContent: { image: 'https://t/inzu/mail.jpg' } });
   });
 
   it('sends nothing when the row could not be saved', async () => {

@@ -1,4 +1,4 @@
-# Reminders: one personal message a day, two if it is ignored
+# Reminders: one personal message a day, two at most
 
 Built 2026-12-31 (migrations 285 to 287; personal hours and the second message, 292 and 293). It replaces the picker inside the First
 collab engine (224) and grows it from creators to brands as well. It builds on the
@@ -14,10 +14,14 @@ has come, `notify_people()` lists what is really waiting for them, and `pickNudg
 
 1. **Their own morning.** The first one goes out in the hour that person usually *first*
    opens Influnet (the middle one of the last 30 days, from 3 days of use on). Unknown: 9 AM.
-   Never before 6 AM or from 9 PM in India. If they are already here, only what is waiting is said.
-2. **Ignored? A second, different one** in their evening (7 PM when unknown), at least 5
-   hours later, only if they have not opened Influnet that day. "In a day, at most" on the
-   console turns this off. A broadcast or a live notice today means no reminder at all.
+   Never before 6 AM or from 9 PM in India. Nobody hears within 3 hours of using Influnet,
+   or 1 hour when somebody is waiting for them. On a day they came by themselves, the small
+   things wait for the evening.
+2. **A second, different one** in their evening (7 PM when unknown), at least 5 hours later,
+   also when they have been here that day (since 2027-01-01). Whoever was here is never asked
+   to come back. "In a day, at most" on the console turns the second one off. A broadcast
+   since 6 AM or a live notice today means no reminder at all; a broadcast in the night does
+   not count.
 3. Someone waiting comes first, then steps that open Influnet up, new work, and habit last.
    Among the last ones, the kind this person has answered before goes ahead.
 4. **Silence changes the plan** (`nudgePace()`), counted in days we reminded them since they
@@ -28,6 +32,22 @@ has come, `notify_people()` lists what is really waiting for them, and `pickNudg
 6. Reminders turned off by the person, and suspended accounts, are always respected.
 
 The console's "Who gets what", the timer and the tests all call the same function.
+
+## Inzu
+
+Every reminder carries a picture of him (`pose` in `NUDGE_MESSAGES`, files in
+`apps/web/public/inzu`, drawn by `node scripts/build-inzu-push.mjs`), and he says some of the
+lines himself. Android shows the picture. An iPhone shows the text only: pictures there need
+a new store version with a notification extension. His switch under App cards & signup also
+takes the pictures and every line with his name out of reminders.
+
+## Several accounts on one phone
+
+Since migration 302 a phone gets the notifications of every account signed in on it, with the
+account's name in front ("Vimal: New message from Kamalesh"), and a tap opens that account.
+An account joins the first time it is opened in an app that knows this; signing out stops it
+for that account only. An older app still has one account per phone. A broadcast reaches such
+a phone once.
 
 ## Email, WhatsApp, and people no push can reach
 
@@ -57,7 +77,7 @@ It can never be required, and never rewarded: App Store guidelines 4.5.4 and 3.2
 |---|---|---|
 | Stop everything | anyone who manages the section | Nothing goes out from the next run |
 | Reminders go to | super admin | Off, test accounts only, everyone |
-| In a day, at most | super admin | One, or two when the first is ignored |
+| In a day, at most | super admin | One or two |
 | Email when no phone | super admin | The same three |
 | Real people who get them, of every 100 | super admin | 100 is everyone. A smaller number starts with that share; raising it only adds people. The rest are written down, not sent, and compared |
 | Chosen people | super admin | Picked under **Who gets what**. They always get reminders, whatever the share is; with a share of 0, only they do |

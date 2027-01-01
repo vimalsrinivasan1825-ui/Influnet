@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -61,11 +61,20 @@ describe('when it may be sent', () => {
     expect(got({ usual_hour: 23 }, {}, at(20))).toBe('request');
   });
   it('says nothing on a day with a broadcast or a live notice', () => expect(got({ heard_today: true })).toBeNull());
-  it('waits while they are in the app, and after they opened it only says what is waiting', () => {
-    expect(got({ last_active_at: new Date(NOW - 3_600_000).toISOString() })).toBeNull();
+  it('leaves them alone for an hour when someone is waiting, and for three with anything else', () => {
+    const ago = (hours: number) => ({ last_active_at: new Date(NOW - hours * 3_600_000).toISOString() });
+    expect(got(ago(0.9))).toBeNull();
+    expect(got(ago(1.1))).toBe('request');
+    const small = { options: [option('campaigns')] };
+    expect(got({ ...small, ...ago(2) })).toBeNull();
+    expect(why({ ...small, last_active_at: new Date(at(19) - 2 * 3_600_000).toISOString() }, {}, at(19))).toMatch(/just here/);
+  });
+  it('after they opened it by themselves, keeps the small things for the evening and never asks them to come back', () => {
     const opened = { last_active_at: new Date(NOW - 5 * 3_600_000).toISOString() };
     expect(got(opened)).toBe('request');
     expect(got({ ...opened, options: [option('campaigns')] })).toBeNull();
+    expect(got({ ...opened, options: [option('campaigns')] }, {}, at(19))).toBe('campaigns');
+    for (const key of ['away', 'streak', 'star']) expect(got({ ...opened, options: [option(key, null, { days: 4 })] }, {}, at(19)), key).toBeNull();
   });
   it('leaves room for a broadcast later today', () => {
     expect(got({ options: [option('campaigns')] }, { broadcast_later: true })).toBeNull();
@@ -114,7 +123,7 @@ describe('their own day', () => {
     const pick = pickNudge(person(p), rules(day), at(7)).pick!;
     expect(pick).toMatchObject({ reason: 'morning', subject: 'portfolio', slot: 1 });
     const text = nudgeText('morning', 0, pick.detail)!;
-    expect(text.title).toBe('Good morning, Maya');
+    expect(text.title).toBe('Inzu here. Good morning, Maya!');
     expect(text.body).toMatch(/one more piece/);
     expect(text.link).toBe(nudgeText('portfolio', 0, { count: 2 })!.link);
     expect(got({ ...p, usual_hour: 13 }, day, at(13))).toBe('portfolio');
@@ -134,11 +143,11 @@ describe('their own day', () => {
     expect([first.subject, next.reason]).not.toContain(after.subject);
   });
   it('leaves the name out when it would not read well', () => {
-    for (const name of [null, '', '@maya_01', 'x', 'Venkatanarasimharajuvaripeta']) expect(nudgeText('morning', 0, { name, plan: 'star' })!.title).toBe('Good morning');
+    for (const name of [null, '', '@maya_01', 'x', 'Venkatanarasimharajuvaripeta']) expect(nudgeText('morning', 0, { name, plan: 'star' })!.title).toBe('Inzu here. Good morning!');
   });
 });
 
-describe('when it is ignored', () => {
+describe('the second one, and being ignored', () => {
   const options = [option('portfolio', '2', { count: 2 }), option('viewed', null, { count: 3 })];
   const p = { usual_hour: 8, options, ...sentAt(8), history: [past('morning', 0, { subject: 'portfolio', answered: false })] };
   it('a second one goes out in their evening, about something else', () => {
@@ -147,8 +156,9 @@ describe('when it is ignored', () => {
     expect(got({ ...p, options: [options[0]] }, day, at(19))).toBeNull();
     expect(got({ ...p, evening_hour: 17 }, day, at(17))).toBe('viewed');
   });
-  it('but not when they came, when it is too close, when it is switched off, and never a third', () => {
-    expect(got({ ...p, last_active_at: new Date(at(9)).toISOString() }, day, at(19))).toBeNull();
+  it('also when they have been here, but not when it is too close, when it is switched off, and never a third', () => {
+    expect(got({ ...p, last_active_at: new Date(at(9)).toISOString() }, day, at(19))).toBe('viewed');
+    expect(got({ ...p, last_active_at: new Date(at(17)).toISOString() }, day, at(19))).toBeNull();
     expect(got({ ...p, ...sentAt(15) }, day, at(19))).toBeNull();
     expect(got(p, { ...day, per_day: 1 }, at(19))).toBeNull();
     expect(got({ ...p, sent_today: [...p.sent_today, new Date(at(14)).toISOString()] }, day, at(19))).toBeNull();
@@ -189,7 +199,7 @@ describe('when it is ignored', () => {
     expect(got({ options: both, history })).toBe('campaigns');
   });
   it('the console says it in words', () => {
-    expect(nudgeWhen(person({ usual_hour: 6 }), rules(day), NOW)).toBe('6 AM, again at 7 PM if ignored');
+    expect(nudgeWhen(person({ usual_hour: 6 }), rules(day), NOW)).toBe('6 AM, again at 7 PM');
     expect(nudgeWhen(person(quiet(11)), rules(day), NOW)).toBe('7 PM (their hour is not known yet), every 3 days');
   });
 });
@@ -290,7 +300,7 @@ describe('reminders for a share of real people first', () => {
     const quiet = person({ id: outId, usual_hour: 9, last_active_at: '2026-12-10T06:00:00Z', options: [option('star')], history });
     expect(pickNudge(quiet, first, at(9)).pick).toBeNull();
     expect(pickNudge(quiet, rules(), at(9)).pick).toMatchObject({ reason: 'morning', subject: 'star', held: false, variant: 0 });
-    expect(nudgeWhen(quiet, rules(), at(9))).toBe('9 AM, again at 7 PM if ignored');
+    expect(nudgeWhen(quiet, rules(), at(9))).toBe('9 AM, again at 7 PM');
   });
 });
 
@@ -346,6 +356,14 @@ describe('the words', () => {
     const said = (months?: number) => nudgeText('collab_offered', 0, { goal: 5000, months })!.body;
     expect(said(6)).toContain('6 months');
     expect(said()).not.toMatch(/month|year/);
+  });
+  it('have a picture of Inzu that exists, and leave his name out while he is switched off', () => {
+    for (const m of NUDGE_MESSAGES) {
+      expect(existsSync(join(process.cwd(), `public/inzu/${m.pose}.jpg`)), m.key).toBe(true);
+      for (let v = 0; v < 8; v++) for (const d of [m.sample, { ...m.sample, count: 3 }]) expect(Object.values(nudgeText(m.key, v, d, null, false)!).join(' '), m.key).not.toMatch(/inzu/i);
+    }
+    expect(nudgeText('portfolio', 0, { count: 0 })!.body).toBe('It has no past work yet. Add your best reel?');
+    expect(nudgeText('portfolio', 0, { count: 2 })!.body).toBe('It shows 2 pieces of past work. Add one more?');
   });
   it('written by the team are used, and checked first', () => {
     expect(nudgeText('request', 0, { count: 1, brand: 'Chai Co' }, { one: [['Say hi to {brand}', 'They asked.']] })?.title).toBe('Say hi to Chai Co');

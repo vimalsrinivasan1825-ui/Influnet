@@ -155,7 +155,7 @@ function Switches({ s, on, isSuper, canManage, setMode, change }: {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Labeled label="Reminders go to"><Select value={s.mode} options={MODES} disabled={!isSuper} onChange={(v) => setMode("mode", v as Mode)} /></Labeled>
         <Labeled label="Email when no phone"><Select value={s.email_mode} options={MODES} disabled={!isSuper} onChange={(v) => setMode("email_mode", v as Mode)} /></Labeled>
-        <Labeled label="In a day, at most"><Select value={String(s.per_day)} options={{ 1: "One", 2: "Two, if ignored" }} disabled={!isSuper} onChange={(v) => void change({ per_day: Number(v) }, "Saved.")} /></Labeled>
+        <Labeled label="In a day, at most"><Select value={String(s.per_day)} options={{ 1: "One", 2: "Two" }} disabled={!isSuper} onChange={(v) => void change({ per_day: Number(v) }, "Saved.")} /></Labeled>
         <Labeled label="Real people who get them, of every 100"><Input inputMode="numeric" value={part} disabled={!isSuper} onChange={(e) => setPart(digits(e.target.value))} /></Labeled>
         <Labeled label="Get nothing, of every 100"><Input inputMode="numeric" value={held} disabled={!isSuper} onChange={(e) => setHeld(digits(e.target.value))} /></Labeled>
         <Labeled label="Reminder emails a day"><Input inputMode="numeric" value={daily} disabled={!isSuper} onChange={(e) => setDaily(digits(e.target.value))} /></Labeled>

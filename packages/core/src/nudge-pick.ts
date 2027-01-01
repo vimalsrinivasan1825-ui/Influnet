@@ -7,8 +7,9 @@
  *
  *   1. The first one goes out in the hour this person usually first opens Influnet: 6 for
  *      one, 11 for another. Only between from_hour and until_hour in India.
- *   2. Ignored, and still not here by their evening: a second, different one. Never a third.
- *   3. A broadcast or a live notice today means no reminder today.
+ *   2. By their evening a second, different one, also when they have been here (2027-01-01).
+ *      Never a third. Somebody who was here sees nothing about coming back.
+ *   3. A broadcast since 6 AM or a live notice today means no reminder today.
  *   4. Someone or something waiting comes first. The rest takes turns, and what this person
  *      has answered before goes ahead.
  *   5. Days of silence change the plan (nudgePace): five days of asking twice, then another
@@ -47,7 +48,7 @@ export interface NudgePerson {
   last_email_on: string | null;
   /** When reminders went out to them today, oldest first. */
   sent_today: string[];
-  /** A broadcast or a live notice reached them today. */
+  /** A broadcast (from 6 AM on) or a live notice reached them today. */
   heard_today: boolean;
   history: NudgePast[];
   options: NudgeOption[];
@@ -82,7 +83,7 @@ export interface NudgePick {
   detail: NudgeDetail;
   variant: number;
   channel: NudgeChannel;
-  /** 1: the first of the day. 2: the one after it was ignored. */
+  /** 1: the first of the day. 2: the one in their evening. */
   slot: 1 | 2;
   /** In the group that gets nothing: written down, not sent. */
   held: boolean;
@@ -129,7 +130,7 @@ export function nudgeQuietDays(p: Pick<NudgePerson, 'history' | 'last_active_at'
 }
 
 export interface NudgePace {
-  /** A second one the same day, if the first brought nothing. */
+  /** A second one the same day. */
   twice: boolean;
   /** Try their evening instead of their usual hour. */
   evening: boolean;
@@ -140,7 +141,7 @@ export interface NudgePace {
 
 /** What days of silence change. More at first, and never for ever: people who are asked too long turn notifications off. */
 export function nudgePace(quiet: number): NudgePace {
-  if (quiet < 5) return { twice: true, evening: false, gap: 1, why: quiet ? `Quiet for ${quiet} reminder day${quiet === 1 ? '' : 's'}: twice a day` : 'Normal: a second one only if the first is ignored' };
+  if (quiet < 5) return { twice: true, evening: false, gap: 1, why: quiet ? `Quiet for ${quiet} reminder day${quiet === 1 ? '' : 's'}: twice a day` : 'Normal: up to two a day' };
   if (quiet < 10) return { twice: false, evening: true, gap: 1, why: `Quiet for ${quiet} reminder days: trying the evening` };
   return { twice: false, evening: true, gap: quiet < 15 ? 3 : 7, why: `Quiet for ${quiet} reminder days: every ${quiet < 15 ? '3 days' : 'week'}` };
 }
@@ -149,6 +150,11 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), h
 const EVENING = 19;
 /** Hours between the first and the second. */
 const APART = 5;
+/** Left alone this long after they used Influnet. Less when a person is waiting for them. */
+const REST = 3;
+const REST_WAITING = 1;
+/** These ask people to open Influnet, so they are untrue once they have today. */
+const COME_BACK = ['away', 'streak', 'streak_tonight', 'star', 'quieter'];
 
 /** The hour this person's first reminder may go out from. */
 export const nudgeHour = (p: Pick<NudgePerson, 'usual_hour'>, r: Pick<NudgeRules, 'from_hour' | 'until_hour' | 'usual_hour'>) =>
@@ -164,7 +170,7 @@ export function nudgeWhen(person: NudgePerson, r: NudgeRules, now: number | Date
   const pace = nudgePace(nudgeQuietDays(p, istDay(now)));
   const evening = nudgeEvening(p, r);
   const first = pace.evening ? Math.max(nudgeHour(p, r), evening) : nudgeHour(p, r);
-  const second = pace.twice && r.per_day > 1 && evening - first >= APART ? `, again at ${clock(evening)} if ignored` : '';
+  const second = pace.twice && r.per_day > 1 && evening - first >= APART ? `, again at ${clock(evening)}` : '';
   return `${clock(first)}${p.usual_hour == null ? ' (their hour is not known yet)' : ''}${second}${pace.gap > 1 ? `, every ${pace.gap} days` : ''}`;
 }
 
@@ -216,7 +222,6 @@ export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date
     if (p.heard_today) return no('They already heard from Influnet today.');
     if (slot === 2) {
       if (p.sent_today.length >= Math.min(r.per_day, 2)) return no(`They already got ${p.sent_today.length === 1 ? 'a reminder' : 'two reminders'} today.`);
-      if (openedToday) return no('They got a reminder today, and they have been here.');
       if (!pace.twice) return no('One a day is enough for them now.');
       const sent = istHour(p.sent_today[0]);
       if (nudgeEvening(p, r) - sent < APART) return no('They already got a reminder today, too late for a second one.');
@@ -224,8 +229,8 @@ export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date
     if (!anyHour) {
       if (hour < r.from_hour || hour >= r.until_hour) return no('Quiet hours.');
       const from = slot === 2 ? nudgeEvening(p, r) : opening;
-      if (hour < from) return no(slot === 2 ? `If they do not open Influnet, a second one at ${from}:00.` : `Waiting for their hour, ${from}:00.`);
-      if (at - active < 3 * HOUR) return no('They were just here.');
+      if (hour < from) return no(slot === 2 ? `The second one goes out from ${from}:00.` : `Waiting for their hour, ${from}:00.`);
+      if (at - active < REST_WAITING * HOUR) return no('They were just here.');
     }
   }
 
@@ -264,7 +269,10 @@ export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date
       const rest = resting(m, o, p.history, today);
       if (rest) { skip(`${m.name}: ${rest}.`); continue; }
       if (m.tier > 1 && last && daysBetween(last.day, today) < pace.gap) { skip(`They did not react to the last ones, so we wait ${pace.gap} days between them.`); continue; }
-      if (m.tier === 3 && openedToday) { skip('They already opened Influnet today.'); continue; }
+      if (!anyHour && m.group !== 'waiting' && at - active < REST * HOUR) { skip('They were just here.'); continue; }
+      if (openedToday && COME_BACK.includes(m.key)) { skip('They already opened Influnet today.'); continue; }
+      // The rest waits for the evening, as the one reminder of a day they were here by themselves.
+      if (m.tier === 3 && openedToday && slot === 1 && !(hour >= nudgeEvening(p, r) && !anyHour)) { skip('They already opened Influnet today.'); continue; }
       if (m.tier === 3 && r.broadcast_later) { skip('A broadcast goes out later today.'); continue; }
     }
     let channel: NudgeChannel = 'push';

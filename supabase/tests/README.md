@@ -112,6 +112,10 @@ flow logic under test.
   the reports count. The race script opens many checkouts at the same moment for a few
   places. It commits, so only ever run it against a throwaway database.
 
+- `accounts_on_a_phone_test.sql` — migration 302: a phone gets the notifications of every
+  account signed in on it, signing out stops only that one, an older app still has one
+  account per phone, and a broadcast at night leaves the day's reminder free.
+
 - `personal_mornings_test.sql` — migration 292, reminders on each person's own day.
   The hour they first open Influnet (and the evening one), two reminders a day at most
   whoever asks, the held-back group the same, the timer looking again only in the
