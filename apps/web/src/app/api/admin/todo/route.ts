@@ -23,7 +23,9 @@ export async function GET(req: Request) {
     const real = ', profiles!inner(is_test_user)';
 
     const queues = [
-      { key: 'businesses', module: 'approvals', label: 'Businesses waiting for approval', hint: 'They cannot publish a campaign until you decide.', href: `${BASE}/approvals`, column: 'created_at',
+      { key: 'business_checks', module: 'approvals', label: 'Businesses to check', hint: 'They sent their details. We promised an answer within 2 business days.', href: `${BASE}/approvals`, column: 'sent_at',
+        query: () => oldest('business_checks', 'sent_at', real).eq('status', 'sent').eq('profiles.is_test_user', false) },
+      { key: 'businesses', module: 'approvals', label: 'Businesses not approved yet', hint: 'They cannot publish a campaign until then. Ask them for what is missing.', href: `${BASE}/approvals?tab=unsent`, column: 'created_at',
         query: () => oldest('business_profiles', 'created_at', real).eq('approval_status', 'pending_review').eq('profiles.is_test_user', false) },
       { key: 'creators', module: 'approvals', label: 'Creators waiting for verification', hint: 'They asked for the verified badge.', href: `${BASE}/approvals?tab=creators`, column: 'updated_at',
         query: () => oldest('profiles', 'updated_at').eq('role', 'influencer').eq('is_test_user', false).in('verification_status', ['pending', 'in_review', 'needs_more_info']) },

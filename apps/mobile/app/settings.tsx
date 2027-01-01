@@ -25,6 +25,7 @@ import {
   ShieldOff,
   Smartphone,
   Star,
+  Store,
   Trash2,
   Users,
 } from 'lucide-react-native';
@@ -93,6 +94,7 @@ export default function SettingsScreen() {
   const [testingPush, setTestingPush] = useState(false);
   const isCreator = profile?.role === 'influencer';
   const isBusiness = profile?.role === 'business_owner';
+  const approval = profile?.approval_status;
   const name = (isBusiness ? profile?.company_name : null) ?? profile?.name ?? 'Your profile';
   const username = profile?.username ?? null;
 
@@ -270,6 +272,16 @@ export default function SettingsScreen() {
                 title="Instagram"
                 hint={profile?.verified_badge ? 'Verified. Change it here' : 'Not verified. Verify it or change it'}
                 onPress={() => router.push('/verification')}
+              />
+            ) : null}
+            {isBusiness ? (
+              <SettingsRow
+                icon={Store}
+                tint={SETTING_TINT.purple}
+                title="Verify your business"
+                hint={approval === 'approved' ? 'Verified' : 'Send a paper or other details'}
+                value={approval === 'approved' ? 'Verified' : undefined}
+                onPress={() => router.push('/business-verification')}
               />
             ) : null}
             {isBusiness ? (

@@ -19,7 +19,7 @@ const AUDIENCE = { all: "Everyone", creators: "Creators", brands: "Brands" };
 const NEED: Record<string, string> = {
   verify: "Instagram is verified", ...Object.fromEntries(SETUP_KEYS.map((k) => [k, `${SETUP[k].short} is filled in`])),
   portfolio: "They added a work", campaigns: "No campaign is left to apply to", first_campaign: "They posted a campaign",
-  niche_design: "They have the design for their topic",
+  niche_design: "They have the design for their topic", business_proof: "They sent what shows their business is real",
   new_designs: "New: they opened page designs", new_links: "New: they opened or added links",
   new_outside: "New: they opened or added an outside project", new_search: "New: they opened the search",
 };

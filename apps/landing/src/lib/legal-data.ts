@@ -88,7 +88,7 @@ export const LEGAL_DOCS: Record<string, LegalDoc> = {
     slug: 'privacy',
     title: 'Privacy Policy',
     summary: 'How Influnet collects, stores, protects, and handles your personal and professional profile information.',
-    updated: 'September 2026',
+    updated: 'January 2027',
     sections: [
       {
         heading: '1. Information We Collect',
@@ -97,6 +97,7 @@ export const LEGAL_DOCS: Record<string, LegalDoc> = {
           'Account & Identity Data: When you register, we collect your name, email address, contact telephone number (for SMS/WhatsApp OTP verification), and account role (creator or brand representative). Passwords are encrypted using irreversible salted cryptographic hashes.',
           'Public Social Media Data: When creators connect their channels (such as Instagram, YouTube, X, Facebook), we ingest only public metrics: handle names, follower tallies, public post counts, engagement averages, and public media thumbnails.',
           'Commercial & Transactional Data: We record collaboration contracts, stage sign-offs, deliverables feedback, and transaction references. Financial details (credit/debit cards, UPI VPA, net banking credentials) are processed directly by our RBI-licensed payment aggregator (Razorpay) and never stored on Influnet servers.',
+          'Business Verification Data: When a brand asks to be verified, it chooses what to send: a registration paper, a GST number, a website or social page, a photo of the shop or office, or one location pin of the shop or office, shared once by pressing a button. We never track location. Files are kept in private storage, only our review team can open them, each opening is logged, and they are deleted with the account.',
           'Device & Telemetry Data: IP addresses, browser types, session timestamps, and diagnostic logs collected to ensure security, enforce rate-limits, and prevent unauthorized scraping.',
           'Event Registration Data: When you register for an Influnet event (for example through influnet.io/join), we collect your name, phone number, and, if you choose to give them, your email address, city, and Instagram handle. We use these only to issue your entry pass, manage attendance, and contact you about that event.',
         ],

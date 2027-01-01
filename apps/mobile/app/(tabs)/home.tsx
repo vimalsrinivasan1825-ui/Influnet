@@ -70,7 +70,7 @@ import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsPart } from '@/components/home-campaigns-part';
 import { LaterPart } from '@/components/later-part';
 import { useHomeReachScroll } from '@/lib/home-reach';
-import { ApprovalBanner } from '@/components/approval-banner';
+import { BusinessCheckCard } from '@/components/business-check-card';
 import { HomeSkeleton } from '@/components/home-skeleton';
 import { HomeSection } from '@/components/home-section';
 import { HomeInbox, type InboxItem } from '@/components/home-inbox';
@@ -517,7 +517,8 @@ export default function HomeScreen() {
   if (home) {
     const setup = showSetup ? setupSlide(setupSteps, isCreator, (href) => router.push(href as never)) : null;
     const verify = isCreator ? verifySlide() : null;
-    if (setup && setup.step !== 'verify' && setup.step !== 'first') slides.push(setup.slide);
+    // A brand's check has its own card under this, which knows how far it is.
+    if (setup && !['verify', 'first', 'approved'].includes(setup.step)) slides.push(setup.slide);
     else if (verify) slides.push(verify);
     if (!isCreator) {
       slides.push(
@@ -621,7 +622,7 @@ export default function HomeScreen() {
       >
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
-        <ApprovalBanner flush />
+        <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />
         ) : error ? (

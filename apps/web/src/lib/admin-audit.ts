@@ -14,6 +14,10 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 export type AdminAction =
   | 'verification_decided'
   | 'business_approval_changed'
+  // What a business sent to be checked (migration 301)
+  | 'business_proof_opened'
+  | 'business_fix_asked'
+  | 'business_proof_asked'
   | 'collab_deleted'
   | 'collab_status_changed'
   | 'account_suspended'

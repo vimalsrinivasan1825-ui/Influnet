@@ -3,10 +3,10 @@ import { toast } from "sonner";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ExternalLink, Loader2, Plus, Save, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Loader2, Plus, Save, Store, X } from "lucide-react";
 import { sanitizePhoneInput, WORK_CATEGORIES } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
 import { MAX_PROFILE_LINKS, profileLinkProblem, type ProfileLink } from "@influnet/core";
@@ -436,6 +436,10 @@ export default function SettingsPage() {
           key={verifyTick}
           bioLink={isInfluencer && profile?.username ? publicProfileUrl(profile.username) : undefined}
         />
+      )}
+
+      {isBusiness && (
+        <ButtonLink href="/dashboard/business-check" variant="surface" size="xl" className="self-start"><Store /> Verify your business</ButtonLink>
       )}
 
       {isBusiness && <BusinessEmailPanel onVerified={() => setVerifyTick((t) => t + 1)} />}

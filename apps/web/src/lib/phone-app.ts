@@ -85,6 +85,8 @@ export function appPath(pathname: string, params: URLSearchParams): string | nul
       return '/social-analytics';
     case 'support':
       return id ? `/support/${seg(id)}` : '/support';
+    case 'business-check':
+      return '/business-verification';
     case 'activity':
     case 'billing':
     case 'connections':
@@ -140,6 +142,8 @@ export function websitePath(pathname: string, params: URLSearchParams): string {
       return '/dashboard/socials';
     case 'profile-design':
       return '/dashboard/profile/design';
+    case 'business-verification':
+      return '/dashboard/business-check';
     case 'messages':
     case 'activity':
     case 'billing':

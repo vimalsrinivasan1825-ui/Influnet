@@ -22,7 +22,7 @@ import { splitRequest } from '@/lib/request-text';
 import { ART } from '@/lib/topic-art';
 import { AppHeader } from '@/components/app-header';
 import { FirstCollabCard } from '@/components/first-collab/card';
-import { ApprovalBanner } from '@/components/approval-banner';
+import { BusinessCheckCard } from '@/components/business-check-card';
 import { RequestCard, type RequestCardData } from '@/components/request-card';
 import {
   Appear,
@@ -225,7 +225,7 @@ export default function RequestsScreen() {
         header={
           <>
             <AppHeader title="Requests" subtitle={isCreator ? 'Offers from brands' : 'Sent to creators'} />
-            <ApprovalBanner />
+            <BusinessCheckCard />
           </>
         }
         refreshing={refreshing}

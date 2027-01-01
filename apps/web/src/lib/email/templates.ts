@@ -320,20 +320,20 @@ export const businessApprovedEmail = define({
   subject: () => 'Your business is verified on Influnet',
   render: (d) =>
     renderEmail({
-      preheader: 'You can now send collaboration requests to creators.',
+      preheader: 'You can now post campaigns and work with creators.',
       heading: 'Your business is verified',
-      kicker: `${d.businessName} passed verification.`,
+      kicker: `We checked ${d.businessName}.`,
       reason: REASON.account,
       body: [
-        p(`Good news — we have reviewed and verified <strong>${esc(d.businessName)}</strong>. Your account is now fully unlocked.`),
+        p(`We have checked and verified <strong>${esc(d.businessName)}</strong>.`),
         panel(
           {
-            title: 'What this unlocks',
-            text: 'The verified badge on your public profile<br />Sending collaboration requests to creators<br />Higher acceptance rates — creators check for this badge',
+            title: 'What you can do now',
+            text: 'Post your campaigns<br />Shortlist creators you like<br />Send requests and start your projects',
           },
           'success',
         ),
-        button('Start collaborating', d.dashboardUrl),
+        button('Open Influnet', d.dashboardUrl),
       ].join(''),
     }),
 });
@@ -347,23 +347,115 @@ export const businessRejectedEmail = define({
   sample: {
     businessName: 'Nomad Coffee Co.',
     reason: 'The GST number did not match the registered business name.',
-    dashboardUrl: '/dashboard/settings',
+    dashboardUrl: '/dashboard/business-check',
   },
   subject: () => 'About your business verification',
   render: (d) =>
     renderEmail({
-      preheader: 'We need a correction before we can verify your business.',
-      heading: 'We need one correction',
-      kicker: `${d.businessName} is not verified yet.`,
+      preheader: 'We could not verify your business with what we have.',
+      heading: 'We could not verify your business',
+      kicker: `${d.businessName} is not verified.`,
       reason: REASON.account,
       body: [
-        p(`We reviewed the verification request for <strong>${esc(d.businessName)}</strong> and could not approve it as submitted.`),
-        d.reason
-          ? panel({ title: 'What needs fixing', text: esc(d.reason) }, 'warning')
-          : p(`Please review your business details and resubmit.`),
-        p(`Fix it and resubmit — there is no limit on attempts and it usually takes us under a day to review.`),
-        button('Update my details', d.dashboardUrl),
-        fineprint(`Not sure what to change? Reply to this email and we will tell you exactly.`),
+        p(`We looked at what we have about <strong>${esc(d.businessName)}</strong> and could not verify it.`),
+        d.reason ? panel({ title: 'The reason', text: esc(d.reason) }, 'warning') : '',
+        p(`You can send a registration paper or other details, and we will look again.`),
+        button('Send details', d.dashboardUrl),
+        fineprint(`Not sure what to send? Reply to this email and we will help.`),
+      ].join(''),
+    }),
+});
+
+/** What a business sends to be checked (migration 301). */
+export const businessCheckSentEmail = define({
+  id: 'business_check_sent',
+  label: 'Business details received',
+  description: 'A business sent its details to be checked.',
+  tier: 'account',
+  category: 'account',
+  sample: { businessName: 'Nomad Coffee Co.', dueDay: 'Tuesday 5 January' as string | null, checkUrl: '/dashboard/business-check' },
+  subject: () => 'We have your business details',
+  render: (d) =>
+    renderEmail({
+      preheader: d.dueDay ? `You will hear from us by ${d.dueDay}.` : 'We check within 1 or 2 business days.',
+      heading: 'We are checking your business',
+      kicker: d.dueDay ? `You will hear from us by ${d.dueDay}.` : 'We check within 1 or 2 business days.',
+      reason: REASON.account,
+      body: [
+        p(`Thank you. We have what you sent for <strong>${esc(d.businessName)}</strong>.`),
+        p(`Once you are verified you can post campaigns, shortlist creators and start your projects. You can already search creators and send requests.`),
+        button('See what you sent', d.checkUrl),
+      ].join(''),
+    }),
+});
+
+export const businessCheckFixEmail = define({
+  id: 'business_check_fix',
+  label: 'Business check: one thing to fix',
+  description: 'The team needs something else before it can verify a business.',
+  tier: 'account',
+  category: 'account',
+  sample: {
+    businessName: 'Nomad Coffee Co.', note: 'The photo is too dark to read the name board. Please take it again in daylight.',
+    items: ['Photo of your shop or office'] as string[], checkUrl: '/dashboard/business-check',
+  },
+  subject: () => 'One thing to fix before we verify your business',
+  render: (d) =>
+    renderEmail({
+      preheader: d.note,
+      heading: 'One thing to fix',
+      kicker: `We looked at ${d.businessName}.`,
+      reason: REASON.account,
+      body: [
+        panel({ title: d.items.length ? d.items.join(', ') : 'What we need', text: esc(d.note) }, 'warning'),
+        p(`The rest is saved, so you do not need to send it again.`),
+        button('Fix it', d.checkUrl),
+      ].join(''),
+    }),
+});
+
+/**
+ * Sent by the team from Approvals, never by a timer. "collab" and not "account": it asks
+ * for something, so a person who turned our messages off does not get it.
+ */
+export const businessCheckAskEmail = define({
+  id: 'business_check_ask',
+  label: 'Ask a business for its details',
+  description: 'The team asks a business for what is still missing to verify it.',
+  tier: 'activity',
+  category: 'collab',
+  sample: {
+    businessName: 'Nomad Coffee Co.', need: 'Send one registration paper, or any two other details.', have: [] as string[], checkUrl: '/dashboard/business-check',
+  },
+  subject: (d) => `Get ${d.businessName} verified on Influnet`,
+  render: (d, ctx) =>
+    renderEmail({
+      preheader: `${d.need} We check within 1 or 2 business days.`,
+      heading: 'Get your business verified',
+      kicker: 'It takes about 5 minutes.',
+      reason: REASON.collab,
+      unsubscribeUrl: ctx?.unsubscribeUrl,
+      body: [
+        p(`Hello,`),
+        p(`We want to verify <strong>${esc(d.businessName)}</strong>, so creators know your business is real. ${esc(d.need)}`),
+        d.have.length ? panel({ title: 'We already have', text: d.have.map(esc).join('<br />') }, 'success') : '',
+        panel(
+          {
+            title: 'One of these is enough',
+            text: 'GST certificate<br />Udyam (MSME) certificate<br />Shop, trade or FSSAI licence<br />Company registration or partnership deed',
+          },
+          'neutral',
+        ),
+        panel(
+          {
+            title: 'Or any two of these',
+            text: 'GST number<br />Instagram or website of your business<br />Office or shop location<br />Photo of your shop or office with the name board',
+          },
+          'neutral',
+        ),
+        p(`We check within 1 or 2 business days. Then you can start your campaigns on Influnet, shortlist influencers and start working on your projects.`),
+        button('Verify my business', d.checkUrl),
+        fineprint(`Only our team sees what you send. Please do not send Aadhaar, PAN or any other personal ID.`),
       ].join(''),
     }),
 });
@@ -983,6 +1075,9 @@ export const TEMPLATES = {
   business_email_code: businessEmailCodeEmail,
   business_approved: businessApprovedEmail,
   business_rejected: businessRejectedEmail,
+  business_check_sent: businessCheckSentEmail,
+  business_check_fix: businessCheckFixEmail,
+  business_check_ask: businessCheckAskEmail,
   collab_request: collabRequestEmail,
   collab_accepted: collabAcceptedEmail,
   collab_declined: collabDeclinedEmail,

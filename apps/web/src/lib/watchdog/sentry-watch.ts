@@ -109,7 +109,7 @@ export function headline(title: string): { text: string; hidden: boolean } {
 /** Where errors are caught and passed on: true of the report, useless as the place. */
 const REPORTERS = ['lib/api.ts', 'lib/observability.ts', 'components/observability-provider.tsx'];
 /** First parts of an address that are ours. Anything else is somebody's username. */
-const SECTIONS = ['dashboard', 'login', 'signup', 'checkout', 'pay', 'legal', 'reset-password', 'delete-account', 'b', 'c', 'r', 'vf'];
+const SECTIONS = ['dashboard', 'login', 'signup', 'checkout', 'pay', 'legal', 'reset-password', 'delete-account', 'b', 'c', 'r', 'vf', 'office-pin'];
 
 function pageOf(address: string): string | null {
   let path: string;

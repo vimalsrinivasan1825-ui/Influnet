@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, Building2, CheckCircle2, HelpCircle, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { BadgeCheck, Building2, CheckCircle2, HelpCircle, Loader2, RefreshCw, Search, Send, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
@@ -9,6 +9,7 @@ import { allows } from "@/lib/admin-access";
 import { adminDataChanged, useAdminData } from "@/lib/admin-store";
 import { useAdminAccess } from "@/lib/hooks/use-admin-tier";
 import { ago, ErrorBanner, nf } from "@/components/dashboard/admin/kit";
+import { askForMissing, BusinessAnswer, BusinessProofs, DueBadge, type TeamCheck } from "@/components/dashboard/admin/business-proof";
 import { LinkChecks } from "@/components/dashboard/admin/link-checks";
 import { Linked } from "@/components/dashboard/admin/linked";
 import { usePeek } from "@/components/dashboard/admin/person-peek";
@@ -23,7 +24,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedTabs } from "@/components/ui/tabs";
 
-type Tab = "businesses" | "creators" | "unasked" | "decided" | "links";
+type Tab = "businesses" | "unsent" | "creators" | "unasked" | "decided" | "links";
 type Decision = "approve" | "reject" | "info";
 
 interface Person {
@@ -37,6 +38,9 @@ interface Person {
   /** A creator can only be verified once their handle is proven theirs. */
   blocked?: boolean;
   note?: string | null;
+  /** A business only: what it sent (migration 301). */
+  check?: TeamCheck | null;
+  test?: boolean;
 }
 
 const fmt = (n: number | null | undefined) => (n != null ? nf.format(n) : null);
@@ -50,13 +54,19 @@ function business(b: any): Person {
     name: b.profile?.name,
     status: b.approval_status,
     since: b.created_at,
+    check: b.check,
+    test: !!b.profile?.is_test_user,
     facts: [
       ["Website", "website", b.website],
+      ["Instagram", "link", insta(b.instagram_handle)],
+      ["Facebook", "text", b.facebook_handle],
+      ["LinkedIn", "text", b.linkedin_handle],
       ["Email", "email", b.profile?.email],
       ["Phone", "phone", b.profile?.phone],
       ["Industry", "text", b.industry],
       ["City", "text", [b.city, b.state].filter(Boolean).join(", ")],
       ["GST", "text", b.gst_number],
+      ["Address", "text", b.registered_address],
     ],
   };
 }
@@ -84,7 +94,8 @@ function creator(c: any, note?: string | null): Person {
 }
 
 const EMPTY: Record<Tab, string> = {
-  businesses: "No business is waiting for approval.",
+  businesses: "No business is waiting for your answer.",
+  unsent: "Every business has sent its details or has been decided.",
   creators: "No creator is waiting for verification.",
   unasked: "Every creator has asked or has been decided.",
   decided: "Nothing has been decided yet.",
@@ -114,7 +125,7 @@ export default function AdminApprovalsPage() {
 
   const asked = useSearchParams().get("tab");
   useEffect(() => {
-    setTab(asked === "creators" || asked === "links" ? asked : "businesses");
+    setTab(asked === "creators" || asked === "links" || asked === "unsent" ? asked : "businesses");
   }, [asked]);
 
   const businesses = (biz.data?.businesses ?? []).map(business);
@@ -123,20 +134,21 @@ export default function AdminApprovalsPage() {
 
   const groups: Record<Tab, Person[]> = {
     links: [],
-    // Longest wait first: the ones most likely to have been forgotten.
-    businesses: businesses.filter((b) => b.status === "pending_review").sort((a, b) => a.since.localeCompare(b.since)),
+    // The soonest promise first. One that was rejected and sent new details is here too.
+    businesses: businesses.filter((b) => b.check?.step === "sent").sort((a, b) => (a.check!.due_at ?? "").localeCompare(b.check!.due_at ?? "")),
+    unsent: businesses.filter((b) => b.status === "pending_review" && b.check?.step !== "sent").sort((a, b) => Number(a.test) - Number(b.test) || a.since.localeCompare(b.since)),
     // Also anyone an admin moved back to waiting, who has no open check of their own.
     creators: [...queue, ...others.filter((c) => c.status === "in_review" && !queue.some((x) => x.id === c.id))].sort((a, b) => a.since.localeCompare(b.since)),
     // Proven handles first, since those can be verified right now.
     unasked: others.filter((c) => c.status !== "verified" && c.status !== "rejected" && c.status !== "in_review").sort((a, b) => Number(a.blocked) - Number(b.blocked)),
-    decided: [...businesses.filter((b) => b.status !== "pending_review"), ...others.filter((c) => c.status === "verified" || c.status === "rejected")],
+    decided: [...businesses.filter((b) => b.status !== "pending_review" && b.check?.step !== "sent"), ...others.filter((c) => c.status === "verified" || c.status === "rejected")],
   };
 
   const q = search.trim().toLowerCase();
   const shown = groups[tab].filter((p) => !q || [p.title, p.name, ...p.facts.map((f) => f[2])].some((v) => v?.toLowerCase().includes(q)));
   const chosen = shown.filter((p) => picked.has(p.id));
   const selectable = canDecide && tab !== "decided" && tab !== "links";
-  const loading = tab === "businesses" ? biz.loading : ver.loading || (tab === "decided" && biz.loading);
+  const loading = tab === "businesses" || tab === "unsent" ? biz.loading : ver.loading || (tab === "decided" && biz.loading);
   const error = biz.error || ver.error;
 
   async function decide(people: Person[], decision: Decision) {
@@ -154,7 +166,7 @@ export default function AdminApprovalsPage() {
       setBusy(list.length > 1 ? `${i + 1} of ${list.length}` : p.id);
       const res =
         p.kind === "business"
-          ? await apiFetch("/api/admin/businesses", { method: "PATCH", body: JSON.stringify({ user_id: p.id, approval_status: decision === "approve" ? "approved" : "rejected" }) })
+          ? await apiFetch("/api/admin/businesses", { method: "PATCH", body: JSON.stringify({ user_id: p.id, approval_status: decision === "approve" ? "approved" : "rejected", ...(p.check?.step === "sent" ? { sent_at: p.check.sent_at } : {}) }) })
           : await apiFetch("/api/admin/verifications", { method: "PATCH", body: JSON.stringify({ user_id: p.id, status: decision === "approve" ? "verified" : decision === "reject" ? "rejected" : "needs_more_info" }) });
       if (!res.ok) {
         failed++;
@@ -166,6 +178,15 @@ export default function AdminApprovalsPage() {
     adminDataChanged();
     if (failed) toast.error(`${failed} of ${list.length} not saved. ${firstError}`);
     else toast.success(list.length === 1 ? "Done. They have been told." : `${list.length} done. They have been told.`);
+  }
+
+  async function ask(people: Person[]) {
+    setBusy("ask");
+    // Only test accounts chosen: they are asked for real. Mixed in with others, they are left out.
+    const done = await askForMissing(people.map((p) => p.id), people.every((p) => p.test));
+    setBusy("");
+    if (!done) return;
+    if (done.ok) { setPicked(new Set()); adminDataChanged(); toast.success(done.say); } else toast.error(done.say);
   }
 
   const toggle = (id: string) =>
@@ -202,7 +223,8 @@ export default function AdminApprovalsPage() {
           value={tab}
           onValueChange={(t) => { setTab(t as Tab); setPicked(new Set()); }}
           tabs={[
-            { value: "businesses", label: "Businesses waiting", count: groups.businesses.length },
+            { value: "businesses", label: "Businesses to check", count: groups.businesses.length },
+            { value: "unsent", label: "Businesses not finished", count: groups.unsent.length },
             { value: "creators", label: "Creators waiting", count: groups.creators.length },
             { value: "unasked", label: "Creators not asked", count: groups.unasked.length },
             { value: "decided", label: "Decided", count: groups.decided.length },
@@ -210,6 +232,11 @@ export default function AdminApprovalsPage() {
           ]}
         />
       </div>
+      {tab === "unsent" && (
+        <p className="-mt-2 text-sm text-content-soft">
+          These businesses joined but have not sent enough to be checked. Ask them for what is missing.
+        </p>
+      )}
       {tab === "unasked" && (
         <p className="-mt-2 text-sm text-content-soft">
           These creators never asked for verification. Those with a proven handle can be verified now.
@@ -232,14 +259,19 @@ export default function AdminApprovalsPage() {
           {busy.includes(" of ") && <span className="flex items-center gap-1.5 text-sm text-content-muted"><Loader2 className="size-4 animate-spin" /> {busy}</span>}
           <div className="ml-auto flex flex-wrap gap-2">
             <Button size="sm" className="bg-ok text-white hover:bg-ok/90" disabled={!chosen.length || !!busy} onClick={() => decide(chosen, "approve")}>
-              <BadgeCheck /> {tab === "businesses" ? "Approve selected" : "Verify selected"}
+              <BadgeCheck /> {tab === "businesses" || tab === "unsent" ? "Approve selected" : "Verify selected"}
             </Button>
+            {tab === "unsent" && (
+              <Button variant="brand" size="sm" disabled={!chosen.length || !!busy} onClick={() => ask(chosen)}>
+                {busy === "ask" ? <Loader2 className="animate-spin" /> : <Send />} Ask for what is missing
+              </Button>
+            )}
             {tab === "creators" && (
               <Button variant="surface" size="sm" disabled={!chosen.length || !!busy} onClick={() => decide(chosen, "info")}>
                 <HelpCircle /> Ask for info
               </Button>
             )}
-            {tab !== "unasked" && (
+            {tab === "creators" && (
               <Button variant="surface" size="sm" className="text-danger" disabled={!chosen.length || !!busy} onClick={() => decide(chosen, "reject")}>
                 <X /> Reject selected
               </Button>
@@ -324,7 +356,10 @@ function PersonCard({
             {p.kind === "creator" ? "Creator" : "Business"}{p.name ? ` · ${p.name}` : ""} · joined {ago(p.since)}
           </div>
         </div>
-        <Badge variant={variant} size="sm">{label}</Badge>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {p.check?.step === "sent" ? <DueBadge check={p.check} /> : <Badge variant={variant} size="sm">{label}</Badge>}
+          {p.test && <Badge variant="neutral" size="sm">Test account</Badge>}
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
@@ -335,6 +370,8 @@ function PersonCard({
           </div>
         ))}
       </dl>
+
+      {p.check && !manage && <BusinessProofs userId={p.id} check={p.check} canOpen={!!decide} />}
 
       {p.kind === "creator" && p.status !== "verified" && (
         <p className={`text-sm ${p.blocked ? "text-content-muted" : "font-semibold text-ok"}`}>
@@ -350,7 +387,8 @@ function PersonCard({
         </div>
       )}
 
-      {decide && (
+      {decide && p.check && <BusinessAnswer userId={p.id} name={p.title} check={p.check} />}
+      {decide && !p.check && (
         <div className="mt-auto flex flex-wrap gap-2 border-t border-hairline pt-4" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" className="bg-ok text-white hover:bg-ok/90" disabled={busy || p.blocked} onClick={() => decide("approve")}>
             {acting ? <Loader2 className="animate-spin" /> : <BadgeCheck />} {p.kind === "business" ? "Approve" : "Verify"}

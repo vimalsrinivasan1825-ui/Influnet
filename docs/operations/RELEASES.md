@@ -3,6 +3,25 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01, third: `f2c3f7b6` (PR 143)
+
+- **The first collab runs by itself.** Pro starts as soon as the reel is right, the view goal is only a challenge,
+  and every reel is looked at daily: missing for 2 days means the free Pro ends, back means it returns. Paid days
+  are never touched. How it works: [ADMIN_CRM.md](ADMIN_CRM.md), "The first collab runs by itself".
+- **New in the console, First collab & nudges:** write to one creator or several in their Support chat; the
+  months of free Pro and the days to put a reel back.
+- **New in the app:** a page design for each of 18 topics, given once a creator is verified and filled in.
+- **Migrations:** 299 (page designs), 300 (first collab). The server before this one works with both.
+- **Checked:** type checks, 1,948 unit tests, 88 end-to-end checks on a local database, the whole collab tapped
+  through at phone size, phone sign-in and keyboard checks. On live, the first run read both reels: one creator
+  got Pro, one was told that the tags are missing. All four people who had asked for a call were answered.
+- **Not checked:** a real phone. Emails: the 100 a day of the free Resend plan were used up that day.
+- **Still to do by hand:** the owner's row in `page_design_all_topics` on live (needs a working
+  `SUPABASE_ACCESS_TOKEN`; the one in use answers 401).
+- **Way back:** First collab goes to → Off stops it. For the code, tag `before-2027-01-01-3`; for the app, roll
+  back groups `1e0f070f-a284-4a9d-a440-fc7d55b0b50e` (Android) and `1f7e8a41-a0cb-42dd-854f-b2b32b192f7c`
+  (iPhone 1.0.3).
+
 ## 2027-01-01, second: `1df25b75` (PR 142)
 
 - **New in the console:** Reminders → "Real people who get them, of every 100", and "Choose" under **Who gets what**.

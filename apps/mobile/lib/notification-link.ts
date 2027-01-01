@@ -83,6 +83,9 @@ export function toMobileHref(link: string | null | undefined): Href | null {
       return query.get('show') === 'bio' ? '/verification' : '/settings';
     case 'verification':
       return '/verification';
+    // What a brand sends to be checked. Also in notifications of type 'verification'.
+    case 'business-check':
+      return '/business-verification';
     case 'notifications':
       return '/notifications';
     case 'profile':
@@ -107,12 +110,13 @@ export function toMobileHref(link: string | null | undefined): Href | null {
  * (migrations 055/086) link to /dashboard/settings, where the web shows the
  * verification panel; on mobile that is a separate screen, and landing on
  * Settings made people hunt for it. The type says what the row is about, so
- * it wins over the link for those.
+ * it wins over the link for those, except for a business check (migration 301),
+ * which is about the company and has its own screen.
  */
 export function notificationHref(n: { type?: string | null; link?: string | null }): Href | null {
   switch (n.type) {
     case 'verification':
-      return '/verification';
+      return n.link === '/dashboard/business-check' ? toMobileHref(n.link) : '/verification';
     case 'profile_view':
       return '/profile-viewers';
     default:

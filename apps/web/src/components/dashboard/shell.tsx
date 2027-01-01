@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import { toast } from "sonner";
-import { Clock, XCircle, X } from "lucide-react";
+import { BusinessCheckCard } from "@/components/dashboard/business-check";
 import { createClient } from "@/lib/supabase/client";
 import type { StreamChat } from "stream-chat";
 import { apiFetch } from "@/lib/api-client";
@@ -58,21 +58,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState<string | null>(null);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  // Restore the per-status dismissal of the verification banner. Keyed by status
-  // so a later state change (e.g. rejected) surfaces a fresh banner.
-  useEffect(() => {
-    if (!approvalStatus) return;
-    setBannerDismissed(localStorage.getItem(`influnet_verif_banner:${approvalStatus}`) === "1");
-  }, [approvalStatus]);
-
-  const dismissBanner = () => {
-    if (approvalStatus) localStorage.setItem(`influnet_verif_banner:${approvalStatus}`, "1");
-    setBannerDismissed(true);
-  };
 
   // Restore the desktop collapse preference.
   useEffect(() => {
@@ -330,19 +317,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const themeClass = role ? THEME_CLASS[role] : "theme-brand";
 
-  // Soft verification banner for unapproved businesses. Dismissible, per status.
-  //
-  // `pending_review` no longer blocks anything: a business awaiting review can
-  // reach out immediately, and the creator sees the sender's approval status on
-  // the incoming request instead (see /api/collabs). Only `rejected` is refused
-  // server-side — a real negative decision, not "hasn't been looked at yet".
-  // Mirrored on mobile by <ApprovalBanner />.
-  const showVerifBanner =
-    isLoaded &&
-    role === "business_owner" &&
-    (approvalStatus === "pending_review" || approvalStatus === "rejected") &&
-    !bannerDismissed;
-  const isRejected = approvalStatus === "rejected";
   const { access: adminAccess } = useAdminAccess(role === "admin");
 
   useAdminConsole(role === "admin");
@@ -402,43 +376,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           {/* Admin broadcasts shown in-app (migration 157). */}
           <AnnouncementHost />
           {role === "influencer" && <ProPaymentPopup />}
-          {showVerifBanner && (
-            <div className="px-4 pt-4 sm:px-6 lg:px-8">
-              <div
-                className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 ${
-                  isRejected
-                    ? "border-danger/20 bg-danger-soft"
-                    : "border-warn/25 bg-warn-soft"
-                }`}
-              >
-                <div
-                  className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl ${
-                    isRejected ? "bg-danger/10 text-danger" : "bg-warn/15 text-warn"
-                  }`}
-                >
-                  {isRejected ? <XCircle className="size-5" /> : <Clock className="size-5" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-content">
-                    {isRejected ? "Your account wasn’t approved" : "Your profile is being verified"}
-                  </p>
-                  <p className="mt-0.5 text-sm leading-relaxed text-content-soft">
-                    {isRejected
-                      ? "Our review team didn’t approve your business account. You can look around, but reaching out to creators is disabled. Think this is a mistake? Contact support and we’ll take another look."
-                      : "You can reach out to creators right away — creators will see your account is still being reviewed by our team until it's approved, usually within 1–2 business days."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissBanner}
-                  aria-label="Dismiss"
-                  className="shrink-0 rounded-lg p-1.5 text-content-muted transition-colors hover:bg-black/5 hover:text-content"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          {role === "business_owner" && approvalStatus !== null && approvalStatus !== "approved" && <BusinessCheckCard />}
           {role === "admin" ? <PeekProvider>{children}</PeekProvider> : children}
         </main>
       </div>

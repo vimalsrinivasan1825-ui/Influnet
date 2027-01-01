@@ -19,6 +19,7 @@ import {
 } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
+import { BusinessCheckCard } from '@/components/business-check-card';
 import { endpoints } from '@/lib/api';
 import { useFetch } from '@/lib/use-fetch';
 import { fetchShared, hasFetchCache, isFetchFresh, peekFetchCache } from '@/lib/fetch-cache';
@@ -198,13 +199,7 @@ function Mine(pull: TabProps) {
         <EmptyState art={ART.megaphone} title="Let creators come to you" body="Say what you need and what you pay. Creators who like it apply, and you choose." />
       ) : null}
       {approval && approval !== 'approved' ? (
-        <View style={{ borderRadius: 22, padding: 16, gap: 4, backgroundColor: t.color.surface }}>
-          <Txt variant="bodyStrong">{approval === 'rejected' ? 'Your business was not approved' : 'We are still checking your business'}</Txt>
-          <Txt variant="footnote" tone="soft">
-            {approval === 'rejected' ? 'You cannot post a campaign. Write to support if this looks wrong.' : 'You can post a campaign as soon as it is approved, usually in 1 to 2 working days.'}
-          </Txt>
-          {approval === 'rejected' ? <Button label="Write to support" variant="secondary" size="md" onPress={() => router.push('/support')} style={{ marginTop: 8 }} /> : null}
-        </View>
+        <BusinessCheckCard flush />
       ) : (
         <Button
           label="New campaign" variant={next || all.length ? 'secondary' : 'brand'}

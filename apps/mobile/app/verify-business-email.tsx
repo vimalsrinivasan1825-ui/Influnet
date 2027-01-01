@@ -35,9 +35,9 @@ export default function VerifyBusinessEmailScreen() {
   const [error, setError] = useState<string | null>(null);
   const autoSent = useRef(false);
 
-  // After signup the destination is the `/` mapper, which decides between the
-  // tabs and the pending-review screen; Settings just goes back.
-  const leave = () => (fromSignup ? router.replace('/') : router.back());
+  // After signup the next step is the rest of what shows a business is real, which
+  // can be left for later; Settings just goes back.
+  const leave = () => (fromSignup ? router.replace({ pathname: '/business-verification', params: { onboarding: '1' } }) : router.back());
 
   async function send(to: string) {
     setBusy(true);

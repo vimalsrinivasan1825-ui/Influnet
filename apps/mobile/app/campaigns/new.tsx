@@ -10,7 +10,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import {
   CAMPAIGN_PLATFORMS, CAMPAIGN_PLATFORM_NAME, CAMPAIGN_TOPICS, EMPTY_CAMPAIGN, campaignBody, campaignFormOf, campaignFormProblem, campaignState,
-  type CampaignForm, type CampaignRow, type CampaignState,
+  BUSINESS_WAIT, type CampaignForm, type CampaignRow, type CampaignState,
 } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { tileShadow, useTheme } from '@/lib/theme';
@@ -86,10 +86,10 @@ export default function CampaignFormScreen() {
         {title}
         <EmptyState
           art={ART.badge}
-          title={approval === 'rejected' ? 'Your business was not approved' : 'Almost there'}
-          body={approval === 'rejected' ? 'You cannot post a campaign. Write to support if this looks wrong.' : 'We are still checking your business, usually 1 to 2 working days. You can post a campaign after that.'}
-          actionLabel="Write to support"
-          onAction={() => router.push('/support')}
+          title="Verify your business first"
+          body={`You can post a campaign as soon as your business is verified. ${BUSINESS_WAIT}`}
+          actionLabel="Verify my business"
+          onAction={() => router.push('/business-verification')}
         />
       </ScreenScroll>
     );

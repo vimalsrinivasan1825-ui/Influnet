@@ -264,6 +264,6 @@ export default function Index() {
   // REJECTED business (a real negative decision, and the one the server still
   // refuses outreach for) fell through to the tabs with no warning at all.
   //
-  // Both states now surface as <ApprovalBanner /> in the tab shell, matching web.
+  // Both states now surface as <BusinessCheckCard /> in the tab shell, matching web.
   return <Redirect href="/home" />;
 }
