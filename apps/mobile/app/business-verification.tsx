@@ -133,9 +133,15 @@ export default function BusinessVerificationScreen() {
     const had = check?.place?.added_at;
     const wrong = await shareOfficePlace();
     if (wrong) return wrong;
-    const res = await endpoints.getBusinessCheck<{ check: BusinessCheck }>();
-    if (res.data) setNewer(res.data.check);
-    return res.data?.check.place && res.data.check.place.added_at !== had ? null : 'We did not get a location. Try again, or paste a maps link.';
+    // The internet can need a moment after coming back to the app.
+    for (let look = 0; look < 3; look++) {
+      if (look) await new Promise((r) => setTimeout(r, 1200));
+      const res = await endpoints.getBusinessCheck<{ check: BusinessCheck }>();
+      if (!res.data) continue;
+      setNewer(res.data.check);
+      if (res.data.check.place && res.data.check.place.added_at !== had) return null;
+    }
+    return 'We did not get your location yet. Press the button again and, on the page that opens, press Share this location and allow it. Or paste a maps link.';
   }
   // Closes only when the file is really there, not when the picker was cancelled.
   const files = `${check?.paper?.added_at}${check?.photo?.added_at}`;
