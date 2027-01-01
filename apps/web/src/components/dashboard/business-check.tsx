@@ -10,7 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Check, FileText, Globe, Hash, Loader2, MapPin, Store, Upload, type LucideIcon } from "lucide-react";
 import {
-  BUSINESS_PAPERS, BUSINESS_PRIVACY, BUSINESS_RULE, BUSINESS_WAIT, businessStepText, paperLabel, PROOF_FILE_TYPES, PROOF_KINDS, PROOF_MAX_BYTES, PROOF_TEXT,
+  askWhere, BUSINESS_PAPERS, BUSINESS_PRIVACY, BUSINESS_RULE, BUSINESS_WAIT, businessStepText, paperLabel, PROOF_FILE_TYPES, PROOF_KINDS, PROOF_MAX_BYTES, PROOF_TEXT,
   type BusinessCheck, type BusinessPaper, type ProofKind,
 } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
@@ -104,7 +104,7 @@ export function BusinessCheckPage() {
   }
   async function here(): Promise<string | null> {
     if (!navigator.geolocation) return "This browser cannot share a location. Paste a maps link instead.";
-    const at = await new Promise<GeolocationPosition | GeolocationPositionError>((done) => navigator.geolocation.getCurrentPosition(done, done, { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }));
+    const at = await askWhere(navigator.geolocation);
     if (!("coords" in at)) return at.code === 1 ? "You did not allow the location. You can paste a maps link instead." : "We could not find where you are. Try again, or paste a maps link.";
     return save({ action: "place", latitude: at.coords.latitude, longitude: at.coords.longitude, accuracy: at.coords.accuracy });
   }

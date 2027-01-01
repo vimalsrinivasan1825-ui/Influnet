@@ -346,6 +346,10 @@ export function askText(name: string, state: Pick<BusinessCheck, 'enough' | 'mor
   };
 }
 
+/** Said instead of asking, when the emails would be held back. */
+export const noEmailRoom = (r: { left: number; used: number; limit: number }) =>
+  `Nobody was asked. ${r.used} emails went out in the last 24 hours and the limit is ${r.limit}, so there is room for ${r.left} more. Choose fewer, raise the limit, or try later.`;
+
 /**
  * Asks one business for what is missing. `dry` only says who would be reached.
  * Nobody is asked twice in three days, and nobody who cannot use it is asked.

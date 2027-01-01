@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { Check, Loader2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { askWhere } from '@influnet/core';
 
 export function PinScreen({ token }: { token: string }) {
   const [state, setState] = useState<'ask' | 'busy' | 'done'>('ask');
@@ -13,9 +14,7 @@ export function PinScreen({ token }: { token: string }) {
   async function share() {
     setState('busy');
     setProblem(null);
-    const at = navigator.geolocation
-      ? await new Promise<GeolocationPosition | GeolocationPositionError>((done) => navigator.geolocation.getCurrentPosition(done, done, { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }))
-      : null;
+    const at = navigator.geolocation ? await askWhere(navigator.geolocation) : null;
     if (!at || !('coords' in at)) {
       setState('ask');
       return setProblem(at?.code === 1 ? 'The location is not allowed for this browser. Allow it and press again, or close this page and paste a maps link in the app.' : 'We could not find where you are. Turn on location on your phone and press again.');
@@ -36,12 +35,12 @@ export function PinScreen({ token }: { token: string }) {
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-4 text-center" aria-live="polite">
         <span className={`grid size-20 place-items-center rounded-full ${done ? 'bg-ok-soft text-ok' : 'bg-brand-soft text-brand-strong'}`}>{done ? <Check className="size-9" strokeWidth={3} /> : <MapPin className="size-9" />}</span>
         <h1 className="text-balance text-2xl font-extrabold">{done ? 'Location saved' : 'Are you at your office or shop now?'}</h1>
-        <p className="text-content-soft">{done ? 'Close this page to go back to the app.' : 'Press the button and allow your location. We save one pin, once. We never follow you.'}</p>
+        <p className="text-content-soft">{done ? 'Close this page, with the X or Done at the top, to go back to Influnet.' : 'Press the button and allow your location. We save one pin, once. We never follow you.'}</p>
         {problem && <p role="alert" className="text-sm font-semibold text-danger">{problem}</p>}
       </div>
       {!done && (
         <Button variant="brand" size="xl" disabled={state === 'busy'} onClick={() => void share()} className="mx-auto h-14 w-full max-w-sm rounded-full text-base">
-          {state === 'busy' ? <Loader2 className="animate-spin" /> : <MapPin />} Share this location
+          {state === 'busy' ? <Loader2 className="animate-spin" /> : <MapPin />} {state === 'busy' ? 'Finding where you are' : 'Share this location'}
         </Button>
       )}
     </main>

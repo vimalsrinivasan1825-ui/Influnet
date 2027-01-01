@@ -188,6 +188,21 @@ async function overCap(
   return null;
 }
 
+/** How many emails that are not account or payment mail can still go out now. null when it cannot be told. */
+export async function emailRoom(sb: SupabaseClient): Promise<{ left: number; used: number; limit: number } | null> {
+  const [{ globalDailyCap: limit }, { count, error }] = await Promise.all([
+    emailSettings(sb),
+    sb.from('email_deliveries').select('id', { count: 'exact', head: true }).in('status', WENT_OUT)
+      .gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString()),
+  ]);
+  if (error) {
+    console.error('[email] room check failed:', error.message);
+    return null;
+  }
+  const used = count ?? 0;
+  return { left: Math.max(limit - used, 0), used, limit };
+}
+
 /**
  * Write one row for a mail that was decided against, so Admin → Emails can show
  * what was held back and why. No dedupe key: a skip must not block a later send.

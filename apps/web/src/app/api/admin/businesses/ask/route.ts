@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { adminJson, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin } from '@/lib/admin-audit';
-import { askForProof, CheckRefusal } from '@/lib/business-check';
+import { askForProof, CheckRefusal, noEmailRoom } from '@/lib/business-check';
+import { emailRoom } from '@/lib/email/policy';
 import { inQuietHours } from '@/lib/job-runs';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { recordOnly } from '@/lib/reminders';
@@ -18,8 +19,9 @@ const Body = z.object({
  * Asks businesses for what is still missing, by notification and email. Leaves out
  * the approved, the rejected, those who already sent it, test accounts, and
  * everybody asked in the last 3 days. Email follows each person's own settings.
+ * Asks nobody when today's email limit would hold their email back.
  *
- * POST { user_ids, dry?, test? } → { results: [{ user_id, name, left_out?, push, push_reached, mailed }] }
+ * POST { user_ids, dry?, test? } → { results: [{ user_id, name, left_out?, push, push_reached, mailed }], mail_left, no_room }
  */
 export async function POST(req: Request) {
   try {
@@ -39,6 +41,9 @@ export async function POST(req: Request) {
       if (error) throw error;
       if ((data ?? []).length !== ids.length) return jsonError(400, 'Choose only test accounts for a test.');
     }
+    // Asking counts for three days, so nobody is asked while their email would be held back.
+    const room = test ? null : await emailRoom(auth.supabase);
+    if (!dry && room && room.left < ids.length) return jsonError(409, noEmailRoom(room));
     const results = [];
     for (const id of ids) {
       const r = await askForProof(id, { dry, test });
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
         });
       }
     }
-    return adminJson(req, { results });
+    return adminJson(req, { results, mail_left: room?.left ?? null, no_room: room ? noEmailRoom(room) : null });
   } catch (error) {
     if (error instanceof CheckRefusal) return jsonError(error.status, error.message);
     return jsonError(500, 'Could not ask them. Please try again.', error);
