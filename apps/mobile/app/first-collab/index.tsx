@@ -6,15 +6,15 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
-import { collabSay, dayLabel, indiaDay, reelIdeaTitle, rewardLength, type CollabTextKey } from '@influnet/core';
+import { collabSay, dayLabel, indiaDate, indiaDay, reelIdeaTitle, reelNeeds, type CollabTextKey } from '@influnet/core';
 import { noteCollabOpen, useCollabPreview, useFirstCollab } from '@/lib/first-collab';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { useTheme } from '@/lib/theme';
 import { ART } from '@/lib/topic-art';
 import { collabArt } from '@/components/first-collab/card';
-import { CollabHero, CollabSteps, LaterSheet, RewardCard, WhiteCard } from '@/components/first-collab/parts';
+import { CollabHero, CollabSteps, KeepCard, LaterSheet, RewardCard, WhiteCard } from '@/components/first-collab/parts';
 import { PlanStep } from '@/components/first-collab/plan-step';
-import { LinkStep, Musts, ViewsStep } from '@/components/first-collab/reel-steps';
+import { GoalCard, LinkStep, Musts, ReelCard } from '@/components/first-collab/reel-steps';
 import { DetailScreen, FactTiles, RoundButton } from '@/components/detail-screen';
 import { Appear, Button, ErrorState, SkeletonCard, StickyFooter, Txt, type SheetRef } from '@/components/ui';
 
@@ -66,14 +66,15 @@ export default function FirstCollabScreen() {
   const terms = state.terms;
   const say = (key: CollabTextKey) => collabSay(terms, key, c);
   const goal = c.goal_views.toLocaleString('en-IN');
+  const need = reelNeeds(c);
   const late = !!c.post_on && c.post_on < indiaDay();
   const head: Record<typeof c.status, [string, string]> = {
     offered: [say('offer_title'), say(c.followers >= terms.min_followers ? 'offer_sub' : 'offer_sub_picked')],
     accepted: [say(c.attempt === 2 ? 'plan_title_again' : 'plan_title'), say('plan_sub')],
     planned: [say(late ? 'post_title_late' : c.post_on === indiaDay() ? 'post_title_today' : 'post_title'), reelIdeaTitle(c.idea, terms) ?? ''],
-    counting: [say('count_title'), say('count_sub')],
-    won: [say('won_title'), say('won_sub')],
-    missed: [say(c.attempt === 1 ? 'missed_title' : 'missed_title_last'), say('missed_sub')],
+    counting: need === 'fix' ? [say('fix_title'), say('fix_sub')] : need === 'lost' ? [say('lost_title'), say('lost_sub')] : [say('count_title'), say('count_sub')],
+    won: need === 'gone' ? [say('gone_title'), say('gone_sub')] : [say('won_title'), say('won_sub')],
+    missed: [say('missed_title'), say('missed_sub')],
   };
 
   const footer = c.status === 'offered' ? (
@@ -106,12 +107,12 @@ export default function FirstCollabScreen() {
 
           {c.status === 'offered' ? (
             <>
-              <FactTiles tiles={[{ label: 'You post', value: '1 reel' }, { label: 'Views', value: goal }, { label: 'Free Pro', value: terms.reward_months === 12 ? '1 year' : `${terms.reward_months} mo` }]} />
+              <FactTiles tiles={[{ label: 'You post', value: '1 reel' }, { label: 'You get Pro', value: terms.reward_months === 12 ? '1 year' : `${terms.reward_months} mo` }, { label: 'View goal', value: goal }]} />
               <RewardCard c={c} terms={terms} />
               <WhiteCard>
                 <Txt variant="title3">{say('do_title')}</Txt>
                 <Txt variant="body" tone="soft">{say('do_body')}</Txt>
-                <Txt variant="body" tone="soft">{terms.consolation_months ? say('do_miss') : say('a_miss_none')}</Txt>
+                <Txt variant="body" tone="soft">{say('do_goal')}</Txt>
               </WhiteCard>
             </>
           ) : null}
@@ -126,30 +127,34 @@ export default function FirstCollabScreen() {
             </>
           ) : null}
 
-          {c.status === 'counting' ? <ViewsStep c={c} terms={terms} step={step} busy={busy} refresh={refresh} /> : null}
+          {c.status === 'counting' ? <ReelCard c={c} terms={terms} step={step} busy={busy} refresh={refresh} /> : null}
 
-          {c.status === 'won' ? (
-            <WhiteCard>
-              <Txt variant="title3">{c.reward_manual ? 'We are adding your free time' : c.reward_until ? `Pro until ${dayLabel(c.reward_until)} ${c.reward_until.slice(0, 4)}` : 'Pro is on'}</Txt>
-              <Txt variant="body" tone="soft">{c.reward_manual ? 'You already pay for Pro, so a person adds it to your plan by hand.' : say('won_body')}</Txt>
-              <Button variant="brand" label={say('won_button')} onPress={() => router.push('/campaigns')} />
-              <Button variant="secondary" label="See my plan" onPress={() => router.push('/billing')} />
-            </WhiteCard>
+          {c.status === 'won' && need === 'gone' ? <ReelCard c={c} terms={terms} step={step} busy={busy} refresh={refresh} /> : null}
+          {c.status === 'won' && need !== 'gone' ? (
+            <>
+              <WhiteCard>
+                <Txt variant="title3">{c.reward_manual ? 'We are adding your free time' : c.reward_until ? `Pro until ${dayLabel(indiaDate(c.reward_until))} ${indiaDate(c.reward_until).slice(0, 4)}` : 'Pro is on'}</Txt>
+                <Txt variant="body" tone="soft">{c.reward_manual ? 'You already pay for Pro, so a person adds it to your plan by hand.' : say('won_body')}</Txt>
+                <Button variant="brand" label={say('won_button')} onPress={() => router.push('/campaigns')} />
+                <Button variant="secondary" label="See my plan" onPress={() => router.push('/billing')} />
+              </WhiteCard>
+              <KeepCard c={c} terms={terms} />
+              <GoalCard c={c} terms={terms} step={step} />
+            </>
           ) : null}
 
           {c.status === 'missed' ? (
             <WhiteCard>
-              {c.reward_until ? <Txt variant="title3">Pro is on until {dayLabel(c.reward_until)}</Txt> : null}
               <Txt variant="body" tone="soft">{say(c.attempt === 1 ? 'missed_body' : 'missed_body_last')}</Txt>
-              {c.attempt === 1 ? <Button variant="brand" label={say('missed_button')} loading={busy === 'retry'} onPress={() => void step({ action: 'retry' })} /> : <Button variant="brand" label="See campaigns" onPress={() => router.push('/campaigns')} />}
+              <Button variant="brand" label={say('gone_button')} loading={busy === 'check'} onPress={() => void step({ action: 'check' })} />
+              {c.attempt === 1 ? <Button variant="secondary" label={say('missed_button')} loading={busy === 'retry'} onPress={() => void step({ action: 'retry' })} /> : null}
             </WhiteCard>
           ) : null}
 
           {['accepted', 'planned', 'counting'].includes(c.status) ? <RewardCard c={c} terms={terms} /> : null}
+          {c.status === 'won' && need !== 'gone' ? null : <KeepCard c={c} terms={terms} />}
           <CollabSteps c={c} t={terms} />
 
-          {/* Asked before 2026-12-31, when the app offered it: the promise still holds. */}
-          {state.help ? <Txt variant="footnote" tone="muted" center>{state.help.way === 'call' ? 'You asked for a call. Our team will call you.' : 'You asked for a message. Our team will write to you in Support.'}</Txt> : null}
           <View style={{ alignItems: 'center', gap: 2 }}>
             <Txt variant="footnote" tone="muted" center>{say('help_line')}</Txt>
             <Button variant="ghost" size="md" label="Get help" onPress={() => router.push('/support')} />

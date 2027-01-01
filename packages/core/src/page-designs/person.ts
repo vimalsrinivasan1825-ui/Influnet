@@ -1,8 +1,12 @@
 /** What a public page design needs to know about a creator. Empty means "leave that part out". */
 import type { BadgeKey } from '../level-up';
+import { NICHE_DESIGN_KEYS } from './niches';
 
-/** Every design there is. The keys match the `page_designs` table (migration 255). */
-export const DESIGN_KEYS = ['studio', 'cover', 'bento', 'night', 'post', 'story', 'gallery', 'spotlight'] as const;
+/** The general designs: two free, the others paid for with stars (migration 255). */
+export const STAR_DESIGN_KEYS = ['studio', 'cover', 'bento', 'night', 'post', 'story', 'gallery', 'spotlight'] as const;
+/** Every design there is. The keys match the `page_designs` table (migrations 255 and 299). */
+export const DESIGN_KEYS = [...STAR_DESIGN_KEYS, ...NICHE_DESIGN_KEYS] as const;
+export type StarDesignKind = (typeof STAR_DESIGN_KEYS)[number];
 export type DesignKind = (typeof DESIGN_KEYS)[number];
 
 export interface DesignPerson {

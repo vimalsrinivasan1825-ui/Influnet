@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { jsonError, withAuth } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
-  acceptCollab, askForHelp, askQuestion, firstCollabState, openCollab, planReel, putOff, readReel, replaceReel, sendReel, sendViews, tryAgain,
+  acceptCollab, askForHelp, askQuestion, firstCollabState, openCollab, planReel, putOff, readReel, sendReel, sendViews, tryAgain,
   type StepResult,
 } from '@/lib/first-collab';
 
@@ -56,8 +56,8 @@ export async function POST(req: Request) {
     const b = parsed.data;
 
     if (b.action === 'link' || b.action === 'check') {
-      // Each one is a paid Instagram lookup.
-      const busy = await enforceRateLimit(req, { bucket: 'first-collab:reel', limit: 6, windowMs: 60 * 60_000, key: me });
+      // Each one may need a paid Instagram lookup.
+      const busy = await enforceRateLimit(req, { bucket: 'first-collab:reel', limit: 12, windowMs: 60 * 60_000, key: me });
       if (busy) return busy;
     }
 
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
       case 'later': done = await putOff(me, b.reason ?? null); break;
       case 'accept': done = await acceptCollab(me); break;
       case 'plan': done = await planReel(me, b.idea, b.post_on); break;
-      case 'link': done = await (b.replace ? replaceReel : sendReel)(me, b.url); break;
+      case 'link': done = await sendReel(me, b.url, b.replace); break;
       case 'check': done = { ok: true }; break;
       case 'views': done = await sendViews(me, b.url, b.views); break;
       case 'retry': done = await tryAgain(me); break;
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     }
     if (!done.ok) return jsonError(done.status, done.error);
     if (b.action === 'link') after(() => readReel(me));
-    if (b.action === 'check') await readReel(me);
+    if (b.action === 'check') await readReel(me, true);
     return NextResponse.json(await firstCollabState(me));
   } catch (error) {
     return jsonError(500, 'Could not save that', error);

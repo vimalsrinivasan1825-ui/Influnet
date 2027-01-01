@@ -12,6 +12,7 @@ import { usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight } from 'lucide-react-native';
 import { nextCelebration, type AppCard } from '@influnet/core';
+import { designById } from '@/lib/page-designs/catalog';
 import { askAppCards, setAppCardsUser, setupOpen, useAppCards } from '@/lib/app-cards';
 import { endpoints } from '@/lib/api';
 import { SCENE_TINT } from '@/lib/home-art';
@@ -26,11 +27,14 @@ import { ART } from '@/lib/topic-art';
 import { useGuides } from '@/components/guides/use-guides';
 import { InstagramIcon } from '@/components/social-icons';
 import { MedalPopup } from '@/components/level-up/medal-popup';
+import { NewLook } from '@/components/page-designs/new-look';
 import { TintGround } from '@/components/level-up/tint-ground';
 import { Appear, Button, Txt } from '@/components/ui';
 
 /** Another pop-up showed, or we just asked: leave Home alone this long. */
 const QUIET = 10 * 60_000;
+/** The design they just earned waits this long after another pop-up, not ten minutes. */
+const BREATH = 45_000;
 /** Let Home settle, and the other pop-ups speak up, before asking. */
 const SETTLE = 1500;
 /** Offline, Home and the star never answer. */
@@ -41,7 +45,10 @@ const artFor = (key: string) => (key === 'badge' ? BADGE_ART.verified : (ART as 
 function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
   const t = useTheme();
   const router = useRouter();
-  const size = useWindowDimensions().height < 640 ? 140 : 172;
+  const tall = useWindowDimensions().height;
+  const size = tall < 640 ? 140 : 172;
+  // The design for their topic: their own page in it, instead of an object.
+  const look = card.need === 'niche_design' ? designById(card.design) : null;
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void endpoints.markAppCard(card.id, 'shown');
@@ -55,7 +62,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
   return (
     <MedalPopup
       onClose={onClose}
-      medal={card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
+      medal={look ? <NewLook design={look.id} height={Math.round(Math.min(300, tall * 0.34))} /> : card.need === 'verify' ? <InstagramIcon size={size * 0.68} /> : <Image source={artFor(card.art)} contentFit="contain" accessible={false} style={{ width: size, height: size }} />}
       short={card.need === 'verify' ? size * 0.68 : undefined}
       ground={<TintGround tint={SCENE_TINT.today} curve={22} />}
       head={
@@ -86,6 +93,7 @@ function Card({ card, onClose }: { card: AppCard; onClose: () => void }) {
 export function AppCardHost({ enabled }: { enabled: boolean }) {
   const userId = useSession((s) => (s.profile ? s.session?.user.id ?? null : null));
   const card = useAppCards((s) => s.card);
+  const gift = useAppCards((s) => s.gift);
   const path = usePathname();
   const player = useLevelUpPlayer();
   const starAsked = useLevelUp((s) => s.asked);
@@ -98,6 +106,7 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
   const [waited, setWaited] = useState(false);
   const [looks, setLooks] = useState(0);
   const quietUntil = useRef(0);
+  const passedAt = useRef(0);
   const setupAsked = useRef(0);
 
   useEffect(() => {
@@ -125,6 +134,8 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
     if (!passed) return;
     quietUntil.current = Date.now() + QUIET;
     useAppCards.setState({ card: null });
+    // From when it closes, however long they looked at it.
+    return () => { passedAt.current = Date.now(); };
   }, [passed]);
 
   const ready = enabled && !!userId && path === '/home' && !other && !card && (waited || ((!player || starAsked) && homeKnown));
@@ -142,6 +153,15 @@ export function AppCardHost({ enabled }: { enabled: boolean }) {
       clearTimeout(timer);
     };
   }, [ready, looks]);
+
+  useEffect(() => {
+    if (!ready || !gift) return;
+    const timer = setTimeout(() => {
+      quietUntil.current = Date.now() + QUIET;
+      useAppCards.setState({ card: gift, gift: null });
+    }, Math.max(SETTLE, passedAt.current + BREATH - Date.now()));
+    return () => clearTimeout(timer);
+  }, [ready, gift]);
 
   // A creator who just verified must not keep seeing the lock.
   useEffect(() => {

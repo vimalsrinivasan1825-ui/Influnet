@@ -5,9 +5,10 @@ import { myDesignPerson } from '@/lib/page-designs/mine';
 import { designState } from '@/lib/page-designs/server';
 
 /**
- * GET → { enabled, instagram_verified, active, designs, stars }: the page designs
+ * GET → { enabled, instagram_verified, profile_done, active, designs, stars }: the page designs
  * as this creator sees them. `{ enabled: false }` alone when they are not open to
- * them. `?preview=1` adds { photo, person }, their own data to draw previews with.
+ * them. A design with a `niche` goes with that topic: it is theirs once Instagram is
+ * verified and `profile_done`. `?preview=1` adds { photo, person }, their own data to draw previews with.
  */
 export async function GET(req: Request) {
   try {

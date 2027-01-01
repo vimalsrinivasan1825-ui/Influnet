@@ -327,6 +327,11 @@ Every text of the first collab is a key in `packages/core/src/first-collab-text.
 with `collabSay()`, because the team edits them from the console (migration 290). Never
 write one into a screen. See "First collab screens" in `docs/operations/ADMIN_CRM.md`.
 
+**Free Pro is given and taken back only by `first_collab_reel_seen()`** (migration 300), from
+what Instagram says about the reel. A failed or odd answer is "unknown" and must never count
+as a miss. `status` keeps its old six values for old apps: `won` = Pro given and the reel has
+to stay up, `missed` = reel removed and Pro taken back.
+
 ## Short signup, its lock, and the cards on opening
 
 Migration 245. In the app a creator's account is made from five steps, and
@@ -557,6 +562,26 @@ console's dry run and the tests all call it. Do not send a daily reminder any ot
 - Words may only say what the database knows. Nothing invented to bring people in.
 - Anything new that reaches people the same day must show up in `told_today` in
   `notify_people()`, or they get two.
+
+## Page designs: some cost stars, some go with a topic
+
+Classic is what everyone starts with. Studio, Cover, Bento and the rest are `STAR_DESIGN_KEYS`
+and can be priced. The 18 in `NICHE_DESIGNS` (one per entry in `NICHES`, migration 299) are
+never sold: a creator gets the ones for their own topics once Instagram is verified and
+`creator_setup_items` is all done. What they have used stays theirs if they change topic.
+
+- A topic design costs 0 stars, so `page_design_get` refuses any design with a `niche`.
+  Keep that line, or anyone can have them all for nothing.
+- `page_design_all_topics` lists accounts that may use every one. It is for testing.
+- The looks are `docs/design/mobile-v3/niches/<key>.css` and the drawing is
+  `packages/core/src/page-designs/niche-render.ts`. After either CSS changes, run
+  `node scripts/build-page-designs.mjs` and commit what it writes for both clients.
+- Names are sized from the font's own letter widths, or "Mohammed" is cut off. After changing a
+  design's font or name size, run `node scripts/measure-name-widths.mjs`.
+- Pictures live in `apps/web/public/page-designs`. The app loads them by address; the
+  website imports them in `design/art.ts`, because influnet.io only forwards `/_next/static`.
+- A new topic needs: `NICHES`, `NICHE_DESIGNS`, a CSS file, a `DRAW` entry, a font in
+  `niche-fonts.ts`, a still in the app, and a row in a migration. A unit test compares them.
 
 ## Testing
 

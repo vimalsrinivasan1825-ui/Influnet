@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PublicLevelUp } from '@influnet/core';
-import { DESIGN_KEYS, renderDesign, type DesignKind } from '@influnet/core/page-designs';
+import { NICHES, type PublicLevelUp } from '@influnet/core';
+import { DESIGN_KEYS, NICHE_DESIGNS, STAR_DESIGN_KEYS, renderDesign, type DesignKind } from '@influnet/core/page-designs';
+import { NICHE_CSS } from '@/components/public-profile/design/niche-css';
 import type { RawPublicProfile } from '@/lib/public-profile/creator-profile';
 import { creatorView } from '@/lib/public-profile/creator-view';
 import type { PublicCreatorExtras } from '@/lib/public-profile/load-public-creator';
@@ -200,11 +201,64 @@ describe('the live page', () => {
   });
 });
 
+const migration = (file: string) => readFileSync(path.join(__dirname, '../../../../supabase/migrations', file), 'utf8');
+
 describe('the price list', () => {
   it('holds exactly the designs the code can draw', () => {
-    const sql = readFileSync(path.join(__dirname, '../../../../supabase/migrations/255_page_designs.sql'), 'utf8');
+    const sql = migration('255_page_designs.sql');
     const rows = sql.slice(sql.indexOf('INSERT INTO public.page_designs '), sql.indexOf('ON CONFLICT (key) DO NOTHING'));
     const keys = [...rows.matchAll(/\('([a-z]+)',/g)].map((m) => m[1]);
-    expect(keys.sort()).toEqual([...DESIGN_KEYS].sort());
+    expect(keys.sort()).toEqual([...STAR_DESIGN_KEYS].sort());
+  });
+});
+
+describe('the designs that go with a topic', () => {
+  const sql = migration('299_niche_designs.sql');
+
+  it('are one for each topic a creator can choose, in the code and in the database', () => {
+    expect(NICHE_DESIGNS.map((d) => d.niche).sort()).toEqual([...NICHES].sort());
+    const rows = sql.slice(sql.indexOf('INSERT INTO public.page_designs '), sql.indexOf('ON CONFLICT (key) DO NOTHING'));
+    const pairs = [...rows.matchAll(/\(\d+, '([a-z]+)', '([^']+)'\)/g)].map((m) => `${m[1]}=${m[2]}`);
+    expect(pairs.sort()).toEqual(NICHE_DESIGNS.map((d) => `${d.key}=${d.niche}`).sort());
+  });
+
+  it('each have their own styles, packed for the website and the app', () => {
+    const app = readFileSync(path.join(__dirname, '../../../mobile/lib/page-designs/runtime.ts'), 'utf8');
+    for (const { key } of NICHE_DESIGNS) {
+      expect(NICHE_CSS[key], key).toContain(`.ipd .n-${key}`);
+      expect(app, key).toContain(`.n-${key} `);
+    }
+  });
+
+  it('have a picture for every object they draw', () => {
+    for (const { key } of NICHE_DESIGNS) {
+      const asked: string[] = [];
+      renderDesign(key, person(), { ...ART, object: (n) => { asked.push(n); return n; } });
+      for (const name of asked) expect(existsSync(path.join(__dirname, '../../public/page-designs', `${name}.webp`)), `${key}: ${name}`).toBe(true);
+    }
+  });
+
+  it('give a name of wide letters more room than a narrow one of the same length', () => {
+    const room = (key: (typeof NICHE_DESIGNS)[number]['key'], first: string, last: string) => Number(/<h1 style="--c:([\d.]+)/.exec(renderDesign(key, { ...person(), first, last, verified: false, badges: [] }, ART, { live: LIVE }))?.[1]);
+    for (const { key } of NICHE_DESIGNS) {
+      if (key === 'parenting') continue; // wooden blocks, all one width
+      expect(room(key, 'Mamma', 'Li'), key).toBeGreaterThan(room(key, 'Lilli', 'Li') * 1.3);
+      expect(room(key, 'José', 'Li'), key).toBe(room(key, 'Jose', 'Li'));
+    }
+  });
+
+  it('use no class name that is also one of the website’s own styles', () => {
+    // `ring` drew a white square around a page: Tailwind has a utility of that name.
+    const taken = /^(ring|border|shadow|outline|blur|filter|transition|container|static|fixed|absolute|relative|sticky|block|inline|flex|grid|table|hidden|visible|truncate|underline|uppercase|italic|transform|resize|rounded|grow|shrink|invert|sepia|grayscale)$/;
+    for (const { key } of NICHE_DESIGNS) {
+      const html = renderDesign(key, person(), ART, { live: LIVE });
+      const used = [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/));
+      expect(used.filter((c) => taken.test(c)), key).toEqual([]);
+    }
+  });
+
+  it('cannot be had for 0 stars', () => {
+    const get = sql.slice(sql.indexOf('FUNCTION public.page_design_get'));
+    expect(get.slice(0, get.indexOf('$$;'))).toContain('d.niche IS NOT NULL');
   });
 });

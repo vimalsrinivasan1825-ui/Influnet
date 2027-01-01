@@ -6,7 +6,7 @@
  *
  *   node scripts/build-page-designs.mjs
  *
- * Run it after changing docs/design/mobile-v3/{folio*,pages}.{css,js}.
+ * Run it after changing docs/design/mobile-v3/{folio*,pages}.{css,js} or niches/*.css.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,8 @@ const read = (f) => fs.readFileSync(path.join(src, f), 'utf8');
 const squash = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').replace(/\n+/g, '\n').trim();
 const CSS = { folio: 'folio.css', gallery: 'folio-gallery.css', story: 'folio-story.css', page: 'pages.css' };
 const JS = { scroll: 'folio-scroll.js', folio: 'folio.js', gallery: 'folio-gallery.js', story: 'folio-story.js', page: 'pages-screen.js' };
+/** The topic designs: what they share, then one file each. */
+const NICHES = Object.fromEntries(fs.readdirSync(path.join(src, 'niches')).filter((f) => f.endsWith('.css')).sort().map((f) => [f.slice(0, -4), squash(read(`niches/${f}`))]));
 const pictures = {};
 for (const k of ['arjun-dp', 'cv1', 'cv2', 'cv3', 'cv4', 'cv5', 'cv6', 'rl2']) {
   const buf = await sharp(path.join(src, 'img', k.endsWith('-dp') ? `pages/${k}.jpg` : `${k}.jpg`)).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 66 }).toBuffer();
@@ -27,6 +29,8 @@ for (const k of ['arjun-dp', 'cv1', 'cv2', 'cv3', 'cv4', 'cv5', 'cv6', 'rl2']) {
 const out = `// Written by scripts/build-page-designs.mjs from docs/design/mobile-v3. Do not edit.
 /* eslint-disable */
 export const CSS: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(CSS).map(([k, f]) => [k, squash(read(f))])), null, 1)};
+/** One per topic design, and _base, which goes before each. */
+export const NICHE_CSS: Record<string, string> = ${JSON.stringify(NICHES, null, 1)};
 export const JS: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(JS).map(([k, f]) => [k, read(f)])), null, 1)};
 export const PICTURES: Record<string, string> = ${JSON.stringify(pictures, null, 1)};
 `;
@@ -47,7 +51,9 @@ function scope(css) {
     let depth = 1, end = open + 1;
     for (; end < text.length && depth; end++) depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
     const body = text.slice(open + 1, end - 1);
-    if (head.startsWith('@media')) out += `${head}{${scope(body)}}\n`;
+    if (/^@(media|supports)/.test(head)) out += `${head}{${scope(body)}}\n`;
+    // Names, not selectors: nothing to limit.
+    else if (head.startsWith('@keyframes')) out += `${head}{${body}}\n`;
     else if (head.startsWith('@')) throw new Error(`cannot limit ${head}`);
     else out += `${head.split(/,(?![^(]*\))/).map((s) => `.ipd ${s.trim()}`).join(',')}{${body}}\n`;
     at = end;
@@ -68,6 +74,8 @@ const base = `.ipd{font:500 15px/1.45 var(--ipd-sans),system-ui,sans-serif;color
 .ipd [hidden]{display:none!important}
 .ipd .pp{min-height:100svh}
 `;
+/** The same start without the heading rule: each topic design sets its own. */
+const nicheBase = base.split('\n').filter((l) => !/^\.ipd h1|^\.ipd \.pp/.test(l)).join('\n');
 const sheet = (base + scope(squash(pagesCss.slice(from, to))))
   .replace(/'Plus Jakarta Sans'/g, 'var(--ipd-sans)')
   .replace(/'Bodoni Moda'/g, 'var(--ipd-serif)')
@@ -77,6 +85,12 @@ fs.mkdirSync(path.join(web, 'art'), { recursive: true });
 fs.writeFileSync(path.join(web, 'design-css.ts'), `// Written by scripts/build-page-designs.mjs from docs/design/mobile-v3/pages.css. Do not edit.
 /* eslint-disable */
 export const DESIGN_CSS = ${JSON.stringify(sheet)};
+`);
+fs.writeFileSync(path.join(web, 'niche-css.ts'), `// Written by scripts/build-page-designs.mjs from docs/design/mobile-v3/niches. Do not edit.
+/* eslint-disable */
+/** Goes before the one the page uses. */
+export const NICHE_BASE_CSS = ${JSON.stringify(nicheBase + scope(NICHES._base))};
+export const NICHE_CSS: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(NICHES).filter(([k]) => k !== '_base').map(([k, css]) => [k, scope(css)])), null, 1)};
 `);
 
 // Our own pictures, at the size a design draws them: the originals are up to 600 KB.

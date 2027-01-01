@@ -3,6 +3,17 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01, second: `1df25b75` (PR 142)
+
+- **New in the console:** Reminders → "Real people who get them, of every 100", and "Choose" under **Who gets what**.
+- **Switched on at 8:15 AM IST, the owner's word:** daily reminders, Good morning included, for 18 chosen real
+  people (5%). The share is 0, so nobody else gets one. 25 messages on, 11 off, reminder emails off.
+- **Migrations:** 297 (the share), 298 (chosen people).
+- **Checked:** type checks, 1,931 unit tests, both migrations on an empty database; on live, a dry run of the next
+  day: the 18 get one and nobody else.
+- **Way back:** Reminders → "Stop everything". For the code, tag `before-2027-01-01-2`, but **set the main switch to
+  test accounts first**: the older server ignores the share and would send to everyone.
+
 ## 2027-01-01: `38088c49` (PR 140, then PR 141)
 
 - **New in the app:** Inzu, the mascot, on login, sign-up and Home. He appeared by himself at 12:00 AM IST;

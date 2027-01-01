@@ -10,6 +10,7 @@ import { notifyUser } from '@/lib/notify';
 import { hourBucket } from '@/lib/email/policy';
 import { captureException } from '@/lib/observability';
 import { tellTeam } from '@/lib/tell-team';
+import { recordOnly } from '@/lib/reminders';
 
 export const SUPPORT_CATEGORIES = ['account', 'payment', 'verification', 'project', 'bug', 'other'] as const;
 export const SUPPORT_LINK = '/dashboard/support';
@@ -119,6 +120,37 @@ export async function writeSupportMessage(
   // Once per turn, not once per line: the team is already on it after the first.
   if (!reply) await tellSupportTeam(ticketId, user.name, input.message);
   return { message: data as SupportMessage, reply };
+}
+
+/**
+ * The team, or Influnet by itself (`by` null), writes first: into the question that is
+ * open, or a new one. `answers`: this is the answer to what they asked, so nobody has to
+ * look at their question any more. False when it was not sent, because an automatic
+ * message never goes between somebody's question and the team's answer.
+ */
+export async function writeAsTeam(
+  admin: SupabaseClient, userId: string, input: { message: string; subject: string; by: string | null; answers?: boolean },
+): Promise<boolean> {
+  const current = currentOf(await ticketsOf(admin, userId));
+  if (!input.by && current?.awaiting_admin) return false;
+  // A conversation with a person stays one: no "That helped" buttons in it.
+  const auto = !input.by && current?.auto_state !== 'person';
+  let ticketId = current?.id;
+  if (!ticketId) {
+    const { data, error } = await admin.from('support_tickets')
+      .insert({ user_id: userId, subject: input.subject, category: 'project', context: { from: 'first collab' } }).select('id').single();
+    if (error) throw error;
+    ticketId = data.id as string;
+  }
+  const { error } = await admin.from('ticket_messages')
+    .insert({ ticket_id: ticketId, author_id: input.by, from_admin: true, body: input.message, ...(auto ? { auto_key: 'collab' } : {}) });
+  if (error) throw error;
+  if (auto) await setAuto(admin, ticketId, { auto_state: 'answered', status: 'resolved' });
+  else if (input.by) {
+    await setAuto(admin, ticketId, { auto_state: 'person', ...(current?.awaiting_admin && !input.answers ? { awaiting_admin: true, status: 'open' } : {}) });
+  }
+  if (!recordOnly()) await tellSupportReply(userId, ticketId, input.message);
+  return true;
 }
 
 const THANKED = 'Happy to help. Write here any time.';

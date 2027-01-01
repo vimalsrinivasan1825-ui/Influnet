@@ -5,10 +5,15 @@
  * first-collab-text.ts, where the team can change them without an app update.
  */
 
-import { COLLAB_TEXT, collabSay, dayLabel, rewardLength, viewsText as views, type CollabCopy, type CollabTextKey } from './first-collab-text';
+import { COLLAB_TEXT, collabSay, dayLabel, indiaDate, rewardLength, viewsText as views, type CollabCopy, type CollabTextKey } from './first-collab-text';
 
-export { dayLabel, followersShort, rewardLength } from './first-collab-text';
+export { dayLabel, followersShort, indiaDate, rewardLength } from './first-collab-text';
 
+/**
+ * counting = the link is in and has not passed yet, won = they have Pro and keep the
+ * reel up, missed = the reel was taken down and Pro with it. The names are older than
+ * the rules (migration 300): apps already installed know only these six.
+ */
 export type FirstCollabStatus = 'offered' | 'accepted' | 'planned' | 'counting' | 'won' | 'missed';
 export type ReelIdeaKey = 'projects' | 'profile' | 'day';
 export type HelpWay = 'call' | 'app';
@@ -34,16 +39,25 @@ export interface FirstCollab {
   proof_status: 'pending' | 'approved' | 'rejected' | null;
   proof_views: number | null;
   proof_note: string | null;
+  /** Free Pro runs until then. Empty once it was taken back. */
   reward_until: string | null;
   reward_manual: boolean;
+  /** The daily look at the reel (migration 300). An older server sends none of these. */
+  reel_state?: 'up' | 'missing' | 'ended' | null;
+  /** They were told it is missing, and have until then to put it back. */
+  reel_due_at?: string | null;
+  goal_reached_at?: string | null;
 }
 
 export interface FirstCollabTerms {
   min_followers: number;
   post_days: number;
-  count_days: number;
   reward_months: number;
-  consolation_months: number;
+  /** Days to put a missing reel back. */
+  grace_days?: number;
+  /** Not used any more. Still sent: apps from before migration 300 say them. */
+  count_days?: number;
+  consolation_months?: number;
   /**
    * Always false since 2026-12-31: creators write to Influnet Support instead. Still
    * sent, because apps from before that show "Have the team contact me" without it.
@@ -71,7 +85,7 @@ export interface FirstCollabState {
 
 export interface ReelCheck {
   key: 'account' | 'date' | 'tag' | 'ad';
-  /** Null when Instagram could not be read: the team looks instead. */
+  /** Null when Instagram could not be read yet: the server looks again by itself. */
   ok: boolean | null;
 }
 
@@ -109,7 +123,7 @@ export interface CollabQuestion {
 const QUESTION_GROUPS = {
   'Before saying yes': ['what', 'get', 'money', 'why', 'goal', 'no', 'charge'],
   'Making the reel': ['must', 'ad', 'own', 'language', 'review', 'day', 'story', 'boost'],
-  'After posting': ['count', 'miss', 'start', 'paying', 'delete', 'problem'],
+  'After posting': ['start', 'delete', 'back', 'count', 'miss', 'paying', 'problem'],
 } as const;
 
 /** The words are in first-collab-text.ts; which answer fits is decided here. */
@@ -120,11 +134,7 @@ export const COLLAB_QUESTIONS: CollabQuestion[] = Object.entries(QUESTION_GROUPS
     q: COLLAB_TEXT[`q_${key}`].text,
     ask: (t) => collabSay(t, `q_${key}`),
     a: (c, t) => {
-      const fits: CollabTextKey =
-        key === 'why' && c.followers < t.min_followers ? 'a_why_picked'
-        : key === 'miss' && !t.consolation_months ? 'a_miss_none'
-        : `a_${key}`;
-      return collabSay(t, fits, c);
+      return collabSay(t, key === 'why' && c.followers < t.min_followers ? 'a_why_picked' : `a_${key}`, c);
     },
   })),
 );
@@ -133,11 +143,11 @@ export const collabQuestion = (key: string) => COLLAB_QUESTIONS.find((q) => q.ke
 /** The replies offered under the chat, by step. The first step's button comes from the screen. */
 export const QUICK_QUESTIONS: Record<FirstCollabStatus, string[]> = {
   offered: ['what', 'get'],
-  accepted: ['must', 'count'],
+  accepted: ['must', 'start'],
   planned: ['day', 'ad'],
-  counting: ['count', 'miss'],
-  won: ['paying', 'delete'],
-  missed: ['start', 'story'],
+  counting: ['start', 'delete'],
+  won: ['delete', 'count'],
+  missed: ['back', 'delete'],
 };
 
 const REEL_LINK = /^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/(?:[a-z0-9._]{1,30}\/)?(?:reels?|p)\/([A-Za-z0-9_-]{5,40})(?:[/?#].*)?$/i;
@@ -147,6 +157,9 @@ export function parseReelLink(raw: string): { code: string; url: string } | null
   const code = REEL_LINK.exec(raw.trim())?.[1];
   return code ? { code, url: `https://www.instagram.com/reel/${code}/` } : null;
 }
+
+/** A reel uploaded the day before they said yes is fine: it was still made for this. */
+const DATE_SLACK_MS = 86_400_000;
 
 /** Checks a reel's own page answers against the three things a machine can see. */
 export function checkReel(
@@ -159,7 +172,7 @@ export function checkReel(
   const has = (re: RegExp) => (caption === null ? null : re.test(caption));
   return [
     { key: 'account', ok: reel?.owner && want.handle ? reel.owner.toLowerCase() === want.handle.toLowerCase().replace(/^@/, '') : null },
-    { key: 'date', ok: Number.isNaN(taken) || Number.isNaN(since) ? null : taken >= since },
+    { key: 'date', ok: Number.isNaN(taken) || Number.isNaN(since) ? null : taken >= since - DATE_SLACK_MS },
     { key: 'tag', ok: has(/@influnet\b/i) },
     { key: 'ad', ok: has(/(^|[^\w])#ad\b/i) },
   ];
@@ -167,6 +180,14 @@ export function checkReel(
 
 /** Today in India, plus `days`, as `YYYY-MM-DD`. */
 export const indiaDay = (days = 0, now = Date.now()) => new Date(now + 5.5 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
+
+/** What is going on with a reel whose link is in. Null before that, and when all is well. */
+export function reelNeeds(c: FirstCollab): 'reading' | 'fix' | 'lost' | 'gone' | 'removed' | null {
+  if (c.status === 'missed') return 'removed';
+  if (c.status === 'won') return c.reel_state === 'missing' ? 'gone' : null;
+  if (c.status !== 'counting') return null;
+  return c.reel_state === 'missing' ? 'lost' : c.reel_checks?.some((k) => k.ok === false) ? 'fix' : 'reading';
+}
 
 /** Whose move, said in a few words, for the cards on Home, Requests and Projects. */
 export function firstCollabCard(c: FirstCollab, t: FirstCollabTerms, today = indiaDay()): { title: string; body: string; button: string; yours: boolean } {
@@ -180,16 +201,17 @@ export function firstCollabCard(c: FirstCollab, t: FirstCollabTerms, today = ind
       return c.post_on && c.post_on > today
         ? { title: say('card_planned'), body: reelIdeaTitle(c.idea, t) ?? 'Post on the day you picked.', button: 'See the plan', yours: false }
         : { title: say(c.post_on === today ? 'card_today' : 'card_late'), body: say('card_post_body'), button: 'Open the plan', yours: true };
-    case 'counting':
-      return c.proof_status === 'pending'
-        ? { title: 'We are checking your views', body: say('checking_body'), button: 'See your reel', yours: false }
-        : { title: say(c.views > 0 ? 'card_counting' : 'count_title'), body: say('card_counting_body'), button: 'Send my views', yours: true };
+    case 'counting': {
+      const need = reelNeeds(c);
+      return need === 'reading'
+        ? { title: say('card_counting'), body: say('card_counting_body'), button: 'See your reel', yours: false }
+        : { title: say(need === 'lost' ? 'lost_title' : 'card_fix'), body: say(need === 'lost' ? 'lost_sub' : 'card_fix_body'), button: 'See what to fix', yours: true };
+    }
     case 'won':
-      return { title: say('card_won'), body: `${views(c.views)} views on your Influnet reel.`, button: 'See it', yours: false };
+      return c.reel_state === 'missing' ? { title: say('card_gone'), body: say('card_gone_body'), button: 'See what to do', yours: true }
+        : { title: say('card_won'), body: say(c.goal_reached_at ? 'goal_body' : 'card_won_body'), button: 'See it', yours: false };
     case 'missed':
-      return c.attempt === 1
-        ? { title: say('card_missed'), body: say('card_missed_body'), button: say('missed_button'), yours: true }
-        : { title: 'Your Influnet collab is done', body: `${views(c.views)} views. Thank you for making it.`, button: 'See it', yours: false };
+      return { title: say('card_missed'), body: say('card_missed_body'), button: 'See how', yours: true };
   }
 }
 
@@ -237,50 +259,57 @@ export function collabChat(state: Pick<FirstCollabState, 'collab' | 'terms' | 't
         lines.push(me('I want to try again.'), say('chat_retry'));
         break;
       case 'help':
-        lines.push(me('Please have your team contact me.'), us(detail === 'call' ? 'Done. Someone from our team will call you.' : 'Done. Our team will write to you in Support, inside the app.'));
+        lines.push(me('Please have your team contact me.'), us('We answer in Influnet Support, inside the app. You can write there any time.'));
         break;
       case 'result':
-        lines.push(
-          detail === 'won' ? say('chat_won')
-          : detail === 'missed' ? say('chat_missed')
-          : us(detail === 'rejected' ? 'We could not use that screenshot. Please send another one.' : 'We checked your views and updated your goal.'));
+        // The other results were a person reading a screenshot, before migration 300.
+        if (detail === 'won') lines.push(say('chat_won'));
         break;
+      case 'reel': {
+        const key = ({ fix: 'chat_fix', warn: 'chat_gone', back: 'chat_back', ended: 'chat_missed', goal: 'chat_goal' } as const)[detail ?? ''];
+        if (key) lines.push(say(key));
+        break;
+      }
     }
   }
   return lines;
 }
 
 /**
- * What the team writes to a creator whose phone gets no notifications: the first
- * draft of an email or a WhatsApp message. Null when there is nothing left to ask.
+ * What the team sends somebody about their collab, as a message in the app or an email:
+ * the first draft, about the step they are on. Null when there is nothing to ask of them.
  */
 export function collabLetter(
-  c: Pick<FirstCollab, 'status' | 'attempt' | 'followers' | 'goal_views' | 'post_on'>,
-  t: Pick<FirstCollabTerms, 'min_followers' | 'count_days' | 'reward_months'>,
+  c: Pick<FirstCollab, 'status' | 'attempt' | 'goal_views' | 'post_on' | 'reel_state' | 'reel_due_at' | 'reel_checks'>,
+  t: Pick<FirstCollabTerms, 'reward_months' | 'grace_days'>,
   name: string | null | undefined,
   today = indiaDay(),
 ): { title: string; body: string } | null {
   const first = name?.trim().split(/\s+/)[0];
   const say = (title: string, body: string) => ({ title, body: `Hi ${first || 'there'}, ${body}` });
-  const goal = `${views(c.goal_views)} views in ${t.count_days} days`;
   const prize = `Influnet Pro free for ${rewardLength(t.reward_months)}`;
+  const keep = 'Keep the reel up: we check it every day, and if it is removed, the free Pro ends.';
   switch (c.status) {
     case 'offered':
-      return say('Influnet wants to collab with you', `your first collab request on Influnet is here, and it is from us. Post one reel about Influnet. If it reaches ${goal}, you get ${prize}. Open the Influnet app to say yes or to ask a question.`);
+      return say('Influnet wants to collab with you', `your first collab request on Influnet is here, and it is from us. Post one reel about Influnet and you get ${prize}. ${keep} Open your collab in the Influnet app to say yes or to ask a question.`);
     case 'accepted':
-      return say('Pick your reel idea', `you said yes to a collab with Influnet. The next step is small: open the Influnet app, pick one of three reel ideas and the day you will post. Reach ${goal} and you get ${prize}.`);
+      return say('Pick your reel idea', `you said yes to a collab with Influnet. The next step is small: open your collab, pick one of three reel ideas and the day you will post. Once the reel is up and you send us the link, you get ${prize}.`);
     case 'planned':
       return c.post_on && c.post_on > today
-        ? say('Your reel day is coming up', `you planned your Influnet reel for ${dayLabel(c.post_on)}. Show Influnet on screen, tag @influnet and start the caption with #ad. Once it is up, send us the link in the Influnet app.`)
-        : say('Is your Influnet reel up?', `you planned your Influnet reel for ${dayLabel(c.post_on) || 'this week'}. If it is posted, send us the link in the Influnet app so your views start to count. If not, you can pick a new day there.`);
-    case 'counting':
-      return say('How many views does your reel have?', `your Influnet reel is counting. Open the Influnet app and send a screenshot of your views. At ${views(c.goal_views)} views you get ${prize}.`);
-    case 'missed':
-      return c.attempt === 1 ? say('One more try is open', `your last reel did not reach its goal, and you can post one more. Reach ${goal} and you get ${prize}. Open the Influnet app to try again.`) : null;
+        ? say('Your reel day is coming up', `you planned your Influnet reel for ${dayLabel(c.post_on)}. Show Influnet on screen, tag @influnet and start the caption with #ad. Once it is up, send us the link in your collab and you get ${prize}.`)
+        : say('Is your Influnet reel up?', `you planned your Influnet reel for ${dayLabel(c.post_on) || 'this week'}. If it is posted, send us the link in your collab and you get ${prize}. If not, you can pick a new day there.`);
+    case 'counting': {
+      const wrong = (c.reel_checks ?? []).filter((k) => k.ok === false).map((k) => REEL_CHECK_TEXT[k.key].fix);
+      if (c.reel_state === 'missing') return say('We cannot see your reel', `we could not open the reel you sent. Please check that it is posted, that the link is right and that your account is public. Then you get ${prize}.`);
+      return wrong.length ? say('One more thing on your reel', `your reel is nearly right. ${wrong.join(' ')} Then open your collab and tap check again, and you get ${prize}.`) : null;
+    }
     case 'won':
-      return null;
+      return c.reel_state === 'missing'
+        ? say('Your Influnet reel is missing', `we cannot find your Influnet reel any more. Please put it back${c.reel_due_at ? ` by ${dayLabel(indiaDate(c.reel_due_at))}` : ''}, or your free Pro ends. If your account is private, make it public again.`) : null;
+    case 'missed':
+      return say('Your free Pro can come back', `your Influnet reel was taken down, so your free Pro ended. Put the same reel back and your Pro returns for the time that is left.${c.attempt === 1 ? ' You can also post a new one.' : ''}`);
   }
 }
 
 /** Something is still to be done, so it belongs on Home and in Projects. */
-export const collabOpen = (c: FirstCollab) => c.status !== 'won' && !(c.status === 'missed' && c.attempt === 2);
+export const collabOpen = (c: FirstCollab) => c.status !== 'won' || c.reel_state === 'missing';

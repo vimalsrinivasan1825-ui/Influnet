@@ -16,8 +16,10 @@ const LOGO = require('@/assets/icon.png');
 const STEP_ART = { offered: ART.gift, accepted: ART.camera, planned: ART.calendar, counting: ART.rocket, won: ART.trophy, missed: ART.camera };
 /** The team's own picture for this step, or the one built in. */
 export const collabArt = (c: FirstCollab, terms?: FirstCollabTerms): ImageSourcePropType => {
-  const own = terms?.copy?.art?.[c.status];
-  return own ? { uri: own } : STEP_ART[c.status];
+  // No trophy over "Your reel is missing".
+  const step = c.status === 'won' && c.reel_state === 'missing' ? 'missed' : c.status;
+  const own = terms?.copy?.art?.[step];
+  return own ? { uri: own } : STEP_ART[step];
 };
 
 function Row({ art, title, body, onPress, label }: { art: ImageSourcePropType; title: string; body: string; onPress: () => void; label: string | null }) {

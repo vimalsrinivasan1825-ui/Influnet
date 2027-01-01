@@ -9,7 +9,8 @@ import { putDesignOnPage } from '@/lib/page-designs/server';
 /**
  * PUT { design } → { ok, active }: puts a design on the creator's public page,
  * or takes it off with `null`. A refusal is a 409 with a `reason` the app can
- * act on: off, unavailable, verify_instagram, not_owned, add_photo.
+ * act on: off, unavailable, verify_instagram, not_owned, add_photo,
+ * and for a design that goes with a topic: finish_profile, not_your_topic.
  */
 const Body = z.object({ design: z.enum(DESIGN_KEYS).nullable() }).strict();
 
@@ -18,6 +19,8 @@ const WHY = {
   unavailable: 'This design is coming soon',
   verify_instagram: 'Verify your Instagram first',
   not_owned: 'You do not have this design yet',
+  finish_profile: 'Fill in the rest of your profile first',
+  not_your_topic: 'This design goes with a topic that is not on your profile',
   add_photo: 'Add a profile photo first',
 } as const;
 

@@ -172,17 +172,17 @@ const LIST: NudgeMessage[] = [
   // ── The Influnet collab ───────────────────────────────────────────────
   collab({
     key: 'collab_offered', name: 'Collab offered', who: 'Creators who have not answered the Influnet collab.',
-    vars: (d) => ({ goal: n(d.goal), prize: num(d.months) ? `Influnet Pro free for ${rewardLength(num(d.months))}` : 'Influnet Pro free', followers: num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : '' }),
+    vars: (d) => ({ prize: num(d.months) ? `Influnet Pro free for ${rewardLength(num(d.months))}` : 'Influnet Pro free', followers: num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : '' }),
     words: { one: [
-      ['Your first collab is still open', 'One reel from you. {prize} if it reaches the goal.'],
+      ['Your first collab is still open', 'One reel from you, and {prize}.'],
       ['A reel idea for you', 'Your creator page in 20 seconds. Say yes and it is yours.'],
-      ['{goal} views to free Pro', 'That is the goal for your reel. See how it works.'],
+      ['One reel, and Pro is free', 'Post it, send us the link, and Pro is yours.'],
       ['Questions about your collab?', 'Tap one and read the answer right away.'],
       ['Learn how brand deals work', 'Your Influnet collab takes you through one, step by step.'],
       ['Influnet still wants to collab', '{followers}One reel is all it takes.'],
-      ['Your reel can earn you Pro', '{prize}, once it reaches {goal} views.'],
+      ['Your reel can earn you Pro', '{prize}. No card needed.'],
     ] },
-    sample: { goal: 5000, followers: 14_200, months: 12 },
+    sample: { followers: 14_200, months: 12 },
   }),
   collab({
     key: 'collab_accepted', name: 'Said yes, no idea picked', who: 'Creators who said yes and have not picked an idea.',
@@ -205,24 +205,17 @@ const LIST: NudgeMessage[] = [
   collab({
     key: 'collab_late', name: 'Reel day has passed', who: 'Creators whose day has passed with no link sent.',
     words: { one: [
-      ['Posted it? Send the link', 'We start counting as soon as you do.'],
+      ['Posted it? Send the link', 'Pro starts as soon as we have read your reel.'],
       ['Want to move your reel day?', 'No problem. Pick a new day in one tap.'],
-      ['Your reel is the last big step', 'Post it, paste the link, and watch the views.'],
+      ['Your reel is the last big step', 'Post it, paste the link, and Pro is yours.'],
     ] },
   }),
   collab({
-    key: 'collab_counting', name: 'Views are counting', who: 'Creators whose reel is up, every third day.',
-    vars: (d) => ({ days: plural(d.days_left, 'day'), goal: n(d.goal) }),
+    key: 'collab_counting', name: 'Something to fix on the reel', who: 'Creators who sent their link, when something on the reel is missing or we cannot see it.',
     words: { one: [
-      ['How is your reel doing?', 'Send a screenshot of your views and we update your goal.'],
-      ['{days} left for your goal', 'The goal is {goal} views. Share the reel to your story.'],
-      ['Give your reel a push', 'Sharing it to your story reaches people who missed it.'],
+      ['Your reel is nearly right', 'One thing to fix, and Pro is yours.'],
+      ['One fix, then Pro starts', 'Open your collab to see what your reel needs.'],
     ] },
-    sample: { days_left: 6, goal: 5000 },
-  }),
-  collab({
-    key: 'collab_final', name: 'Final screenshot needed', who: 'Creators whose counting days are over.',
-    words: { one: [['Time to show your views', 'Send your final screenshot and see if Pro is yours.'], ['Your result is one screenshot away', 'Open your reel insights and send us the number.']] },
   }),
 
   // ── Steps that open Influnet up ───────────────────────────────────────

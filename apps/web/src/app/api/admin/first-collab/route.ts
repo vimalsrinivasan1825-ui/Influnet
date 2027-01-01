@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { indiaDay } from '@influnet/core';
 import { adminJson, callerClient, jsonError, withAdmin } from '@/lib/api';
 import { auditAdmin, type AdminAction } from '@/lib/admin-audit';
-import { emailCollab, nudgeNow, remindCollab, reviewViews, startCollabFor } from '@/lib/first-collab';
+import { emailCollab, messageCollab, nudgeNow, remindCollab, startCollabFor } from '@/lib/first-collab';
 import { originFromHeaders } from '@/lib/site';
 
 /**
@@ -10,7 +10,8 @@ import { originFromHeaders } from '@/lib/site';
  * `first_collab` insight report.
  *
  * GET    ?user_id=                      → { rows }: one creator's path
- * PATCH  { collab_mode?, nudge_mode?, min_followers?, delay_minutes? }
+ * PATCH  { collab_mode?, nudge_mode?, min_followers?, delay_minutes?, reward_months?,
+ *          grace_days? }
  *                                       → { ok }. SUPER ADMIN ONLY: it decides who
  *                                         gets messages.
  * POST   { action, user_id, … }         → { ok, outcome?, push? }
@@ -18,7 +19,9 @@ import { originFromHeaders } from '@/lib/site';
  *   nudge        send one creator today's most urgent reminder now, or with
  *                about: 'collab' the one about their Influnet collab
  *                (`push` says whether their phone got it)
- *   review       { ok, views?, note? } a screenshot of views
+ *   message      { user_ids, body? } → { sent, failed: [{ user_id, why }] } in their
+ *                Influnet Support chat, with a notification. Own words only for one
+ *                creator; without them, each gets the letter for their step
  *   assign       { user_ids, to } give creators to a team member (null: to nobody)
  *   contact      { channel, result?, note?, call_back_on? } a call, a WhatsApp or
  *                Instagram message someone made, or a plain note
@@ -32,7 +35,8 @@ import { originFromHeaders } from '@/lib/site';
  */
 const mode = z.enum(['off', 'test', 'everyone']);
 const Settings = z
-  .object({ collab_mode: mode, nudge_mode: mode, min_followers: z.number().int().min(0).max(100_000_000), delay_minutes: z.number().int().min(0).max(10_080) })
+  .object({ collab_mode: mode, nudge_mode: mode, min_followers: z.number().int().min(0).max(100_000_000), delay_minutes: z.number().int().min(0).max(10_080),
+    reward_months: z.number().int().min(1).max(24), grace_days: z.number().int().min(1).max(30) })
   .partial().strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const user_id = z.string().uuid();
@@ -49,13 +53,13 @@ const Action = z.discriminatedUnion('action', [
     title: z.string().trim().min(3).max(120).regex(/^[^\r\n]+$/).optional(), body: z.string().trim().min(10).max(2000).optional(),
   }),
   z.object({ action: z.literal('language'), user_id, language: z.string().trim().min(1).max(40).nullable() }),
-  z.object({ action: z.literal('review'), user_id, ok: z.boolean(), views: z.number().int().min(0).max(1_000_000_000).optional(), note: z.string().trim().max(300).optional() }),
+  z.object({ action: z.literal('message'), user_ids: z.array(user_id).min(1).max(50), body: z.string().trim().min(2).max(2000).optional() }),
   z.object({ action: z.literal('help_done'), user_id }),
   z.object({ action: z.literal('reward_done'), user_id }),
   z.object({ action: z.literal('reset'), user_id }),
 ]);
 const AUDIT: Record<z.infer<typeof Action>['action'], AdminAction> = {
-  start: 'first_collab_started', nudge: 'nudge_sent_now', review: 'first_collab_reviewed',
+  start: 'first_collab_started', nudge: 'nudge_sent_now', message: 'first_collab_messaged',
   assign: 'first_collab_assigned', contact: 'first_collab_contacted', email: 'first_collab_emailed', language: 'first_collab_language_set',
   help_done: 'first_collab_help_done', reward_done: 'first_collab_reward_done', reset: 'first_collab_reset',
 };
@@ -156,16 +160,18 @@ export async function POST(req: Request) {
         more = { sent: done.sent.length, failed: done.failed };
         break;
       }
+      case 'message': {
+        if (b.body && b.user_ids.length > 1) return jsonError(400, 'Your own words can go to one creator at a time');
+        const done = await messageCollab([...new Set(b.user_ids)], auth.user.id, b.body);
+        if (!done.sent.length && b.user_ids.length === 1) return jsonError(409, `Not sent: ${done.failed[0].why}.`);
+        more = { sent: done.sent.length, failed: done.failed };
+        break;
+      }
       case 'language': {
         const { error } = await sb.from('first_collab_followups').upsert({ user_id: b.user_id, language: b.language }, { onConflict: 'user_id' });
         if (error) return jsonError(500, 'Could not save that', error);
         break;
       }
-      case 'review':
-        if (!b.ok && !b.note) return jsonError(400, 'Say what is wrong, the creator will read it');
-        outcome = await reviewViews(b.user_id, b.ok, b.views ?? null, b.note ?? null);
-        if (!outcome) return jsonError(409, 'No screenshot is waiting for this creator');
-        break;
       case 'help_done':
       case 'reward_done': {
         const { data, error } = b.action === 'help_done'

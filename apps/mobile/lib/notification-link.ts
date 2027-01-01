@@ -87,6 +87,7 @@ export function toMobileHref(link: string | null | undefined): Href | null {
       return '/notifications';
     case 'profile':
       // `/dashboard/profile/design` → the public-profile design editor.
+      if (id === 'designs' && query.get('design')) return { pathname: '/page-designs/[id]', params: { id: query.get('design')! } };
       return id === 'designs' ? '/page-designs' : id === 'design' ? '/profile-design' : '/profile';
     case 'links':
       return '/links';

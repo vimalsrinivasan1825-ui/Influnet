@@ -14,10 +14,12 @@ export interface DesignsAnswer {
   enabled: boolean;
   instagram_verified?: boolean;
   photo?: boolean;
+  /** The setup list is filled in, which the topic designs ask for (migration 299). */
+  profile_done?: boolean;
   active?: DesignKind | null;
   /** Stars left to spend. */
   stars?: { left: number };
-  designs?: { key: DesignKind; stars: number | null; available: boolean; owned: boolean }[];
+  designs?: { key: DesignKind; stars: number | null; available: boolean; owned: boolean; niche?: string | null }[];
   person?: DesignPerson | null;
 }
 

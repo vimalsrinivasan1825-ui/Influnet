@@ -85,7 +85,7 @@ export function createEndpoints(api: ApiClient) {
     /** The collab Influnet offers every creator (migration 224). Every step answers the new state. */
     /** The card for this opening, and a creator's setup → `{ card, setup }` (migration 245). */
     /** `seen`: the new features this phone has opened, so they are not shown again. */
-    appCards: <T = unknown>(seen: string[] = []) => api.get<T>(`/api/app-cards?seen=${seen.join(',')}`),
+    appCards: <T = unknown>(seen: string[] = []) => api.get<T>(`/api/app-cards?seen=${seen.join(',')}&can=niche`),
     markAppCard: <T = unknown>(card: string, action: 'shown' | 'tapped') => api.post<T>('/api/app-cards', { card, action }),
     firstCollab: <T = unknown>() => api.get<T>('/api/first-collab'),
     firstCollabStep: <T = unknown>(body: { action: string } & Record<string, unknown>) => api.post<T>('/api/first-collab', body),

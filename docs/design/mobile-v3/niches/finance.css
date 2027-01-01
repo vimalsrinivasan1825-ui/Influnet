@@ -1,0 +1,37 @@
+.n-finance{--bg:#0D3B31;--fg:#F3EBD3;--mut:#B8CDBE;--ac:#D9AE4F;--onac:#0B2A23;--card:#124A3E;--ok:#E6C375}
+.n-finance .ib{background:#124A3E}
+.n-finance .bond{position:relative;padding:26px 22px 20px;background:#F3ECD8;color:#123D33;text-align:center;box-shadow:0 24px 30px -12px rgba(0,0,0,.5),inset 0 0 0 7px #F3ECD8,inset 0 0 0 9px #1C5A4A,inset 0 0 0 13px #F3ECD8,inset 0 0 0 14px #1C5A4A;background-image:repeating-radial-gradient(circle at 50% 30%,transparent 0 4px,rgba(28,90,74,.1) 4px 5px)}
+.n-finance .co{position:absolute;width:38px;height:38px;border-radius:50%;background:repeating-radial-gradient(circle,#1C5A4A 0 1px,#F3ECD8 1px 3px);box-shadow:0 0 0 3px #F3ECD8}
+.n-finance .co.a{left:9px;top:9px}.n-finance .co.b{right:9px;top:9px}.n-finance .co.c{left:9px;bottom:9px}.n-finance .co.d{right:9px;bottom:9px}
+.n-finance .oval{position:relative;width:calc(66*var(--u));max-width:290px;margin:0 auto;aspect-ratio:1/1.120;display:grid;place-items:center}
+.n-finance .ros{position:absolute;color:#1C5A4A}
+.n-finance .oval .ros{inset:0;width:100%;height:100%;transform:scaleY(1.120) scale(1.060);animation:nd-turn 120s linear infinite}
+@keyframes nd-turn{to{rotate:360deg}}
+.n-finance .oval .dp{position:relative;width:67%;height:72%;object-fit:cover;border-radius:50%;filter:sepia(.35) contrast(1.050);box-shadow:0 0 0 3px #F3ECD8,0 0 0 5px #1C5A4A}
+.n-finance h1{margin-top:12px;font-size:min(66px,calc(142*var(--u)/var(--c)));line-height:1;letter-spacing:-.01em}
+.n-finance .bond .line{margin-top:12px;font-size:16px}
+.n-finance .bond .meta{justify-content:center;color:#3E6558}
+.n-finance .sig{display:flex;justify-content:space-between;align-items:flex-end;margin:18px 26px 0;padding-top:8px;border-top:1px solid #1C5A4A;font-size:14px}
+.n-finance .sig b{font-family:var(--nf),serif;font-weight:400;font-size:24px;line-height:1}
+.n-finance .go1{border-radius:4px}
+.n-finance h2{font-size:36px;color:#E6C375}
+.n-finance .nums{gap:12px}
+.n-finance .num{position:relative;min-height:118px;padding:16px;overflow:hidden;background:#F3ECD8;color:#123D33;box-shadow:inset 0 0 0 4px #F3ECD8,inset 0 0 0 5px #1C5A4A}
+.n-finance .num .ros{width:150px;height:150px;right:-58px;bottom:-62px;opacity:.55}
+.n-finance .num b{position:relative;font-size:min(44px,calc(230px/var(--c)))}.n-finance .num small{position:relative;color:#3E6558}
+.n-finance .num:nth-child(2){background:#DCE7DA}.n-finance .num:nth-child(3){background:#F0DDB8}.n-finance .num:nth-child(4){background:#D9E3EA}
+.n-finance .jobs{gap:0;background:#F3ECD8;color:#123D33;--fg:#123D33;--mut:#3E6558;--ok:#1C5A4A}
+.n-finance .job{display:grid;grid-template-columns:86px 1fr;border-bottom:1px solid #A8C2B0}
+.n-finance .job .im{margin:14px 0 14px 14px;height:96px}
+.n-finance .job .tx{padding:14px;margin-left:14px;border-left:2px solid #D98D86}
+.n-finance .job h3{font-family:var(--nf),serif;font-weight:400;font-size:21px;line-height:1.15}
+.n-finance .rt{border-bottom:1px solid rgba(230,195,117,.4)}.n-finance .rates{border-top:4px double #D9AE4F;border-bottom:4px double #D9AE4F}.n-finance .rt:last-child{border:0}
+.n-finance .rt b{font-family:var(--nf),serif;font-weight:400;font-size:25px;font-variant-numeric:tabular-nums}
+.n-finance .qt{position:relative;padding:26px 24px 24px;background:#F3ECD8;color:#123D33;--mut:#3E6558}
+.n-finance .qt blockquote{font-family:var(--nf),serif;font-size:27px;line-height:1.22}
+.n-finance .seal{position:absolute;right:18px;bottom:-16px;width:70px;height:70px;border-radius:47% 53% 50% 50%/52% 48% 52% 48%;background:radial-gradient(circle at 50% 50%,#8E1420 0 38%,#B52231 40% 46%,#8E1420 50%);box-shadow:0 4px 8px rgba(0,0,0,.35),inset 3px 3px 5px rgba(255,255,255,.25)}
+.n-finance .reel{border:1px solid #D9AE4F}
+.n-finance .aud i{height:10px}
+.n-finance .lk{border-left:3px solid #D9AE4F}
+.n-finance .end{padding-bottom:10px}.n-finance .coins{width:min(330px,86%);margin:0 auto -6px;mix-blend-mode:lighten;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent);mask:radial-gradient(closest-side,#000 62%,transparent)}
+.n-finance .sig{margin:18px 32px 0}
