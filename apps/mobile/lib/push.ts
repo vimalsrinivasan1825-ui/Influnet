@@ -20,12 +20,14 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import type { ImperativeRouter } from 'expo-router';
+import { listAccounts } from './accounts';
 import { checkAnnouncements } from './announcement-check';
 import { endpoints } from './api';
 import { appVersion } from './build-info';
 import { toMobileHref } from './notification-link';
 import { useNotificationToast } from './notification-toast';
 import { askForStoreUpdate } from './store-update';
+import { supabase } from './supabase';
 
 // Foreground behaviour: still show something (banner + sound) rather than the
 // default of swallowing it silently just because the app happens to be open.
@@ -150,6 +152,14 @@ function deviceMeta() {
   } as const;
 }
 
+const signedInUser = async () => (await supabase.auth.getSession()).data.session?.user.id ?? null;
+/**
+ * The other accounts signed in on this phone. The server keeps sending theirs here too,
+ * with the account's name in front; signing one out stops them for that one. Each account
+ * joins the first time it is opened.
+ */
+const otherAccounts = async (userId: string | null) => (await listAccounts()).accounts.map((a) => a.userId).filter((id) => id !== userId);
+
 /** This install has told the server where to reach it, with nothing better left to say. */
 export const pushRegistered = () => registeredToken !== null && !registeredQuiet;
 
@@ -160,8 +170,9 @@ export const pushRegistered = () => registeredToken !== null && !registeredQuiet
  * from a screen the person chose to turn notifications on from.
  */
 export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<void> {
+  const userId = await signedInUser();
   const found = await getExpoPushToken(opts.prompt === true);
-  if (!found) return tellTurnedOff();
+  if (!found) return tellTurnedOff(userId);
   const { token, quiet } = found;
 
   // The result was previously discarded, which hid the case where the column
@@ -171,6 +182,7 @@ export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<vo
     ...deviceMeta(),
     permission: 'granted',
     quiet,
+    keep: await otherAccounts(userId),
   });
   if (!res.ok || res.data?.ok !== true) {
     console.warn('[push] server did not store the push token:', res.data?.reason ?? res.error);
@@ -183,11 +195,11 @@ export async function syncPushToken(opts: { prompt?: boolean } = {}): Promise<vo
 }
 
 /** They turned notifications off in the phone's Settings: stop counting this phone as one we can reach. */
-async function tellTurnedOff(): Promise<void> {
+async function tellTurnedOff(userId: string | null): Promise<void> {
   if ((await getPushOsStatus()) !== 'denied') return;
   const token = await AsyncStorage.getItem(LAST_TOKEN).catch(() => null);
   if (!token) return;
-  const res = await endpoints.registerPushToken<{ ok?: boolean }>(token, { ...deviceMeta(), permission: 'denied' });
+  const res = await endpoints.registerPushToken<{ ok?: boolean }>(token, { ...deviceMeta(), permission: 'denied', keep: await otherAccounts(userId) });
   if (!res.ok || res.data?.ok !== true) return;
   registeredToken = null;
   await AsyncStorage.removeItem(LAST_TOKEN).catch(() => {});
@@ -218,18 +230,25 @@ export async function clearPushToken(): Promise<void> {
  * while the stored session is still being read, and pushing a route before it
  * settles would race the initial `<Redirect>`. The warm-start listener isn't
  * gated — the app is already past that point by the time it can fire.
+ *
+ * `toAccount` opens the account a notification belongs to, when it is another one signed in
+ * here. False: that account is gone from this phone, so its screen is not opened.
  */
-export function usePushNotificationRouting(router: ImperativeRouter, ready: boolean) {
+export function usePushNotificationRouting(router: ImperativeRouter, ready: boolean, toAccount: (userId: string) => Promise<boolean>) {
   const routerRef = useRef(router);
   routerRef.current = router;
+  const toAccountRef = useRef(toAccount);
+  toAccountRef.current = toAccount;
 
   useEffect(() => {
     if (!ready) return;
 
-    const handle = (response: Notifications.NotificationResponse | null) => {
+    const handle = async (response: Notifications.NotificationResponse | null) => {
       const data = response?.notification.request.content.data as
-        | { link?: unknown; delivery_id?: unknown; nudge_id?: unknown }
+        | { account?: unknown; link?: unknown; delivery_id?: unknown; nudge_id?: unknown }
         | undefined;
+      // First: what follows is asked and answered as that account.
+      if (typeof data?.account === 'string' && !(await toAccountRef.current(data.account))) return;
       // Broadcast opens are reported back so the admin can see whether anyone
       // actually tapped (migration 157). Best-effort, never blocks navigation.
       const deliveryId = Number(data?.delivery_id);
@@ -253,7 +272,7 @@ export function usePushNotificationRouting(router: ImperativeRouter, ready: bool
     void Notifications.getLastNotificationResponseAsync().then(handle);
 
     // Warm: the app was already running (foreground or background).
-    const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+    const subscription = Notifications.addNotificationResponseReceivedListener((r) => void handle(r));
     return () => subscription.remove();
   }, [ready]);
 }

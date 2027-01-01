@@ -1,7 +1,7 @@
 import '@/lib/platform-setup';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
@@ -12,6 +12,7 @@ import { palette } from '@influnet/tokens';
 import { ThemeProvider } from '@/lib/theme';
 import { FONT_ASSETS, fontStyle } from '@/lib/fonts';
 import { useSession } from '@/lib/session';
+import { getStoredSession } from '@/lib/accounts';
 import { inCollabFrame } from '@/lib/first-collab';
 import { endpoints, setUnauthorizedHandler } from '@/lib/api';
 import { inzuSwitch } from '@/lib/inzu';
@@ -140,7 +141,28 @@ export default function RootLayout() {
     else resetIdentity();
   }, [profile?.id, profile?.role]);
 
-  usePushNotificationRouting(router, appReady);
+  // A notification for the other account signed in here opens that account first.
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  const openAccount = useCallback(async (userId: string) => {
+    const { session: now, switchAccount } = useSession.getState();
+    if (now?.user.id === userId) return true;
+    if (!(await getStoredSession(userId))) return false;
+    // The tabs start again on the new account; a screen left open above them would keep the old one's data.
+    if (router.canDismiss()) router.dismissAll();
+    const res = await switchAccount(userId);
+    if (!res.ok) {
+      if (now) await switchAccount(now.user.id);
+      Alert.alert('Could not open that account', res.error ?? 'Please sign in to it again.');
+      return false;
+    }
+    // The entry screen sends them to Home first. Opening anything before that would be replaced by it.
+    for (let i = 0; i < 30 && pathRef.current === '/'; i += 1) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 150));
+    return true;
+  }, [router]);
+  usePushNotificationRouting(router, appReady, openAccount);
 
   // Drop the native splash once ours has PAINTED its first frame — the same
   // logo in the same place, so the swap is invisible. Hiding on mount instead

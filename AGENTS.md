@@ -568,7 +568,7 @@ per real run, and `job_health()` is what the health page and alerting read.
   registered in `cleanup_steps`. Count only is the default.
 - Run records hold counts only, never a name, email or phone.
 
-## Reminders: one picker, one a day
+## Reminders: one picker, two a day at most
 
 Migration 285, guide in [docs/operations/REMINDERS.md](docs/operations/REMINDERS.md).
 `pickNudge()` in core is the only thing that chooses a daily message; the timer, the
@@ -579,6 +579,14 @@ console's dry run and the tests all call it. Do not send a daily reminder any ot
 - Words may only say what the database knows. Nothing invented to bring people in.
 - Anything new that reaches people the same day must show up in `told_today` in
   `notify_people()`, or they get two.
+- Every message has a `pose` of Inzu. Lines with his name are left out while his switch is off,
+  so a message needs at least one line without it.
+
+## One phone, several accounts
+
+`push_devices` has one row per account **and** phone (migration 302), so an `expo_token` is not
+unique. Sending the same words to many people must pick one row per token, as
+`enqueue_broadcast_run()` does. A dead token is switched off for every account on it.
 
 ## Page designs: some cost stars, some go with a topic
 

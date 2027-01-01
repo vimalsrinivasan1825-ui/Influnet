@@ -10,7 +10,7 @@ import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
 import { deliverEmail } from '@/lib/email';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
-import { NOT_SENT, readReceipts, recordOnly, sendReminders, type OnPush } from '@/lib/reminders';
+import { NOT_SENT, notePush, reminderPicture, readReceipts, recordOnly, sendReminders, type OnPush } from '@/lib/reminders';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
 import { collabExtras } from '@/lib/collab-copy';
 import { instagramAnswers, lookAtReel, type ReelLook } from '@/lib/reel-lookup';
@@ -95,11 +95,23 @@ export async function firstCollabState(userId: string): Promise<FirstCollabState
   };
 }
 
+/** News has the picture of the reminder it is closest to. */
+const PICTURE: Record<string, string> = {
+  collab_offer: 'collab_offered', result_won: 'said_yes', reel_back: 'said_yes', reel_fix: 'collab_counting', reel_not_found: 'collab_counting', reel_missing: 'collab_counting', reel_ended: 'collab_late',
+};
+
 /** Send news about their own collab now. Outside the one-a-day limit. */
 async function news(userId: string, reason: string, title: string, body: string, onPush?: OnPush) {
   const row = must(await db().from('nudge_log').insert({ user_id: userId, reason, title, news: true }).select('id').single()) as { id: number };
   if (recordOnly()) return;
-  await notifyUser({ userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), onPush: onPush && ((sent) => onPush(sent, row.id)) });
+  await notifyUser({
+    userId, type: 'nudge', title, body, link: LINK, nudgeId: row.id, inline: Boolean(onPush), image: reminderPicture(PICTURE[reason] ?? reason),
+    onPush: async (sent) => {
+      // Before the caller hears of it: it asks Expo itself and may write its own answer.
+      await notePush(row.id, sent, Boolean(sent?.length)).catch((err) => captureException(err, { tags: { feature: 'first_collab', step: 'push' } }));
+      onPush?.(sent, row.id);
+    },
+  });
 }
 
 export type StepResult = { ok: true } | { ok: false; status: number; error: string };

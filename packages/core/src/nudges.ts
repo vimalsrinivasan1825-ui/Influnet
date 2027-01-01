@@ -12,6 +12,10 @@
  * and the project is run here. Influnet does not hand out projects, so no line may hint
  * that brands or work are waiting unless a real request or campaign is there.
  *
+ * Inzu (the owner, 2027-01-01) is in the picture of every reminder, and says some of the lines
+ * himself. He is friendly and short, and as honest as the rest. Lines with his name are left
+ * out while he is switched off.
+ *
  * A new reminder needs a row here, an option in `notify_people()` and its goal in
  * `nudge_goal_met()`. It stays off until someone turns it on in the console.
  */
@@ -26,6 +30,8 @@ export interface NudgeText {
   link: string;
 }
 
+/** apps/web/public/inzu/<pose>.jpg, drawn by scripts/build-inzu-push.mjs. */
+export type InzuPose = 'camera' | 'chat' | 'cheer' | 'hello' | 'link' | 'mail' | 'megaphone' | 'oops' | 'peek' | 'point' | 'proud' | 'search' | 'sleep' | 'waiting';
 export type NudgeDetail = Record<string, unknown>;
 export type NudgeLine = readonly [title: string, body: string];
 /** `many` replaces `one` when more than one is waiting. */
@@ -56,6 +62,8 @@ export interface NudgeMessage {
   link: string | ((d: NudgeDetail) => string);
   vars: (d: NudgeDetail) => Record<string, string>;
   words: NudgeWords;
+  /** How Inzu looks in the picture under it. */
+  pose: InzuPose;
   sample: NudgeDetail;
 }
 
@@ -93,7 +101,7 @@ const STEP: Partial<Record<ProjectAct, string>> = {
 };
 export const nudgeStep = (act: unknown) => STEP[act as ProjectAct] ?? 'take the next step';
 
-const collab = (m: Pick<NudgeMessage, 'key' | 'name' | 'who' | 'words'> & Partial<NudgeMessage>): NudgeMessage => ({
+const collab = (m: Pick<NudgeMessage, 'key' | 'name' | 'who' | 'words' | 'pose'> & Partial<NudgeMessage>): NudgeMessage => ({
   audience: 'creator', group: 'collab', tier: 1, rank: 2, every: 1,
   stops: 'When they take the step, or tap Not now for a day. Its own rhythm: every day at first, then every second day, then weekly.',
   opens: 'Their Influnet collab', goal: 'Took the next step of the collab',
@@ -103,75 +111,75 @@ const collab = (m: Pick<NudgeMessage, 'key' | 'name' | 'who' | 'words'> & Partia
 const LIST: NudgeMessage[] = [
   // ── Someone is waiting ────────────────────────────────────────────────
   {
-    key: 'request', name: 'A brand is waiting for an answer', audience: 'creator', group: 'waiting', tier: 1, rank: 1, every: 2, times: 3,
+    key: 'request', pose: 'mail', name: 'A brand is waiting for an answer', audience: 'creator', group: 'waiting', tier: 1, rank: 1, every: 2, times: 3,
     who: 'Creators with a request they have not answered for 3 hours or more.',
     stops: 'When they answer, or after 3 reminders about the same request.',
     opens: 'That request', goal: 'Answered a request', email: 'collab',
     link: (d) => (one(d) && d.id ? `/dashboard/requests?id=${d.id}` : '/dashboard/requests'),
     vars: (d) => ({ brand: text(d.brand, 24) || 'A brand', count: n(d.count) }),
     words: {
-      one: [['{brand} wants to work with you', 'See the request and answer it.'], ['{brand} is waiting for your reply', 'Yes or no, a quick answer helps you both.']],
-      many: [['{count} brands are waiting for you', '{brand} was the last to ask.'], ['{count} requests need an answer', 'Open each one and say yes or no.']],
+      one: [['Inzu has mail for you', '{brand} wants to work with you. Open it and answer.'], ['{brand} wants to work with you', 'See the request and answer it.'], ['{brand} is waiting for your reply', 'Yes or no, a quick answer helps you both.']],
+      many: [['Inzu has {count} letters for you', 'Each one is from a brand. {brand} was the last to ask.'], ['{count} brands are waiting for you', '{brand} was the last to ask.'], ['{count} requests need an answer', 'Open each one and say yes or no.']],
     },
     sample: { count: 1, brand: 'Chai Co' },
   },
   {
-    key: 'proposal', name: 'A deal is waiting for a yes', audience: 'both', group: 'waiting', tier: 1, rank: 3, every: 2, times: 3,
+    key: 'proposal', pose: 'point', name: 'A deal is waiting for a yes', audience: 'both', group: 'waiting', tier: 1, rank: 3, every: 2, times: 3,
     who: 'Whoever was sent a deal 12 hours ago or more and has not answered it.',
     stops: 'When they answer, or after 3 reminders about the same deal.',
     opens: 'The chat with the deal', goal: 'Answered the deal', email: 'project',
     link: (d) => (d.conv ? `/dashboard/messages?conv=${d.conv}` : '/dashboard/messages'),
     vars: (d) => ({ person: text(d.person, 24) || 'Someone', title: text(d.title, 30) || 'your project' }),
-    words: { one: [['{person} sent you a deal', 'Read the terms for {title} and answer.'], ['Your deal is waiting for a yes', '{person} can start on {title} once you agree.']] },
+    words: { one: [['Inzu here, with a deal for you', '{person} sent the terms for {title}. Read them and answer.'], ['{person} sent you a deal', 'Read the terms for {title} and answer.'], ['Your deal is waiting for a yes', '{person} can start on {title} once you agree.']] },
     sample: { person: 'Maya Rao', title: 'Diwali reel' },
   },
   {
-    key: 'turn', name: 'Their step in a project', audience: 'both', group: 'waiting', tier: 2, rank: 1, every: 2, times: 3,
+    key: 'turn', pose: 'point', name: 'Their step in a project', audience: 'both', group: 'waiting', tier: 2, rank: 1, every: 2, times: 3,
     who: 'Whoever has the next step in a running project, once it has been theirs for 12 hours (3 days for the plan and the shoot).',
     stops: 'When the step is done, or after 3 reminders about the same step.',
     opens: 'That project', goal: 'Did something in the project', email: 'project',
     link: (d) => (one(d) && d.id ? `/dashboard/projects/${d.id}` : '/dashboard/projects'),
     vars: (d) => ({ person: text(d.person, 22) || 'Your partner', title: text(d.title, 30) || 'your project', step: nudgeStep(d.act), count: n(d.count) }),
     words: {
-      one: [['{person} is waiting for you', 'Next in {title}: {step}.'], ['Your next step is ready', '{title}: {step}.'], ['Keep your project moving', '{person} can carry on once you {step}.']],
-      many: [['{count} projects need you', 'Start with {title}: {step}.'], ['Your projects are waiting', '{count} of them need your next step.']],
+      one: [['Inzu here! It is your turn', '{person} is waiting. Next in {title}: {step}.'], ['{person} is waiting for you', 'Next in {title}: {step}.'], ['Your next step is ready', '{title}: {step}.'], ['Keep your project moving', '{person} can carry on once you {step}.']],
+      many: [['Inzu here! {count} projects need you', 'Start with {title}: {step}.'], ['{count} projects need you', 'Start with {title}: {step}.'], ['Your projects are waiting', '{count} of them need your next step.']],
     },
     sample: { count: 1, person: 'Chai Co', title: 'Diwali reel', act: 'send_draft' },
   },
   {
-    key: 'unread', name: 'Unread messages', audience: 'both', group: 'waiting', tier: 2, rank: 2, every: 2, times: 2,
+    key: 'unread', pose: 'chat', name: 'Unread messages', audience: 'both', group: 'waiting', tier: 2, rank: 2, every: 2, times: 2,
     who: 'Anyone with a chat message they have not read for 3 hours, from the last 14 days.',
     stops: 'When they read it, or after 2 reminders about the same message.',
     opens: 'Messages', goal: 'Read their messages', email: 'message',
     link: '/dashboard/messages',
     vars: (d) => ({ messages: plural(d.count, 'unread message') }),
-    words: { one: [['{messages}', 'Someone is waiting to hear from you.'], ['You have a reply to read', 'Open your messages and keep it going.']] },
+    words: { one: [['Psst, it is Inzu', 'You have {messages}. Someone is waiting to hear from you.'], ['{messages}', 'Someone is waiting to hear from you.'], ['You have a reply to read', 'Open your messages and keep it going.']] },
     sample: { count: 2 },
   },
   {
-    key: 'applicants', name: 'Creators applied', audience: 'brand', group: 'waiting', tier: 2, rank: 3, every: 2, times: 3,
+    key: 'applicants', pose: 'megaphone', name: 'Creators applied', audience: 'brand', group: 'waiting', tier: 2, rank: 3, every: 2, times: 3,
     who: 'Brands with applications nobody has answered, from the last 14 days.',
     stops: 'When they answer, or after 3 reminders with no new application.',
     opens: 'The campaign, or the list if there are several', goal: 'Answered an application', email: 'collab',
     link: (d) => (num(d.campaigns) === 1 && d.id ? `/dashboard/campaigns/${d.id}` : '/dashboard/campaigns'),
     vars: (d) => ({ creators: plural(d.count, 'creator'), applications: plural(d.count, 'application'), title: text(d.title, 30) || 'your campaign' }),
-    words: { one: [['{creators} applied', 'See who wants to join {title}.'], ['Creators are waiting to hear back', '{applications} to look at.']] },
+    words: { one: [['Inzu here! {creators} applied', 'They want to join {title}. Take a look.'], ['{creators} applied', 'See who wants to join {title}.'], ['Creators are waiting to hear back', '{applications} to look at.']] },
     sample: { count: 4, title: 'Diwali reels' },
   },
   {
-    key: 'said_yes', name: 'A creator said yes, no project yet', audience: 'brand', group: 'waiting', tier: 2, rank: 4, every: 3, times: 2,
+    key: 'said_yes', pose: 'cheer', name: 'A creator said yes, no project yet', audience: 'brand', group: 'waiting', tier: 2, rank: 4, every: 3, times: 2,
     who: 'Brands whose request was accepted 2 days ago or more, with no deal sent since.',
     stops: 'When they send a deal, after 2 reminders, or after 30 days.',
     opens: 'The chat with that creator', goal: 'Sent the creator a deal', email: 'collab',
     link: (d) => (d.conv ? `/dashboard/messages?conv=${d.conv}` : '/dashboard/messages'),
     vars: (d) => ({ person: text(d.person, 20) || 'The creator' }),
-    words: { one: [['{person} said yes', 'Agree the work and the date, and start the project.'], ['Ready to start with {person}?', 'Send the deal from your chat. It takes a minute.']] },
+    words: { one: [['Inzu has good news', '{person} said yes. Agree the work and the date, and start the project.'], ['{person} said yes', 'Agree the work and the date, and start the project.'], ['Ready to start with {person}?', 'Send the deal from your chat. It takes a minute.']] },
     sample: { person: 'Maya Rao' },
   },
 
   // ── The Influnet collab ───────────────────────────────────────────────
   collab({
-    key: 'collab_offered', name: 'Collab offered', who: 'Creators who have not answered the Influnet collab.',
+    key: 'collab_offered', pose: 'camera', name: 'Collab offered', who: 'Creators who have not answered the Influnet collab.',
     vars: (d) => ({ prize: num(d.months) ? `Influnet Pro free for ${rewardLength(num(d.months))}` : 'Influnet Pro free', followers: num(d.followers) ? `You have ${followersShort(num(d.followers))} followers. ` : '' }),
     words: { one: [
       ['Your first collab is still open', 'One reel from you, and {prize}.'],
@@ -181,29 +189,31 @@ const LIST: NudgeMessage[] = [
       ['Learn how brand deals work', 'Your Influnet collab takes you through one, step by step.'],
       ['Influnet still wants to collab', '{followers}One reel is all it takes.'],
       ['Your reel can earn you Pro', '{prize}. No card needed.'],
+      ['Inzu has a reel idea for you', 'Your creator page in 20 seconds. Say yes and it is yours.'],
     ] },
     sample: { followers: 14_200, months: 12 },
   }),
   collab({
-    key: 'collab_accepted', name: 'Said yes, no idea picked', who: 'Creators who said yes and have not picked an idea.',
+    key: 'collab_accepted', pose: 'point', name: 'Said yes, no idea picked', who: 'Creators who said yes and have not picked an idea.',
     words: { one: [
       ['Pick your reel idea', 'Three ideas are waiting. It takes a minute.'],
       ['You said yes. What will you film?', 'Pick an idea and a day, and we remind you.'],
       ['Your reel needs an idea', 'Use one of ours, or film it your way.'],
       ['One tap to plan your reel', 'Choose the day you will post.'],
+      ['Inzu here! What will you film?', 'Three ideas are waiting. It takes a minute.'],
     ] },
   }),
   collab({
-    key: 'collab_tomorrow', name: 'Reel day is tomorrow', who: 'Creators the day before the day they picked.',
+    key: 'collab_tomorrow', pose: 'camera', name: 'Reel day is tomorrow', who: 'Creators the day before the day they picked.',
     vars: (d) => ({ idea: reelIdea(d.idea as string)?.title ?? 'Your idea and the three musts are inside.' }),
     words: { one: [['Tomorrow is reel day', '{idea}']] }, sample: { idea: 'day' },
   }),
   collab({
-    key: 'collab_today', name: 'Reel day is today', who: 'Creators on the day they picked.',
-    words: { one: [['Today is reel day', 'Your idea and the three musts are inside.'], ['Your reel goes up today', 'Tag @influnet and start with #ad.']] },
+    key: 'collab_today', pose: 'cheer', name: 'Reel day is today', who: 'Creators on the day they picked.',
+    words: { one: [['Today is reel day', 'Your idea and the three musts are inside.'], ['Your reel goes up today', 'Tag @influnet and start with #ad.'], ['Inzu is ready. Are you?', 'Today is reel day. Your idea and the three musts are inside.']] },
   }),
   collab({
-    key: 'collab_late', name: 'Reel day has passed', who: 'Creators whose day has passed with no link sent.',
+    key: 'collab_late', pose: 'waiting', name: 'Reel day has passed', who: 'Creators whose day has passed with no link sent.',
     words: { one: [
       ['Posted it? Send the link', 'Pro starts as soon as we have read your reel.'],
       ['Want to move your reel day?', 'No problem. Pick a new day in one tap.'],
@@ -211,7 +221,7 @@ const LIST: NudgeMessage[] = [
     ] },
   }),
   collab({
-    key: 'collab_counting', name: 'Something to fix on the reel', who: 'Creators who sent their link, when something on the reel is missing or we cannot see it.',
+    key: 'collab_counting', pose: 'oops', name: 'Something to fix on the reel', who: 'Creators who sent their link, when something on the reel is missing or we cannot see it.',
     words: { one: [
       ['Your reel is nearly right', 'One thing to fix, and Pro is yours.'],
       ['One fix, then Pro starts', 'Open your collab to see what your reel needs.'],
@@ -220,7 +230,7 @@ const LIST: NudgeMessage[] = [
 
   // ── Steps that open Influnet up ───────────────────────────────────────
   {
-    key: 'verify_deadline', name: 'Days left to verify Instagram', audience: 'creator', group: 'steps', tier: 2, rank: 0, every: 1,
+    key: 'verify_deadline', pose: 'waiting', name: 'Days left to verify Instagram', audience: 'creator', group: 'steps', tier: 2, rank: 0, every: 1,
     who: 'New creators who have not proven their Instagram, until their last day.',
     stops: 'When they verify, or when the last day has passed.',
     opens: 'Verification', goal: 'Verified their Instagram', email: 'collab',
@@ -233,11 +243,12 @@ const LIST: NudgeMessage[] = [
       ['{left} to verify your Instagram', 'Brands who open your link will see {handle} is really you. After that day your account gets flagged.'],
       ['{left} to verify your Instagram', 'Typed the wrong Instagram? You can change it, then verify.{stars}'],
       ['{left} to verify your Instagram', 'It takes about a minute. Then you can accept requests and apply to campaigns.'],
+      ['{left} to verify, says Inzu', 'It takes about a minute. Brands who open your link will see {handle} is really you.'],
     ] },
     sample: { days_left: 3, handle: 'neha', stars: true },
   },
   {
-    key: 'verify_flagged', name: 'Account is flagged', audience: 'creator', group: 'steps', tier: 2, rank: 5, every: 4, times: 5,
+    key: 'verify_flagged', pose: 'oops', name: 'Account is flagged', audience: 'creator', group: 'steps', tier: 2, rank: 5, every: 4, times: 5,
     who: 'New creators whose last day to verify has passed.',
     stops: 'When they verify, or after 5 reminders.',
     opens: 'Verification', goal: 'Verified their Instagram', email: 'collab',
@@ -250,13 +261,14 @@ const LIST: NudgeMessage[] = [
     sample: { handle: 'neha' },
   },
   {
-    key: 'verify', name: 'Verify your Instagram', audience: 'creator', group: 'steps', tier: 3, rank: 4, every: 5, times: 6,
+    key: 'verify', pose: 'search', name: 'Verify your Instagram', audience: 'creator', group: 'steps', tier: 3, rank: 4, every: 5, times: 6,
     who: 'Creators with an Instagram that is not proven yet and no deadline.',
     stops: 'When they verify, or after 6 reminders in two months.',
     opens: 'Verification', goal: 'Verified their Instagram',
     link: '/dashboard/verification',
     vars: (d) => ({ stars: d.stars ? 'It takes about a minute and gives you 10 stars.' : 'It takes about a minute. Brands who open your link see it is really you.' }),
     words: { one: [
+      ['Inzu here! Is that Instagram yours?', 'Verify it in about a minute, so brands know the page is really you.'],
       ['Verify your Instagram', '{stars}'],
       ['Before you send your link to a brand', 'Verify your Instagram, so they know the page is yours.'],
       ['Show your Instagram on your page', 'It stays hidden there until you verify it.'],
@@ -264,7 +276,7 @@ const LIST: NudgeMessage[] = [
     sample: { stars: true },
   },
   {
-    key: 'setup', name: 'Finish your profile', audience: 'creator', group: 'steps', tier: 3, rank: 2, every: 3, times: 2,
+    key: 'setup', pose: 'point', name: 'Finish your profile', audience: 'creator', group: 'steps', tier: 3, rank: 2, every: 3, times: 2,
     who: 'Creators with something still missing on their profile.',
     stops: 'When it is filled in, or after 2 reminders about the same thing.',
     opens: 'The one thing to fill in', goal: 'Filled in something on their profile',
@@ -273,27 +285,28 @@ const LIST: NudgeMessage[] = [
       things: plural(d.count, 'thing'), item: isSetupKey(d.item) ? SETUP[d.item].title : 'Finish your profile',
       stars: num(d.stars) ? `Finish and collect ${plural(d.stars, 'star')}.` : 'This is what a brand sees when it opens your link.',
     }),
-    words: { one: [['{things} left on your profile', '{stars}'], ['{item}', 'It takes less than a minute.']] },
+    words: { one: [['Inzu here! {things} to finish', '{stars}'], ['{things} left on your profile', '{stars}'], ['{item}', 'It takes less than a minute.']] },
     sample: { count: 3, item: 'price', stars: 13 },
   },
   {
-    key: 'portfolio', name: 'Add past work', audience: 'creator', group: 'steps', tier: 3, rank: 5, every: 6, times: 3,
+    key: 'portfolio', pose: 'search', name: 'Add past work', audience: 'creator', group: 'steps', tier: 3, rank: 5, every: 6, times: 3,
     who: 'Creators with fewer than 5 pieces of past work.',
     stops: 'When they have 5, or after 3 reminders with nothing added.',
     opens: 'Add past work', goal: 'Added a piece of work',
     link: '/dashboard/settings?add=work',
-    vars: (d) => ({ what: num(d.count) ? 'Add one more work' : 'Add your first work', why: d.stars ? 'You get a star for each one, up to five.' : 'A brand sees it when it opens your link.' }),
-    words: { one: [['{what}', '{why}'], ['Show brands your best reel', 'Paste its link and it is on your profile.']] },
+    vars: (d) => ({ seen: num(d.count) ? `It shows ${plural(d.count, 'piece')} of past work. Add one more?` : 'It has no past work yet. Add your best reel?', what: num(d.count) ? 'Add one more work' : 'Add your first work', why: d.stars ? 'You get a star for each one, up to five.' : 'A brand sees it when it opens your link.' }),
+    words: { one: [['Inzu looked at your page', '{seen}'], ['{what}', '{why}'], ['Show brands your best reel', 'Paste its link and it is on your profile.']] },
     sample: { count: 0 },
   },
   {
-    key: 'share_link', name: 'Send your link to a brand', audience: 'creator', group: 'steps', tier: 3, rank: 3, every: 7, times: 4,
+    key: 'share_link', pose: 'link', name: 'Send your link to a brand', audience: 'creator', group: 'steps', tier: 3, rank: 3, every: 7, times: 4,
     who: 'Creators with a verified Instagram that no brand has sent a request yet.',
     stops: 'When a first request arrives, or after 4 reminders.',
     opens: 'Their profile, where the link is copied', goal: 'A brand sent them a request',
     link: '/dashboard/profile',
     vars: () => ({}),
     words: { one: [
+      ['Inzu here, with a small tip', 'Next time a brand messages you, send them your Influnet link. They send you the request there.'],
       ['Next time a brand messages you', 'Send them your Influnet link. They sign up there and send you the request.'],
       ['Your Influnet link is ready to send', 'Copy it from your profile and paste it in your reply to a brand.'],
       ['Run your brand deals in one place', 'Agreement, chat, work and payment. It starts with the link you send.'],
@@ -302,106 +315,107 @@ const LIST: NudgeMessage[] = [
     sample: {},
   },
   {
-    key: 'first_campaign', name: 'Start a first campaign', audience: 'brand', group: 'steps', tier: 3, rank: 3, every: 7, times: 3,
+    key: 'first_campaign', pose: 'megaphone', name: 'Start a first campaign', audience: 'brand', group: 'steps', tier: 3, rank: 3, every: 7, times: 3,
     who: 'Approved brands that joined 2 days ago or more and never made a campaign or sent a request.',
     stops: 'When they do either, or after 3 reminders.',
     opens: 'New campaign', goal: 'Made a campaign or sent a request',
     link: '/dashboard/campaigns/new',
     vars: () => ({}),
-    words: { one: [['Tell creators what you need', 'Post a campaign and creators can apply to it.'], ['Your first campaign takes 5 minutes', 'Say what you want made and who it is for.']] },
+    words: { one: [['Inzu here! Need a creator?', 'Post a campaign and creators can apply to it. It takes about 5 minutes.'], ['Tell creators what you need', 'Post a campaign and creators can apply to it.'], ['Your first campaign takes 5 minutes', 'Say what you want made and who it is for.']] },
     sample: {},
   },
   {
-    key: 'draft_campaign', name: 'A campaign is still a draft', audience: 'brand', group: 'steps', tier: 3, rank: 2, every: 3, times: 2,
+    key: 'draft_campaign', pose: 'peek', name: 'A campaign is still a draft', audience: 'brand', group: 'steps', tier: 3, rank: 2, every: 3, times: 2,
     who: 'Approved brands with a draft untouched for 2 days or more.',
     stops: 'When it is published or removed, or after 2 reminders.',
     opens: 'That draft', goal: 'Published the campaign',
     link: (d) => (d.id ? `/dashboard/campaigns/${d.id}` : '/dashboard/campaigns'),
     vars: (d) => ({ title: text(d.title, 30) || 'Your campaign' }),
-    words: { one: [['Your campaign is still a draft', '{title} is saved. Creators see it once you publish.'], ['Ready to publish?', '{title} is almost there. Look it over once more.']] },
+    words: { one: [['Inzu found your draft', '{title} is saved. Creators see it once you publish.'], ['Your campaign is still a draft', '{title} is saved. Creators see it once you publish.'], ['Ready to publish?', '{title} is almost there. Look it over once more.']] },
     sample: { title: 'Diwali reels' },
   },
 
   // ── New work ──────────────────────────────────────────────────────────
   {
-    key: 'campaign_closing', name: 'A campaign is about to close', audience: 'creator', group: 'work', tier: 2, rank: 6, every: 2, times: 1,
+    key: 'campaign_closing', pose: 'megaphone', name: 'A campaign is about to close', audience: 'creator', group: 'work', tier: 2, rank: 6, every: 2, times: 1,
     who: 'Creators who can apply, with a campaign they saved, or that fits their niche and followers, closing within 2 days.',
     stops: 'After one reminder per campaign, or once they apply.',
     opens: 'That campaign', goal: 'Applied to a campaign',
     link: (d) => (d.id ? `/dashboard/campaigns/${d.id}` : '/dashboard/campaigns'),
     vars: (d) => ({ brand: text(d.brand, 22) || 'A brand', title: text(d.title, 34) || 'This campaign', when: num(d.days_left) <= 0 ? 'today' : num(d.days_left) === 1 ? 'tomorrow' : `in ${n(d.days_left)} days` }),
-    words: { one: [['Closing {when}', '{title} by {brand}. Apply before it ends.'], ['Last chance to apply', '{title} closes {when}.']] },
+    words: { one: [['Inzu here. Be quick!', '{title} by {brand} closes {when}.'], ['Closing {when}', '{title} by {brand}. Apply before it ends.'], ['Last chance to apply', '{title} closes {when}.']] },
     sample: { brand: 'Chai Co', title: 'Diwali reels', days_left: 1 },
   },
   {
-    key: 'campaign_match', name: 'A new campaign that fits', audience: 'creator', group: 'work', tier: 3, rank: 0, every: 2, times: 1,
+    key: 'campaign_match', pose: 'megaphone', name: 'A new campaign that fits', audience: 'creator', group: 'work', tier: 3, rank: 0, every: 2, times: 1,
     who: 'Creators who can apply, when a campaign from the last 7 days fits their niche and followers.',
     stops: 'After one reminder per campaign, or once they apply.',
     opens: 'That campaign', goal: 'Applied to a campaign',
     link: (d) => (d.id ? `/dashboard/campaigns/${d.id}` : '/dashboard/campaigns'),
     vars: (d) => ({ brand: text(d.brand, 20) || 'A brand', title: text(d.title, 34) || 'A new campaign', topic: text(d.topic, 14) || 'your kind of' }),
-    words: { one: [['{brand} is looking for creators', '{title}. It fits your profile.'], ['New {topic} campaign for you', '{title} by {brand}.']] },
+    words: { one: [['Inzu found a campaign for you', '{title} by {brand}. It fits your profile.'], ['{brand} is looking for creators', '{title}. It fits your profile.'], ['New {topic} campaign for you', '{title} by {brand}.']] },
     sample: { brand: 'Chai Co', title: 'Diwali reels', topic: 'food' },
   },
   {
-    key: 'campaigns', name: 'Campaigns are open', audience: 'creator', group: 'work', tier: 3, rank: 3, every: 4,
+    key: 'campaigns', pose: 'megaphone', name: 'Campaigns are open', audience: 'creator', group: 'work', tier: 3, rank: 3, every: 4,
     who: 'Creators who can apply, when live campaigns are open to them.',
     stops: 'When they have applied to all of them. It also slows down when ignored.',
     opens: 'Campaigns', goal: 'Applied to a campaign',
     link: '/dashboard/campaigns',
     vars: (d) => ({ campaigns: plural(d.count, 'campaign'), are: plural(d.count, 'campaign is', 'campaigns are') }),
-    words: { one: [['{campaigns} you can apply to', 'They are open now. See if one suits you.'], ['See the open campaigns', '{are} open to you.'], ['Apply to one campaign today', 'It takes about two minutes.']] },
+    words: { one: [['Inzu here! {campaigns} to look at', 'They are open to you now. See if one suits you.'], ['{campaigns} you can apply to', 'They are open now. See if one suits you.'], ['See the open campaigns', '{are} open to you.'], ['Apply to one campaign today', 'It takes about two minutes.']] },
     sample: { count: 6 },
   },
   {
-    key: 'viewed', name: 'People looked at their profile', audience: 'creator', group: 'work', tier: 3, rank: 2, every: 3,
+    key: 'viewed', pose: 'peek', name: 'People looked at their profile', audience: 'creator', group: 'work', tier: 3, rank: 2, every: 3,
     who: 'Creators whose profile was opened in the last 3 days.',
     stops: 'When nobody new has looked.',
     opens: 'Who viewed their profile', goal: 'Opened Influnet',
     link: '/dashboard/profile-viewers',
     vars: (d) => ({ people: plural(d.count, 'person', 'people'), visitors: plural(d.count, 'visitor') }),
-    words: { one: [['{people} viewed your profile', 'In the last three days. See who is looking.'], ['Your profile is getting looked at', '{visitors} in three days. Keep it fresh.']] },
+    words: { one: [['Inzu here! {people} saw your page', 'That was in the last three days. See who is looking.'], ['{people} viewed your profile', 'In the last three days. See who is looking.'], ['Your profile is getting looked at', '{visitors} in three days. Keep it fresh.']] },
     sample: { count: 5 },
   },
   {
-    key: 'quiet_campaign', name: 'A campaign has no applications', audience: 'brand', group: 'work', tier: 3, rank: 1, every: 4, times: 2,
+    key: 'quiet_campaign', pose: 'waiting', name: 'A campaign has no applications', audience: 'brand', group: 'work', tier: 3, rank: 1, every: 4, times: 2,
     who: 'Brands with a campaign live for 3 days or more and nobody applied.',
     stops: 'When someone applies, it closes, or after 2 reminders.',
     opens: 'That campaign', goal: 'Changed the campaign or sent a request',
     link: (d) => (d.id ? `/dashboard/campaigns/${d.id}` : '/dashboard/campaigns'),
     vars: (d) => ({ title: text(d.title, 30) || 'Your campaign' }),
-    words: { one: [['No applications yet', '{title}: try a wider follower range or a clearer budget.'], ['Ask creators yourself', '{title} is live. Send a request to someone you like.']] },
+    words: { one: [['Inzu has an idea', 'Nobody applied to {title} yet. Send a request to a creator you like.'], ['No applications yet', '{title}: try a wider follower range or a clearer budget.'], ['Ask creators yourself', '{title} is live. Send a request to someone you like.']] },
     sample: { title: 'Diwali reels' },
   },
   {
-    key: 'saved_creators', name: 'Saved a creator, never asked', audience: 'brand', group: 'work', tier: 3, rank: 3, every: 5, times: 2,
+    key: 'saved_creators', pose: 'proud', name: 'Saved a creator, never asked', audience: 'brand', group: 'work', tier: 3, rank: 3, every: 5, times: 2,
     who: 'Brands that saved a creator 2 days ago or more and have not sent a request.',
     stops: 'When they send one, or after 2 reminders.',
     opens: 'Find creators', goal: 'Sent a request',
     link: '/dashboard/find-creator',
     vars: (d) => ({ person: text(d.person, 20) || 'A creator you like' }),
-    words: { one: [['{person} is on your list', 'Send a request and see if they are free.'], ['Still thinking about {person}?', 'Ask them. A request takes a minute to write.']] },
+    words: { one: [['Inzu remembers {person}', 'You saved them. Send a request and see if they are free.'], ['{person} is on your list', 'Send a request and see if they are free.'], ['Still thinking about {person}?', 'Ask them. A request takes a minute to write.']] },
     sample: { person: 'Maya Rao' },
   },
   {
-    key: 'looked_creators', name: 'Looked at creators, never asked', audience: 'brand', group: 'work', tier: 3, rank: 4, every: 5, times: 2,
+    key: 'looked_creators', pose: 'search', name: 'Looked at creators, never asked', audience: 'brand', group: 'work', tier: 3, rank: 4, every: 5, times: 2,
     who: 'Brands that opened 2 or more creator profiles this week and sent no request since.',
     stops: 'When they send one, or after 2 reminders.',
     opens: 'Find creators', goal: 'Sent a request',
     link: '/dashboard/find-creator',
     vars: (d) => ({ creators: plural(d.count, 'creator') }),
-    words: { one: [['Found someone you like?', 'You looked at {creators} this week. Send one a request.'], ['Your next creator is a message away', 'A request takes a minute to write.']] },
+    words: { one: [['Inzu here! Did you find someone?', 'You looked at {creators} this week. Send one a request.'], ['Found someone you like?', 'You looked at {creators} this week. Send one a request.'], ['Your next creator is a message away', 'A request takes a minute to write.']] },
     sample: { count: 4 },
   },
 
   {
-    key: 'one_place', name: 'Run your own deals here', audience: 'creator', group: 'steps', tier: 3, rank: 1, every: 5, times: 8,
+    key: 'one_place', pose: 'link', name: 'Run your own deals here', audience: 'creator', group: 'steps', tier: 3, rank: 1, every: 5, times: 8,
     who: 'Creators who can take a request and have no project running.',
     stops: 'While a project is running, or after 8 reminders in two months.',
     opens: 'Their profile, where the link is copied', goal: 'A brand sent them a request',
     link: '/dashboard/profile',
     vars: () => ({}),
     words: { one: [
+      ['Inzu here! A brand in your DMs?', 'Send them your Influnet link. Price, work and payment stay in one place.'],
       ['Got a brand in your DMs?', 'Send them your Influnet link. Price, work and payment stay in one place.'],
       ['Agree the price before you shoot', 'Run the deal here, and both of you say yes to the amount first.'],
       ['Know what is paid and what is not', 'Run your next deal on Influnet and follow every payment.'],
@@ -413,7 +427,7 @@ const LIST: NudgeMessage[] = [
 
   // ── Coming back ───────────────────────────────────────────────────────
   {
-    key: 'morning', name: 'Good morning, and one thing for today', audience: 'both', group: 'habit', tier: 3, rank: 0.5, every: 2,
+    key: 'morning', pose: 'hello', name: 'Good morning, and one thing for today', audience: 'both', group: 'habit', tier: 3, rank: 0.5, every: 2,
     who: 'Anyone whose usual first hour is before noon, in that hour, when there is something small to do.',
     stops: 'When they have been here, or there is nothing to do. Every second morning at most.',
     opens: 'The thing it is about', goal: 'Opened Influnet',
@@ -423,6 +437,7 @@ const LIST: NudgeMessage[] = [
     },
     vars: (d) => ({ name: firstName(d.name), today: morningPlan(text(d.plan), (d.about ?? {}) as NudgeDetail) ?? 'Open Influnet and see where you are.' }),
     words: { one: [
+      ['Inzu here. Good morning{name}!', '{today}'],
       ['Good morning{name}', '{today}'],
       ['One thing for today{name}', '{today}'],
       ['Start your day with this{name}', '{today}'],
@@ -431,13 +446,14 @@ const LIST: NudgeMessage[] = [
     sample: { name: 'Maya Rao', plan: 'portfolio', about: { count: 2 } },
   },
   {
-    key: 'streak_tonight', name: 'The streak ends tonight', audience: 'creator', group: 'habit', tier: 2, rank: 7, every: 1,
-    who: 'Creators on a run of 2 days or more who let the first reminder pass and have not been here by their evening.',
+    key: 'streak_tonight', pose: 'waiting', name: 'The streak ends tonight', audience: 'creator', group: 'habit', tier: 2, rank: 7, every: 1,
+    who: 'Creators on a run of 2 days or more who got a reminder and have not been here by their evening.',
     stops: 'When they open Influnet, or the run ends.',
     opens: 'Home', goal: 'Opened Influnet',
     link: '/dashboard/home',
     vars: (d) => ({ days: n(d.days) }),
     words: { one: [
+      ['Inzu here! {days} days end tonight', 'One tap keeps your streak going.'],
       ['Your {days} day streak ends tonight', 'One tap keeps it going.'],
       ['{days} days in a row. Not today?', 'There is still time. Open Influnet before midnight.'],
       ['Still time to save your streak', 'You are {days} days in. Open Influnet today to keep it.'],
@@ -445,7 +461,7 @@ const LIST: NudgeMessage[] = [
     sample: { days: 6 },
   },
   {
-    key: 'away', name: 'Been away for a few days', audience: 'creator', group: 'habit', tier: 3, rank: 0, every: 3, times: 6,
+    key: 'away', pose: 'sleep', name: 'Been away for a few days', audience: 'creator', group: 'habit', tier: 3, rank: 0, every: 3, times: 6,
     who: 'Creators who have not opened Influnet for 3 days or more.',
     stops: 'When they come back, or after 6 reminders in two months.',
     opens: 'Who viewed their profile when several people did, or Home', goal: 'Opened Influnet',
@@ -453,11 +469,13 @@ const LIST: NudgeMessage[] = [
     vars: (d) => ({ days: plural(d.days, 'day'), people: plural(d.count, 'person', 'people') }),
     words: {
       one: [
+        ['Inzu just woke up', '{days} since you were here. See if your page still shows your best work.'],
         ['{days} since you were here', 'Take two minutes and see if your page still shows your best work.'],
         ['Posted something good lately?', 'Add it to your Influnet page, so the next brand you talk to sees it.'],
         ['Did your price change?', 'Check what your page says before you send it to a brand.'],
       ],
       many: [
+        ['Inzu here! {people} saw your page', 'That was while you were away. See who looked.'],
         ['{people} saw your page', 'That was while you were away. See who looked.'],
         ['While you were away', '{people} opened your page. Is it up to date?'],
       ],
@@ -465,46 +483,47 @@ const LIST: NudgeMessage[] = [
     sample: { days: 4, count: 0 },
   },
   {
-    key: 'quieter', name: 'We will send fewer', audience: 'both', group: 'habit', tier: 2, rank: 8, every: 30,
+    key: 'quieter', pose: 'sleep', name: 'We will send fewer', audience: 'both', group: 'habit', tier: 2, rank: 8, every: 30,
     who: 'Anyone who ignored reminders on 10 days in a row. Said once, and from then on it is true.',
     stops: 'After one. When they come back, everything starts again.',
     opens: 'Home', goal: 'Opened Influnet',
     link: '/dashboard/home',
     vars: () => ({}),
     words: { one: [
+      ['Inzu will be quieter now', 'These reminders are not helping, so you get fewer. Open Influnet any time to start them again.'],
       ['These reminders are not helping', 'So we will send fewer. Open Influnet any time and carry on where you left off.'],
       ['We will be quieter from now on', 'Want them back? Open Influnet and we start again.'],
     ] },
     sample: {},
   },
   {
-    key: 'streak', name: 'Keep the streak', audience: 'creator', group: 'habit', tier: 3, rank: 1, every: 2,
+    key: 'streak', pose: 'cheer', name: 'Keep the streak', audience: 'creator', group: 'habit', tier: 3, rank: 1, every: 2,
     who: 'Creators on a run of 2 days or more who have not opened Influnet today.',
     stops: 'When they open it today, or the run ends.',
     opens: 'Home', goal: 'Opened Influnet',
     link: '/dashboard/home',
     vars: (d) => ({ days: n(d.days), next: n(num(d.days) + 1), stars: plural(d.stars, 'star') }),
-    words: { one: [['Keep your {days} days going', 'Open Influnet today and your star is added.'], ['Day {next} is waiting', 'You have {stars}. Collect one more today.'], ["Today's star is not collected yet", '{days} days in a row so far.']] },
+    words: { one: [['Inzu here! Day {next} is waiting', 'Open Influnet today and your star is added.'], ['Keep your {days} days going', 'Open Influnet today and your star is added.'], ['Day {next} is waiting', 'You have {stars}. Collect one more today.'], ["Today's star is not collected yet", '{days} days in a row so far.']] },
     sample: { days: 4, stars: 32 },
   },
   {
-    key: 'star', name: "Today's star", audience: 'creator', group: 'habit', tier: 3, rank: 1, every: 4,
+    key: 'star', pose: 'proud', name: "Today's star", audience: 'creator', group: 'habit', tier: 3, rank: 1, every: 4,
     who: 'Creators with no run going who have not opened Influnet today.',
     stops: 'When they open it today. It also slows down when ignored.',
     opens: 'Home', goal: 'Opened Influnet',
     link: '/dashboard/home',
     vars: (d) => ({ have: num(d.stars) ? `You have ${plural(d.stars, 'star')}. Open the app to add one.` : 'Open the app to collect your first one.' }),
-    words: { one: [["Today's star is ready", '{have}'], ['One tap, one star', 'Come back tomorrow too and start a streak.'], ['Start a new streak today', 'Open Influnet two days in a row to get going.']] },
+    words: { one: [['Inzu is holding your star', '{have}'], ["Today's star is ready", '{have}'], ['One tap, one star', 'Come back tomorrow too and start a streak.'], ['Start a new streak today', 'Open Influnet two days in a row to get going.']] },
     sample: { stars: 12 },
   },
   {
-    key: 'rate', name: 'Rate a finished project', audience: 'both', group: 'habit', tier: 3, rank: 3, every: 3, times: 2,
+    key: 'rate', pose: 'chat', name: 'Rate a finished project', audience: 'both', group: 'habit', tier: 3, rank: 3, every: 3, times: 2,
     who: 'Both sides of a project finished 1 to 14 days ago that they have not rated.',
     stops: 'When they rate it, after 2 reminders, or after 14 days.',
     opens: 'That project', goal: 'Rated the project',
     link: (d) => (d.id ? `/dashboard/projects/${d.id}` : '/dashboard/projects'),
     vars: (d) => ({ person: text(d.person, 20) || 'your partner', title: text(d.title, 30) || 'your project' }),
-    words: { one: [['How was working with {person}?', 'Rate {title}. It takes a few seconds.'], ['Leave {person} a rating', 'It helps others choose, and they can rate you too.']] },
+    words: { one: [['Inzu is curious', 'How was working with {person}? Rate {title} in a few seconds.'], ['How was working with {person}?', 'Rate {title}. It takes a few seconds.'], ['Leave {person} a rating', 'It helps others choose, and they can rate you too.']] },
     sample: { person: 'Maya Rao', title: 'Diwali reel' },
   },
 ];
@@ -550,13 +569,15 @@ export const nudgePlaceholders = (key: string): string[] => Object.keys(BY_KEY.g
 
 const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '').replace(/ {2,}/g, ' ').trim();
 
-/** The line to send, or null for a reason this version does not know. `words` are the team's own. */
-export function nudgeText(reason: string, variant: number, detail: NudgeDetail | null, words?: NudgeWords | null): NudgeText | null {
+/** The line to send, or null for a reason this version does not know. `words` are the team's own. `inzu`: false while he is switched off. */
+export function nudgeText(reason: string, variant: number, detail: NudgeDetail | null, words?: NudgeWords | null, inzu = true): NudgeText | null {
   const m = BY_KEY.get(reason);
   if (!m) return null;
   const d = detail ?? {};
   const use = words?.one?.length ? words : m.words;
-  const lines = num(d.count) > 1 && use.many?.length ? use.many : use.one;
+  const all = num(d.count) > 1 && use.many?.length ? use.many : use.one;
+  const without = inzu ? all : all.filter((l) => !/inzu/i.test(l.join(' ')));
+  const lines = without.length ? without : all;
   const [title, body] = lines[Math.abs(Math.trunc(variant)) % lines.length];
   const vars = m.vars(d);
   const filled = fill(title, vars);

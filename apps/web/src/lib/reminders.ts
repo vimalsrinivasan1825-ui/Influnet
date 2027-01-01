@@ -4,10 +4,12 @@ import {
 } from '@influnet/core';
 import { deliverEmail, emailsEnabled, type SkipReason } from '@/lib/email';
 import { getExpoReceipts, EXPO_RECEIPT_BATCH } from '@/lib/expo-push';
+import { vendorEnabled } from '@/lib/feature-flags';
 import { notifyUser } from '@/lib/notify';
 import { withProjectNow } from '@/lib/project-now';
 import type { PushAttempt } from '@/lib/push-outcome';
 import { serviceRoleClient } from '@/lib/service-client';
+import { publicOrigin } from '@/lib/site';
 
 /**
  * The reminder system (migration 285): facts from SQL, the choice from pickNudge(),
@@ -101,7 +103,15 @@ async function people(args: { p_user?: string; p_everyone?: boolean; p_limit?: n
   return rows;
 }
 
-const wordsOf = (d: NudgeDecision, rules: NudgeRules) => (d.pick ? nudgeText(d.pick.reason, d.pick.variant, d.pick.detail, rules.messages[d.pick.reason]?.words) : null);
+/** Inzu's own switch (Admin, App cards & signup): off means no picture and no line with his name. */
+const inzuOn = () => vendorEnabled('inzu');
+/** The picture under a reminder. Android shows it large; an iPhone shows the text only. */
+export function reminderPicture(reason: string): string | undefined {
+  const pose = nudgeMessage(reason)?.pose;
+  const origin = publicOrigin();
+  return pose && inzuOn() && origin.startsWith('https://') ? `${origin}/inzu/${pose}.jpg` : undefined;
+}
+const wordsOf = (d: NudgeDecision, rules: NudgeRules) => (d.pick ? nudgeText(d.pick.reason, d.pick.variant, d.pick.detail, rules.messages[d.pick.reason]?.words, inzuOn()) : null);
 
 export type OnPush = (sent: PushAttempt[] | null, nudgeId: number) => void;
 export interface ReminderRun { sent: number; emailed: number; held: number; titles: string[] }
@@ -140,6 +150,14 @@ export async function sendReminders(userId: string | null, limit = 200, onPush?:
   return out;
 }
 
+/** What became of a push, kept until Google or Apple answers (readReceipts). */
+export async function notePush(id: number, attempts: PushAttempt[] | null, expected = true) {
+  const tickets = (attempts ?? []).flatMap((a) => (a.ticket.status === 'ok' && a.ticket.id ? [a.ticket.id] : []));
+  const patch = tickets.length ? { push_tickets: tickets }
+    : expected ? { failed: attempts ? 'Their phone did not take it.' : 'Phone notifications were switched off or not working.' } : null;
+  if (patch) await db().from('nudge_log').update(patch).eq('id', id);
+}
+
 /** True when it left us. What Google, Apple or the mail service said comes later. */
 async function deliver(id: number, userId: string, reason: string, channel: string, text: { title: string; body: string; link: string }, onPush?: OnPush): Promise<boolean> {
   if (recordOnly()) return true;
@@ -154,12 +172,10 @@ async function deliver(id: number, userId: string, reason: string, channel: stri
   }
   let attempts: PushAttempt[] | null = [];
   await notifyUser({
-    userId, type: 'nudge', ...text, inline: true, nudgeId: id,
+    userId, type: 'nudge', ...text, inline: true, nudgeId: id, image: reminderPicture(reason),
     onPush: (sent) => { attempts = sent; onPush?.(sent, id); },
   });
-  const tickets = (attempts ?? []).flatMap((a) => (a.ticket.status === 'ok' && a.ticket.id ? [a.ticket.id] : []));
-  if (tickets.length) await note({ push_tickets: tickets });
-  else if (channel === 'push') await note({ failed: attempts ? 'Their phone did not take it.' : 'Phone notifications were switched off or not working.' });
+  await notePush(id, attempts, channel === 'push');
   return true;
 }
 
@@ -229,7 +245,7 @@ export async function sendTestReminder(userId: string, key: string, version: num
   // Their own real details when there are any, the example ones when not.
   const own = p?.options.find((o) => o.reason === key);
   const example = m.sample.name && p?.name ? { ...m.sample, name: p.name } : m.sample;
-  const text = nudgeText(key, version, own?.detail ?? example, rules.messages[key]?.words)!;
+  const text = nudgeText(key, version, own?.detail ?? example, rules.messages[key]?.words, inzuOn())!;
   const [row] = must(await sb.rpc('notify_claim', {
     p_rows: [{ user_id: userId, reason: key, variant: version % 100, title: text.title, subject: own?.subject ?? null, detail: own?.detail ?? null, channel: 'push', held: false, news: true }],
   })) as { id: number }[];

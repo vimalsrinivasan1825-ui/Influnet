@@ -72,8 +72,10 @@ export function ReminderEditor({ message: m, words, tests, canManage, save, test
                 <img src="/phone-preview/app-icon.webp" alt="" className="size-4 rounded" />Influnet</p>
               <p className="mt-1 break-words font-semibold text-content">{seen.title}</p>
               <p className="break-words text-content-soft">{seen.body}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/inzu/${m.pose}.jpg`} alt="Inzu" width={1024} height={512} className="mt-2 h-auto w-full rounded-xl" />
             </div>
-            <p className="mt-3 text-center text-xs text-content-soft">How it looks, with example details. A title is cut after {NUDGE_TITLE_MAX} characters.</p>
+            <p className="mt-3 text-center text-xs text-content-soft">How it looks, with example details. A title is cut after {NUDGE_TITLE_MAX} characters. Android shows the picture, an iPhone shows the text only.</p>
           </div>
 
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

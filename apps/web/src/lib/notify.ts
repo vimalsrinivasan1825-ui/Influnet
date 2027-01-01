@@ -109,8 +109,10 @@ export interface NotifyInput {
   inline?: boolean;
   /** nudge_log row (migration 224): the app sends it back when the push is tapped. */
   nudgeId?: number;
-  /** With `inline`: what Expo said for each phone, or null when nothing could be tried. */
-  onPush?: (sent: PushAttempt[] | null) => void;
+  /** A public address of a picture shown under the phone notification. */
+  image?: string;
+  /** What Expo said for each phone, or null when nothing could be tried. */
+  onPush?: (sent: PushAttempt[] | null) => void | Promise<void>;
 }
 
 // A service-role client is required because a notification is written for a
@@ -123,6 +125,23 @@ function serviceClient() {
   return createSupabaseClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+/** Phones another account is signed in on too, and the name to put in front there ("Vimal: New message"). */
+async function sharedPhones(sb: NonNullable<ReturnType<typeof serviceClient>>, userId: string, tokens: string[]): Promise<{ name: string; on: Set<string> }> {
+  const none = { name: '', on: new Set<string>() };
+  try {
+    const { data } = await sb.from('push_devices').select('expo_token').in('expo_token', tokens).neq('user_id', userId).is('disabled_at', null).limit(50);
+    if (!data?.length) return none;
+    const [person, brand] = await Promise.all([
+      sb.from('profiles').select('name').eq('id', userId).maybeSingle(),
+      sb.from('business_profiles').select('company_name').eq('user_id', userId).maybeSingle(),
+    ]);
+    const name = String((brand.data as { company_name?: string } | null)?.company_name?.trim() || (person.data as { name?: string } | null)?.name?.trim() || '');
+    return { name: name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name, on: new Set(data.map((d: { expo_token: string }) => d.expo_token)) };
+  } catch {
+    return none; // The message matters more than the name.
+  }
 }
 
 /**
@@ -144,6 +163,7 @@ async function sendPush(
   body: string,
   link: string | null,
   nudgeId?: number,
+  image?: string,
 ): Promise<PushAttempt[] | null> {
   try {
     // Push is a best-effort side channel: the user's action already succeeded
@@ -169,14 +189,17 @@ async function sendPush(
     }
     if (tokens.length === 0) return [];
 
+    const shared = await sharedPhones(sb, userId, tokens);
     const tickets = await sendExpoBatch(
       tokens.map((to) => ({
         to,
-        title,
+        title: shared.name && shared.on.has(to) ? `${shared.name}: ${title}` : title,
         body,
         // The mobile app reads this on tap to deep-link — see
         // lib/notification-link.ts's toMobileHref().
-        data: link || nudgeId ? { ...(link ? { link } : {}), ...(nudgeId ? { nudge_id: nudgeId } : {}) } : undefined,
+        // `account`: whose it is, so a tap opens that account (lib/push.ts).
+        data: { account: userId, ...(link ? { link } : {}), ...(nudgeId ? { nudge_id: nudgeId } : {}) },
+        ...(image ? { richContent: { image }, mutableContent: true } : {}),
       })),
       'expo_push',
     );
@@ -357,7 +380,7 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
     // Both swallow their own errors.
     const deliver = async () => {
       await Promise.all([
-        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId).then((sent) => input.onPush?.(sent)),
+        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId, input.image).then((sent) => input.onPush?.(sent)),
         maybeEmail(input, sb, notificationId),
       ]);
     };

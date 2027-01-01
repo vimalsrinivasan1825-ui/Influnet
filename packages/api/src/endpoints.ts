@@ -71,6 +71,8 @@ export function createEndpoints(api: ApiClient) {
         osVersion?: string;
         permission?: 'granted' | 'denied' | 'undetermined';
         quiet?: boolean;
+        /** Other accounts signed in on this phone. */
+        keep?: string[];
         deviceToken?: string;
       },
     ) => api.post<T>('/api/profile/push-token', { token, ...(meta ?? {}) }),

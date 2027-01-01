@@ -27,6 +27,9 @@ const BodySchema = z.object({
   permission: z.enum(['granted', 'denied', 'undetermined']).optional(),
   // An iPhone that takes notifications without a sound or a banner (migration 294).
   quiet: z.boolean().optional(),
+  // The other accounts signed in on this phone: they keep their notifications (migration 302).
+  // An app that does not send it has one account per phone.
+  keep: z.array(z.string().uuid()).max(20).optional(),
 });
 
 /** ios | android | unknown — never 'web', which push_devices refuses. */
@@ -74,6 +77,7 @@ export async function POST(req: Request) {
             p_permission: body.permission ?? 'granted',
             // Left out unless it is true, so a database before 294 still registers phones.
             ...(body.quiet ? { p_quiet: true } : {}),
+            ...(body.keep?.length ? { p_keep: body.keep } : {}),
           });
 
     if (!error) {

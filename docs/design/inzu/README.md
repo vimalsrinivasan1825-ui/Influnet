@@ -17,6 +17,8 @@ is the locked version: **every new picture is drawn from it**, never from an ear
 
 Drawn but not used in the app yet: `camera`, `link`, `money`, `search`, `waiting`, and `newyear` (the poster).
 
+Under phone notifications he stands on a pink wall: `node scripts/build-inzu-push.mjs` draws those from the originals here.
+
 ## Turning him off
 
 Admin → App cards & signup → **Inzu**. Phones follow within two minutes, at the next opening. The app asks
