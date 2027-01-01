@@ -238,6 +238,15 @@ describe('the designs that go with a topic', () => {
     }
   });
 
+  it('give a name of wide letters more room than a narrow one of the same length', () => {
+    const room = (key: (typeof NICHE_DESIGNS)[number]['key'], first: string, last: string) => Number(/<h1 style="--c:([\d.]+)/.exec(renderDesign(key, { ...person(), first, last, verified: false, badges: [] }, ART, { live: LIVE }))?.[1]);
+    for (const { key } of NICHE_DESIGNS) {
+      if (key === 'parenting') continue; // wooden blocks, all one width
+      expect(room(key, 'Mamma', 'Li'), key).toBeGreaterThan(room(key, 'Lilli', 'Li') * 1.3);
+      expect(room(key, 'José', 'Li'), key).toBe(room(key, 'Jose', 'Li'));
+    }
+  });
+
   it('use no class name that is also one of the website’s own styles', () => {
     // `ring` drew a white square around a page: Tailwind has a utility of that name.
     const taken = /^(ring|border|shadow|outline|blur|filter|transition|container|static|fixed|absolute|relative|sticky|block|inline|flex|grid|table|hidden|visible|truncate|underline|uppercase|italic|transform|resize|rounded|grow|shrink|invert|sepia|grayscale)$/;

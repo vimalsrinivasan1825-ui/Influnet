@@ -571,6 +571,8 @@ never sold: a creator gets the ones for their own topics once Instagram is verif
 - The looks are `docs/design/mobile-v3/niches/<key>.css` and the drawing is
   `packages/core/src/page-designs/niche-render.ts`. After either CSS changes, run
   `node scripts/build-page-designs.mjs` and commit what it writes for both clients.
+- Names are sized from the font's own letter widths, or "Mohammed" is cut off. After changing a
+  design's font or name size, run `node scripts/measure-name-widths.mjs`.
 - Pictures live in `apps/web/public/page-designs`. The app loads them by address; the
   website imports them in `design/art.ts`, because influnet.io only forwards `/_next/static`.
 - A new topic needs: `NICHES`, `NICHE_DESIGNS`, a CSS file, a `DRAW` entry, a font in

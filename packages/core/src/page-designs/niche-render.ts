@@ -9,11 +9,20 @@
  */
 import { BDG, I, LOGO, LV, OB, SO, TICK, box, esc, five, href, initial, len, letterList, paint, pic, proof, ratingsSay, safe, unesc, type DesignPictures, type LivePage } from './render';
 import type { NicheDesign } from './niches';
+import { NAME_WIDTHS } from './niche-widths';
 import type { DesignPerson } from './person';
 
 const LATIN = /^[\u0000-\u024F\u2000-\u206F]*$/;
 /** Room a word needs. Indian scripts fall back to the phone's own, wider letters. */
 const room = (w) => Math.max(1, Math.round(len(w) * (LATIN.test(unesc(w)) ? 1 : 1.9)));
+/**
+ * Room a name needs in this design's own letters: an M can be five times an i, so counting
+ * letters cut "Mohammed" off. `wide` is a row of NAME_WIDTHS, a letter each for A-Z then a-z.
+ */
+const wordRoom = (wide, w) => (!LATIN.test(unesc(w)) ? room(w) : [...unesc(w).normalize('NFD').replace(/\p{M}/gu, '')].reduce((sum, ch) => {
+  const at = /[A-Z]/.test(ch) ? ch.charCodeAt(0) - 65 : /[a-z]/.test(ch) ? ch.charCodeAt(0) - 71 : -1;
+  return sum + (at >= 0 ? (wide.charCodeAt(at) - 35) / 20 : ch === ' ' ? 0.5 : 1);
+}, 0));
 const ob = (name, cls = '') => `<img class="ob ${cls || name}" src="${OB}${name}" alt="" aria-hidden="true">`;
 const lazy = (live) => (live ? ' loading="lazy"' : '');
 const sec = (k, title, inner) => (inner ? `<section class="s s-${k}">${title ? `<h2>${title}</h2>` : ''}${inner}</section>` : '');
@@ -21,8 +30,13 @@ const sec = (k, title, inner) => (inner ? `<section class="s s-${k}">${title ? `
 const full = (p) => [p.first, p.last].filter(Boolean).join(' ');
 const face = (p, live, cls = 'dp') => `<img class="${cls}" src="${p.big || pic(p.dp, p.first)}" alt="${live ? full(p) : ''}"${live ? ' width="400" height="400" fetchpriority="high"' : ''}>`;
 const tick = (p, s = 22) => (p.verified || p.badges.includes('verified') ? TICK(s) : '');
-/** `--c` is the longer of the two words and `--n` both together, so a name is always set as large as it fits. */
-const name = (p, s) => `<h1 style="--c:${Math.max(room(p.first), room(p.last))};--n:${room(full(p))}"><span>${p.first}${p.last ? ' ' : tick(p, s)}</span>${p.last ? `<span>${p.last}${tick(p, s)}</span>` : ''}</h1>`;
+/** `--c` is the wider of the two words and `--n` both together, so a name is always set as large as it fits. */
+const name = (p, s) => {
+  const mark = tick(p, s), extra = mark ? 1.2 : 0;
+  const first = wordRoom(p.wide, p.first) + (p.last ? 0 : extra), last = p.last ? wordRoom(p.wide, p.last) + extra : 0;
+  const put = (n) => Math.max(1, n).toFixed(2);
+  return `<h1 style="--c:${put(Math.max(first, last))};--n:${put(first + last + (last ? 0.5 : 0))}"><span>${p.first}${p.last ? ' ' : mark}</span>${p.last ? `<span>${p.last}${mark}</span>` : ''}</h1>`;
+};
 const line = (p) => (p.line ? `<p class="line">${p.line}</p>` : '');
 const meta = (p) => (p.city || p.reply ? `<div class="meta">${p.city ? `<span>${I('pin', 15)}${p.city}</span>` : ''}${p.reply ? `<span>${I('clock', 15)}Replies ${p.reply}</span>` : ''}</div>` : '');
 const nav = (live) => (live?.embedded ? '<div class="nv gone"></div>' : `<div class="nv"><span class="mk"><img src="${LOGO}" alt=""><b>Influnet</b></span><button class="ib" aria-label="Share"${live ? ' data-share hidden' : ''}>${I('share', 19)}</button></div>`);
@@ -151,7 +165,7 @@ const DRAW = {
 };
 
 export function renderNiche(topic: NicheDesign, person: DesignPerson, art: DesignPictures, live?: LivePage): string {
-  const p = safe(person), on = live && safe(live);
+  const p = { ...safe(person), wide: NAME_WIDTHS[topic.key] }, on = live && safe(live);
   const { hero, main } = DRAW[topic.key](p, on);
   return paint(`<div class="nd n-${topic.key}${on ? '' : ' pv'}${on?.embedded ? ' em' : ''}"><div class="in"><header class="hero">${hero}</header><main class="body">${main}<div class="ft"><img src="${LOGO}" alt=""><span>influnet.io/${p.at}</span></div></main></div></div>`, art);
 }
