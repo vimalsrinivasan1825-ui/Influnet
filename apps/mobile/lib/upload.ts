@@ -133,6 +133,22 @@ export async function uploadImage(
   return { url: data.secure_url, publicId: data.public_id as string };
 }
 
+/** Puts a picked file at a one-time private address our server made. */
+async function putFile(url: string, file: PickedImage, type: string, what: string): Promise<void> {
+  const form = new FormData();
+  form.append('cacheControl', '3600');
+  await appendFile(form, '', { uri: file.uri, name: file.fileName || 'file', type });
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.timeout = 60_000;
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(proofProblem(xhr.status, xhr.responseText, what))));
+    xhr.onerror = () => reject(new Error('Network error during upload. Check your connection.'));
+    xhr.ontimeout = () => reject(new Error('The upload timed out. Please try again.'));
+    xhr.send(form);
+  });
+}
+
 /**
  * A payment screenshot. Not Cloudinary: it goes to the project's own private
  * storage, where only the two people on the project can open it. Returns the
@@ -142,19 +158,15 @@ export async function uploadPaymentProof(projectId: string, image: PickedImage):
   const type = image.mimeType === 'image/png' || image.mimeType === 'image/webp' ? image.mimeType : 'image/jpeg';
   const sign = await endpoints.signPaymentProof<{ path: string; upload_url: string }>(projectId, { content_type: type });
   if (!sign.ok || !sign.data) throw new Error(sign.error || 'Could not start the upload.');
-  const { path, upload_url } = sign.data;
+  await putFile(sign.data.upload_url, image, type, 'screenshot');
+  return sign.data.path;
+}
 
-  const form = new FormData();
-  form.append('cacheControl', '3600');
-  await appendFile(form, '', { uri: image.uri, name: image.fileName || 'payment', type });
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', upload_url);
-    xhr.timeout = 60_000;
-    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(proofProblem(xhr.status, xhr.responseText))));
-    xhr.onerror = () => reject(new Error('Network error during upload. Check your connection.'));
-    xhr.ontimeout = () => reject(new Error('The upload timed out. Please try again.'));
-    xhr.send(form);
-  });
-  return path;
+/** A registration paper or a photo of the shop. Private too: only our team can open it. */
+export async function uploadBusinessProof(file: PickedImage): Promise<string> {
+  const type = ['image/png', 'image/webp', 'application/pdf'].includes(file.mimeType ?? '') ? file.mimeType! : 'image/jpeg';
+  const sign = await endpoints.signBusinessProof<{ path: string; upload_url: string }>({ content_type: type });
+  if (!sign.ok || !sign.data) throw new Error(sign.error || 'Could not start the upload.');
+  await putFile(sign.data.upload_url, file, type, 'file');
+  return sign.data.path;
 }

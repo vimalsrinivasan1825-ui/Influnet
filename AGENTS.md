@@ -257,6 +257,23 @@ campaign**. Do not "tighten" the request rule to approved-only without asking. A
 new write path for either table needs no new check (the triggers cover it), but its
 route should still return a clear 403 rather than surface the trigger's error.
 
+## A business shows it is real, and a person decides
+
+Migration 301. A brand sends one registration paper, or any two of: GST number, website or
+social page, office location, photo of the shop, confirmed company email. The rule and every
+word are in `packages/core/src/business-proof.ts`; `lib/business-check.ts` does the rest.
+
+- **Being enough approves nobody.** It only lets them send it. Approval stays
+  `approval_status`, set by the team, and the rules of migration 164 are unchanged.
+- **`business_proofs`, `business_checks` and the `business-proofs` bucket are closed to every
+  login**, team members and Claude included. Never add a policy, a grant or a public URL. A file
+  opens only through `POST /api/admin/businesses/proof`, which writes the audit entry first.
+- Files go with the account (`removeBusinessFiles()`); if they cannot be removed, neither is it.
+- A decision carries the `sent_at` that was looked at, so nobody approves what has changed since.
+- The installed app has no location of its own. `lib/office-place.ts` opens `/office-pin/<token>` in
+  the phone's browser; `office-place.web.ts` asks the browser directly.
+- We promise an answer in 2 business days (`businessCheckDue()`, Monday to Friday).
+
 ## A paid lookup waits 24 hours
 
 Reading a social account costs money each time. Anything a person can press that does

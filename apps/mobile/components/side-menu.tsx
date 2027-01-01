@@ -155,6 +155,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const { height } = useWindowDimensions();
 
   const profile = useSession((s) => s.profile);
+  const approved = profile?.approval_status === 'approved';
   const levelUp = useLevelUp((s) => s.levelUp);
   const locked = useInstagramLocked();
   const toVerify = locked || (!!levelUp && !levelByNumber(levelUp.level));
@@ -243,7 +244,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
             {paid ? <Row height={row} icon={Wallet} title="Paid to creators" figure={formatCompactCurrency(paid)} onPress={() => go({ pathname: '/insights', params: { show: 'money' } })} /> : null}
             <Rule />
             <Row height={row} icon={Search} title="Find a creator" onPress={() => go('/search')} />
-            <Row height={row} icon={BadgeCheck} title="Verify business email" onPress={() => go('/verify-business-email' as Href)} />
+            {approved ? null : <Row height={row} icon={BadgeCheck} title="Verify your business" onPress={() => go('/business-verification')} />}
           </>
         )}
         <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>

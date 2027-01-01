@@ -326,14 +326,15 @@ function BusinessSignupContent() {
   };
 
   if (verifyStage) {
-    const goOn = () => router.push(nextParam);
+    // Nowhere else to be: the next step is the rest of what shows a business is real.
+    const goOn = () => router.push(nextParam === "/dashboard" ? "/dashboard/business-check" : nextParam);
     return (
       <div className="relative flex min-h-[100dvh] items-center justify-center bg-surface px-4 py-6">
         <div className="flex w-full max-w-lg flex-col gap-4">
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight text-content">Verify your business email</h1>
             <p className="mt-1.5 text-sm text-content-soft">
-              Your account is ready. Confirm this address to raise your verification score. You can skip this and do it later from Settings.
+              Your account is ready. Confirm this address and it can count towards verifying your business. You can skip this and do it later from Settings.
             </p>
           </div>
           <div className="rounded-xl border border-hairline bg-surface-card p-6 shadow-[var(--shadow-raised)]">

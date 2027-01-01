@@ -132,10 +132,10 @@ export function buildSetupSteps({
     },
     {
       key: 'approved',
-      label: 'Get approved',
-      payoff: 'Approval is what unlocks messaging creators directly.',
+      label: 'Get your business verified',
+      payoff: 'Then you can post campaigns.',
       done: approved,
-      href: '/profile',
+      href: '/business-verification',
     },
     {
       key: 'first',
@@ -171,7 +171,7 @@ export function setupSlide(steps: SetupStep[], isCreator: boolean, open: (href: 
     art: (isCreator ? null : BUSINESS_SCENE[next.key]) ?? SCENE[next.key] ?? SCENE.verify,
     title: last ? (isCreator ? 'Apply to a campaign' : 'Post a campaign') : next.label,
     body: `Step ${steps.indexOf(next) + 1} of ${steps.length} to your first ${isCreator ? 'collab' : 'creator'}`,
-    button: last ? (isCreator ? 'See campaigns' : 'Create one') : next.key === 'approved' ? 'Open profile' : 'Start',
+    button: last ? (isCreator ? 'See campaigns' : 'Create one') : 'Start',
     onPress: () => open(next.href),
   };
   return { step: next.key, slide };

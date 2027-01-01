@@ -370,3 +370,25 @@ helped, Talk to a person. No AI.
 - To teach it an answer, add a question to `app-help.ts`; Home's search learns it too.
 - Off switch, no deploy: `support_auto` in `feature_flags`. No row means on.
 
+## Checking a business (migration 301)
+
+**Approvals** has two lists for businesses.
+
+- **Businesses to check.** They sent their details and are waiting for you. The soonest promise is
+  first: "Answer today" is due by 7 in the evening, "Late" is past it. Press **Open** to see a paper, a
+  photo or the place on a map. Every opening is written in the audit log. Then choose:
+  - **Approve**: they get the tick, and can post campaigns.
+  - **Ask for one fix**: write what is wrong and pick what they have to send again.
+  - **Reject**: write why. They may send new details later, and then come back to this list.
+- **Businesses not finished.** They joined but have not sent enough. Pick some or all and press
+  **Ask for what is missing**. It first says how many would be asked and who is left out (asked in the
+  last 3 days, suspended, test accounts), and sends only after you say yes. Not between 9 in the
+  evening and 9 in the morning. To try it, pick only test accounts.
+
+What is enough: one registration paper, or any two of GST number, website or social page, office
+location, photo with the name board, confirmed company email. Look at whether the name on the paper
+matches the business. A GST number can be looked up free on the government's GST site.
+
+Opening files needs **manage** on Approvals, and is refused to anyone who has email, phone or
+location hidden, because a paper shows all three.
+

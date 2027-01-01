@@ -45,6 +45,7 @@ describe('a website address on a phone', () => {
     ['/dashboard/requests?id=r1', '/m/requests/r1'],
     ['/dashboard/campaigns/c1', '/m/campaigns/c1'],
     ['/dashboard/billing', '/m/billing'],
+    ['/dashboard/business-check', '/m/business-verification'],
     ['/signup', '/m/signup'],
     ['/signup/influencer', '/m/signup/creator'],
     ['/signup/business', '/m/signup/business'],

@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { removeBusinessFiles } from './business-check';
 import { logger } from './logger';
 import { deleteStreamChannels, deleteStreamUser } from './stream';
 
@@ -121,6 +122,15 @@ export async function hardDeleteAccount(
   serviceClient: any,
   userId: string,
 ): Promise<HardDeleteResult> {
+  // The papers a business sent us are files, which no cascade reaches. Gone first, and
+  // for certain: an account must not be deleted while its documents stay behind (301).
+  try {
+    await removeBusinessFiles(userId);
+  } catch (e) {
+    logger.error('[account-deletion] could not remove business documents', { userId, err: e });
+    return { ok: false, error: 'Could not remove the documents of this account' };
+  }
+
   const { data: parts } = await serviceClient
     .from('conversation_participants')
     .select('conversation_id')

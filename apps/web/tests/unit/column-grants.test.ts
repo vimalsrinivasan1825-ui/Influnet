@@ -55,6 +55,7 @@ const refused = (table: string, column: string) =>
 const SERVICE_ROLE_FILES = [
   /^app\/api\/admin\//, // withAdmin / withSuperAdmin hand back a service client
   /^app\/api\/projects\/\[id\]\/documents\/route\.tsx$/, // `admin` client
+  /^lib\/business-check\.ts$/, // db() is always the service client
   /^lib\/first-collab\.ts$/, // db() is always the service client
   /^lib\/mcp\/actions\.ts$/, // describe(sb) receives the service client
   /^lib\/reminders\.ts$/, // db() is always the service client

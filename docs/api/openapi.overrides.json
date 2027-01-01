@@ -948,5 +948,212 @@
   },
   "POST /api/app-cards": {
     "summary": "Record that a card was shown or tapped."
+  },
+  "GET /api/business-check": {
+    "summary": "What a brand sent to be verified, and what is missing. Files are described, never linked.",
+    "responses": {
+      "200": {
+        "description": "The check.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "check": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "sent",
+                        "fix",
+                        "verified",
+                        "rejected"
+                      ]
+                    },
+                    "enough": {
+                      "type": "boolean"
+                    },
+                    "more": {
+                      "type": "integer"
+                    },
+                    "done": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    },
+                    "email": {
+                      "type": "boolean"
+                    },
+                    "details": {
+                      "type": "object"
+                    },
+                    "paper": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "photo": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "place": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "sent_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "due_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "fix_note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "fix_kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/business-check": {
+    "summary": "Save a detail, a file, a place, or send everything for checking.",
+    "responses": {
+      "200": {
+        "description": "The check after the change.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "check": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "sent",
+                        "fix",
+                        "verified",
+                        "rejected"
+                      ]
+                    },
+                    "enough": {
+                      "type": "boolean"
+                    },
+                    "more": {
+                      "type": "integer"
+                    },
+                    "done": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    },
+                    "email": {
+                      "type": "boolean"
+                    },
+                    "details": {
+                      "type": "object"
+                    },
+                    "paper": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "photo": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "place": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "sent_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "due_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "fix_note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "fix_kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/business-check/upload": {
+    "summary": "A one-time private address for one paper or photo.",
+    "responses": {
+      "200": {
+        "description": "Upload address.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "upload_url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/business-check/pin": {
+    "summary": "A page for the phone's browser that can save one office location, once, for 15 minutes.",
+    "responses": {
+      "200": {
+        "description": "The page.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

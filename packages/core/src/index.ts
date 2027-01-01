@@ -49,3 +49,4 @@ export * from './campaign-moment';
 export * from './campaign-project';
 export * from './app-help';
 export * from './support-auto';
+export * from './business-proof';

@@ -11,6 +11,8 @@ const stream = vi.hoisted(() => ({
   deleteStreamChannels: vi.fn(),
 }));
 vi.mock('@/lib/stream', () => stream);
+const files = vi.hoisted(() => ({ removeBusinessFiles: vi.fn() }));
+vi.mock('@/lib/business-check', () => files);
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { hardDeleteAccount } from '@/lib/account-deletion';
@@ -45,8 +47,18 @@ function fakeClient(opts: { participants: string[]; stillThere: string[]; delete
 
 beforeEach(() => {
   vi.clearAllMocks();
+  files.removeBusinessFiles.mockResolvedValue(undefined);
   stream.deleteStreamUser.mockResolvedValue({ ok: true });
   stream.deleteStreamChannels.mockResolvedValue({ deleted: 0 });
+});
+
+describe('hardDeleteAccount → documents', () => {
+  it('keeps the account when its documents could not be removed', async () => {
+    files.removeBusinessFiles.mockRejectedValue(new Error('storage down'));
+    const c = fakeClient({ participants: [], stillThere: [] });
+    expect((await hardDeleteAccount(c, 'user-1')).ok).toBe(false);
+    expect(c.auth.admin.deleteUser).not.toHaveBeenCalled();
+  });
 });
 
 describe('hardDeleteAccount → Stream', () => {

@@ -3,7 +3,7 @@
 /** How a campaign looks in a list: a row in your own, a picture tile on the board. */
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { campaignBrandName, campaignDaysLeft, campaignPay, type CampaignRow } from '@influnet/core';
+import { BUSINESS_WAIT, campaignBrandName, campaignDaysLeft, campaignPay, type CampaignRow } from '@influnet/core';
 import { artSrc, campaignArt } from '@/lib/campaign-art';
 import { cn } from '@/lib/utils';
 import { PlatformMark } from '@/components/dashboard/platform-mark';
@@ -61,9 +61,9 @@ export function ApprovalNote({ status }: { status: string }) {
   const no = status === 'rejected';
   return (
     <div className="flex flex-col gap-1 rounded-3xl bg-surface-subtle p-5">
-      <p className="font-extrabold text-content">{no ? 'Your business was not approved' : 'We are still checking your business'}</p>
-      <p className="text-content-soft">{no ? 'You cannot post a campaign. Write to support if this looks wrong.' : 'You can post a campaign as soon as it is approved, usually in 1 to 2 working days.'}</p>
-      {no && <Link href="/dashboard/support" className="mt-1 w-fit font-bold text-brand-strong hover:underline">Write to support</Link>}
+      <p className="font-extrabold text-content">{no ? 'We could not verify your business' : 'Verify your business first'}</p>
+      <p className="text-content-soft">You can post a campaign as soon as it is verified. {BUSINESS_WAIT}</p>
+      <Link href="/dashboard/business-check" className="mt-1 w-fit font-bold text-brand-strong hover:underline">Verify my business</Link>
     </div>
   );
 }

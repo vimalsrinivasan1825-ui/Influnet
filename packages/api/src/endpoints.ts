@@ -338,6 +338,13 @@ export function createEndpoints(api: ApiClient) {
     listProjectPayments: <T = unknown>(id: string) => api.get<T>(`/api/projects/${id}/payments`),
     createProjectPayment: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/payments`, body),
+    /** What a brand sent so that we can check it is real, and what is missing (migration 301). */
+    getBusinessCheck: <T = unknown>() => api.get<T>('/api/business-check'),
+    /** details, file, place, remove, send or take_back. Answers the same as the GET. */
+    businessCheck: <T = unknown>(body: { action: string; [k: string]: unknown }) => api.post<T>('/api/business-check', body),
+    signBusinessProof: <T = unknown>(body: { content_type: string }) => api.post<T>('/api/business-check/upload', body),
+    /** A page in the phone's own browser that can save one pin. */
+    startOfficePin: <T = unknown>() => api.post<T>('/api/business-check/pin', {}),
     /** Where to upload the payment screenshot. PUT the file to `upload_url`, then send `path`. */
     signPaymentProof: <T = unknown>(id: string, body: { content_type: string }) =>
       api.post<T>(`/api/projects/${id}/payments/outside/proof`, body),

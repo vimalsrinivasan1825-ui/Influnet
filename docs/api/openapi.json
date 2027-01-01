@@ -48,6 +48,9 @@
       "name": "business"
     },
     {
+      "name": "business-check"
+    },
+    {
       "name": "businesses"
     },
     {
@@ -918,6 +921,119 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/businesses/ask": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_businesses_ask",
+        "summary": "Asks businesses for what is still missing, by notification and email.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Approvals** (`approvals`).\n\n**Rate limits:** `admin:business-ask` 60/600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/businesses/ask/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "approvals",
+        "x-rate-limits": [
+          {
+            "bucket": "admin:business-ask",
+            "limit": 60,
+            "windowSeconds": 600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/businesses/fix": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_businesses_fix",
+        "summary": "Asks a business for one thing before it can be verified.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Approvals** (`approvals`).\n\n**Source:** `apps/web/src/app/api/admin/businesses/fix/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "approvals",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/businesses/proof": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "post_admin_businesses_proof",
+        "summary": "Opens one paper, photo or place a business sent.",
+        "description": "**Access:** Admin console member. GET needs `view` on the section, other methods need `manage`. Super admins always pass. Section: **Approvals** (`approvals`).\n\n**Rate limits:** `admin:business-proof` 60/600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/admin/businesses/proof/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "admin",
+        "x-admin-section": "approvals",
+        "x-rate-limits": [
+          {
+            "bucket": "admin:business-proof",
+            "limit": 60,
+            "windowSeconds": 600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -5108,6 +5224,341 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/business-check/pin/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "business-check"
+        ],
+        "operationId": "post_business_check_pin_by_token",
+        "summary": "Saves the one pin a business chose to share, from the page the app opened.",
+        "description": "**Access:** Public: no sign-in required.\n\n**Rate limits:** `business:pin-save` 10/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/business-check/pin/[token]/route.ts`",
+        "security": [],
+        "x-access": "public",
+        "x-rate-limits": [
+          {
+            "bucket": "business:pin-save",
+            "limit": 10,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/business-check/pin": {
+      "post": {
+        "tags": [
+          "business-check"
+        ],
+        "operationId": "post_business_check_pin",
+        "summary": "A page for the phone's browser that can save one office location, once, for 15 minutes.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `business:pin` 10/600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/business-check/pin/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "business:pin",
+            "limit": 10,
+            "windowSeconds": 600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/business-check": {
+      "get": {
+        "tags": [
+          "business-check"
+        ],
+        "operationId": "get_business_check",
+        "summary": "What a brand sent to be verified, and what is missing. Files are described, never linked.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `business:check` 30/60s, `business:check-send` 10/3600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/business-check/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "business:check",
+            "limit": 30,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "business:check-send",
+            "limit": 10,
+            "windowSeconds": 3600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "check": {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "sent",
+                            "fix",
+                            "verified",
+                            "rejected"
+                          ]
+                        },
+                        "enough": {
+                          "type": "boolean"
+                        },
+                        "more": {
+                          "type": "integer"
+                        },
+                        "done": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "boolean"
+                          }
+                        },
+                        "email": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        },
+                        "paper": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "photo": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "place": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "sent_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "due_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "fix_note": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "fix_kinds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "business-check"
+        ],
+        "operationId": "post_business_check",
+        "summary": "Save a detail, a file, a place, or send everything for checking.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `business:check` 30/60s, `business:check-send` 10/3600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/business-check/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "business:check",
+            "limit": 30,
+            "windowSeconds": 60
+          },
+          {
+            "bucket": "business:check-send",
+            "limit": 10,
+            "windowSeconds": 3600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "check": {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "sent",
+                            "fix",
+                            "verified",
+                            "rejected"
+                          ]
+                        },
+                        "enough": {
+                          "type": "boolean"
+                        },
+                        "more": {
+                          "type": "integer"
+                        },
+                        "done": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "boolean"
+                          }
+                        },
+                        "email": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        },
+                        "paper": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "photo": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "place": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "sent_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "due_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "fix_note": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "fix_kinds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/business-check/upload": {
+      "post": {
+        "tags": [
+          "business-check"
+        ],
+        "operationId": "post_business_check_upload",
+        "summary": "A one-time private address for one paper or photo.",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `business:upload` 20/600s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/business-check/upload/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "business:upload",
+            "limit": 20,
+            "windowSeconds": 600
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "upload_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

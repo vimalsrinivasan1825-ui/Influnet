@@ -312,6 +312,7 @@ export default function RootLayout() {
               <Stack.Screen name="support/index" options={{ headerShown: false, ...whiteScreen }} />
               <Stack.Screen name="support/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="feedback" options={{ title: 'Send feedback' }} />
+              <Stack.Screen name="business-verification" options={{ title: 'Verify your business', ...whiteScreen }} />
               <Stack.Screen name="verify-business-email" options={{ title: 'Business email' }} />
               <Stack.Screen name="billing" options={{ title: 'Plan & billing' }} />
               {/* Owns its header: round buttons over the medal. */}
