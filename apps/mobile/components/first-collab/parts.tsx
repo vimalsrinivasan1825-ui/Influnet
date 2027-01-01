@@ -3,7 +3,7 @@ import { useState, type ReactNode, type RefObject } from 'react';
 import { Pressable, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Check, ChevronRight, Minus, X } from 'lucide-react-native';
+import { Check, ChevronRight, Minus, ShieldCheck, X } from 'lucide-react-native';
 import {
   collabSay, dayLabel, LATER_KEYS, REEL_CHECK_TEXT, reelIdeaTitle, type FirstCollab, type FirstCollabTerms, type LaterReason, type ReelCheck,
 } from '@influnet/core';
@@ -57,23 +57,40 @@ export function RewardCard({ c, terms }: { c: FirstCollab; terms: FirstCollabTer
   );
 }
 
+/** The one rule: the reel stays up. Said before they start and for as long as Pro runs. */
+export function KeepCard({ c, terms }: { c: FirstCollab; terms: FirstCollabTerms }) {
+  const t = useTheme();
+  return (
+    <WhiteCard style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.brandSoft }}>
+        <ShieldCheck size={22} color={t.color.brandStrong} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt variant="title3">{collabSay(terms, 'keep_title', c)}</Txt>
+        <Txt variant="footnote" tone="soft">{collabSay(terms, 'keep_body', c)}</Txt>
+      </View>
+    </WhiteCard>
+  );
+}
+
 const ORDER = ['offered', 'accepted', 'planned', 'counting', 'won'];
 
 /** The five steps, with a tick on what is done. */
 export function CollabSteps({ c, t: terms }: { c: FirstCollab; t: FirstCollabTerms }) {
   const t = useTheme();
-  const at = c.status === 'missed' ? 3 : ORDER.indexOf(c.status);
+  // The reel is step 3 until it is right: then Pro is done, and the goal is what is left.
+  const at = c.status === 'missed' || c.status === 'counting' ? 2 : c.status === 'won' ? 4 : ORDER.indexOf(c.status);
   const steps = [
     { title: collabSay(terms, 'step_yes', c), note: null },
     { title: collabSay(terms, 'step_plan', c), note: c.idea ? `${reelIdeaTitle(c.idea, terms)}, ${dayLabel(c.post_on)}` : null },
     { title: collabSay(terms, 'step_post', c), note: null },
-    { title: collabSay(terms, 'step_views', c), note: c.status === 'counting' || c.status === 'missed' ? `${c.views.toLocaleString('en-IN')} so far` : null },
     { title: collabSay(terms, 'step_reward', c), note: null },
+    { title: collabSay(terms, 'step_views', c), note: c.views > 0 ? `${c.views.toLocaleString('en-IN')} so far` : 'A challenge, if you like' },
   ];
   return (
     <WhiteCard style={{ gap: 0, paddingVertical: 8 }}>
       {steps.map((s, i) => {
-        const done = c.status === 'won' || i < at;
+        const done = i === 4 ? !!c.goal_reached_at : i < at;
         const now = !done && i === at;
         return (
           <View key={i} accessible accessibilityLabel={`Step ${i + 1}, ${s.title}. ${done ? 'Done' : now ? 'You are here' : 'Later'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 }}>
@@ -105,7 +122,7 @@ export function ReelChecks({ checks }: { checks: ReelCheck[] }) {
             <Icon size={20} color={color} strokeWidth={2.6} />
             <View style={{ flex: 1 }}>
               <Txt variant="callout">{k.ok === null ? text.name : k.ok ? text.good : text.bad}</Txt>
-              {k.ok === true ? null : <Txt variant="footnote" tone="muted">{k.ok === null ? 'Our team checks this one.' : text.fix}</Txt>}
+              {k.ok === true ? null : <Txt variant="footnote" tone="muted">{k.ok === null ? 'We are still looking at this one.' : text.fix}</Txt>}
             </View>
           </View>
         );

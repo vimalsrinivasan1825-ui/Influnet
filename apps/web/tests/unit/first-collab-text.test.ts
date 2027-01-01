@@ -5,10 +5,10 @@ import {
 } from '@influnet/core';
 import { COLLAB_SITUATIONS, sampleState } from '@/lib/collab-sample';
 
-const terms: FirstCollabTerms = { min_followers: 10_000, post_days: 14, count_days: 14, reward_months: 12, consolation_months: 1, pro_price: '₹999 a month' };
+const terms: FirstCollabTerms = { min_followers: 10_000, post_days: 14, reward_months: 12, grace_days: 2, pro_price: '₹999 a month' };
 const c: FirstCollab = {
   status: 'planned', attempt: 1, followers: 14_200, goal_views: 5000, offered_at: '', seen_at: null, accepted_at: null, post_by: null, idea: 'day', post_on: '2026-12-30',
-  reel_url: null, reel_checks: null, posted_at: null, count_until: null, views: 3180, proof_status: null, proof_views: null, proof_note: null, reward_until: null, reward_manual: false,
+  reel_url: null, reel_checks: null, posted_at: null, count_until: null, views: 3180, proof_status: null, proof_views: null, proof_note: null, reward_until: null, reward_manual: false, reel_due_at: '2027-01-03T06:00:00Z',
 };
 const withText = (text: Partial<Record<CollabTextKey, string>>): FirstCollabTerms => ({ ...terms, copy: { text, art: {} } });
 const BASE = 'https://db.example/storage/v1/object/public/app-images/';

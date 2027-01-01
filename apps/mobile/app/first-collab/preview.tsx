@@ -46,7 +46,7 @@ export default function FirstCollabPreview() {
   if (!show) return null;
   return (
     // A new screen starts from its top; typing keeps the place.
-    <CollabPreviewContext.Provider value={show} key={`${show.screen}:${show.state.collab?.status}:${show.state.collab?.post_on}:${show.state.collab?.attempt}:${show.state.collab?.proof_status}`}>
+    <CollabPreviewContext.Provider value={show} key={`${show.screen}:${show.state.collab?.status}:${show.state.collab?.post_on}:${show.state.collab?.attempt}:${show.state.collab?.reel_state}:${show.state.collab?.goal_reached_at ? 1 : 0}`}>
       {show.screen === 'chat' || show.screen === 'answers' ? <FirstCollabChat /> : show.screen === 'card' ? <Cards show={show} /> : <FirstCollabScreen />}
     </CollabPreviewContext.Provider>
   );
@@ -59,7 +59,8 @@ function Cards({ show }: { show: CollabPreview }) {
   if (!c) return null;
   const looks: Partial<FirstCollab>[] = [
     { status: 'offered' }, { status: 'accepted' }, { status: 'planned', post_on: indiaDay(3) }, { status: 'planned', post_on: indiaDay() }, { status: 'planned', post_on: indiaDay(-2) },
-    { status: 'counting', views: 3180 }, { status: 'won', views: c.goal_views }, { status: 'missed', views: 3180 },
+    { status: 'counting' }, { status: 'counting', reel_checks: [{ key: 'ad', ok: false }] }, { status: 'won' },
+    { status: 'won', reel_state: 'missing', reel_due_at: new Date(Date.now() + 2 * 86_400_000).toISOString() }, { status: 'missed' },
   ];
   return (
     <ScreenScroll contentContainerStyle={{ gap: t.spacing.lg, paddingTop: 24 }}>

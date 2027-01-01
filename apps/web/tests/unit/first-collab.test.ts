@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  checkReel, collabChat, collabLetter, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS,
+  checkReel, collabChat, collabLetter, COLLAB_QUESTIONS, collabQuestion, dayLabel, firstCollabCard, followersShort, indiaDay, NUDGE_REASONS, nudgeText, parseReelLink, QUICK_QUESTIONS, reelNeeds,
   type FirstCollab, type FirstCollabTerms,
 } from '@influnet/core';
 
-const terms: FirstCollabTerms = { min_followers: 10_000, post_days: 14, count_days: 14, reward_months: 12, consolation_months: 1 };
+const terms: FirstCollabTerms = { min_followers: 10_000, post_days: 14, reward_months: 12, grace_days: 2 };
 const collab: FirstCollab = {
   status: 'offered', attempt: 1, followers: 14_200, goal_views: 5000, offered_at: '2026-12-27T00:00:00Z', seen_at: null, accepted_at: null, post_by: null, idea: null, post_on: null,
   reel_url: null, reel_checks: null, posted_at: null, count_until: null, views: 0, proof_status: null, proof_views: null, proof_note: null, reward_until: null, reward_manual: false,
@@ -28,6 +28,7 @@ describe('checkReel', () => {
   const ok = (r: Parameters<typeof checkReel>[0]) => Object.fromEntries(checkReel(r, want).map((k) => [k.key, k.ok]));
   it('passes a good reel', () => expect(ok({ owner: 'Maya', caption: '#ad my page on @influnet', takenAt: '2026-12-22T00:00:00Z' })).toEqual({ account: true, date: true, tag: true, ad: true }));
   it('names what is wrong', () => expect(ok({ owner: 'other', caption: 'love #adventure', takenAt: '2026-12-01T00:00:00Z' })).toEqual({ account: false, date: false, tag: false, ad: false }));
+  it('takes a reel uploaded the evening before they said yes', () => expect(ok({ owner: 'maya', caption: '#ad @influnet', takenAt: '2026-12-19T10:00:00Z' }).date).toBe(true));
   it('says not known, never wrong, when Instagram could not be read', () => expect(ok(null)).toEqual({ account: null, date: null, tag: null, ad: null }));
 });
 
@@ -40,8 +41,34 @@ describe('the guided chat', () => {
   it('is rebuilt in the order things happened, and ignores what it does not know', () => {
     const chat = collabChat({ collab, terms, trail: [{ kind: 'question', detail: 'what' }, { kind: 'accept', detail: null }, { kind: 'plan', detail: 'day 2026-12-30' }, { kind: 'new_thing', detail: null }] }, 'Maya');
     expect(chat.map((l) => l.from)).toEqual(['influnet', 'influnet', 'me', 'influnet', 'me', 'influnet', 'me', 'influnet']);
-    expect(chat[1].text).toContain('5,000 views');
+    expect(chat[1].text).toContain('keep it up');
     expect(chat[6].text).toContain('Wed, 30 Dec');
+  });
+});
+
+describe('the deal', () => {
+  const said = (c: FirstCollab, keys: string[]) => keys.map((k) => collabQuestion(k)!.a(c, terms)).join(' ');
+  it('never makes Pro depend on the views, and always says the reel must stay', () => {
+    expect(said(collab, ['get', 'goal', 'miss'])).toMatch(/keep Pro|Pro stays/);
+    for (const k of ['get', 'delete']) expect(said(collab, [k])).toMatch(/up/);
+    for (const p of [{}, { status: 'accepted' }] as Partial<FirstCollab>[]) expect(collabLetter({ ...collab, ...p }, terms, 'Maya')!.body).not.toMatch(/reach|views/);
+    expect(collabLetter(collab, terms, 'Maya')!.body).toMatch(/check it every day.*free Pro ends/);
+  });
+  it('tells the states of a reel apart', () => {
+    const at = (p: Partial<FirstCollab>) => reelNeeds({ ...collab, ...p });
+    expect(at({})).toBeNull();
+    expect(at({ status: 'counting' })).toBe('reading');
+    expect(at({ status: 'counting', reel_checks: [{ key: 'tag', ok: null }] })).toBe('reading');
+    expect(at({ status: 'counting', reel_checks: [{ key: 'tag', ok: false }] })).toBe('fix');
+    expect(at({ status: 'counting', reel_state: 'missing' })).toBe('lost');
+    expect(at({ status: 'won', reel_state: 'missing' })).toBe('gone');
+    expect(at({ status: 'won', reel_state: 'up' })).toBeNull();
+    expect(at({ status: 'missed', reel_state: 'ended' })).toBe('removed');
+  });
+  it('tells in the chat what happened to the reel', () => {
+    const chat = collabChat({ collab: { ...collab, status: 'missed' }, terms, trail: ['fix', 'warn', 'back', 'ended', 'later_kind'].map((detail) => ({ kind: 'reel', detail })) }, 'Maya').slice(2).map((l) => l.text);
+    expect(chat).toHaveLength(4);
+    expect(chat[1]).toContain('within 2 days');
   });
 });
 
@@ -62,14 +89,17 @@ describe('getting help', () => {
 describe('the letter to someone whose phone cannot be reached', () => {
   const at = (p: Partial<FirstCollab>, name: string | null = 'Maya Rao') => collabLetter({ ...collab, ...p }, terms, name, '2026-12-27');
   it('has words for every step that is still open, and none for a finished one', () => {
-    for (const p of [{}, { status: 'accepted' }, { status: 'planned', post_on: '2026-12-29' }, { status: 'planned', post_on: '2026-12-20' }, { status: 'planned' }, { status: 'counting' }, { status: 'missed' }] as Partial<FirstCollab>[]) {
+    for (const p of [{}, { status: 'accepted' }, { status: 'planned', post_on: '2026-12-29' }, { status: 'planned', post_on: '2026-12-20' }, { status: 'planned' }, { status: 'missed' }, { status: 'missed', attempt: 2 },
+      { status: 'counting', reel_state: 'missing' }, { status: 'counting', reel_checks: [{ key: 'ad', ok: false }] }, { status: 'won', reel_state: 'missing', reel_due_at: '2027-01-02T20:00:00Z' }] as Partial<FirstCollab>[]) {
       const l = at(p)!;
       expect(l.title.length).toBeLessThanOrEqual(120);
       expect(l.body).toMatch(/^Hi Maya, /);
       expect(`${l.title}${l.body}`).not.toMatch(/undefined|null|NaN| {2}/);
     }
     expect(at({ status: 'won' })).toBeNull();
-    expect(at({ status: 'missed', attempt: 2 })).toBeNull();
+    expect(at({ status: 'counting' })).toBeNull();
+    // 20:00 UTC is already the next day in India.
+    expect(at({ status: 'won', reel_state: 'missing', reel_due_at: '2027-01-02T20:00:00Z' })!.body).toContain('Sun, 3 Jan');
   });
   it('says the right day, and greets someone without a name', () => {
     expect(at({ status: 'planned', post_on: '2026-12-29' })!.body).toContain('Tue, 29 Dec');
@@ -84,9 +114,12 @@ describe('the card', () => {
     expect(at({})).toBe(true);
     expect(at({ status: 'planned', post_on: '2026-12-29' })).toBe(false);
     expect(at({ status: 'planned', post_on: '2026-12-27' })).toBe(true);
-    expect(at({ status: 'counting', proof_status: 'pending' })).toBe(false);
-    expect(at({ status: 'counting' })).toBe(true);
-    expect(at({ status: 'missed', attempt: 2 })).toBe(false);
+    expect(at({ status: 'counting' })).toBe(false);
+    expect(at({ status: 'counting', reel_checks: [{ key: 'tag', ok: false }] })).toBe(true);
+    expect(at({ status: 'counting', reel_state: 'missing' })).toBe(true);
+    expect(at({ status: 'won', reel_state: 'up' })).toBe(false);
+    expect(at({ status: 'won', reel_state: 'missing' })).toBe(true);
+    expect(at({ status: 'missed', attempt: 2 })).toBe(true);
   });
   it('writes numbers and days the short way', () => {
     expect([999, 10_000, 14_250, 1_250_000].map(followersShort)).toEqual(['999', '10K', '14.2K', '1.2M']);
@@ -103,7 +136,7 @@ describe('reminders', () => {
     const claim = sql.slice(sql.indexOf('options AS ('), sql.indexOf('scored AS ('));
     const picked = [...claim.matchAll(/\d, '([a-z]+)'(?:,| AS reason)/g)].map((m) => m[1]);
     expect(picked.length).toBeGreaterThanOrEqual(7);
-    const collabSteps = ['tomorrow', 'today', 'late', 'final', 'offered', 'accepted', 'counting'].map((s) => `collab_${s}`);
+    const collabSteps = ['tomorrow', 'today', 'late', 'offered', 'accepted', 'counting'].map((s) => `collab_${s}`);
     for (const r of [...picked, 'streak', 'star', ...collabSteps]) expect(NUDGE_REASONS, r).toContain(r);
   });
   it('fits a lock screen, never says undefined, and never repeats two days running', () => {

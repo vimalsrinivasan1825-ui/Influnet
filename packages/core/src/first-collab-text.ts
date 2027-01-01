@@ -17,9 +17,9 @@ export const COLLAB_SCREENS = [
   { key: 'later', title: 'Not now', note: 'When they put it off' },
   { key: 'plan', title: 'Pick an idea', note: 'After they say yes' },
   { key: 'post', title: 'Post the reel', note: 'From the plan to the link' },
-  { key: 'count', title: 'Counting views', note: 'While the reel is running' },
-  { key: 'won', title: 'They won', note: 'The goal is reached' },
-  { key: 'missed', title: 'Goal missed', note: 'With one more try' },
+  { key: 'count', title: 'Reading the reel', note: 'From the link until Pro starts' },
+  { key: 'won', title: 'They have Pro', note: 'While the reel stays up' },
+  { key: 'missed', title: 'Reel removed', note: 'Pro was taken back' },
   { key: 'chat', title: 'Guided chat', note: 'What Influnet says at each step' },
   { key: 'answers', title: 'Questions and answers', note: 'What they can tap in the chat' },
   { key: 'card', title: 'Card in the app', note: 'On Home, Requests and Projects' },
@@ -29,8 +29,8 @@ export type CollabScreenKey = (typeof COLLAB_SCREENS)[number]['key'];
 
 /** What the names in braces stand for, as the team reads it. */
 export const COLLAB_VARS = {
-  goal: 'their goal in views', views: 'views so far', left: 'views still to go', followers: 'their followers', min_followers: 'followers needed',
-  reward: 'how long Pro is free', consolation: 'Pro for a missed goal', count_days: 'days the views count', post_days: 'days to post in', day: 'the day they post', idea: 'the idea they picked', price: 'the normal price of Pro',
+  goal: 'their goal in views', views: 'views so far', followers: 'their followers', min_followers: 'followers needed',
+  reward: 'how long Pro is free', grace: 'how long they have to put the reel back', back_by: 'the last day to put it back', post_days: 'days to post in', day: 'the day they post', idea: 'the idea they picked', price: 'the normal price of Pro',
 } as const;
 export type CollabVar = keyof typeof COLLAB_VARS;
 
@@ -53,22 +53,24 @@ export const COLLAB_TEXT = {
   offer_title: title('request', 'Title', 'Influnet wants to collab with you'),
   offer_sub: body('request', 'Under the title', 'You have {followers} followers. This is your first request, and it is from us.'),
   offer_sub_picked: body('request', 'Under the title, when our team picked them', 'This is your first request, and it is from us.'),
-  reward_label: title('request', 'Reward card, small line', 'What you win'),
+  reward_label: title('request', 'Reward card, small line', 'What you get'),
   reward_title: title('request', 'Reward card, title', 'Influnet Pro, free for {reward}'),
   reward_price: title('request', 'Reward card, crossed out (not in the store apps)', '{price}'),
-  reward_body: body('request', 'Reward card, before they start', 'Reach {goal} views in {count_days} days and Pro is yours. No card needed.'),
-  reward_started: body('request', 'Reward card, once they started', 'You have started. Reach {goal} views and Pro is yours for {reward}, without paying.'),
+  reward_body: body('request', 'Reward card, before they start', 'Post your reel, send us the link, and Pro is yours. No card needed.'),
+  reward_started: body('request', 'Reward card, once they started', 'You have started. Pro begins as soon as your reel is up and checked.'),
   do_title: title('request', 'What to do, title', 'What you will do'),
   do_body: body('request', 'What to do', 'Post a reel of 20 seconds or more that shows Influnet. Tag @influnet and start the caption with #ad. Three ideas are ready for you.', '#ad'),
-  do_miss: body('request', 'If they miss the goal', 'If you miss the goal, you still get Pro for {consolation} and one more try.'),
+  do_goal: body('request', 'The view goal', 'There is also a goal of {goal} views. It is a challenge, and you get Pro either way.'),
+  keep_title: title('request', 'The rule about the reel, title', 'Keep your reel up'),
+  keep_body: body('request', 'The rule about the reel', 'We check every day that your reel is still there. If you remove it, your free Pro ends.'),
   offer_yes: button('request', 'Main button', 'Yes, let’s do it'),
   offer_ask: button('request', 'Second button', 'Ask first'),
   offer_later: button('request', 'Third button', 'Not now'),
   step_yes: title('request', 'Step 1', 'Say yes'),
   step_plan: title('request', 'Step 2', 'Pick your idea and day'),
   step_post: title('request', 'Step 3', 'Post your reel'),
-  step_views: title('request', 'Step 4', 'Reach {goal} views'),
-  step_reward: title('request', 'Step 5', 'Pro free for {reward}'),
+  step_reward: title('request', 'Step 4', 'Pro free for {reward}'),
+  step_views: title('request', 'Step 5', 'Try to reach {goal} views'),
   help_line: body('request', 'Help line at the bottom', 'Something not working? Write to Influnet Support.'),
 
   // Not now
@@ -103,47 +105,58 @@ export const COLLAB_TEXT = {
   must_tag: body('post', 'Must 2', '@influnet tagged', '@influnet'),
   must_ad: body('post', 'Must 3', '#ad at the start of the caption', '#ad'),
 
-  // Counting
-  count_title: title('count', 'Title', 'Your reel is counting'),
-  count_sub: body('count', 'Under the title', 'Reach {goal} views for {reward} of Pro.'),
-  views_title: title('count', 'Send views, title', 'Send your views'),
-  views_body: body('count', 'Send views', 'Open your reel in Instagram, tap View insights and take a screenshot.'),
-  checking_title: title('count', 'While we check, title', 'We are checking your screenshot'),
-  checking_body: body('count', 'While we check', 'A person on our team looks within one working day.'),
+  // Reading the reel
+  count_title: title('count', 'Title', 'We are reading your reel'),
+  count_sub: body('count', 'Under the title', 'It usually takes a minute. Then Pro is yours for {reward}.'),
+  fix_title: title('count', 'Title when something is missing', 'One more thing to fix'),
+  fix_sub: body('count', 'Under it', 'Fix it in Instagram, then tap check again. Pro starts right after.'),
+  lost_title: title('count', 'Title when we cannot see the reel', 'We cannot see your reel'),
+  lost_sub: body('count', 'Under it', 'Is the link right, is the reel posted, and is your account public?'),
 
-  // Won
-  won_title: title('won', 'Title', 'You did it'),
-  won_sub: body('won', 'Under the title', '{views} views. Pro is yours for {reward}.'),
-  won_body: body('won', 'What now', 'Apply to as many campaigns as you like. Please keep your reel up for 30 days.'),
+  // They have Pro
+  won_title: title('won', 'Title', 'Pro is yours'),
+  won_sub: body('won', 'Under the title', 'Thank you for your reel. Pro is free for {reward}.'),
+  won_body: body('won', 'What now', 'Apply to as many campaigns as you like.'),
   won_button: button('won', 'Button', 'See campaigns'),
+  views_title: title('won', 'View goal, title', 'Can you reach {goal} views?'),
+  views_body: body('won', 'View goal', 'A challenge for you. Pro stays either way. Send a screenshot of your views whenever they grow.'),
+  goal_title: title('won', 'View goal reached, title', 'You reached your goal'),
+  goal_body: body('won', 'View goal reached', '{views} views on your Influnet reel. Well done.'),
+  gone_title: title('won', 'Reel missing, title', 'Your reel is missing'),
+  gone_sub: body('won', 'Reel missing', 'Put it back by {back_by}, or your free Pro ends.'),
+  gone_body: body('won', 'Reel missing, what to do', 'Archived or deleted it? Instagram lets you restore it. Made your account private? Make it public again.'),
+  gone_button: button('won', 'Reel missing, button', 'It is back, check now'),
 
-  // Missed
-  missed_title: title('missed', 'Title', 'So close'),
-  missed_title_last: title('missed', 'Title after the second try', 'That is a wrap'),
-  missed_sub: body('missed', 'Under the title', 'Your reel reached {views} of {goal} views.'),
-  missed_body: body('missed', 'One more try', 'You can post one more reel for {reward} of Pro. The goal stays the same.'),
-  missed_body_last: body('missed', 'After the second try', 'Thank you for making it. You now know how a collab runs, and brands work the same way.'),
-  missed_button: button('missed', 'Button', 'Try again'),
+  // Reel removed
+  missed_title: title('missed', 'Title', 'Your free Pro has ended'),
+  missed_sub: body('missed', 'Under the title', 'Your Influnet reel was taken down.'),
+  missed_body: body('missed', 'How to get it back', 'Put the same reel back and your Pro returns for the time that is left. Or post a new one.'),
+  missed_body_last: body('missed', 'After the second reel', 'Put the same reel back and your Pro returns for the time that is left.'),
+  missed_button: button('missed', 'Button', 'Post a new reel'),
 
   // The guided chat
   chat_hello: body('chat', 'First message, after "Hi name,"', 'and welcome. This is your first collab, so we will take you through it one step at a time.'),
-  chat_deal: body('chat', 'Second message', 'You post one reel about Influnet. If it reaches {goal} views in {count_days} days, you get Pro free for {reward}.'),
+  chat_deal: body('chat', 'Second message', 'You post one reel about Influnet and keep it up. In return you get Pro free for {reward}.'),
   chat_accept: body('chat', 'After they say yes', 'Great, your first collab has started. Pick a reel idea and the day you will post.'),
   chat_later: body('chat', 'After Not now', 'No problem, it stays open for you. We will remind you.'),
   chat_plan: body('chat', 'After they plan', 'Nice pick. Show Influnet on screen, tag @influnet and start the caption with #ad. Send us the link once it is up.', '#ad'),
-  chat_link: body('chat', 'After they send the link', 'Got it. Your views count for {count_days} days. Send a screenshot of your insights any time.'),
-  chat_views: body('chat', 'After they send views', 'Thank you. A person on our team checks it within one working day.'),
-  chat_retry: body('chat', 'After Try again', 'Good. Pick an idea and a day for your new reel.'),
-  chat_won: body('chat', 'When they win', 'You reached your goal. Pro is yours for {reward}.'),
-  chat_missed: body('chat', 'When they miss it', 'Your reel has finished counting at {views} views.'),
+  chat_link: body('chat', 'After they send the link', 'Got it. We are reading your reel now, and Pro starts as soon as everything is right.'),
+  chat_fix: body('chat', 'When something is missing', 'Almost there. One thing on your reel has to be fixed. Open your collab to see what.'),
+  chat_won: body('chat', 'When Pro starts', 'Your reel is up and Pro is yours for {reward}. Keep the reel up: we check every day, and if it is removed, your free Pro ends.'),
+  chat_views: body('chat', 'After they send views', 'Thank you, we saved it. Your goal is {goal} views, and Pro stays either way.'),
+  chat_goal: body('chat', 'When they reach the view goal', 'You reached your goal of {goal} views. Well done.'),
+  chat_gone: body('chat', 'When the reel is missing', 'We cannot find your reel any more. Put it back within {grace}, or your free Pro ends.'),
+  chat_back: body('chat', 'When the reel is back', 'Your reel is back. Thank you.'),
+  chat_missed: body('chat', 'When Pro is taken back', 'Your reel was taken down, so your free Pro has ended. Put it back and Pro returns for the time that is left.'),
+  chat_retry: body('chat', 'After Post a new reel', 'Good. Pick an idea and a day for your new reel.'),
 
   // Questions and answers
   q_what: ask('What do I have to do?'), a_what: answer('Post one reel about Influnet on your Instagram, 20 seconds or longer. You get three ideas to pick from.'),
-  q_get: ask('What do I get?'), a_get: answer('Influnet Pro free for {reward}, once your reel reaches its goal.'),
+  q_get: ask('What do I get?'), a_get: answer('Influnet Pro free for {reward}, as soon as your reel is up and checked. It stays yours while the reel stays up.'),
   q_money: ask('Is there money for this one?'), a_money: answer('Not for this one. The reward is Pro. When you work with a brand on Influnet, they pay you in the project.'),
   q_why: ask('Why did I get this?'), a_why: answer('Your Instagram is verified and has {followers} followers. Every verified creator with {min_followers} or more gets this once.'),
   a_why_picked: answer('Our team picked you for it.', 'Answer when our team picked them'),
-  q_goal: ask('How is my goal set?'), a_goal: answer('By your follower count. Yours is {goal} views, and it does not change.'),
+  q_goal: ask('What is the view goal for?'), a_goal: answer('It is a challenge. Yours is {goal} views, set by your follower count. You keep Pro even if you do not reach it.'),
   q_no: ask('What if now is not a good time?'), a_no: answer('Tap Not now and we will remind you later. It stays open for you.'),
   q_charge: ask('Will I be charged after it ends?'), a_charge: answer('No. You go back to Free when it ends, unless you choose to pay.'),
   q_must: ask('What must be in it?'), a_must: answer('Show Influnet on screen, tag @influnet, and start your caption with #ad.', 'Answer', '#ad'),
@@ -154,12 +167,12 @@ export const COLLAB_TEXT = {
   q_day: ask('Can I change my posting day?'), a_day: answer('Yes, any time before you post. Try to post within {post_days} days of accepting.'),
   q_story: ask('Do posts or stories count?'), a_story: answer('No, only the reel. Sharing it to your story is a good way to get more views.'),
   q_boost: ask('Can I boost it with ads?'), a_boost: answer('Please do not. Only normal views count.'),
-  q_count: ask('How are views counted?'), a_count: answer('By the number Instagram shows on your reel in the {count_days} days after you post. Send a screenshot of your reel insights and a person on our team checks it.'),
-  q_miss: ask('What if I miss the goal?'), a_miss: answer('You still get Pro for {consolation}, and one more try with a new reel.'),
-  a_miss_none: answer('You get one more try with a new reel.', 'Answer when a miss gives no Pro'),
-  q_start: ask('When does Pro start?'), a_start: answer('As soon as our team confirms your reel reached the goal.'),
+  q_count: ask('How are views counted?'), a_count: answer('By the number Instagram shows on your reel. Send a screenshot of your reel insights whenever it grows.'),
+  q_miss: ask('What if I miss the goal?'), a_miss: answer('Nothing happens. The goal is a challenge, and Pro stays yours while your reel is up.'),
+  q_start: ask('When does Pro start?'), a_start: answer('As soon as we have read your reel, usually within a minute of sending the link.'),
   q_paying: ask('I already pay for Pro'), a_paying: answer('Your free time is added after the time you have already paid for.'),
-  q_delete: ask('Can I delete the reel later?'), a_delete: answer('Please keep it up for 30 days after you reach the goal.'),
+  q_delete: ask('Can I delete the reel later?'), a_delete: answer('Please keep it up while you have your free Pro. We check every day. If it is gone, we tell you, and you have {grace} to put it back before Pro ends.'),
+  q_back: ask('What if it was removed by mistake?'), a_back: answer('Put it back. Instagram keeps deleted reels for 30 days. Your Pro returns for the time that is left.'),
   q_problem: ask('Something is not working'), a_problem: answer('Write to Influnet Support and tell us what happened. Tap Get help below to open it.'),
 
   // The card on Home, Requests and Projects
@@ -167,8 +180,11 @@ export const COLLAB_TEXT = {
   card_accepted: title('card', 'Said yes', 'Pick your reel idea'), card_accepted_body: body('card', 'Said yes, line', 'Three ideas are ready for you.'), card_accepted_button: button('card', 'Said yes, button', 'Pick an idea'),
   card_planned: title('card', 'Planned', 'Your Influnet reel'), card_today: title('card', 'Reel day', 'Today is reel day'), card_late: title('card', 'After the day', 'Time to post your reel'),
   card_post_body: body('card', 'Reel day, line', 'Posted it? Send us the link.'),
-  card_counting: title('card', 'Counting', '{left} views to go'), card_counting_body: body('card', 'Counting, line', 'Send a screenshot of your views.'),
-  card_won: title('card', 'Won', 'Pro is yours for {reward}'), card_missed: title('card', 'Missed', 'One more try is open'), card_missed_body: body('card', 'Missed, line', 'Post a new reel for {reward} of Pro.'),
+  card_counting: title('card', 'Reading the reel', 'We are reading your reel'), card_counting_body: body('card', 'Reading the reel, line', 'Then Pro is yours for {reward}.'),
+  card_fix: title('card', 'Something to fix', 'Fix one thing on your reel'), card_fix_body: body('card', 'Something to fix, line', 'Then Pro is yours for {reward}.'),
+  card_won: title('card', 'Has Pro', 'Pro is yours for {reward}'), card_won_body: body('card', 'Has Pro, line', 'Keep your reel up. Next goal: {goal} views.'),
+  card_gone: title('card', 'Reel missing', 'Your reel is missing'), card_gone_body: body('card', 'Reel missing, line', 'Put it back by {back_by} to keep Pro.'),
+  card_missed: title('card', 'Reel removed', 'Your free Pro has ended'), card_missed_body: body('card', 'Reel removed, line', 'Put your reel back and it returns.'),
 
   // Before they qualify
   locked_title: title('locked', 'Title', 'Your first collab'),
@@ -184,9 +200,9 @@ export const COLLAB_ART = {
   offered: { screen: 'request', label: 'Picture on the request' },
   accepted: { screen: 'plan', label: 'Picture while they plan' },
   planned: { screen: 'post', label: 'Picture on reel day' },
-  counting: { screen: 'count', label: 'Picture while counting' },
-  won: { screen: 'won', label: 'Picture when they win' },
-  missed: { screen: 'missed', label: 'Picture when they miss it' },
+  counting: { screen: 'count', label: 'Picture while we read it' },
+  won: { screen: 'won', label: 'Picture when they have Pro' },
+  missed: { screen: 'missed', label: 'Picture when the reel is gone' },
 } as const satisfies Record<string, { screen: CollabScreenKey; label: string }>;
 export type CollabArtKey = keyof typeof COLLAB_ART;
 
@@ -204,6 +220,10 @@ export const rewardLength = (n: number) => (n === 12 ? 'a year' : n === 1 ? 'a m
 export const followersShort = (n: number) =>
   n >= 1_000_000 ? `${+(Math.floor(n / 100_000) / 10).toFixed(1)}M` : n >= 1000 ? `${+(Math.floor(n / 100) / 10).toFixed(1)}K` : `${n}`;
 
+const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
+/** The day it is in India at that moment, as `YYYY-MM-DD`. */
+export const indiaDate = (at: string) => new Date(Date.parse(at) + 5.5 * 3600_000).toISOString().slice(0, 10);
+
 /** A day as people say it: "Mon, 29 Dec". */
 export function dayLabel(day: string | null | undefined): string {
   if (!day) return '';
@@ -214,7 +234,7 @@ export function dayLabel(day: string | null | undefined): string {
 
 // ── Saying it ─────────────────────────────────────────────────────
 
-type Who = Partial<Pick<FirstCollab, 'goal_views' | 'views' | 'followers' | 'post_on' | 'idea'>> | null | undefined;
+type Who = Partial<Pick<FirstCollab, 'goal_views' | 'views' | 'followers' | 'post_on' | 'idea' | 'reel_due_at'>> | null | undefined;
 type Terms = Partial<FirstCollabTerms> | undefined;
 const NAME = /\{([a-z_]+)\}/g;
 
@@ -223,14 +243,13 @@ function values(t: Terms, c: Who): Partial<Record<CollabVar, string>> {
   return {
     ...(has(c?.goal_views) ? { goal: viewsText(c.goal_views) } : {}),
     ...(has(c?.views) ? { views: viewsText(c.views) } : {}),
-    ...(has(c?.goal_views) && has(c?.views) ? { left: viewsText(Math.max(0, c.goal_views - c.views)) } : {}),
     ...(has(c?.followers) ? { followers: followersShort(c.followers) } : {}),
     ...(c?.post_on ? { day: dayLabel(c.post_on) } : {}),
+    ...(c?.reel_due_at ? { back_by: dayLabel(indiaDate(c.reel_due_at)) } : {}),
     ...(c?.idea ? { idea: collabSay(t, `idea_${c.idea}`) } : {}),
     ...(has(t?.min_followers) ? { min_followers: followersShort(t.min_followers) } : {}),
     ...(t?.reward_months ? { reward: rewardLength(t.reward_months) } : {}),
-    ...(t?.consolation_months ? { consolation: rewardLength(t.consolation_months) } : {}),
-    ...(has(t?.count_days) ? { count_days: `${t.count_days}` } : {}),
+    grace: days(t?.grace_days ?? 2),
     ...(has(t?.post_days) ? { post_days: `${t.post_days}` } : {}),
     ...(t?.pro_price ? { price: t.pro_price } : {}),
   };
@@ -266,7 +285,7 @@ export function collabTextProblem(key: CollabTextKey, text: string): string | nu
   if (key.startsWith('idea_') && said.includes('{')) return 'Names in braces do not work in an idea';
   // A name this text never had may be unknown on that screen, and the edit would then not show.
   const usual = new Set([...def.text.matchAll(NAME)].map((m) => m[1]));
-  const always = new Set(['reward', 'count_days', 'post_days', 'min_followers', ...(def.screen === 'locked' ? [] : ['goal', 'followers'])]);
+  const always = new Set(['reward', 'grace', 'post_days', 'min_followers', ...(def.screen === 'locked' ? [] : ['goal', 'followers'])]);
   for (const [, name] of said.matchAll(NAME)) if (!usual.has(name) && !always.has(name)) return `{${name}} is not known on this screen`;
   if (def.keep && !said.toLowerCase().includes(def.keep)) return `Keep ${def.keep} in it`;
   return null;

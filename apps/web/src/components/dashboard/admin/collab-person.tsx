@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Mail, MessageCircle, Phone, X } from "lucide-react";
+import { Mail, MessageCircle, Phone, Send, X } from "lucide-react";
 import {
   collabLetter, collabQuestion, indiaDay, LANGUAGES, LATER_REASONS, REEL_CHECK_TEXT, reelIdea, type FirstCollab, type FirstCollabTerms, type ReelCheck,
 } from "@influnet/core";
@@ -20,7 +20,14 @@ import { Labeled, Select } from "@/components/dashboard/admin/form";
 import { Linked } from "@/components/dashboard/admin/linked";
 
 export type Tone = "success" | "warning" | "neutral" | "danger" | "info";
-export const STATUS: Record<string, string> = { offered: "Asked", accepted: "Said yes", planned: "Planned", counting: "Reel is up", won: "Won", missed: "Missed" };
+export const STATUS: Record<string, string> = { offered: "Asked", accepted: "Said yes", planned: "Planned", counting: "Link sent", won: "Has Pro", missed: "Reel removed" };
+/** The daily look at their reel (migration 300), in the list and in the panel. */
+export function ReelState({ row: r }: { row: any }) {
+  if (r.reel_state === "missing") return <Badge size="sm" variant="danger">{r.status === "won" ? "Reel missing" : "Can't see the reel"}</Badge>;
+  if (r.status === "won") return <Badge size="sm" variant="success">Reel is up</Badge>;
+  if (r.status === "counting") return <Badge size="sm" variant="warning">{(r.reel_checks as ReelCheck[] | null)?.some((k) => k.ok === false) ? "Something to fix" : "Being read"}</Badge>;
+  return null;
+}
 /** push_reach() in migration 248. */
 export const REACH: Record<string, { label: string; tone: Tone; why: string }> = {
   on: { label: "Yes", tone: "success", why: "Notifications are on for their phone." },
@@ -35,7 +42,7 @@ const CALL: Record<string, string> = {
   connected: "Spoke to them", converted: "They said yes", call_back: "Asked us to call back", no_answer: "No answer", busy: "Busy", not_interested: "Not interested", wrong_number: "Wrong number",
 };
 const MESSAGE: Record<string, string> = { sent: "Message sent", replied: "They replied", not_interested: "Not interested" };
-const CHANNEL: Record<string, string> = { call: "Call", whatsapp: "WhatsApp", instagram: "Instagram", email: "Email", note: "Note" };
+const CHANNEL: Record<string, string> = { app: "Message in the app", call: "Call", whatsapp: "WhatsApp", instagram: "Instagram", email: "Email", note: "Note" };
 const RESULT_TONE: Record<string, Tone> = {
   connected: "success", converted: "success", replied: "success", call_back: "warning", no_answer: "neutral", busy: "neutral", sent: "info", not_interested: "danger", wrong_number: "danger",
 };
@@ -61,15 +68,16 @@ export function whatsappNumber(phone: unknown): string | null {
   return digits.length === 10 ? `91${digits}` : digits.length >= 11 ? digits : null;
 }
 
+const REEL_NEWS: Record<string, string> = { fix: "Told them what to fix on the reel", warn: "Reel is missing. Told them to put it back", ended: "Reel removed. Free Pro was taken back", back: "Reel is back", goal: "Reached the view goal" };
 const EVENT: Record<string, (d: string | null) => string> = {
   open: (d) => `Opened ${d === "chat" ? "the chat" : d === "help" ? "Talk to our team" : "the collab"}`,
   question: (d) => `Asked: ${collabQuestion(d ?? "")?.q ?? d}`,
   later: (d) => `Put it off: ${reasonLabel(d)}`,
   accept: () => "Said yes", plan: (d) => `Planned the reel (${d})`, link: () => "Sent the reel link", check: (d) => `Reel read: ${d}`,
   views: (d) => `Sent views: ${nf.format(Number(d) || 0)}`, retry: () => "Started a second try", help: (d) => `Asked our team to ${d === "call" ? "call" : "write"}`,
-  result: (d) => `Checked: ${d}`, sent: (d) => `We sent: ${d ?? "a reminder"}`,
+  result: (d) => (d === "won" ? "Reel is right. Pro was given" : `Checked: ${d}`), reel: (d) => REEL_NEWS[d ?? ""] ?? `Reel: ${d}`, sent: (d) => `We sent: ${d ?? "a reminder"}`,
   team_note: () => "Note",
-  ...Object.fromEntries(["call", "whatsapp", "instagram", "email"].map((c) => [`team_${c}`, (d: string | null) => (c === "email" ? "Email sent" : `${CHANNEL[c]}: ${resultText(c, d ?? "")}`)])),
+  ...Object.fromEntries(["app", "call", "whatsapp", "instagram", "email"].map((c) => [`team_${c}`, (d: string | null) => (c === "app" ? "Message sent in the app" : c === "email" ? "Email sent" : `${CHANNEL[c]}: ${resultText(c, d ?? "")}`)])),
 };
 
 export type Act = (body: Record<string, unknown>, done: string) => Promise<{ ok: boolean; text: string }>;
@@ -132,10 +140,11 @@ export function CollabPerson({ first, canManage, act, onClose }: { first: any; c
       {msg && <p role="status" className={cn("border-b border-hairline px-5 py-3 text-sm font-semibold", msg.ok ? "bg-surface-muted text-content" : "bg-danger-soft text-danger")}>{msg.text}</p>}
 
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 text-sm sm:p-5">
-        <Reach r={r} canManage={canManage} busy={busy} letter={letter} one={one} email={(words) => save({ action: "email", user_ids: [id], ...words }, "Email sent.")} />
-        {canManage && <Outcome key={r.contact_at ?? "none"} busy={busy} one={one} />}
-        {data ? <Owner r={r} team={data.team ?? []} canManage={canManage} busy={busy} save={save} /> : <Skeleton className="h-16 w-full rounded-xl" />}
+        <Reach r={r} canManage={canManage} busy={busy} letter={letter} one={one} email={(words) => save({ action: "email", user_ids: [id], ...words }, "Email sent.")}
+          message={(body) => save({ action: "message", user_ids: [id], body }, r.reach === "on" ? "Sent. It is in their Support chat, and their phone gets a notification." : "Sent. It is in their Support chat. Their phone gets no notifications, so it goes by email too, if they take our emails.")} />
         <Collab r={r} canManage={canManage} busy={busy} one={one} onReset={onClose} />
+        {data ? <Owner r={r} team={data.team ?? []} canManage={canManage} busy={busy} save={save} /> : <Skeleton className="h-16 w-full rounded-xl" />}
+        {canManage && <Outcome key={r.contact_at ?? "none"} busy={busy} one={one} />}
 
         <Part title="Everything they did and were sent">
           {!history ? <Skeleton className="h-24 w-full rounded-xl" /> : history.length === 0 ? <p className="text-content-muted">Nothing yet.</p> : (
@@ -167,15 +176,17 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 
 type One = (body: Record<string, unknown>, done: string) => Promise<boolean>;
 
-function Reach({ r, canManage, busy, letter, one, email }: { r: any; canManage: boolean; busy: boolean; letter: { title: string; body: string } | null; one: One; email: (words: { title: string; body: string }) => Promise<boolean> }) {
+function Reach({ r, canManage, busy, letter, one, email, message }: { r: any; canManage: boolean; busy: boolean; letter: { title: string; body: string } | null; one: One; email: (words: { title: string; body: string }) => Promise<boolean>; message: (body: string) => Promise<boolean> }) {
   const [writing, setWriting] = React.useState(false);
+  const [text, setText] = React.useState<string | null>(null);
+  const draft = text ?? letter?.body ?? "";
   const [title, setTitle] = React.useState("");
   const [body, setBody] = React.useState("");
   const phone = r.help_phone || r.phone;
   const wa = whatsappNumber(phone);
   const handle = typeof r.instagram_handle === "string" ? r.instagram_handle.replace(/^@/, "") : "";
   const known = speaks(r);
-  const text = letter ? `${letter.body} ${window.location.origin}/dashboard/first-collab` : "";
+  const forPhone = letter ? `${letter.body} ${window.location.origin}/dashboard/first-collab` : "";
   return (
     <Part title="Reach them">
       {r.help_id && (
@@ -184,9 +195,16 @@ function Reach({ r, canManage, busy, letter, one, email }: { r: any; canManage: 
           <p className="text-content-soft">Asked {ago(r.help_at)}.{r.help_reason ? ` ${reasonLabel(r.help_reason)}.` : ""}{r.help_note ? ` “${r.help_note}”` : ""}</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {r.ticket_id && <Link className={LINK} href="/dashboard/admin/support">Answer in Support</Link>}
-            {canManage && r.help_way !== "call" && <Button variant="surface" size="lg" disabled={busy} onClick={() => void one({ action: "help_done" }, "Marked as answered.")}>We answered them</Button>}
+            {canManage && <Button variant="surface" size="lg" disabled={busy} onClick={() => void one({ action: "help_done" }, "Marked as answered.")}>We answered them</Button>}
           </div>
         </div>
+      )}
+      {canManage && (
+        <form className="flex flex-col gap-3 rounded-xl border border-hairline p-3" onSubmit={(e) => { e.preventDefault(); void message(draft.trim()).then((ok) => ok && setText("")); }}>
+          <Labeled label="Message them in the app"><textarea rows={5} maxLength={2000} className={AREA} value={draft} placeholder="Write your message" onChange={(e) => setText(e.target.value)} /></Labeled>
+          <p className="text-xs text-content-soft">It opens in their Influnet Support chat, with a notification and an email. Their answer arrives in Support.</p>
+          <Button type="submit" variant="brand" size="xl" className="self-start" disabled={busy || draft.trim().length < 2}><Send /> {busy ? "Sending…" : "Send message"}</Button>
+        </form>
       )}
       {r.call_back_on && <p className="font-semibold">Call back on {dateOnly(r.call_back_on)}</p>}
 
@@ -206,9 +224,10 @@ function Reach({ r, canManage, busy, letter, one, email }: { r: any; canManage: 
         <Fact label="Can notifications reach them?">{REACH[r.reach] ? <><Badge size="sm" variant={REACH[r.reach].tone}>{REACH[r.reach].label}</Badge><span className="mt-1 block text-xs text-content-soft">{REACH[r.reach].why}</span></> : "—"}</Fact>
       </dl>
 
+      <p className="text-xs font-semibold text-content-muted">Other ways</p>
       <div className="flex flex-wrap gap-2">
         {wa && <a className={ACTION} href={`tel:+${wa}`}><Phone /> Call</a>}
-        {wa && <a className={ACTION} href={`https://wa.me/${wa}${text ? `?text=${encodeURIComponent(text)}` : ""}`} target="_blank" rel="noopener noreferrer"><MessageCircle /> WhatsApp</a>}
+        {wa && <a className={ACTION} href={`https://wa.me/${wa}${forPhone ? `?text=${encodeURIComponent(forPhone)}` : ""}`} target="_blank" rel="noopener noreferrer"><MessageCircle /> WhatsApp</a>}
         {handle && <a className={ACTION} href={`https://www.instagram.com/${encodeURIComponent(handle)}/`} target="_blank" rel="noopener noreferrer">Instagram</a>}
         {canManage && letter && <Button variant="surface" size="xl" aria-expanded={writing} onClick={() => { setTitle(letter.title); setBody(letter.body); setWriting((v) => !v); }}><Mail /> Email</Button>}
       </div>
@@ -277,31 +296,30 @@ function Owner({ r, team, canManage, busy, save }: { r: any; team: { id: string;
 }
 
 function Collab({ r, canManage, busy, one, onReset }: { r: any; canManage: boolean; busy: boolean; one: One; onReset: () => void }) {
-  const [views, setViews] = React.useState(String(r.proof_views ?? ""));
-  const [note, setNote] = React.useState("");
+  const reminds = ["offered", "accepted", "planned"].includes(r.status) || (r.status === "counting" && (r.reel_state === "missing" || (r.reel_checks as ReelCheck[] | null)?.some((k) => k.ok === false)));
   return (
     <Part title="Their collab">
-      <p>{STATUS[r.status]}. Goal {nf.format(r.goal_views)} views, counted {nf.format(r.views)}.{r.idea ? ` Idea: ${reelIdea(r.idea)?.title}, on ${dateOnly(r.post_on)}.` : ""}{r.count_until ? ` Counting until ${dateOnly(r.count_until)}.` : ""}</p>
+      <div className="flex flex-wrap items-center gap-1.5"><Badge size="sm" variant="info">{STATUS[r.status]}</Badge><ReelState row={r} /></div>
+      {r.idea && <p>Idea: {reelIdea(r.idea)?.title}, on {dateOnly(r.post_on)}.</p>}
+      {r.reel_url && <p><a className={LINK} href={r.reel_url} target="_blank" rel="noopener noreferrer">Open the reel</a>{r.reel_seen_at ? <span className="text-content-soft"> We last saw it {ago(r.reel_seen_at)}.</span> : null}</p>}
+      {r.reward_until && <p>Free Pro until {dateOnly(r.reward_until)}.</p>}
+      {r.reel_due_at && <p className="font-semibold text-danger">Missing since {dateOnly(r.reel_missing_since)}. Their free Pro ends after {dateTime(r.reel_due_at)} if it is not back.</p>}
+      {r.reel_state === "ended" && <p>They removed the reel, so the free Pro was taken back{r.reward_taken_until ? `. It returns if the reel does, until ${dateOnly(r.reward_taken_until)}` : ""}.</p>}
+      {r.reel_checks && r.status === "counting" && <ul>{(r.reel_checks as ReelCheck[]).map((k) => <li key={k.key}>{k.ok === null ? `Not read yet: ${REEL_CHECK_TEXT[k.key].name}` : k.ok ? REEL_CHECK_TEXT[k.key].good : REEL_CHECK_TEXT[k.key].bad}</li>)}</ul>}
+      <p>
+        View goal {nf.format(r.goal_views)}, {r.views ? `they say ${nf.format(r.views)}` : "no number sent"}.
+        {r.proof_url ? <> <a className={LINK} href={r.proof_url} target="_blank" rel="noopener noreferrer">See their screenshot</a></> : null}
+      </p>
       <p className="text-content-soft">Looked {nf.format(r.opens)} times, asked {nf.format(r.questions)} questions.{r.last_reason ? ` Last reason for waiting: ${reasonLabel(r.last_reason)}.` : ""}</p>
-      {r.reel_url && <p><a className={LINK} href={r.reel_url} target="_blank" rel="noopener noreferrer">Open the reel</a></p>}
-      {r.reel_checks && <ul>{(r.reel_checks as ReelCheck[]).map((k) => <li key={k.key}>{k.ok === null ? `Please check: ${REEL_CHECK_TEXT[k.key].name}` : k.ok ? REEL_CHECK_TEXT[k.key].good : REEL_CHECK_TEXT[k.key].bad}</li>)}</ul>}
-      {r.reward_manual && canManage && <Button variant="brand" size="xl" className="self-start" disabled={busy} onClick={() => void one({ action: "reward_done" }, "Marked as done.")}>I added their free Pro</Button>}
-      {r.proof_status === "pending" && (
-        <div className="flex flex-col gap-3 rounded-xl border border-hairline p-3">
-          <p className="font-semibold">They say {nf.format(r.proof_views ?? 0)} views</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <a href={r.proof_url} target="_blank" rel="noopener noreferrer"><img src={r.proof_url} alt="Screenshot of their reel insights" className="max-h-72 rounded-lg border border-hairline" /></a>
-          {canManage && <>
-            <Labeled label="Views on the screenshot"><Input inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value.replace(/\D/g, ""))} /></Labeled>
-            <Button variant="brand" size="xl" className="self-start" disabled={busy || !views} onClick={() => void one({ action: "review", ok: true, views: Number(views) }, "Saved. They have been told.")}>{Number(views) >= r.goal_views ? "Confirm, and give free Pro" : "Confirm these views"}</Button>
-            <Labeled label="Or say what is wrong with it"><Input maxLength={300} value={note} placeholder="The number is cut off" onChange={(e) => setNote(e.target.value)} /></Labeled>
-            <Button variant="surface" size="xl" className="self-start" disabled={busy || !note.trim()} onClick={() => void one({ action: "review", ok: false, note: note.trim() }, "Sent back to them.")}>Ask for another screenshot</Button>
-          </>}
+      {r.reward_manual && r.status === "won" && (
+        <div className="flex flex-col items-start gap-2 rounded-xl bg-surface-muted p-3">
+          <p>Their own plan renews by itself, so the free time has to be added by hand.</p>
+          {canManage && <Button variant="brand" size="xl" disabled={busy} onClick={() => void one({ action: "reward_done" }, "Marked as done.")}>I added their free Pro</Button>}
         </div>
       )}
       {canManage && (
         <div className="flex flex-wrap gap-2">
-          {r.status !== "won" && r.status !== "missed" && <Button variant="surface" size="lg" disabled={busy} onClick={() => void one({ action: "nudge", about: "collab" }, "Sent.")}>Notify about the collab</Button>}
+          {reminds && <Button variant="surface" size="lg" disabled={busy} onClick={() => void one({ action: "nudge", about: "collab" }, "Sent.")}>Notify about the collab</Button>}
           <Button variant="surface" size="lg" disabled={busy} onClick={() => void one({ action: "nudge" }, "Sent.")}>Send today&apos;s reminder</Button>
           {r.is_test && <Button variant="surface" size="lg" disabled={busy} onClick={() => { if (window.confirm("Start this test account again from nothing?")) void one({ action: "reset" }, "Reset.").then((ok) => ok && onReset()); }}>Start again</Button>}
         </div>

@@ -212,7 +212,7 @@ counted and, when it is not working, why.
 | Reminders | 10:30, retried until 13:15 | Pro renewal (7, 3, 1 days and once after), and creators who signed up while Instagram checks were down | Off / Dry run / On |
 | Service summary | 09:00, retried until 12:15 | Every service's state, what is left, this month's cost and recharge advice, to the Teams channel and by email | Off / Dry run / On |
 | Broadcasts | every 5 min, when something is due | Sends and finishes broadcasts | The broadcast itself |
-| Daily engine | every 10 min | First collab offers, one reminder a day, and whether earlier ones arrived | First collab and Reminders screens |
+| Daily engine | every 10 min | First collab offers, whether each reel is still up, one reminder a day, and whether earlier ones arrived | First collab and Reminders screens |
 | Waiting email | every minute, inside the server | Activity mail that went unseen | `notify_emails` flag |
 
 - Daily messages send **nothing from 21:00 to 09:00**, and **to nobody** when more
@@ -313,6 +313,31 @@ counts on the right day.
   anything.
 - The **"Commission"** section of the client's reference console has no
   equivalent: Influnet takes no cut of creator payments. Revenue is Pro.
+
+## The first collab runs by itself (migration 300)
+
+The owner's rule, 2027-01-01: post one reel, get Pro free, **keep the reel up**. The view
+goal is a challenge and never a condition. Nobody on the team has to call or review.
+
+- **Pro starts alone.** The link is read when it is sent, and again by the timer until it
+  is right: their account, posted after they said yes, `@influnet`, `#ad`. Whether the
+  video really shows Influnet, a machine cannot tell: open a reel now and then.
+- **Every reel is looked at daily** with Instagram's free oEmbed address
+  (`lib/reel-lookup.ts`). Missing twice, an hour apart: they are told in the app, by
+  notification and email, and have `grace_days` (2) to put it back. Then the free time
+  that is left is taken back. If the reel returns, so does that time. Days they paid for
+  are never touched.
+- **"I could not tell" is never "gone".** Only Instagram's own "No Media Match" counts, and
+  only while a famous post is found at the same moment. If more than half of five or more
+  reels vanish at once, the run is not believed. The settings card says when Instagram
+  did not answer.
+- **Needs us** is short: somebody asked for help, a call back is due, or a plan that renews
+  by itself needs its free time added (or taken back) by hand.
+- **Reach one person:** open them and write under "Message them in the app". It lands in
+  their Influnet Support chat with a notification and an email, and the answer comes to
+  Support. Tick several to send each the letter for their step.
+- Views and screenshots are saved as sent. Nobody checks them, and nothing depends on them.
+- Test: `tests/e2e/verify-224-first-collab.mjs`, with a stand-in for Instagram.
 
 ## First collab screens: words and pictures from the console
 

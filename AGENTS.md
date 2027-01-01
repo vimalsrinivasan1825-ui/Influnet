@@ -327,6 +327,11 @@ Every text of the first collab is a key in `packages/core/src/first-collab-text.
 with `collabSay()`, because the team edits them from the console (migration 290). Never
 write one into a screen. See "First collab screens" in `docs/operations/ADMIN_CRM.md`.
 
+**Free Pro is given and taken back only by `first_collab_reel_seen()`** (migration 300), from
+what Instagram says about the reel. A failed or odd answer is "unknown" and must never count
+as a miss. `status` keeps its old six values for old apps: `won` = Pro given and the reel has
+to stay up, `missed` = reel removed and Pro taken back.
+
 ## Short signup, its lock, and the cards on opening
 
 Migration 245. In the app a creator's account is made from five steps, and

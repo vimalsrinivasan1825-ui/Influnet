@@ -12,7 +12,8 @@ Written 2026-12-30. Three lists: what works today, what we could add, and what a
 | First collab from Influnet | First collab & nudges | The collab, who gets it, and its settings |
 | Daily reminders | First collab & nudges | Off, test accounts only, or everyone |
 | "Have the team contact me" in the app | First collab & nudges | On or off; off since migration 270 until someone can call |
-| Who contacts a creator | First collab & nudges | Give creators to a team member; save calls, WhatsApp, notes; email them |
+| Write to a creator | First collab & nudges | A message in their Support chat, to one or several; also email, and notes of calls |
+| Free Pro for the reel, and days to put a missing reel back | First collab & nudges | Months (1 to 24) and days (1 to 30) |
 | Levels, stars and badges | Level Up | On or off |
 | Pro requests | Premium subscribers | Answer people who paid the team directly, and send renewal reminders |
 | Phones per account | Login access | The login limit on or off, and a higher limit for one account |

@@ -6842,7 +6842,7 @@
         ],
         "operationId": "get_first_collab",
         "summary": "The creator's collab with Influnet itself (migration 224).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 12/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -6857,7 +6857,7 @@
           },
           {
             "bucket": "first-collab:reel",
-            "limit": 6,
+            "limit": 12,
             "windowSeconds": 0.06
           }
         ],
@@ -6882,7 +6882,7 @@
         ],
         "operationId": "post_first_collab",
         "summary": "The creator's collab with Influnet itself (migration 224).",
-        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 6/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `first-collab` 60/60s, `first-collab:reel` 12/0.06s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/first-collab/route.ts`",
         "security": [
           {
             "bearerAuth": []
@@ -6897,7 +6897,7 @@
           },
           {
             "bucket": "first-collab:reel",
-            "limit": 6,
+            "limit": 12,
             "windowSeconds": 0.06
           }
         ],
