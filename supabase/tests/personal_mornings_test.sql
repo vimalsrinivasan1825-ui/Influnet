@@ -61,6 +61,12 @@ BEGIN
   PERFORM public.notify_claim(pg_temp.row(held, 'star', 1, TRUE)); PERFORM public.notify_claim(pg_temp.row(held, 'viewed', 2, TRUE)); PERFORM public.notify_claim(pg_temp.row(held, 'setup', 2, TRUE));
   ASSERT (SELECT count(*) FROM public.nudge_held WHERE user_id = held) = 2 AND NOT EXISTS (SELECT 1 FROM public.nudge_log WHERE user_id = held), 'held back the same way';
 
+  -- 3b. What was only written down says so (297), so it can be left out when they are let in.
+  ASSERT (SELECT count(*) = 2 AND bool_and((x ->> 'held')::BOOLEAN) FROM jsonb_array_elements(public.notify_people(held) -> 0 -> 'history') x), 'written down, never sent';
+  ASSERT (SELECT count(*) > 0 AND NOT bool_or((x ->> 'held')::BOOLEAN) FROM jsonb_array_elements(public.notify_people(early) -> 0 -> 'history') x), 'really sent';
+  ASSERT (SELECT share_percent = 100 FROM public.nudge_settings), 'everyone, until a share is set';
+  ASSERT (SELECT chosen = '{}' FROM public.nudge_settings), 'nobody is chosen by name';
+
   -- 4. The timer looks again only in the second half of the day, and never after two.
   UPDATE public.nudge_settings SET mode = 'test', from_hour = 0, until_hour = 24, usual_hour = 0;
   DELETE FROM public.user_daily_activity;

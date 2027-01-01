@@ -59,6 +59,8 @@ It can never be required, and never rewarded: App Store guidelines 4.5.4 and 3.2
 | Reminders go to | super admin | Off, test accounts only, everyone |
 | In a day, at most | super admin | One, or two when the first is ignored |
 | Email when no phone | super admin | The same three |
+| Real people who get them, of every 100 | super admin | 100 is everyone. A smaller number starts with that share; raising it only adds people. The rest are written down, not sent, and compared |
+| Chosen people | super admin | Picked under **Who gets what**. They always get reminders, whatever the share is; with a share of 0, only they do |
 | Get nothing, of every 100 | super admin | Held back, to compare. 0 until it is set; 10 is a good start |
 | Each message | section managers; "everyone" super admin only | Off, test accounts only, everyone |
 
@@ -87,7 +89,9 @@ which means nothing until the main switch does too.
 2. On Reminders, open a message and press "Send version 1". Do it for a few.
 3. Look at "Who gets what" with "As if everything was on".
 4. Turn on the messages you want, for test accounts, and wait a day.
-5. Set 10 in "Get nothing, of every 100", then set the main switch to everyone.
+5. Set 5 in "Real people who get them, of every 100", look at **Who gets what**, then set the main switch to everyone. Raise the share when the results look right.
+   Going back to a server from before migration 297 ignores the share: set the main switch to test accounts first.
+6. At 100, set 10 in "Get nothing, of every 100" to keep a group to compare with.
 
 ## Changing it
 

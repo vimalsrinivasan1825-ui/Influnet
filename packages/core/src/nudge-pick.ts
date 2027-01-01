@@ -13,7 +13,8 @@
  *      has answered before goes ahead.
  *   5. Days of silence change the plan (nudgePace): five days of asking twice, then another
  *      time of day, then we say we will send fewer, and do.
- *   6. A small group gets nothing, so the console can show whether reminders help.
+ *   6. A small group gets nothing, so the console can show whether reminders help. Reminders
+ *      can also start with a share of real people: the rest are written down the same way.
  */
 import { morningPlan, nudgeMessage, type NudgeDetail, type NudgeMessage, type NudgeWords } from './nudges';
 import { projectMoment, type MomentProject } from './project-moment';
@@ -23,7 +24,7 @@ export type NudgeChannel = 'push' | 'email' | 'whatsapp' | 'app';
 
 export interface NudgeOption { reason: string; subject: string | null; detail: NudgeDetail }
 /** Newest first. `answered`: tapped, came back within 2 hours, or did the thing. */
-export interface NudgePast { reason: string; subject: string | null; day: string; answered: boolean; by_hand: boolean }
+export interface NudgePast { reason: string; subject: string | null; day: string; answered: boolean; by_hand: boolean; /** Written down, never sent. */ held?: boolean }
 
 export interface NudgePerson {
   id: string;
@@ -62,6 +63,10 @@ export interface NudgeRules {
   /** Reminders to one person in a day, at most: 1 or 2. */
   per_day: number;
   holdout_percent: number;
+  /** Of every 100 real people, how many get reminders. 100: all of them. */
+  share_percent: number;
+  /** Real people picked by name: always in the share, never held back. */
+  chosen: string[];
   email_gap_days: number;
   /** Reminder emails still allowed today. */
   email_left: number;
@@ -102,6 +107,19 @@ export function nudgeBucket(id: string): number {
 /** Test accounts are never held back: they exist to receive things. */
 export const isHeldBack = (p: Pick<NudgePerson, 'id' | 'test'>, percent: number) => !p.test && nudgeBucket(p.id) < percent;
 
+/**
+ * Real people reminders have not reached yet. Counted from the other end than isHeldBack,
+ * so raising the share only adds people and the comparison group is the last to be let in.
+ */
+export const isOutsideShare = (p: Pick<NudgePerson, 'id' | 'test'>, share: number) => !p.test && nudgeBucket(p.id) < 100 - share;
+
+type ShareRules = Pick<NudgeRules, 'holdout_percent' | 'share_percent' | 'chosen'>;
+const notYet = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) => !r.chosen.includes(p.id) && isOutsideShare(p, r.share_percent);
+const getsNothing = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) =>
+  !r.chosen.includes(p.id) && (isHeldBack(p, r.holdout_percent) || isOutsideShare(p, r.share_percent));
+/** Nobody ignored a message they never got, so it does not count once they are let in. */
+const withoutHeld = <T extends Pick<NudgePerson, 'history'>>(p: T): T => ({ ...p, history: p.history.filter((h) => !h.held) });
+
 const lastSeen = (p: Pick<NudgePerson, 'last_active_at' | 'joined_at'>) => istDay(p.last_active_at ?? p.joined_at);
 
 /** Earlier days on which we reminded them and they have not opened Influnet since. */
@@ -140,7 +158,8 @@ export const nudgeEvening = (p: Pick<NudgePerson, 'evening_hour'>, r: Pick<Nudge
   clamp(p.evening_hour ?? EVENING, r.from_hour, r.until_hour - 1);
 
 /** When this person hears from us, in words for the console. */
-export function nudgeWhen(p: NudgePerson, r: NudgeRules, now: number | Date = Date.now()): string {
+export function nudgeWhen(person: NudgePerson, r: NudgeRules, now: number | Date = Date.now()): string {
+  const p = getsNothing(person, r) ? person : withoutHeld(person);
   const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
   const pace = nudgePace(nudgeQuietDays(p, istDay(now)));
   const evening = nudgeEvening(p, r);
@@ -174,7 +193,9 @@ export interface PickOptions {
   anyHour?: boolean;
 }
 
-export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Date.now(), { byHand = false, anyHour = false }: PickOptions = {}): NudgeDecision {
+export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date = Date.now(), { byHand = false, anyHour = false }: PickOptions = {}): NudgeDecision {
+  const nothing = !byHand && getsNothing(person, r);
+  const p = nothing ? person : withoutHeld(person);
   const at = new Date(now).getTime();
   const no = (why: string): NudgeDecision => ({ pick: null, why });
   const today = istDay(at);
@@ -239,6 +260,7 @@ export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Da
 
   for (const { o, m } of ranked) {
     if (!byHand) {
+      if (m.group === 'collab' && notYet(p, r)) { skip('Not in the first group that gets reminders.'); continue; }
       const rest = resting(m, o, p.history, today);
       if (rest) { skip(`${m.name}: ${rest}.`); continue; }
       if (m.tier > 1 && last && daysBetween(last.day, today) < pace.gap) { skip(`They did not react to the last ones, so we wait ${pace.gap} days between them.`); continue; }
@@ -262,7 +284,7 @@ export function pickNudge(p: NudgePerson, r: NudgeRules, now: number | Date = Da
       pick: {
         reason: m.key, subject: o.subject, detail: o.detail, channel, slot,
         variant: p.history.filter((h) => h.reason === m.key).length % 100,
-        held: !byHand && m.group !== 'collab' && isHeldBack(p, r.holdout_percent),
+        held: nothing && m.group !== 'collab',
       },
       why: m.who,
     };
