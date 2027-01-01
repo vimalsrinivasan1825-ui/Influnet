@@ -3,6 +3,23 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01, sixth: `689676ab` (PR 146)
+
+- **Inzu is in every reminder:** a picture that fits, and some of the lines. Android shows the picture, an iPhone
+  the text only. His switch under App cards & signup takes both away.
+- **Every account signed in on a phone gets its notifications there,** with the account's name in front. Each joins
+  the first time it is opened in the updated app. A tap opens that account.
+- **Reminders a little more often:** after 1 hour away when somebody is waiting (was 3), and the second of a day also
+  to people who were here. A broadcast before 6 AM no longer uses up the day. Who gets them did not change: the
+  people chosen by name, and test accounts.
+- **News about the Influnet collab** records whether it arrived.
+- **Migration:** 302. The server before this one works with it.
+- **Checked:** type checks, 1,975 unit tests, the migration and its tests on a local database. On live: health, the
+  pictures, and phones registering after the release.
+- **Not checked:** a real phone: the picture, and a tap that changes account.
+- **Way back:** tag `before-2027-01-01-6`; for the app, roll back groups `e4a4ff66-fc1a-4246-b31e-01280041eda9`
+  (Android) and `2b51ffe3-ff7e-4438-8bd6-e3eca9d25d05` (iPhone 1.0.3).
+
 ## 2027-01-01, fifth: `2031c575` (PR 145)
 
 - **The office location is saved from the Android app.** The app looked for it while the page was still open and said
