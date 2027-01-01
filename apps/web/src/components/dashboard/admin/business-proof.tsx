@@ -142,18 +142,21 @@ interface Asked { user_id: string; name: string; left_out?: string; push: string
 export async function askForMissing(ids: string[], test: boolean): Promise<{ ok: boolean; say: string } | null> {
   const call = async (dry: boolean, some: string[]) => {
     const all: Asked[] = [];
+    let room: { left: number; say: string } | null = null;
     for (let i = 0; i < some.length; i += 20) {
-      const res = await apiFetch<{ results: Asked[] }>("/api/admin/businesses/ask", { method: "POST", body: JSON.stringify({ user_ids: some.slice(i, i + 20), dry, test }) });
-      if (!res.ok || !res.data) return { all, error: res.error || "Could not ask them." };
+      const res = await apiFetch<{ results: Asked[]; mail_left: number | null; no_room: string | null }>("/api/admin/businesses/ask", { method: "POST", body: JSON.stringify({ user_ids: some.slice(i, i + 20), dry, test }) });
+      if (!res.ok || !res.data) return { all, room, error: res.error || "Could not ask them." };
       all.push(...res.data.results);
+      if (res.data.mail_left != null && res.data.no_room) room = { left: res.data.mail_left, say: res.data.no_room };
     }
-    return { all, error: null };
+    return { all, room, error: null };
   };
   const look = await call(true, ids);
   if (look.error) return { ok: false, say: look.error };
   const go = look.all.filter((r) => !r.left_out);
   const why = Object.entries(look.all.reduce<Record<string, number>>((n, r) => (r.left_out ? { ...n, [r.left_out]: (n[r.left_out] ?? 0) + 1 } : n), {})).map(([k, n]) => `${k}: ${n}`);
   if (!go.length) return { ok: false, say: `Nobody to ask. ${why.join(", ")}.` };
+  if (look.room && look.room.left < go.length) return { ok: false, say: look.room.say };
   const left = why.length ? `\n\nLeft out: ${why.join(", ")}.` : "";
   if (!window.confirm(`Ask ${go.length === 1 ? go[0]!.name : `${go.length} businesses`} for what is missing?\n\nEach one gets a notification and, if they allow it, an email. This cannot be taken back.${left}`)) return null;
   const sent = await call(false, go.map((r) => r.user_id));

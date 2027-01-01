@@ -3,6 +3,26 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01, fourth: `9ea7e805` (PR 144)
+
+- **A business can get verified.** In the app and on the website it sends one registration paper, or any two of: GST
+  number, website or social page, office location, photo of the shop, confirmed company email. We promise an answer
+  in 2 working days.
+- **New in the console, Approvals:** "Businesses to check" (open the papers, approve, ask for one fix, reject) and
+  "Businesses not finished" (ask for what is missing). How it works: [ADMIN_CRM.md](ADMIN_CRM.md), "Checking a business".
+- **Papers are private:** no login can read them; the team opens one for a minute and the opening is logged.
+- **Migration:** 301, only adds. The server before this one works with it.
+- **Checked:** type checks, 1,962 unit tests, 58 end-to-end checks on a local database and again on dev, phone sign-in
+  and keyboard checks. On live: health, signed-out calls refused, the phone page, the pin page, Approvals, and the
+  preview of "Ask for what is missing" (22 to ask, 4 test accounts left out), cancelled before sending.
+- **Not checked:** a real phone, and a real upload on live.
+- **Emails:** our own limit (Emails, "Everyone, per day", 80) was already passed by sign-up emails alone, 210 in 24
+  hours. Until it is raised the emails to businesses are held back. Resend itself took 190 on 31 December and
+  refused none, so the "100 a day" in Service costs may be wrong.
+- **Pop-up cards are off on live,** so the new app card does not show; the one on Home, Campaigns and Requests does.
+- **Way back:** tag `before-2027-01-01-4`; for the app, roll back groups `1e0f070f-a284-4a9d-a440-fc7d55b0b50e`
+  (Android) and `1f7e8a41-a0cb-42dd-854f-b2b32b192f7c` (iPhone 1.0.3).
+
 ## 2027-01-01, third: `f2c3f7b6` (PR 143)
 
 - **The first collab runs by itself.** Pro starts as soon as the reel is right, the view goal is only a challenge,

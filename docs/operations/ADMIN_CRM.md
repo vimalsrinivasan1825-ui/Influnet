@@ -381,7 +381,7 @@ helped, Talk to a person. No AI.
   - **Ask for one fix**: write what is wrong and pick what they have to send again.
   - **Reject**: write why. They may send new details later, and then come back to this list.
 - **Businesses not finished.** They joined but have not sent enough. Pick some or all and press
-  **Ask for what is missing**. It first says how many would be asked and who is left out (asked in the
+  **Ask for what is missing**. It sends nothing when the day's email limit would hold the emails back. It first says how many would be asked and who is left out (asked in the
   last 3 days, suspended, test accounts), and sends only after you say yes. Not between 9 in the
   evening and 9 in the morning. To try it, pick only test accounts.
 
