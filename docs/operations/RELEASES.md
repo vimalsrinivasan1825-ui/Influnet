@@ -3,6 +3,20 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## 2027-01-01, fifth: `2031c575` (PR 145)
+
+- **The office location is saved from the Android app.** The app looked for it while the page was still open and said
+  "try again". Now it waits until the person is back and looks up to 3 times; a slow exact place falls back to the
+  rough one after 12 seconds.
+- **Console, "Ask for what is missing":** sends nothing when our own daily email limit would hold the emails back.
+- **Migration:** none.
+- **Checked:** type checks, 1,972 unit tests, the location page in a phone-sized browser, phone sign-in and keyboard
+  checks (the sign-in parts one at a time: all at once they overload a local server and time out). On live: health,
+  the phone sign-in page, the pin page, and the new code inside both downloaded app updates.
+- **Not checked:** a real phone, and a real location saved on live.
+- **Way back:** tag `before-2027-01-01-5`; for the app, roll back groups `c995298c-4f36-4eac-bf61-106bdfaf05a1`
+  (Android) and `f491ba04-a810-4aec-a768-34f19ddf679a` (iPhone 1.0.3).
+
 ## 2027-01-01, fourth: `9ea7e805` (PR 144)
 
 - **A business can get verified.** In the app and on the website it sends one registration paper, or any two of: GST
