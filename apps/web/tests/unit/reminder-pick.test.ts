@@ -19,7 +19,7 @@ const person = (more: Partial<NudgePerson> = {}): NudgePerson => ({
   email_ok: true, email_off: [], last_email_on: null, sent_today: [], heard_today: false, history: [], options: [option('request', 'r1', { count: 1, brand: 'Chai Co' })], ...more,
 });
 const rules = (more: Partial<NudgeRules> = {}): NudgeRules => ({
-  mode: 'everyone', email_mode: 'everyone', from_hour: 9, until_hour: 21, usual_hour: 18, per_day: 2, holdout_percent: 0, share_percent: 100, email_gap_days: 3, email_left: 30, broadcast_later: false,
+  mode: 'everyone', email_mode: 'everyone', from_hour: 9, until_hour: 21, usual_hour: 18, per_day: 2, holdout_percent: 0, share_percent: 100, chosen: [], email_gap_days: 3, email_left: 30, broadcast_later: false,
   messages: Object.fromEntries(NUDGE_MESSAGES.map((m) => [m.key, { mode: 'everyone' as const }])), ...more,
 });
 const got = (p: Partial<NudgePerson> = {}, r: Partial<NudgeRules> = {}, now = NOW) => pickNudge(person(p), rules(r), now).pick?.reason ?? null;
@@ -272,6 +272,12 @@ describe('reminders for a share of real people first', () => {
     expect(pickNudge(person({ id: outId }), first, NOW).pick).toMatchObject({ reason: 'request', held: true });
     expect(pickNudge(person({ id: outId, test: true }), first, NOW).pick?.held).toBe(false);
     expect(pickNudge(person({ id: outId }), first, NOW, { byHand: true }).pick?.held).toBe(false);
+  });
+  it('always holds the people chosen by name, and only them at 0', () => {
+    const only = rules({ share_percent: 0, holdout_percent: 50, chosen: [outId] });
+    expect(pickNudge(person({ id: outId }), only, NOW).pick?.held).toBe(false);
+    expect(pickNudge(person({ id: outId, options: [option('collab_today')] }), only, NOW).pick?.reason).toBe('collab_today');
+    expect(ids.filter((id) => id !== outId).every((id) => pickNudge(person({ id }), only, NOW).pick?.held)).toBe(true);
   });
   it('keeps the Influnet collab inside it too', () => {
     const options = [option('collab_today')];

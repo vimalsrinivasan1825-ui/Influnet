@@ -60,6 +60,7 @@ It can never be required, and never rewarded: App Store guidelines 4.5.4 and 3.2
 | In a day, at most | super admin | One, or two when the first is ignored |
 | Email when no phone | super admin | The same three |
 | Real people who get them, of every 100 | super admin | 100 is everyone. A smaller number starts with that share; raising it only adds people. The rest are written down, not sent, and compared |
+| Chosen people | super admin | Picked under **Who gets what**. They always get reminders, whatever the share is; with a share of 0, only they do |
 | Get nothing, of every 100 | super admin | Held back, to compare. 0 until it is set; 10 is a good start |
 | Each message | section managers; "everyone" super admin only | Off, test accounts only, everyone |
 

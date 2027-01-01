@@ -65,6 +65,8 @@ export interface NudgeRules {
   holdout_percent: number;
   /** Of every 100 real people, how many get reminders. 100: all of them. */
   share_percent: number;
+  /** Real people picked by name: always in the share, never held back. */
+  chosen: string[];
   email_gap_days: number;
   /** Reminder emails still allowed today. */
   email_left: number;
@@ -111,8 +113,10 @@ export const isHeldBack = (p: Pick<NudgePerson, 'id' | 'test'>, percent: number)
  */
 export const isOutsideShare = (p: Pick<NudgePerson, 'id' | 'test'>, share: number) => !p.test && nudgeBucket(p.id) < 100 - share;
 
-const getsNothing = (p: Pick<NudgePerson, 'id' | 'test'>, r: Pick<NudgeRules, 'holdout_percent' | 'share_percent'>) =>
-  isHeldBack(p, r.holdout_percent) || isOutsideShare(p, r.share_percent);
+type ShareRules = Pick<NudgeRules, 'holdout_percent' | 'share_percent' | 'chosen'>;
+const notYet = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) => !r.chosen.includes(p.id) && isOutsideShare(p, r.share_percent);
+const getsNothing = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) =>
+  !r.chosen.includes(p.id) && (isHeldBack(p, r.holdout_percent) || isOutsideShare(p, r.share_percent));
 /** Nobody ignored a message they never got, so it does not count once they are let in. */
 const withoutHeld = <T extends Pick<NudgePerson, 'history'>>(p: T): T => ({ ...p, history: p.history.filter((h) => !h.held) });
 
@@ -256,7 +260,7 @@ export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date
 
   for (const { o, m } of ranked) {
     if (!byHand) {
-      if (m.group === 'collab' && isOutsideShare(p, r.share_percent)) { skip('Not in the first group that gets reminders.'); continue; }
+      if (m.group === 'collab' && notYet(p, r)) { skip('Not in the first group that gets reminders.'); continue; }
       const rest = resting(m, o, p.history, today);
       if (rest) { skip(`${m.name}: ${rest}.`); continue; }
       if (m.tier > 1 && last && daysBetween(last.day, today) < pace.gap) { skip(`They did not react to the last ones, so we wait ${pace.gap} days between them.`); continue; }

@@ -31,7 +31,8 @@ const OLD: Record<string, string> = { verify_later: "Verify your Instagram, afte
 const nameOf = (key: string) => nudgeMessage(key)?.name ?? OLD[key] ?? "News about the Influnet collab";
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "");
 /** Who the main switch reaches when it is on for real people. */
-const shareOf = (percent: number) => (percent < 100 ? `${percent} of every 100 real people` : "everyone");
+const shareOf = (percent: number, chosen: number) =>
+  percent >= 100 ? "everyone" : [chosen ? `${chosen} chosen people` : "", percent || !chosen ? `${percent} of every 100 real people` : ""].filter(Boolean).join(" and ");
 /** The timer runs every 10 minutes, so half an hour of silence means it is stuck. */
 const stuck = (last: string | null) => !last || Date.now() - Date.parse(last) > 30 * 60_000;
 
@@ -57,7 +58,7 @@ export default function RemindersPage() {
   };
   const change = async (body: Record<string, unknown>, done: string) => setMsg((await patch(body, done)).text);
   const setMode = (key: "mode" | "email_mode", mode: Mode) => {
-    if (mode === "everyone" && !window.confirm(key === "mode" ? `Send reminders to ${shareOf(s?.share_percent)}? Real phones will get notifications, for every message that is on.` : "Email people whose phone cannot be reached? Real people will get emails.")) return;
+    if (mode === "everyone" && !window.confirm(key === "mode" ? `Send reminders to ${shareOf(s?.share_percent, s?.chosen.length)}? Real phones will get notifications, for every message that is on.` : "Email people whose phone cannot be reached? Real people will get emails.")) return;
     void change({ [key]: mode }, "Saved.");
   };
   const setKind = (m: NudgeMessage, mode: Mode) => {
@@ -116,7 +117,7 @@ export default function RemindersPage() {
           ))}
         </SectionCard>
       )}
-      {tab === "plan" && <WhoGetsWhat />}
+      {tab === "plan" && s && <WhoGetsWhat chosen={s.chosen} isSuper={isSuper} change={change} />}
       {tab === "reach" && <Answers range={range} setRange={setRange} />}
       {tab === "reach" && <Reach data={data} loading={loading && !data} />}
 
@@ -145,11 +146,11 @@ function Switches({ s, on, isSuper, canManage, setMode, change }: {
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 4);
   const edited = part !== String(s.share_percent) || held !== String(s.holdout_percent) || daily !== String(s.email_daily);
   const save = () => {
-    if (s.mode === "everyone" && Number(part) > s.share_percent && !window.confirm(`Send reminders to ${shareOf(Number(part))} from now on?`)) return;
+    if (s.mode === "everyone" && Number(part) > s.share_percent && !window.confirm(`Send reminders to ${shareOf(Number(part), s.chosen.length)} from now on?`)) return;
     void change({ share_percent: Number(part), holdout_percent: Number(held), email_daily: Number(daily) }, "Saved.");
   };
   return (
-    <SectionCard eyebrow="Switches" title={s.mode === "off" ? "Stopped. Nobody gets a reminder." : s.mode === "test" ? "On for test accounts only" : `On for ${shareOf(s.share_percent)}`}
+    <SectionCard eyebrow="Switches" title={s.mode === "off" ? "Stopped. Nobody gets a reminder." : s.mode === "test" ? "On for test accounts only" : `On for ${shareOf(s.share_percent, s.chosen.length)}`}
       action={canManage && s.mode !== "off" ? <Button variant="destructive" size="lg" onClick={() => void change({ mode: "off" }, "Stopped. Nothing more goes out.")}>Stop everything</Button> : undefined}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Labeled label="Reminders go to"><Select value={s.mode} options={MODES} disabled={!isSuper} onChange={(v) => setMode("mode", v as Mode)} /></Labeled>
@@ -211,7 +212,7 @@ function Results({ data, loading, range, setRange, tests, setTests, open }: { da
           }[v.verdict]}</p>
           <p className="mt-1 text-sm text-content-soft">{v.verdict === "too_early"
             ? data?.settings?.holdout_percent || data?.settings?.share_percent < 100 ? `It needs ${NUDGE_COMPARE_MIN} people on each side.` : "Nobody is held back yet. Set “Get nothing, of every 100” to 10 when you turn reminders on."
-            : "How often each person came back within 2 hours of the moment their message went out, or would have."} The Influnet collab is not counted here.</p>
+            : "How often each person came back within 2 hours of the moment their message went out, or would have."} The Influnet collab is not counted here.{data?.settings?.chosen?.length > 0 && " Chosen people are counted too. They may be more active than the rest, so this can look better than it is."}</p>
         </SectionCard>
       </div>
 
@@ -240,7 +241,7 @@ function Results({ data, loading, range, setRange, tests, setTests, open }: { da
   );
 }
 
-function WhoGetsWhat() {
+function WhoGetsWhat({ chosen, isSuper, change }: { chosen: string[]; isSuper: boolean; change: (body: Record<string, unknown>, done: string) => Promise<void> }) {
   const [as, setAs] = useState<"everyone" | "now">("everyone");
   const [show, setShow] = useState<"some" | "held" | "none">("some");
   const [plan, setPlan] = useState<Plan[] | null>(null);
@@ -253,6 +254,11 @@ function WhoGetsWhat() {
     else setError(res.error || "Could not work that out.");
   }, [as]);
   useEffect(() => { void load(); }, [load]);
+  const choose = async (r: Plan) => {
+    const out = chosen.includes(r.user_id);
+    await change({ chosen: out ? chosen.filter((id) => id !== r.user_id) : [...chosen, r.user_id] }, out ? `${r.name || "They"} is no longer chosen.` : `${r.name || "They"} is chosen and always gets reminders.`);
+    await load();
+  };
   const some = (plan ?? []).filter((r) => r.message && !r.held);
   const held = (plan ?? []).filter((r) => r.held);
   const none = (plan ?? []).filter((r) => !r.message);
@@ -265,15 +271,16 @@ function WhoGetsWhat() {
       </div>
       {error && <p role="alert" className="px-5 pb-3 text-sm font-semibold text-danger sm:px-6">{error}</p>}
       <DataTable loading={!plan && !error} rows={rows} empty={<p className="px-5 py-10 text-center text-sm text-content-muted">Nobody.</p>} columns={[
-        { key: "name", label: "Person", render: (r: Plan) => <span className="flex flex-wrap items-center gap-1.5 font-semibold text-content">{r.name || "No name"}<Badge size="sm" variant="neutral">{r.creator ? "Creator" : "Brand"}</Badge>{r.test && <Badge size="sm" variant="info">Test</Badge>}</span> },
+        { key: "name", label: "Person", render: (r: Plan) => <span className="flex flex-wrap items-center gap-1.5 font-semibold text-content">{r.name || "No name"}<Badge size="sm" variant="neutral">{r.creator ? "Creator" : "Brand"}</Badge>{r.test && <Badge size="sm" variant="info">Test</Badge>}{chosen.includes(r.user_id) && <Badge size="sm" variant="success">Chosen</Badge>}</span> },
         ...(show !== "none" ? [
           { key: "title", label: "Message", className: "min-w-52", render: (r: Plan) => <><p className="font-semibold text-content">{r.title}</p><p className="text-content-soft">{r.body}</p></> },
           { key: "channel", label: "By", render: (r: Plan) => CHANNEL[r.channel ?? ""] },
         ] : []),
         { key: "when", label: "Their hours", className: "min-w-40", render: (r: Plan) => r.when },
         { key: "why", label: "Why", className: "min-w-44", render: (r: Plan) => <span className="text-content-soft">{r.why}</span> },
+        ...(isSuper ? [{ key: "choose", label: "", render: (r: Plan) => r.test ? null : <Button variant="surface" size="default" onClick={() => void choose(r)}>{chosen.includes(r.user_id) ? "Stop choosing" : "Choose"}</Button> }] : []),
       ]} />
-      <p className="px-5 pt-3 text-sm text-content-soft sm:px-6">Up to 500 people, most recently active first. The hour of the day is ignored here; the timer waits for each person&apos;s own hour.</p>
+      <p className="px-5 pt-3 text-sm text-content-soft sm:px-6">Up to 500 people, most recently active first. The hour of the day is ignored here; the timer waits for each person&apos;s own hour. Chosen people always get reminders, whatever the share is.</p>
     </SectionCard>
   );
 }

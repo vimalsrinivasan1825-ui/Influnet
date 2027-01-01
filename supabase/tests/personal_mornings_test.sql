@@ -65,6 +65,7 @@ BEGIN
   ASSERT (SELECT count(*) = 2 AND bool_and((x ->> 'held')::BOOLEAN) FROM jsonb_array_elements(public.notify_people(held) -> 0 -> 'history') x), 'written down, never sent';
   ASSERT (SELECT count(*) > 0 AND NOT bool_or((x ->> 'held')::BOOLEAN) FROM jsonb_array_elements(public.notify_people(early) -> 0 -> 'history') x), 'really sent';
   ASSERT (SELECT share_percent = 100 FROM public.nudge_settings), 'everyone, until a share is set';
+  ASSERT (SELECT chosen = '{}' FROM public.nudge_settings), 'nobody is chosen by name';
 
   -- 4. The timer looks again only in the second half of the day, and never after two.
   UPDATE public.nudge_settings SET mode = 'test', from_hour = 0, until_hour = 24, usual_hour = 0;
