@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { jsonError, withAuth } from '@/lib/api';
-import { firstVisible, readBrandSource, saveBrandSource } from '@/lib/brand-source';
+import { firstVisible, notReadyYet, readBrandSource, saveBrandSource } from '@/lib/brand-source';
 import { findCreatorIds } from '@/lib/creator-lookup';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolveLookup } from '@/lib/search-query';
@@ -14,7 +14,7 @@ import { serviceRoleClient } from '@/lib/supabase/service';
  * POST { source, via, creator?, creator_id? } → the same. `creator` is what was typed or
  *      what the link said: a username, an Instagram name or a link to either. When it
  *      names nobody, nothing is saved and `creator` is null, with `invite` when that
- *      Instagram name can be invited.
+ *      Instagram name can be invited, or `not_ready` when they have not verified Instagram yet.
  */
 const Body = z.object({
   source: z.enum(['creator', 'ad', 'friend', 'search', 'other']),
@@ -64,7 +64,11 @@ export async function POST(req: Request) {
     }
     const found = await firstVisible(me, ids);
     if (!found) {
-      return NextResponse.json({ source: null, creator: null, sent: false, invite: !ids.length && want?.instagram ? { handle: want.instagram } : null }, noStore);
+      return NextResponse.json({
+        source: null, creator: null, sent: false,
+        invite: !ids.length && want?.instagram ? { handle: want.instagram } : null,
+        not_ready: !!creator && !creator_id && (await notReadyYet(me, ids)),
+      }, noStore);
     }
     await saveBrandSource(me, 'creator', via, found);
     return NextResponse.json(await readBrandSource(me), noStore);

@@ -69,6 +69,7 @@ export default function RootLayout() {
   const session = useSession((s) => s.session);
   const profile = useSession((s) => s.profile);
   const loadingProfile = useSession((s) => s.loadingProfile);
+  const switching = useSession((s) => s.switching);
 
   const [introDone, setIntroDone] = useState(false);
   // The console's preview of the collab: straight in, and signed out.
@@ -149,7 +150,8 @@ export default function RootLayout() {
   const pathname = usePathname();
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
-  const openAccount = useCallback(async (userId: string) => {
+  const opening = useRef<Promise<unknown>>(Promise.resolve());
+  const openOne = useCallback(async (userId: string) => {
     const { session: now, switchAccount } = useSession.getState();
     if (now?.user.id === userId) return true;
     if (!(await getStoredSession(userId))) return false;
@@ -157,15 +159,21 @@ export default function RootLayout() {
     if (router.canDismiss()) router.dismissAll();
     const res = await switchAccount(userId);
     if (!res.ok) {
-      if (now) await switchAccount(now.user.id);
       Alert.alert('Could not open that account', res.error ?? 'Please sign in to it again.');
       return false;
     }
-    // The entry screen sends them to Home first. Opening anything before that would be replaced by it.
+    // Only after a switch that had to go through the entry screen. Opening anything before Home would be replaced by it.
     for (let i = 0; i < 30 && pathRef.current === '/'; i += 1) await new Promise((r) => setTimeout(r, 100));
-    await new Promise((r) => setTimeout(r, 150));
+    // The closed screens have slid away by then. A new one on top of that slide can stay empty.
+    await new Promise((r) => setTimeout(r, 350));
     return true;
   }, [router]);
+  // One at a time: two notifications tapped quickly must not switch through each other.
+  const openAccount = useCallback((userId: string) => {
+    const next = opening.current.then(() => openOne(userId));
+    opening.current = next.catch(() => {});
+    return next;
+  }, [openOne]);
   usePushNotificationRouting(router, appReady, openAccount);
 
   // Drop the native splash once ours has PAINTED its first frame — the same
@@ -365,6 +373,7 @@ export default function RootLayout() {
           {/* Covers the first frame until the stored session has been read and
               the first screen's data is in, so nothing renders signed-out and
               swaps to signed-in, and Home opens loaded rather than skeletal. */}
+          {introDone && switching ? <View style={StyleSheet.absoluteFill}><BootScreen status="Switching account…" /></View> : null}
           {!introDone && skipIntro ? <View style={StyleSheet.absoluteFill}><BootScreen status={boot.status} /></View> : null}
           {!introDone && !skipIntro ? (
             <BrandSplash

@@ -54,6 +54,7 @@ import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { collabNewsId, useFirstCollab } from '@/lib/first-collab';
 import { collabArt, FirstCollabCard } from '@/components/first-collab/card';
 import { BioLineCard } from '@/components/bio-line-card';
+import { PublicEmailAsk } from '@/components/public-email';
 import { useBioLineDue } from '@/lib/bio-line';
 import { RankCard } from '@/components/rank-card';
 import { AskBar } from '@/components/ask-bar';
@@ -462,7 +463,7 @@ export default function HomeScreen() {
     { key: 'find', label: 'Creators', figure: 'Find one', note: 'Send a request', art: ART.search, onPress: () => router.push('/search') },
     { key: 'post', label: 'Campaigns', figure: 'Post one', note: approved ? 'Creators apply' : 'Once verified', art: ART.megaphone, onPress: () => router.push('/campaigns/new') },
     { key: 'page', label: 'Your page', figure: 'Finish it', note: 'Creators check', art: ART.briefcase, onPress: () => router.push('/profile') },
-    { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
+    { key: 'guides', label: 'Guides', figure: 'Watch', note: 'Short videos', art: ART.video, onPress: () => router.push('/guides') },
   ];
 
   // ── A creator's cards ───────────────────────────────────────────
@@ -624,7 +625,7 @@ export default function HomeScreen() {
       >
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
-        {!loading && !error && firstRun && !isCreator && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
+        {!loading && !error && home && !isCreator && active + (counts?.completed ?? 0) === 0 && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
         <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />
@@ -678,6 +679,9 @@ export default function HomeScreen() {
                 <Appear index={nextStep()}>
                   <NeedShortcuts items={shortcuts} />
                 </Appear>
+                <Appear index={nextStep()}>
+                  <WideCard title="How Influnet works" note="From your request to the finished work" art={ART.rocket} onPress={() => router.push('/how-it-works')} />
+                </Appear>
               </>
             )}
 
@@ -722,6 +726,9 @@ export default function HomeScreen() {
                 <BioLineCard userId={userId} link={publicProfileUrl(username)} />
               </Appear>
             ) : null}
+
+            {/* One question at a time: the bio line goes first. */}
+            {isCreator && userId && username && !firstRun && !bioLineDue ? <PublicEmailAsk userId={userId} /> : null}
 
             {rank ? (
               <Appear index={nextStep()}>

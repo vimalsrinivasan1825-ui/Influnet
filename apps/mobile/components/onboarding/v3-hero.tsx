@@ -12,10 +12,11 @@
  */
 import { useEffect, type ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import Svg, { Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { useTheme } from '@/lib/theme';
+import { Enter } from '@/components/ui/motion';
 
 export const CREATOR_PINK = '#FF2E88';
 export const BUSINESS_PURPLE = '#7B4DFF';
@@ -66,25 +67,15 @@ function Sparkle({ x, y, size, delay, opacity, color }: { x: number; y: number; 
 }
 
 /** Rises and fades in once, like `obin` in the prototype. */
-export function Rise({ children, delay = 100, dy = 18, style, noScale }: { children: ReactNode; delay?: number; dy?: number; style?: object; noScale?: boolean }) {
+export function Rise({ children, delay = 100, dy = 18, style }: { children: ReactNode; delay?: number; dy?: number; style?: object; noScale?: boolean }) {
   const reduced = useReducedMotion();
-  const p = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (!reduced) p.value = withDelay(delay, withTiming(1, { duration: 700, easing: Easing.bezier(0.2, 0.8, 0.2, 1) }));
-  }, [reduced, delay, p]);
-  const a = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * dy }, { scale: 1 }] }));
-  return <Animated.View style={[a, style]}>{children}</Animated.View>;
+  return reduced ? <View style={style}>{children}</View> : <Enter delay={delay} distance={dy} duration={620} style={style}>{children}</Enter>;
 }
 
-/** Pops in with a bounce, like `tilein`. */
+/** Comes in a little later, like `tilein`. */
 export function Pop({ children, delay = 450, style }: { children: ReactNode; delay?: number; style?: object }) {
   const reduced = useReducedMotion();
-  const p = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (!reduced) p.value = withDelay(delay, withSpring(1, { damping: 11, stiffness: 150 }));
-  }, [reduced, delay, p]);
-  const a = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 1.4), transform: [{ translateY: (1 - p.value) * 10 }, { scale: 0.8 + 0.2 * p.value }] }));
-  return <Animated.View style={[a, style]}>{children}</Animated.View>;
+  return reduced ? <View style={style}>{children}</View> : <Enter delay={delay} distance={10} duration={360} style={style}>{children}</Enter>;
 }
 
 export function Hero({

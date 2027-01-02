@@ -16,7 +16,7 @@
  */
 import type { DesignPerson, StarDesignKind } from './person';
 
-const P = { check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', out: '<path d="M7 17 17 7M8 7h9v9"/>', pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>', share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' };
+const P = { mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', out: '<path d="M7 17 17 7M8 7h9v9"/>', pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>', share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' };
 export const I = (n, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 export const TICK = (s = 24, c = '#1D7CF2') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="${c}" d="m12 1.500 2.700 2 3.400-.2 1 3.200 2.800 1.900-1.100 3.200 1.100 3.200-2.800 1.900-1 3.200-3.400-.2-2.700 2-2.700-2-3.400.2-1-3.200-2.800-1.900 1.100-3.200-1.100-3.200 2.800-1.900 1-3.200 3.400.2Z"/><path d="m8 12 2.800 2.800L16 9.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -153,15 +153,19 @@ ${p.links.length ? `<section class="links" data-light><div class="wrap">${tree(p
 <section class="end"><div class="wrap">${p.rates.length ? `<h2 data-up>Rates</h2><div class="rt">${p.rates.map(([l, v]) => `<div data-up><span>${l}</span><b>${v}</b></div>`).join('')}</div>` : ''}<div class="bye"><h2 data-up>Have something to launch?</h2><button class="btn" data-go="b-request-new"><b>Work with ${p.first}</b></button></div></div><div class="bye"><span class="big d" data-fit="word" aria-hidden="true"><span>${p.first}</span></span><div class="by2"><img src="${LOGO}" alt="">influnet.io/${p.at}</div></div></section>
 <div class="go"><button class="btn" data-go="b-request-new"><b>Work with ${p.first}</b></button></div>`;
 };
+/** Under the request button, in the page's own colours. Inside the app too. */
+export const mailLink = (p, live) => (live && p.email ? `<a href="mailto:${p.email}" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:8px;color:inherit;font-weight:700;overflow-wrap:anywhere">${I('mail', 18)}<span>${p.email}</span></a>` : '');
+
 /* The five page designs: one set of parts, five looks (pages.css). One drawing: CSS arranges it for a laptop. */
 const page = (t, p, { tab = 'work' } = {}, live) => {
   const S = parts(p, live);
   const nav = live?.embedded ? '' : `<div class="nav"><div class="mk"><img src="${LOGO}" alt=""><b>Influnet</b></div><button class="ib" aria-label="Share"${live ? ' data-share hidden' : ''}>${I('share')}</button></div>`;
   const cta = !live ? `<div class="cta"><button class="p" data-go="b-request-new"><b>Work with me</b></button><button class="s"><b>Media kit</b></button></div>`
     : live.embedded ? '' : `<div class="cta one"><a class="p" href="${href(live.href)}"><b>${live.label}</b></a></div>`;
+  const mail = mailLink(p, live);
   const hero = `<header class="hero">${nav}<div class="fw"${p.city ? ` data-city="${p.city}"` : ''}><img class="face" src="${(t === 'cover' || t === 'night' ? p.tall : t === 'bento' ? p.cut : p.big) || p.big || pic(p.dp, p.first)}" alt="${live ? `${p.first} ${p.last}` : ''}"${live ? ' width="393" height="430" fetchpriority="high"' : ''}></div><div class="sd"></div>
 ${t === 'post' ? `<svg class="stamp" viewBox="0 0 92 108" aria-hidden="true"><path fill="#FFFCF5" d="M0 0h92v108H0z"/><path fill="none" stroke="#EFE4D2" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 11.500" d="M0 0h92v108H0z"/><path fill="#2F6B7A" d="M10 10h72v88H10z"/><circle cx="60" cy="34" r="11" fill="#F2B84B"/><path fill="#B23A1E" d="m10 78 22-30 16 20 12-13 22 27v16H10z"/><path fill="#2B211A" d="m10 88 26-14 22 12 24-9v21H10z"/></svg>` : ''}
-<div class="who"><h1><span>${p.first} </span><span class="ln">${p.last} ${p.verified || p.badges.includes('verified') ? TICK() : ''}</span></h1>${p.line ? `<p class="line">${p.line}</p>` : ''}<div class="meta">${p.city ? `<span>${I('pin', 16)}${p.city}</span>` : ''}${p.reply ? `<span>${I('clock', 16)}Replies ${p.reply}</span>` : ''}</div>${cta}</div></header>`;
+<div class="who"><h1><span>${p.first} </span><span class="ln">${p.last} ${p.verified || p.badges.includes('verified') ? TICK() : ''}</span></h1>${p.line ? `<p class="line">${p.line}</p>` : ''}<div class="meta">${p.city ? `<span>${I('pin', 16)}${p.city}</span>` : ''}${p.reply ? `<span>${I('clock', 16)}Replies ${p.reply}</span>` : ''}</div>${cta}${mail}</div></header>`;
   // On the public page both parts show until the script starts, so nothing needs scripts to be read.
   const off = (name) => (!live && tab !== name ? ' hidden' : '');
   const tabs = !p.links.length ? '' : `<div class="tabs" data-tabs role="tablist"${live ? ' hidden' : ''}><button data-tab="work" role="tab" class="${tab === 'work' ? 'on' : ''}">Work</button><button data-tab="links" role="tab" class="${tab === 'links' ? 'on' : ''}">Links</button></div>`;

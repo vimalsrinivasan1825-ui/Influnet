@@ -24,6 +24,7 @@ import { SocialAccountsPanel } from "@/components/dashboard/social-accounts-pane
 import { EmailPreferencesPanel } from "@/components/dashboard/email-preferences-panel";
 import { GuideReplayControl } from "@/components/guides/guide-replay-control";
 import { PortfolioEditor } from "@/components/dashboard/portfolio-editor";
+import { PublicEmailEditor } from "@/components/dashboard/public-email-editor";
 import { ProfileVisibilityEditor } from "@/components/dashboard/profile-visibility-editor";
 import { publicProfileUrl, publicProfileUrlDisplay } from "@/lib/site";
 
@@ -59,6 +60,7 @@ interface Profile {
   audience_demographics?: AudienceDemographics | null;
   // Undefined = migration 088 not applied; {} = applied with everything on.
   profile_section_visibility?: Record<string, boolean> | null;
+  public_email?: string | null;
   avatar_url?: string;
   logo_url?: string;
   cover_image_url?: string;
@@ -596,6 +598,9 @@ export default function SettingsPage() {
           with, so it should be what a creator meets first here too. */}
       {isInfluencer && (
         <ProfileVisibilityEditor initial={profile?.profile_section_visibility ?? undefined} />
+      )}
+      {isInfluencer && profile && profile.public_email !== undefined && (
+        <PublicEmailEditor initial={profile.public_email} bio={profile.bio} loginEmail={profile.email} />
       )}
       {isInfluencer && (
         <SectionCard title="Your links">

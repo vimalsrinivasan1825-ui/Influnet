@@ -14,7 +14,7 @@ import { AppState, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { formatPrice, planMeters, planPerks, type Entitlements, type PlanPerk } from '@influnet/core';
+import { beforeGst, formatPrice, planMeters, planPerks, type Entitlements, type PlanPerk } from '@influnet/core';
 import { PRO_ART, GOLD_TINT } from '@/lib/pro-art';
 import { isSwitchingOn } from '@/lib/plan-answer';
 import { loadProRequest, useProRequest } from '@/lib/pro-request';
@@ -210,8 +210,8 @@ export default function BillingScreen() {
                 <Txt variant="callout" tone="soft" center style={{ marginTop: 4 }}>Apply more, reach more brands and wear the gold.</Txt>
                 {offer ? <OfferPrice price={ent.price} offer={offer} name={name} /> : HIDE_PRO_PRICE ? null : (
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 14 }}>
-                    <Txt variant="title1">{formatPrice(ent.price.paise, ent.price.currency)}</Txt>
-                    <Txt variant="callout" tone="soft">a month</Txt>
+                    <Txt variant="title1">{formatPrice(beforeGst(ent.price), ent.price.currency)}</Txt>
+                    <Txt variant="callout" tone="soft">{ent.price.gstPaise ? '+ GST a month' : 'a month'}</Txt>
                   </View>
                 )}
               </View>

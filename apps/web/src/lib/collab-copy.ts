@@ -43,7 +43,7 @@ export async function collabExtras(): Promise<Extras> {
     const length = LENGTH[billing.data?.pro_period_days ?? 30];
     const extras: Extras = {
       ...(Object.keys(changed.text).length || Object.keys(changed.art).length ? { copy: changed } : {}),
-      ...(paise && length ? { pro_price: `${formatPrice(paise, billing.data.pro_currency)} ${length}` } : {}),
+      ...(paise && length ? { pro_price: `${formatPrice(paise, billing.data.pro_currency)} ${length}${Number(billing.data.pro_gst_percent) > 0 ? ' + GST' : ''}` } : {}),
     };
     kept = { at: Date.now(), extras };
     return extras;

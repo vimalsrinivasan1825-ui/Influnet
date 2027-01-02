@@ -165,16 +165,18 @@ export interface Entitlements {
     /** Peer collaboration requests this creator has sent in the current month. */
     peerRequestsThisMonth: number;
   };
+  /** What the normal plan costs, GST included when `gstPaise` says how much (migration 307). */
   price: {
     paise: number;
     currency: string;
+    gstPaise?: number;
   };
   /**
    * A special price that is open to this person now: one payment of `paise` for
    * `days` of Pro (migration 280). Null or missing: the normal price. Only from
    * GET /api/billing/entitlements.
    */
-  offer?: { paise: number; currency: string; days: number } | null;
+  offer?: { paise: number; currency: string; days: number; gstPaise?: number } | null;
   /**
    * Whether the paid product exists at all in this environment
    * (SUBSCRIPTIONS_ENABLED). When false every gate is open and the UI must not
@@ -305,8 +307,19 @@ export function periodLength(days: number): string {
   return periodWord(days) === 'year' ? '1 year' : `${days} days`;
 }
 
+/** The price as people know it, before GST: ₹999 out of a payment of ₹1,178.82. */
+export const beforeGst = (p: { paise: number; gstPaise?: number }) => p.paise - (p.gstPaise ?? 0);
+
+/** "₹999 + 18% GST = ₹1,178.82", or null when there is no GST in it. */
+export function gstLine(p: { paise: number; currency: string; gstPaise?: number }): string | null {
+  const base = beforeGst(p);
+  if (!p.gstPaise || base <= 0) return null;
+  const percent = Math.round((p.gstPaise / base) * 1000) / 10;
+  return `${formatPrice(base, p.currency)} + ${percent}% GST = ${formatPrice(p.paise, p.currency)}`;
+}
+
 /** What one payment buys this person right now, for every plan screen. */
-export function proTerms(ent: Pick<Entitlements, 'price' | 'offer'>): { paise: number; currency: string; days: number } {
+export function proTerms(ent: Pick<Entitlements, 'price' | 'offer'>): { paise: number; currency: string; days: number; gstPaise?: number } {
   return ent.offer ?? { ...ent.price, days: 30 };
 }
 

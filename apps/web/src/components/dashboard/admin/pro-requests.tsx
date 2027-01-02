@@ -326,7 +326,7 @@ function RequestDialog({ request: r, price, offer, canSend, onClose, onChanged }
                   {[...new Set([1, 3, 6, 12, r.months])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{monthsText(m)}</option>)}
                 </select>
               </Labeled>
-              <Labeled label="Amount (₹)"><Input inputMode="decimal" value={amount} disabled={onOffer} onChange={(e) => setAmount(e.target.value)} /></Labeled>
+              <Labeled label="Amount with GST (₹)"><Input inputMode="decimal" value={amount} disabled={onOffer} onChange={(e) => setAmount(e.target.value)} /></Labeled>
             </div>
             <Labeled label="Message (optional)">
               <textarea value={message} maxLength={300} rows={2} placeholder="Shown on their payment card" onChange={(e) => setMessage(e.target.value)} className={`${FIELD} h-auto py-2 font-normal`} />

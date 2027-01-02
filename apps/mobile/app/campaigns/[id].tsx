@@ -6,6 +6,7 @@
  * What the coloured card says comes from campaign-moment.ts in packages/core.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, BadgeCheck, ChevronRight, EllipsisVertical, Heart } from 'lucide-react-native';
@@ -68,7 +69,7 @@ export default function CampaignDetailScreen() {
   const [rate, setRate] = useState('');
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const saving = useRef(false);
   const [busy, setBusy] = useState<CampaignAct | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [answering, setAnswering] = useState<{ id: string; act: ApplicantAct } | null>(null);
@@ -95,7 +96,7 @@ export default function CampaignDetailScreen() {
       },
     };
   }, [id]);
-  const { data, error: loadError, loading, refreshing, refresh, revalidate } = useFetch(load);
+  const { data, error: loadError, loading, refreshing, refresh, revalidate, setData } = useFetch(load);
   const { data: work } = useFetch(() => endpoints.listProjects<{ projects: WorkProject[] }>(), { cacheKey: 'projects' });
 
   const campaign = data?.campaign;
@@ -194,9 +195,16 @@ export default function CampaignDetailScreen() {
   }
 
   async function toggleSave() {
-    setSaving(true);
-    const res = data?.savedItemId ? await endpoints.unsaveItem(data.savedItemId) : await endpoints.saveItem('campaign', id);
-    setSaving(false);
+    if (saving.current) return;
+    saving.current = true;
+    const was = data?.savedItemId ?? null;
+    const put = (savedItemId: string | null) => setData((d) => d && { ...d, savedItemId });
+    // The heart answers the finger; the server hears about it behind.
+    void Haptics.selectionAsync();
+    put(was ? null : 'saving');
+    const res = was ? await endpoints.unsaveItem(was) : await endpoints.saveItem('campaign', id);
+    saving.current = false;
+    if (!res.ok) put(was);
     if (!res.ok) Alert.alert('Could not save this', res.error ?? 'Please try again.');
     revalidate();
   }
@@ -283,7 +291,7 @@ export default function CampaignDetailScreen() {
           </RoundButton>
         )
       ) : role === 'influencer' ? (
-        <RoundButton label={data?.savedItemId ? 'Remove from saved' : 'Save campaign'} onPress={toggleSave} disabled={saving}>
+        <RoundButton label={data?.savedItemId ? 'Remove from saved' : 'Save campaign'} onPress={toggleSave}>
           <Heart size={20} color={data?.savedItemId ? t.color.brand : t.color.content} fill={data?.savedItemId ? t.color.brand : 'transparent'} />
         </RoundButton>
       ) : undefined}

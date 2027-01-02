@@ -21,6 +21,8 @@ export interface DesignPerson {
   level: number; key: string; name: string; cap: string; range: string; badges: BadgeKey[];
   /** Their Instagram is proven theirs: the blue tick beside the name. */
   verified?: boolean;
+  /** The email they chose to show, or nothing. */
+  email?: string;
   score: string; ratings: number; bars: [label: string, n: number][];
   said: [picture: string, brand: string, stars: number, words: string][];
   quote: string; by: [picture: string, brand: string, rated: string, stars: number] | null;

@@ -25,7 +25,7 @@ export default function RemindersScreen() {
   const t = useTheme();
   const router = useRouter();
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
-  const { data, error, loading, refreshing, refresh } = useFetch(
+  const { data, error, loading, refreshing, refresh, revalidate, setData } = useFetch(
     () => endpoints.listReminders<{ reminders: ShootReminder[] }>(),
     { cacheKey: 'reminders' },
   );
@@ -41,11 +41,12 @@ export default function RemindersScreen() {
   const rows = tab === 'upcoming' ? upcoming : past;
 
   async function markDone(r: ShootReminder) {
+    const put = (done: boolean) => setData((d) => d && { ...d, reminders: d.reminders.map((x) => (x.id === r.id ? { ...x, done } : x)) });
+    put(!r.done);
     const res = await endpoints.updateReminder(r.id, { done: !r.done });
-    if (!res.ok) { Alert.alert('Could not update', res.error ?? 'Try again.'); return; }
+    if (!res.ok) { put(r.done); Alert.alert('Could not update', res.error ?? 'Try again.'); return; }
     if (!r.done) await cancelShootReminder(r.id);
-    invalidateFetchCache('reminders');
-    refresh();
+    revalidate();
   }
 
   return (

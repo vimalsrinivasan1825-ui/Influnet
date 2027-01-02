@@ -47,6 +47,7 @@ export default function TabsLayout() {
   const ready = useSession((s) => s.ready);
   const session = useSession((s) => s.session);
   const switching = useSession((s) => s.switching);
+  const nobody = useSession((s) => !s.profile && !s.loadingProfile);
   const isCreator = role === 'influencer';
 
   // Keep the phone's shoot alarms in step with the server list (a reminder made
@@ -59,10 +60,6 @@ export default function TabsLayout() {
     });
   }, [isCreator, session]);
   const signedOut = ready && !session && !switching;
-  // Mid account-switch: bounce to the entry gate so this whole tree unmounts
-  // and then remounts CLEAN on the new session — otherwise the tabs keep their
-  // mounted state and their cached data belongs to the previous account.
-  const midSwitch = switching;
 
   // Badge counts, polled on a slow cadence by the shared store so the header
   // bell on Home reads one number everywhere. Not started (and torn
@@ -103,7 +100,13 @@ export default function TabsLayout() {
    * the moment the session goes is what makes "no stray requests after
    * sign-out" structural rather than a matter of getting every screen right.
    */
-  if (signedOut || midSwitch) return <Redirect href="/" />;
+  // Mid account-switch the tabs are taken down right here and built again for the new
+  // account. They used to go to the entry screen and back, which with the notification's own
+  // page was four screen changes in a moment; the phone could stop on an empty one, white
+  // until the app was restarted (2027-01-02). The root layout covers this with "Switching account…".
+  if (switching) return null;
+  // Signed out, or signed in with no profile to show: the entry screen sorts out both.
+  if (signedOut || (session && nobody)) return <Redirect href="/" />;
 
   return (
     <>

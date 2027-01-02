@@ -29,18 +29,21 @@ export async function GET(req: Request) {
   // The special price, while it is open to this person (migration 280). How many
   // are left is never said here: nobody is shown that it is limited.
   let offer = null;
+  let price: typeof ent.price & { gstPaise?: number } = ent.price;
   const admin = ent.tier === 'free' && ent.subscriptionsEnabled ? serviceRoleClient() : null;
   if (admin) {
     try {
       const terms = await readProTerms(admin, auth.user.id);
-      if (terms.offer) offer = { paise: terms.paise, currency: terms.currency, days: terms.days };
+      // GST included: an app compares this with what the checkout charges.
+      price = { paise: terms.normal_paise, currency: ent.price.currency, gstPaise: terms.normal_gst_paise };
+      if (terms.offer) offer = { paise: terms.paise, currency: terms.currency, days: terms.days, gstPaise: terms.gst_paise };
     } catch (err) {
       // The plan matters more than the offer: show the normal price.
       logger.error('could not read the Pro offer', { userId: auth.user.id, err });
     }
   }
 
-  return NextResponse.json({ ...ent, offer }, {
+  return NextResponse.json({ ...ent, price, offer }, {
     // `no-store`, not a short max-age.
     //
     // A 30-second browser cache here meant that immediately after paying, the

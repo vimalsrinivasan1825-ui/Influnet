@@ -121,9 +121,10 @@ const getsNothing = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) =>
 /**
  * A brand is waiting for this person's answer. Trying reminders on a few people first must
  * never hide that, so it goes to everyone the switches cover (the owner, 2027-01-02, after a
- * creator was never reminded of a real request).
+ * creator was never reminded of a real request). The same for a business that has not sent its
+ * first request: the trial's people are all creators, so no business heard anything.
  */
-const ALWAYS = 'request';
+const ALWAYS = new Set(['request', 'first_request']);
 /** Nobody ignored a message they never got, so it does not count once they are let in. */
 const withoutHeld = <T extends Pick<NudgePerson, 'history'>>(p: T): T => ({ ...p, history: p.history.filter((h) => !h.held) });
 
@@ -207,7 +208,7 @@ export interface PickOptions {
 
 export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date = Date.now(), options: PickOptions = {}): NudgeDecision {
   if (options.byHand || !getsNothing(person, r)) return choose(person, r, now, options, 'all');
-  const real = person.options.some((o) => o.reason === ALWAYS) ? choose(person, r, now, options, 'always') : null;
+  const real = person.options.some((o) => ALWAYS.has(o.reason)) ? choose(person, r, now, options, 'always') : null;
   return real?.pick ? real : choose(person, r, now, options, 'written_down');
 }
 
@@ -277,7 +278,7 @@ function choose(person: NudgePerson, r: NudgeRules, now: number | Date, { byHand
   const ranked = rank([...p.options, ...moment]);
 
   for (const { o, m } of ranked) {
-    if (which !== 'all' && (m.key === ALWAYS) !== (which === 'always')) continue;
+    if (which !== 'all' && ALWAYS.has(m.key) !== (which === 'always')) continue;
     if (!byHand) {
       if (m.group === 'collab' && notYet(p, r)) { skip('Not in the first group that gets reminders.'); continue; }
       const rest = resting(m, o, p.history, today);

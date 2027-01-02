@@ -260,6 +260,13 @@ export const MODULES: Record<string, InsightModule> = {
     args: (q, r) => ({ p_from: r.from, p_to: r.to, p_tests: q.get('tests') === '1' }),
     csv: (d) => d?.messages ?? [],
   },
+  creators_by_state: {
+    rpc: 'admin_creators_by_state',
+    title: 'Creators by state',
+    tier: 'admin',
+    args: () => ({}),
+    csv: (d) => d?.rows ?? [],
+  },
   // ── Comms ────────────────────────────────────────────────────────────────
   app_cards: {
     rpc: 'admin_app_cards_report',

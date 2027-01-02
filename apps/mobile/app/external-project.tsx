@@ -76,6 +76,7 @@ export default function ExternalProjectScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/projects'));
 
   async function setStatus(status: PersonalProject['status']) {
+    setData((d) => d && { ...d, project: { ...d.project, status } });
     const res = await endpoints.updatePersonalProject(id!, { status });
     if (!res.ok) Alert.alert('Could not save', res.error ?? 'Please try again.');
     invalidateFetchCache('personal-projects');
@@ -97,6 +98,7 @@ export default function ExternalProjectScreen() {
     {
       text: 'Delete', style: 'destructive',
       onPress: async () => {
+        setData((d) => d && { ...d, entries: d.entries.filter((x) => x.id !== e.id) });
         const res = await endpoints.deleteProjectEntry(id!, e.id);
         if (!res.ok) Alert.alert('Could not delete it', res.error ?? 'Please try again.');
         void load();

@@ -9,6 +9,12 @@ Admin console → **Premium subscribers** → **Pro offer** → Change. Super ad
 release needed. Price, days, how many customers and an optional last day are all there.
 The card also shows how many bought it.
 
+## GST
+
+Every price here and in the console is **before GST**. 18% is added when somebody pays: ₹999 becomes ₹1,178.82
+(migration 307, `billing_settings.pro_gst_percent`). `pro_terms_for()` answers with the full amount in `paise` and the GST
+part in `gst_paise`; the order keeps both. Reports count what was paid, GST included.
+
 ## The rules
 
 - Everyone without Pro who is billed (creators) sees it while it is open. Nobody is

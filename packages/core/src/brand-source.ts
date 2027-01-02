@@ -25,8 +25,12 @@ export interface BrandSource {
   creator: { user_id: string; username: string; name: string; avatar_url: string | null } | null;
   /** They already sent this creator a request. */
   sent: boolean;
+  /** Their latest request to anybody: the checklist on Home goes on from it. */
+  request?: { to: string; status: string } | null;
   /** POST only: nobody here by that Instagram name, and it can be invited. */
   invite?: { handle: string } | null;
+  /** POST only: the name is right, but they have not verified their Instagram yet. */
+  not_ready?: boolean;
 }
 
 const USERNAME = /^[a-z0-9_]{3,30}$/;
@@ -66,6 +70,7 @@ export const SOURCE_TEXT = {
   send: 'Send a request',
   page: 'See their page',
   someoneElse: 'It was someone else',
+  notReady: 'This creator is on Influnet but has not verified their Instagram yet. Ask them to open Influnet and finish it. Then you can send your request.',
   missing: 'We could not find that creator. Check the spelling, or type their Instagram name.',
 } as const;
 

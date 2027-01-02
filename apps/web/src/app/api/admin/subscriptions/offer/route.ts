@@ -7,7 +7,8 @@ import { auditAdmin } from '@/lib/admin-audit';
  * customers (migration 280).
  *
  * GET → { offer: { enabled, price_paise, period_days, max_customers, ends_at,
- *         paid, held, open }, normal: { price_paise, period_days }, can_edit }
+ *         paid, held, open }, normal: { price_paise, period_days }, gst_percent, can_edit }
+ *         Prices here are before GST, which is added when somebody pays.
  *         `held`: checkouts open right now and requests still being paid.
  * PUT { enabled, price_paise, period_days, max_customers, ends_at } → { ok }
  *         super admin only: it changes what customers are charged. What somebody
@@ -27,12 +28,13 @@ export async function GET(req: Request) {
     if (!auth.ok) return auth.res;
     const [offer, normal] = await Promise.all([
       auth.supabase.rpc('pro_offer_state'),
-      auth.supabase.from('billing_settings').select('pro_price_paise, pro_period_days').maybeSingle(),
+      auth.supabase.from('billing_settings').select('pro_price_paise, pro_period_days, pro_gst_percent').maybeSingle(),
     ]);
     if (offer.error || normal.error || !offer.data) return jsonError(500, 'Could not load the offer', offer.error ?? normal.error);
     return adminJson(req, {
       offer: offer.data,
       normal: { price_paise: normal.data?.pro_price_paise ?? null, period_days: normal.data?.pro_period_days ?? null },
+      gst_percent: Number(normal.data?.pro_gst_percent ?? 0),
       can_edit: auth.access.tier === 'super',
     });
   } catch (error) {

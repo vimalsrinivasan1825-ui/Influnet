@@ -1,3 +1,4 @@
+import { PUBLIC_EMAIL_TEXT, cleanPublicEmail, isPublicEmail } from './public-email';
 import { MAX_PROFILE_LINKS, cleanProfileLinks, profileLinkProblem } from './profile-links';
 import { z } from 'zod';
 import { isValidIndianPhone, toE164India } from './phone';
@@ -338,6 +339,8 @@ export const ProfileUpdateSchema = z.object({
     })
     .strict()
     .optional(),
+  // The email shown on their public page. Null hides it.
+  public_email: z.string().transform(cleanPublicEmail).refine(isPublicEmail, PUBLIC_EMAIL_TEXT.bad).nullable().optional(),
   audience_demographics: z
     .object({
       locations: z.array(AudienceSliceSchema).max(12).optional(),

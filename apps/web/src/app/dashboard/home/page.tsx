@@ -399,7 +399,7 @@ export default function HomePage() {
         </Reveal>
       )}
 
-      {!isCreator && pp.approval_status !== "rejected" && data.counts.ongoing + data.counts.completed + data.counts.pending_requests === 0 && (
+      {!isCreator && pp.approval_status !== "rejected" && data.counts.ongoing + data.counts.completed === 0 && (
         <BrandStartCard waiting={pp.approval_status === "pending_review"} />
       )}
 

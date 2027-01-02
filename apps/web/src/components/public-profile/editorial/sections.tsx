@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Mail } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { badgeInfo, followerRankLabel, levelByNumber, replyBand, shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections, type PublicLevelUp } from '@influnet/core';
 import { NetworkMark } from '@/components/icons/social';
@@ -137,6 +138,20 @@ function CtaButton({ ctx, className }: { ctx: ProfileContext; className: string 
     <Link className={cx(s.btn, className)} href={ctx.ctaHref}>
       {ctx.ctaLabel}
     </Link>
+  );
+}
+
+/** Only when they chose to show it. Kept inside the app too, where the request button is the app's own. */
+export function EmailStrip({ ctx }: { ctx: ProfileContext }) {
+  const email = ctx.data.publicEmail;
+  if (!email) return null;
+  return (
+    <div className={s.wrap} style={{ paddingTop: 20 }}>
+      <a className={cx(s.btn, s.btnLine)} href={`mailto:${email}`} aria-label={`Email ${ctx.firstName} at ${email}`} style={{ maxWidth: '100%' }}>
+        <Mail size={18} aria-hidden style={{ flexShrink: 0 }} />
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{email}</span>
+      </a>
+    </div>
   );
 }
 

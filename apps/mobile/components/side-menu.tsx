@@ -11,7 +11,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vi
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, type Href } from 'expo-router';
 import {
-  AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, Eye, Images, Megaphone,
+  AlarmClock, ArrowLeftRight, BadgeCheck, BookUser, ChevronRight, CircleHelp, Eye, Images, Megaphone,
   Search, Settings, Share2, Star, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -185,7 +185,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
   const card = isCreator ? (levelUp || toVerify ? strip : 0) : (home?.counts.your_turn ? 102 : 62);
   // Gone once they have been to the store. Settings keeps it.
   const askRating = useAppRated((s) => s.rated) === false;
-  const rows = (isCreator || paid ? 5 : 4) + (askRating ? 1 : 0);
+  const rows = (isCreator || paid ? 6 : 5) + (askRating ? 1 : 0);
   const taken = top + photo + 58 + (card + 20) + 11 + (plans ? 66 : 0) + 5 + foot;
   const row = Math.max(36, Math.min(50, Math.floor((height - taken) / (rows + 2))));
 
@@ -247,6 +247,7 @@ const Inside = memo(function Inside({ width }: { width: number }) {
             {approved ? null : <Row height={row} icon={BadgeCheck} title="Verify your business" onPress={() => go('/business-verification')} />}
           </>
         )}
+        <Row height={row} icon={CircleHelp} title="How Influnet works" onPress={() => go('/how-it-works')} />
         <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
           <ProBar compact onOpen={closeSideMenu} paused={!settled} />
         </View>

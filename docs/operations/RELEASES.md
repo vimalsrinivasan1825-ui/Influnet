@@ -5,6 +5,33 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+- **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
+  restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
+  animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.
+- **Switching accounts from a notification** no longer stops on a white screen. It went through four screens in a moment;
+  now the tabs are rebuilt in place under "Switching account…", and two quick taps take turns. A switch that fails leaves you in the account you were in, not on Welcome.
+- **Small buttons answer at once:** save a campaign, pin a chat, tick a reminder, unblock, restore a project, change or
+  delete in an own project, delete past work. The server follows; if it refuses, the screen goes back and says so.
+- **"You can start today" is a checklist** for a business, in the app and on the website: account, creator, first request,
+  a yes. It ticks itself off, and the first request lands with a small burst. It stays until the first project.
+- **Finding a creator who has not verified Instagram yet** now says so, instead of "No creator found".
+- **A business with no request yet is reminded** every second day, 10 times at most, outside the reminder trial. Before, no
+  business got any, because the trial's people are all creators.
+- **Migration 308:** a dev-only switch so test accounts can be found by everyone. Live gets no row, so nothing changes there.
+- **18% GST is added to Pro.** ₹999 becomes ₹1,178.82 when somebody pays, online or through the team, and every screen says
+  "₹999 + 18% GST". A request or payment opened before this keeps ₹999. Prices in the console are before GST.
+- **A creator can show an email on their page.** Off for everyone until they say yes: a question once on Home in the app, a
+  switch on Profile and in website Settings. Anyone who opens the page then sees it, with no limit and no account.
+- **Console, Analytics:** creators by state (tap a state for its list, or download it), and how many creators still have
+  their link on Instagram. The link count stays empty until link checks are switched on.
+- **"How Influnet works" has a fixed place.** In the app's side menu for everyone, on Home for every business, and as a new
+  page in the website menu. Before, a business with any request or project never saw it, and the website had none.
+- **Migration:** 307, only adds. The server before this one works with it, and charges the GST too.
+- **Money reports count what was paid,** so they now include the GST.
+
+## 2027-01-02: `642a2e7d` (PR 147)
+
+
 - **A business hears that it can start before it is verified.** A card on Home with three steps, new words on the
   verification card and message, and a reminder ("Send a first request"). Only campaigns wait, as before. Found on live:
   18 of 23 waiting businesses never searched, and the other 5 searched 12 times and found nobody.
@@ -25,6 +52,7 @@ One entry per release to staging, newest first. How to release and go back:
 - **Checked:** type checks, 2,005 unit tests, the migrations on a local database, `verify-303-brand-invites.mjs` and
   `verify-306-brand-source.mjs` on dev, and the new app screens drawn in a phone-sized browser.
 - **Not checked:** a real phone, above all a fresh install from Google Play and from the App Store.
+- **Way back:** tag `before-2027-01-02` (website `689676ab`).
 
 ## 2027-01-01, sixth: `689676ab` (PR 146)
 

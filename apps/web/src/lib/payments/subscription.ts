@@ -51,7 +51,9 @@ export const GRACE_DAYS = 5;
 
 /** What one payment costs this person now, and the days of Pro it gives. */
 export interface ProTerms {
+  /** GST included (migration 307). */
   paise: number;
+  gst_paise: number;
   currency: string;
   days: number;
   /** True at the special price, which only so many customers can get. */
@@ -59,7 +61,7 @@ export interface ProTerms {
 }
 
 /** `order_id` is an order they opened a moment ago and have not paid. */
-export async function readProTerms(admin: SupabaseClient, userId: string): Promise<ProTerms & { order_id: string | null }> {
+export async function readProTerms(admin: SupabaseClient, userId: string): Promise<ProTerms & { order_id: string | null; normal_paise: number; normal_gst_paise: number }> {
   const { data, error } = await (admin.rpc as any)('pro_terms_for', { p_user: userId });
   // No safe default exists: guessing low undercharges, guessing high
   // overcharges a real card. Refuse instead.
@@ -103,6 +105,7 @@ export async function openProOrder(
         purpose: PRO_ORDER_PURPOSE,
         user_id: userId,
         price_paise: String(terms.paise),
+        gst_paise: String(terms.gst_paise),
         period_days: String(terms.days),
         offer: terms.offer ? '1' : '0',
       },

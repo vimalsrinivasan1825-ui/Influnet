@@ -56,13 +56,14 @@ export function AccountSwitcher() {
   async function pick(acct: AccountSummary) {
     if (acct.userId === activeId || busyId) return;
     setBusyId(acct.userId);
+    // Closed first: the tabs it sits in are built again for the new account.
+    close();
     const res = await switchAccount(acct.userId);
     setBusyId(null);
     if (!res.ok) {
       Alert.alert('Could not switch', res.error ?? 'Please sign in to that account again.');
       return;
     }
-    close();
   }
 
   function addAccount() {

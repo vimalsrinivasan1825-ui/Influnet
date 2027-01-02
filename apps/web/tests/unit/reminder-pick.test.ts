@@ -294,6 +294,8 @@ describe('reminders for a share of real people first', () => {
     const none = rules({ share_percent: 0, holdout_percent: 10 });
     const both = [option('star'), option('request')];
     expect(ids.slice(0, 300).every((id) => pickNudge(person({ id }), none, NOW).pick?.held === false)).toBe(true);
+    // A business with no request yet is not in the trial either.
+    expect(pickNudge(person({ id: outId, options: [option('first_request')] }), none, NOW).pick).toMatchObject({ reason: 'first_request', held: false });
     // Held on earlier days, as happened to a real creator: it was never sent, so it goes now.
     const before = [past('request', 1, { held: true, answered: false })];
     expect(pickNudge(person({ id: outId, options: both, history: before }), none, NOW).pick).toMatchObject({ reason: 'request', held: false, variant: 0 });

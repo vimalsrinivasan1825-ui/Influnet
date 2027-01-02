@@ -7,7 +7,7 @@ import { apiFetch } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { OfferPrice } from '@/components/dashboard/offer-price';
-import { formatPrice, periodLength, planFeatures, planMeters, proTerms, type Entitlements } from '@influnet/core';
+import { beforeGst, formatPrice, gstLine, periodLength, planFeatures, planMeters, proTerms, type Entitlements } from '@influnet/core';
 
 declare global {
   interface Window {
@@ -269,9 +269,10 @@ export function UpgradeCard({
           ) : (
             <p className="shrink-0 text-[#6B4A05] sm:text-right">
               <span className="text-5xl font-semibold tracking-tight text-[#4A3405] sm:text-6xl">
-                {formatPrice(entitlements.price.paise, entitlements.price.currency)}
+                {formatPrice(beforeGst(entitlements.price), entitlements.price.currency)}
               </span>
               <span className="ml-1.5 block text-sm sm:mt-1 sm:inline-block">for 30 days</span>
+              {gstLine(entitlements.price) && <span className="mt-1 block text-sm font-semibold">{gstLine(entitlements.price)}</span>}
             </p>
           )}
         </div>

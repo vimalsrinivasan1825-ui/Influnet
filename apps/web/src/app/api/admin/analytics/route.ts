@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     // Caller-scoped so is_admin() inside the RPCs sees a real auth.uid().
     const scoped = callerClient(req);
 
-    const [growth, funnel, support, engagement] = await Promise.all([
+    const [growth, funnel, support, engagement, links] = await Promise.all([
       scoped.rpc('get_admin_growth_series', { p_days: days }),
       scoped.rpc('get_admin_funnel'),
       scoped.rpc('get_admin_support_stats'),
@@ -39,6 +39,8 @@ export async function GET(req: Request) {
       // that hasn't applied 113 yet degrades to `engagement: null` instead of
       // failing the whole analytics page.
       scoped.rpc('get_admin_engagement_stats', { p_days: days }),
+      // Migration 307: of everybody who proved their Instagram, who has the link there now.
+      (scoped.rpc as any)('admin_instagram_link_counts'),
     ]);
 
     // A missing RPC means migration 098 has not been applied yet. That is an
@@ -64,6 +66,7 @@ export async function GET(req: Request) {
       support: support.data ?? null,
       // null (not an error) when 113 hasn't been applied — see the call site.
       engagement: engagement.error ? null : (engagement.data ?? null),
+      links: links.error ? null : (links.data ?? null),
       generated_at: new Date().toISOString(),
       generated_for: user.id,
     });

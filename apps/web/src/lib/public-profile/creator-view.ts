@@ -21,5 +21,6 @@ export function creatorView(
    * without threading a visibility flag through every stat computation.
    */
   applySectionVisibility(view, visibility);
+  view.publicEmail = extras.publicEmail;
   return view;
 }

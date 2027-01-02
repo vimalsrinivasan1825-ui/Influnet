@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { BrandSource } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { maybeAskForPush } from '@/lib/push-prompt';
 import { endpoints } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { peekFetchCache } from '@/lib/fetch-cache';
+import { firstRequestSent } from '@/components/brand-start-card';
 import { Button, Card, Field, KeyboardAvoider, ScreenScroll, StickyFooter, Txt } from '@/components/ui';
 
 export default function NewRequest() {
@@ -39,9 +42,13 @@ export default function NewRequest() {
       return;
     }
     track('collab_request_sent');
+    // Their very first one: Home ticks it off.
+    const came = peekFetchCache<BrandSource>('brand-source');
+    const first = !!came && !came.request && !came.sent;
+    if (first) firstRequestSent();
     // First-hand proof of why notifications matter: they are now waiting on a reply.
     void maybeAskForPush('request_sent');
-    router.dismissTo('/requests');
+    router.dismissTo(first ? '/home' : '/requests');
   }
 
   return (

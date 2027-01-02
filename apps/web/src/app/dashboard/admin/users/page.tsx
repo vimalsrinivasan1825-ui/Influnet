@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api-client";
 import { adminDataChanged, useAdminData } from "@/lib/admin-store";
 import { usePeek } from "@/components/dashboard/admin/person-peek";
 import { Linked } from "@/components/dashboard/admin/linked";
-import { NO_FILTERS, USERS_PAGE_SIZE, statusOf, usersPath, type RoleFilter, type UserFilters, type UserKind } from "@/lib/admin-user-filter";
+import { NO_FILTERS, USERS_PAGE_SIZE, readUsersQuery, statusOf, usersPath, type RoleFilter, type UserFilters, type UserKind } from "@/lib/admin-user-filter";
 import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -111,6 +111,13 @@ const roleMeta = (role: string) => {
 export default function AdminUsersPage() {
   const peek = usePeek();
   const [filters, setFilters] = useState<UserFilters>(NO_FILTERS);
+  // Opened from a report: /dashboard/admin/users?role=influencer&state=Kerala
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("role") && !q.has("state")) return;
+    const { role, state } = readUsersQuery(q);
+    setFilters((f) => ({ ...f, role, state }));
+  }, []);
   const [kind, setKind] = useState<UserKind>("real");
   const [page, setPage] = useState(1);
   const change = (next: UserFilters) => {

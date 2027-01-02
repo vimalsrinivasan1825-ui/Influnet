@@ -145,6 +145,8 @@ export interface CreatorProfileView {
   tagline: string;
   /** Email/phone the creator published in their bio, as tappable rows. */
   contact: ContactMethod[];
+  /** The email they chose to show to everybody (migration 307). Never gated. */
+  publicEmail?: string | null;
   location: string | null;
   languages: string[];
   niches: string[];

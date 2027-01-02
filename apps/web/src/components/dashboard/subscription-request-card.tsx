@@ -102,7 +102,7 @@ export function SubscriptionRequestCard({ offer, onPaid }: { /** The special pri
             <label className="flex flex-col gap-1 text-xs font-semibold text-content-soft">
               How long
               {offer ? (
-                <span className="flex h-9 items-center text-sm font-normal text-content">{periodLength(offer.days)} for {formatPrice(offer.paise, offer.currency)}</span>
+                <span className="flex h-9 items-center text-sm font-normal text-content">{periodLength(offer.days)} for {formatPrice(offer.paise, offer.currency)}{offer.gstPaise ? ", GST included" : ""}</span>
               ) : <select
                 value={months}
                 onChange={(e) => setMonths(Number(e.target.value))}

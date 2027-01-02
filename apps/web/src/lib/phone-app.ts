@@ -91,6 +91,7 @@ export function appPath(pathname: string, params: URLSearchParams): string | nul
     case 'billing':
     case 'connections':
     case 'first-collab':
+    case 'how-it-works':
     case 'profile-viewers':
       return `/${section}`;
     default:
@@ -149,6 +150,7 @@ export function websitePath(pathname: string, params: URLSearchParams): string {
     case 'billing':
     case 'connections':
     case 'first-collab':
+    case 'how-it-works':
     case 'profile':
     case 'profile-viewers':
     case 'settings':

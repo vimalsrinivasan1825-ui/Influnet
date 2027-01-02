@@ -175,10 +175,16 @@ export function useFetch<T>(
     // Never joins: the caller knows something changed, or asks a new question.
     revalidate: () => void run('silent', true),
     setData: (updater) => {
+      // Nothing loaded yet and nothing to say: leave the first load alone, or its answer
+      // would be thrown away and the screen would wait for ever.
+      if (!hasData.current && typeof updater === 'function' && (updater as (p: T | null) => T | null)(null) === null) return;
       // Bump the generation FIRST: any fetch already in flight is now stale
       // and must lose the race to this write when it resolves — see the note
       // on `generation` above.
       generation.current += 1;
+      // The load it just outran can no longer say it is finished.
+      setLoading(false);
+      setRefreshing(false);
       setData((prev) => {
         const next =
           typeof updater === 'function' ? (updater as (p: T | null) => T | null)(prev) : updater;

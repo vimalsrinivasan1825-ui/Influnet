@@ -67,6 +67,7 @@ import { ProBar } from '@/components/pro-bar';
 import { RatingCard, RatingSummary, type BrandRating } from '@/components/brand-ratings';
 import { ProfileHero, WorkGrid, PROFILE_STATS_OVERLAP, profileHeroHeight } from '@/components/profile-hero';
 import { ProfileVisibilityToggles } from '@/components/profile-visibility-toggles';
+import { PublicEmailCard } from '@/components/public-email';
 import { followerRank, isSectionVisible, linkViews, type LinkVisitSummary } from '@influnet/core';
 import { RankCard } from '@/components/rank-card';
 import { LevelCard } from '@/components/level-up/level-card';
@@ -584,6 +585,8 @@ export default function ProfileScreen() {
             onSave={saveSection}
           />
         ) : null}
+
+        {isCreator ? <PublicEmailCard /> : null}
 
         {/* ── Portfolio: past work, with proof where we have it ───── */}
         {/* Sits above the brand-name chips because it supersedes them — a grid

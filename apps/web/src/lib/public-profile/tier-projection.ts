@@ -62,6 +62,9 @@ const FREE_FIELDS = [
   // exists to stop a brand sending a request nobody will answer, which costs
   // the brand time and the creator an unanswered request either way.
   'availability',
+  // Shown to everybody because the creator said so. Not the same as `contact`,
+  // which is lifted out of a bio without asking.
+  'publicEmail',
 
   // Trust signals. Never gated — a verification badge that only paying viewers
   // can see is not a trust signal, and hiding ratings would make the platform
