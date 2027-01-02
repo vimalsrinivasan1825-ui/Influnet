@@ -62,6 +62,9 @@ const spec = {
       "name": "brand-invites"
     },
     {
+      "name": "brand-source"
+    },
+    {
       "name": "business"
     },
     {
@@ -5290,6 +5293,78 @@ const spec = {
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/brand-source": {
+      "get": {
+        "tags": [
+          "brand-source"
+        ],
+        "operationId": "get_brand_source",
+        "summary": "How a business came to Influnet, and the creator who brought it (migration 306).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `brand-source` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/brand-source/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "brand-source",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "brand-source"
+        ],
+        "operationId": "post_brand_source",
+        "summary": "How a business came to Influnet, and the creator who brought it (migration 306).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `brand-source` 30/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/brand-source/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "brand-source",
+            "limit": 30,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

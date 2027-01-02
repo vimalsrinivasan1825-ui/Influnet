@@ -283,6 +283,22 @@ from the last one, not from midnight; looking for their link before an account i
 proven has three tries. `enforceRateLimit` is not enough: it forgets on every deploy.
 Tell the app when the button opens again (`next_check_at` and friends) so it can say so.
 
+## A business must not lose the creator it came for
+
+Most businesses tap a creator's link in an Instagram bio, and until 2027-01-02 the app
+forgot whose page it was: 39 businesses, one had ever sent a request. The creator now
+travels all the way (migration 306, `packages/core/src/brand-source.ts`):
+
+- "Work with me" goes to `/signup?next=…requests/new?to=<id>`, and on a phone that page
+  redirects to `/work-with/<username>`. Keep that `next`: it is what names the creator.
+- The app opens on `influnet://work-with/<username>`. A new Android install carries the
+  name through Google Play's `referrer`. The App Store carries nothing, so the link is
+  copied and the app asks ("Which creator brought you here?", `app/brought-by.tsx`).
+- `brand_sources` holds the answer, and Home shows that creator until the request is sent.
+
+Business signup asks only for name, company, username, login, phone and industry. Address,
+GST and website belong to the business check, never to signup.
+
 ## Payment gates open on a Razorpay capture, or on the creator's word
 
 When Razorpay is configured, the gate checklist items for `advance_payment`,

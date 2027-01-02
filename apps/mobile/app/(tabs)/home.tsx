@@ -624,7 +624,7 @@ export default function HomeScreen() {
       >
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
-        {!loading && !error && firstRun && !isCreator && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} /> : null}
+        {!loading && !error && firstRun && !isCreator && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
         <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />
@@ -695,6 +695,13 @@ export default function HomeScreen() {
               </Appear>
             )}
 
+            {/* Nobody has worked with them here yet: say how a deal gets here (owner, 2026-12-31). */}
+            {firstRun ? (
+              <Appear index={nextStep()}>
+                <WideCard title={isCreator ? 'Bring your brand deals here' : 'How Influnet works'} note={isCreator ? 'See how it works' : 'From your request to the finished work'} art={ART.rocket} onPress={() => router.push('/how-it-works')} />
+              </Appear>
+            ) : null}
+
             <LaterPart part={2}>{() => (<>
             {collab && (collab.collab || collab.locked) ? (
               <Appear index={nextStep()}>
@@ -731,13 +738,6 @@ export default function HomeScreen() {
                   onPress={() => router.push('/verification')}
                   onDismiss={dismiss}
                 />
-              </Appear>
-            ) : null}
-
-            {/* Nobody has worked with them here yet: say how a deal gets here (owner, 2026-12-31). */}
-            {isCreator && firstRun ? (
-              <Appear index={nextStep()}>
-                <WideCard title="Bring your brand deals here" note="See how it works" art={ART.rocket} onPress={() => router.push('/how-it-works')} />
               </Appear>
             ) : null}
 

@@ -19,6 +19,7 @@ import { inzuSwitch } from '@/lib/inzu';
 import { logger } from '@/lib/logger';
 import { syncPushToken, usePushNotificationRouting } from '@/lib/push';
 import { sendPushAnswers } from '@/lib/push-answers';
+import { readInstallOnce } from '@/lib/brought-by';
 import { BootScreen, BrandSplash } from '@/components/brand/splash';
 import { introOver } from '@/lib/intro';
 import { introSeen, markIntroSeen } from '@/lib/intro-once';
@@ -107,6 +108,9 @@ export default function RootLayout() {
       setIntroDone(true);
     }
   }, [skipIntro, appReady, fontsReady]);
+
+  // Which creator's page this install came from (Android). Once.
+  useEffect(() => void readInstallOnce(), []);
 
   // Inzu's switch, at every opening. No answer: whatever it said last.
   useEffect(() => {
@@ -291,6 +295,8 @@ export default function RootLayout() {
               <Stack.Screen name="ask" options={{ title: 'Search', ...whiteScreen }} />
               <Stack.Screen name="links" options={{ title: 'Your links', ...whiteScreen }} />
               <Stack.Screen name="how-it-works" options={{ headerShown: false }} />
+              <Stack.Screen name="brought-by" options={{ headerShown: false }} />
+              <Stack.Screen name="work-with/[username]" options={{ headerShown: false }} />
               <Stack.Screen name="bio-line" options={{ title: 'Instagram bio', ...whiteScreen }} />
               <Stack.Screen name="search" options={{ title: 'Find creator' }} />
               <Stack.Screen name="creator/[username]" options={{ headerShown: false, ...whiteScreen }} />

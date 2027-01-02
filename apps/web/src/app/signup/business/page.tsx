@@ -8,21 +8,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthToken } from "@/lib/api-client";
-import { INDUSTRIES, BUSINESS_TYPES, BUDGET_RANGES, INDIAN_STATES } from "@/lib/constants";
-import { isValidGstin, isValidWebsite, isStrongEnoughPassword, normalizeWebsite, passwordStrengthScore, businessEmailHint } from "@influnet/core";
+import { INDUSTRIES } from "@/lib/constants";
+import { isStrongEnoughPassword, passwordStrengthScore, businessEmailHint } from "@influnet/core";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
-import { CityInput } from "@/components/ui/city-input";
+import { Input, Label, Select } from "@/components/ui/input";
 import { BusinessEmailPanel } from "@/components/dashboard/business-email-panel";
 import { canFinishSignup, phoneStillGood, PHONE_EXPIRED } from "@/lib/finish-signup";
 import { PhoneOtpField, usePhoneOtpEnabled } from "@/components/signup/phone-otp-field";
 import { ConsentFields, NO_CONSENT, consentComplete, consentPayload, type ConsentState } from "@/components/signup/consent-fields";
+import { creatorInNext } from "@/lib/open-app";
 import { cn } from "@/lib/utils";
 import { useUsernameAvailability, useEmailAvailability, useUsernameSuggestions } from "@/lib/hooks/use-availability";
 import { Check, X } from "lucide-react";
 
-type Step = 1 | 2 | 3 | 4;
-const STEP_LABELS = ["Account", "Company", "Verify", "Intent"];
+type Step = 1 | 2;
+const STEP_LABELS = ["Account", "Your brand"];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -57,6 +57,7 @@ function BusinessSignupContent() {
     const n = searchParams.get("next");
     return n && n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard";
   })();
+  const creatorId = creatorInNext(nextParam);
   const [step, setStep] = useState<Step>(1);
   // Funnel: which wizard step people reach, so the biggest drop-off is
   // visible. Step 1 on mount doubles as "chose to sign up as a business".
@@ -81,14 +82,7 @@ function BusinessSignupContent() {
   const [phone, setPhone] = useState("");
   const [phoneToken, setPhoneToken] = useState<string | null>(null);
   const [password, setPassword] = useState("");
-  const [businessType, setBusinessType] = useState("");
   const [industry, setIndustry] = useState("");
-  const [website, setWebsite] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [registeredAddress, setRegisteredAddress] = useState("");
-  const [gstNumber, setGstNumber] = useState("");
-  const [marketingBudget, setMarketingBudget] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   // Load saved state on mount
@@ -97,20 +91,13 @@ function BusinessSignupContent() {
       const saved = sessionStorage.getItem("businessSignupState");
       if (saved) {
         const data = JSON.parse(saved);
-        if (data.step) setStep(data.step);
+        if (data.step) setStep(data.step > 1 ? 2 : 1);
         if (data.fullName) setFullName(data.fullName);
         if (data.companyName) setCompanyName(data.companyName);
         if (data.username) setUsername(data.username);
         // email / phone are deliberately NOT persisted (draft only keeps
         // non-sensitive fields) — see the save effect below.
-        if (data.businessType) setBusinessType(data.businessType);
         if (data.industry) setIndustry(data.industry);
-        if (data.website) setWebsite(data.website);
-        if (data.city) setCity(data.city);
-        if (data.state) setState(data.state);
-        if (data.registeredAddress) setRegisteredAddress(data.registeredAddress);
-        if (data.gstNumber) setGstNumber(data.gstNumber);
-        if (data.marketingBudget) setMarketingBudget(data.marketingBudget);
       }
     } catch {}
   }, []);
@@ -124,13 +111,11 @@ function BusinessSignupContent() {
     sessionStorage.setItem(
       "businessSignupState",
       JSON.stringify({
-        step, fullName, companyName, username, businessType, industry,
-        website, city, state, registeredAddress, gstNumber, marketingBudget
+        step, fullName, companyName, username, industry,
       })
     );
   }, [
-    step, fullName, companyName, username, businessType, industry,
-    website, city, state, registeredAddress, gstNumber, marketingBudget
+    step, fullName, companyName, username, industry,
   ]);
 
   const { status: usernameStatus, message: usernameMessage } = useUsernameAvailability(username);
@@ -144,16 +129,6 @@ function BusinessSignupContent() {
   // bare length >= 8, which accepted a password built from one character
   // class outright (e.g. '12345678').
   const passwordOk = isStrongEnoughPassword(password);
-  // Both fields are optional, so blank stays valid — only a filled-in value is checked.
-  //
-  // Both feed their own inline error message ONLY — neither may gate
-  // canProceed(). They used to: a website not yet resolving as one, or a
-  // GSTIN not yet at its full 15 characters, blocked Next on a step whose
-  // fields are labelled optional — someone who merely hadn't finished typing
-  // could not get past step 2 or step 3 at all.
-  const websiteValid = isValidWebsite(website);
-  const gstValid = !gstNumber.trim() || isValidGstin(gstNumber);
-
   const [consent, setConsent] = useState<ConsentState>(NO_CONSENT);
 
   const canProceed = (): boolean => {
@@ -164,9 +139,7 @@ function BusinessSignupContent() {
         !!fullName && !!companyName && !!username && usernameOk && emailValid && emailOk && passwordOk &&
         (!phoneOtpEnabled || !!phoneToken)
       );
-    if (step === 2) return !!businessType && !!industry;
-    if (step === 3) return !!city && !!state && !!registeredAddress;
-    if (step === 4) return !!marketingBudget && consentComplete(consent);
+    if (step === 2) return !!industry && consentComplete(consent);
     return false;
   };
 
@@ -216,19 +189,8 @@ function BusinessSignupContent() {
         companyName,
         username,
         phone,
-        businessType,
         industry,
-        // Only sent when actually valid — an incomplete value is treated the
-        // same as blank rather than reaching the server to fail validation
-        // there instead (WebsiteSchema / GstNumberSchema both enforce the
-        // same rule), now that it can no longer block Next.
-        website: websiteValid && website.trim() ? normalizeWebsite(website) : undefined,
-        city,
-        state,
-        registeredAddress,
-        gstNumber: gstValid && gstNumber.trim() ? gstNumber.trim().toUpperCase() : undefined,
-        marketingBudget,
-        location: `${city}, ${state}`,
+        // The rest (address, GST, website) is asked when they verify the business.
         // Recorded server-side (signup_consents, migration 162); the server refuses
         // a signup without both, and it rides in auth metadata so the recovery path has it.
         ...consentPayload(consent),
@@ -276,6 +238,16 @@ function BusinessSignupContent() {
         sessionStorage.removeItem("businessSignupState");
         // The profile exists now, so the business email can be verified while
         // they are still here. Skippable — Settings has the same card.
+        // Came from a creator's page: that request first, the email can wait.
+        if (creatorId) {
+          await fetch("/api/brand-source", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+            body: JSON.stringify({ source: "creator", via: "website", creator_id: creatorId }),
+          }).catch(() => {});
+          router.push(nextParam);
+          return;
+        }
         setVerifyStage(true);
       } else {
         // Email confirmation required: no session yet, so register_profile can't
@@ -376,7 +348,7 @@ function BusinessSignupContent() {
         {/* Stepper */}
         <div className="mb-5 px-2">
           <div className="mb-2 flex items-center justify-between">
-            {[1, 2, 3, 4].map((s) => (
+            {[1, 2].map((s) => (
               <React.Fragment key={s}>
                 <div
                   className={cn(
@@ -386,7 +358,7 @@ function BusinessSignupContent() {
                 >
                   {s}
                 </div>
-                {s < 4 && (
+                {s < 2 && (
                   <div
                     className={cn("h-0.5 flex-1 rounded-full transition-all", s < step ? "bg-brand" : "bg-hairline-strong")}
                   />
@@ -494,7 +466,6 @@ function BusinessSignupContent() {
                 {emailValid && emailStatus !== "taken" && emailStatus !== "invalid" && (() => {
                   const hint = businessEmailHint({
                     companyName,
-                    website: websiteValid && website.trim() ? website : undefined,
                     email,
                   });
                   if (!hint) return null;
@@ -579,7 +550,7 @@ function BusinessSignupContent() {
 
           {step === 2 && (
             <div className="flex flex-col gap-4">
-              <h2 className="border-b border-hairline pb-2 text-lg font-semibold text-content">Company details</h2>
+              <h2 className="border-b border-hairline pb-2 text-lg font-semibold text-content">What does your brand do?</h2>
               <div>
                 <Label>Industry</Label>
                 <Select value={industry} onChange={(e) => setIndustry(e.target.value)}>
@@ -588,92 +559,6 @@ function BusinessSignupContent() {
                     <option key={ind} value={ind}>{ind}</option>
                   ))}
                 </Select>
-              </div>
-              <div>
-                <Label>Business type</Label>
-                <Select value={businessType} onChange={(e) => setBusinessType(e.target.value)}>
-                  <option value="">Select business type</option>
-                  {BUSINESS_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <Label>Website (optional)</Label>
-                <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="yourcompany.com" />
-                {!websiteValid && (
-                  <p className="mt-1.5 text-xs font-semibold text-danger">Enter a valid website, e.g. yourcompany.com</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="border-b border-hairline pb-2 text-lg font-semibold text-content">Verification & address</h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>City</Label>
-                  <CityInput value={city} onChange={setCity} placeholder="City" />
-                </div>
-                <div>
-                  <Label>State</Label>
-                  <Select value={state} onChange={(e) => setState(e.target.value)}>
-                    <option value="">Select state</option>
-                    {INDIAN_STATES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-              <div>
-                <Label>Registered address</Label>
-                <Textarea value={registeredAddress} onChange={(e) => setRegisteredAddress(e.target.value)} placeholder="Full registered address" rows={3} />
-              </div>
-              <div>
-                <Label>GST number (optional)</Label>
-                <Input
-                  value={gstNumber}
-                  onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
-                  placeholder="22AAAAA0000A1Z5"
-                  maxLength={15}
-                />
-                {!gstValid && (
-                  <p className="mt-1.5 text-xs font-semibold text-danger">
-                    Enter a valid 15-character GST number, e.g. 22AAAAA0000A1Z5
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="border-b border-hairline pb-2 text-lg font-semibold text-content">Collaboration intent</h2>
-              <div>
-                <Label>Monthly marketing budget</Label>
-                <div className="grid grid-cols-2 gap-3">
-                  {BUDGET_RANGES.map((range) => (
-                    <button
-                      key={range}
-                      type="button"
-                      onClick={() => setMarketingBudget(range)}
-                      className={cn(
-                        "rounded-xl border px-3.5 py-3 text-left text-sm font-bold transition-all",
-                        marketingBudget === range
-                          ? "border-brand bg-brand-soft text-brand-strong"
-                          : "border-hairline-strong bg-surface-muted text-content-soft hover:border-content-muted",
-                      )}
-                    >
-                      {range}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-xl border border-brand/15 bg-brand-soft px-4 py-3">
-                <p className="text-sm leading-relaxed text-content-soft">
-                  Your account will be reviewed by our team. Outbound campaign requests unlock once approved.
-                </p>
               </div>
               <ConsentFields value={consent} onChange={setConsent} disabled={isLoading} />
             </div>
@@ -685,7 +570,7 @@ function BusinessSignupContent() {
                 Back
               </Button>
             )}
-            {step < 4 ? (
+            {step < 2 ? (
               <Button variant="brand" size="xl" className="flex-1" disabled={!canProceed()} onClick={() => setStep((step + 1) as Step)}>
                 Continue
               </Button>
@@ -696,7 +581,7 @@ function BusinessSignupContent() {
                     <Loader2 className="animate-spin" /> Creating account…
                   </>
                 ) : (
-                  "Submit for review"
+                  "Create account"
                 )}
               </Button>
             )}

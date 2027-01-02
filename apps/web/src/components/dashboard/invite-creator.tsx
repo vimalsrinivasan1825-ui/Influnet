@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { INVITE_TEXT, START_TEXT, STARS_NOTE, inviteMessage, type BrandInvite, type BrandInvites } from "@influnet/core";
+import { INVITE_TEXT, SOURCE_TEXT, START_TEXT, STARS_NOTE, inviteMessage, type BrandInvite, type BrandInvites, type BrandSource } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
+import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -88,6 +89,25 @@ export function InvitedCreators() {
 
 /** "You can start today", on a business's Home until its first request. */
 export function BrandStartCard({ waiting }: { waiting: boolean }) {
+  const [came, setCame] = useState<BrandSource | null>(null);
+  useEffect(() => {
+    let live = true;
+    void apiFetch<BrandSource>("/api/brand-source").then((r) => live && r.ok && setCame(r.data ?? null));
+    return () => { live = false; };
+  }, []);
+  const creator = came?.creator && !came.sent ? came.creator : null;
+  if (creator) {
+    return (
+      <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+        <Avatar name={creator.name} src={creator.avatar_url} size="lg" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-content">{SOURCE_TEXT.known(creator.name)}</h2>
+          <p className="mt-0.5 text-sm text-content-soft">{SOURCE_TEXT.knownNote}</p>
+        </div>
+        <ButtonLink href={`/dashboard/requests/new?to=${creator.user_id}`} variant="brand" size="xl" className="shrink-0">{SOURCE_TEXT.send}</ButtonLink>
+      </Card>
+    );
+  }
   return (
     <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">

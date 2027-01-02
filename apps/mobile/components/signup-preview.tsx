@@ -164,7 +164,6 @@ export function BrandPreview({
       ) : (
         <View style={{ gap: 6 }}>
           <Slot label="Industry" hint="coming up" />
-          <Slot label="Budget & content" hint="coming up" />
         </View>
       )}
     </Shell>

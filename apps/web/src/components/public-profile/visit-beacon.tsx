@@ -34,6 +34,12 @@ function visitorId(): string {
 }
 
 export function ProfileVisitBeacon({ username }: { username: string }) {
+  // The "open the app" strip reads whose page this is, so the app opens on them.
+  useEffect(() => {
+    document.documentElement.dataset.creator = username;
+    return () => { delete document.documentElement.dataset.creator; };
+  }, [username]);
+
   useEffect(() => {
     const onSite = window.location.origin.replace('://www.', '://') === PROFILE_SITE_ORIGIN;
     const url = `${onSite ? `https://${LIVE_APP_HOST}` : ''}/api/creators/${encodeURIComponent(username)}/visit`;
