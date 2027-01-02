@@ -24,6 +24,8 @@ const FIRST_MOVE: Record<string, string> = {
   database_full: 'Move to a bigger Supabase plan now, or clear old data.',
   database_filling: 'Plan a bigger Supabase plan this week.',
   database_busy: 'Look at Supabase, Reports, Database.',
+  database_memory_low: 'Look at Supabase, Reports, Database. If it stays low, choose a bigger size.',
+  database_memory_out: 'If the app is stuck, restart the database in Supabase. Then choose a bigger size.',
   instagram_credit_out: 'Top up Apify or raise its spending limit.',
   instagram_credit_low: 'Nothing, if the spare account has credit: it takes over by itself.',
   sentry_watch_failing: 'The Sentry key may have been removed. Make a new one.',
@@ -32,6 +34,7 @@ const FIRST_MOVE: Record<string, string> = {
 /** Two steps of the same problem. Moving between them is not "solved". */
 const FAMILY: Record<string, string> = {
   database_filling: 'database', database_full: 'database',
+  database_memory_low: 'memory', database_memory_out: 'memory',
   instagram_credit_low: 'credit', instagram_credit_out: 'credit',
 };
 const familyOf = (name: string) => FAMILY[name] ?? name;

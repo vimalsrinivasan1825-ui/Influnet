@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronDown, Loader2, MapPin, Search, UserRoundSearch, X } from "lucide-react";
 import {
+  INVITE_TEXT,
   addLookup,
   lookupHistoryKey,
   parseLookups,
@@ -11,6 +12,7 @@ import {
 } from "@influnet/core";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
+import { InviteCard, InvitedCreators } from "@/components/dashboard/invite-creator";
 import { resolveLookup } from "@/lib/search-query";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -73,7 +75,7 @@ type Outcome =
   | { kind: "idle" }
   | { kind: "searching" }
   | { kind: "found"; creator: Result; other: Result | null }
-  | { kind: "missing"; term: string }
+  | { kind: "missing"; term: string; invite: string | null }
   | { kind: "unparseable" }
   | { kind: "error" };
 
@@ -181,7 +183,7 @@ export default function FindCreatorPage() {
       return;
     }
     setOutcome({ kind: "searching" });
-    const res = await apiFetch<{ results: Result[] }>(
+    const res = await apiFetch<{ results: Result[]; invite?: { handle: string } | null }>(
       `/api/discover?q=${encodeURIComponent(query)}`,
     );
     if (!res.ok) {
@@ -192,7 +194,7 @@ export default function FindCreatorPage() {
     setOutcome(
       creator
         ? { kind: "found", creator, other: other ?? null }
-        : { kind: "missing", term: query },
+        : { kind: "missing", term: query, invite: res.data?.invite?.handle ?? null },
     );
   }
 
@@ -225,7 +227,8 @@ export default function FindCreatorPage() {
             Find creator
           </h1>
           <p className="mt-1 text-sm text-content-soft">
-            Type a creator&rsquo;s Instagram name, Influnet username or link exactly.
+            Type a creator&rsquo;s Instagram name, Influnet username or link exactly. Not here yet? You can
+            invite them.
           </p>
         </div>
 
@@ -299,12 +302,15 @@ export default function FindCreatorPage() {
           </Notice>
         )}
 
-        {outcome.kind === "missing" && (
+        {outcome.kind === "idle" && <InvitedCreators />}
+
+        {outcome.kind === "missing" && outcome.invite && <InviteCard key={outcome.invite} handle={outcome.invite} />}
+
+        {outcome.kind === "missing" && !outcome.invite && (
           <Notice>
             No creator matches{" "}
-            <span className="font-medium text-content">{outcome.term}</span> exactly. Check the
-            spelling. An Instagram name works once the creator has verified it on Influnet, so you
-            can also ask for their Influnet link.
+            <span className="font-medium text-content">{outcome.term}</span> exactly.{" "}
+            {INVITE_TEXT.noName}
           </Notice>
         )}
 

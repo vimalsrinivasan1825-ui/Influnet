@@ -212,7 +212,7 @@ function Results({ data, loading, range, setRange, tests, setTests, open }: { da
           }[v.verdict]}</p>
           <p className="mt-1 text-sm text-content-soft">{v.verdict === "too_early"
             ? data?.settings?.holdout_percent || data?.settings?.share_percent < 100 ? `It needs ${NUDGE_COMPARE_MIN} people on each side.` : "Nobody is held back yet. Set “Get nothing, of every 100” to 10 when you turn reminders on."
-            : "How often each person came back within 2 hours of the moment their message went out, or would have."} The Influnet collab is not counted here.{data?.settings?.chosen?.length > 0 && " Chosen people are counted too. They may be more active than the rest, so this can look better than it is."}</p>
+            : "How often each person came back within 2 hours of the moment their message went out, or would have."} The Influnet collab and brands waiting for an answer are not counted here: those go to everyone they concern.{data?.settings?.chosen?.length > 0 && " Chosen people are counted too. They may be more active than the rest, so this can look better than it is."}</p>
         </SectionCard>
       </div>
 

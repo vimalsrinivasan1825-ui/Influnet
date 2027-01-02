@@ -196,7 +196,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
           .limit(100)
       : { data: null };
 
-    const [broadcastDeliveries, notifications] = allows(auth.access, 'broadcasts', 'view')
+    const [broadcastDeliveries, notifications, alertPushes] = allows(auth.access, 'broadcasts', 'view')
       ? await Promise.all([
           supabase
             .from('broadcast_deliveries')
@@ -210,8 +210,15 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
             .eq('user_id', id)
             .order('created_at', { ascending: false })
             .limit(100),
+          // Migration 305. Never the tickets: they hold phone addresses.
+          supabase
+            .from('alert_pushes')
+            .select('notification_id, sent_at, phones, delivered_at, failed')
+            .eq('user_id', id)
+            .order('sent_at', { ascending: false })
+            .limit(100),
         ])
-      : [{ data: null }, { data: null }];
+      : [{ data: null }, { data: null }, { data: null }];
 
     // Super admins only, and matched on the CURRENT email,
     // since email_deliveries is keyed by address, not user id. A past address
@@ -313,6 +320,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       otpLog: otpLog.data,
       broadcastDeliveries: broadcastDeliveries.data,
       notifications: notifications.data,
+      alertPushes: alertPushes.data,
       signIns: signIns.data || [],
       emailLog: emailLog.data,
     });

@@ -2,45 +2,30 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { LIVE_APP_HOST, PROFILE_SITE_ORIGIN } from '@influnet/core';
+import { isAndroid, openOrInstall } from '@/lib/open-app';
 
 /**
- * "Open in the Influnet app, or continue here?" — shown once per browser on a
- * mobile-web visit.
+ * "Open in the Influnet app" at the bottom of a phone visit. Shown on every visit
+ * (owner, 2027-01-02); closing it lasts until the browser tab is closed.
  *
- * ── When it does NOT show ────────────────────────────────────────────────
- *  - desktop / non-touch user agents
- *  - inside the app's own WebView (react-native-webview injects
- *    `window.ReactNativeWebView`) — otherwise the app would keep offering to
- *    open the app
- *  - once the visitor has answered (localStorage), on any page
+ * On a creator's page it opens the app on that creator, so a brand does not lose who
+ * it came for. iPhones go through /work-with first: the App Store carries nothing, so
+ * the link has to be copied there.
  *
- * ── "Open app" ──────────────────────────────────────────────────────────
- * Tries the `influnet://` custom scheme. If the app is installed the OS
- * switches to it and this tab is backgrounded; if it isn't, nothing visible
- * happens and — when a store URL is configured — we send them there after a
- * short beat. No store URL configured (the app isn't publicly listed yet) just
- * means "Open app" is best-effort and the visitor stays on web, which is fine.
+ * Not shown on a computer, or inside the app's own web view.
  */
 
 const DISMISS_KEY = 'influnet:open-in-app';
-const IOS_STORE = process.env.NEXT_PUBLIC_IOS_APP_URL || '';
-const ANDROID_STORE = process.env.NEXT_PUBLIC_ANDROID_APP_URL || '';
 
 function isMobileWeb(): boolean {
   if (typeof navigator === 'undefined') return false;
   // In the app's WebView — never nudge.
   if ((window as any).ReactNativeWebView) return false;
-  // These are opened from the app; the banner would cover their button.
-  if (/^\/(pay|office-pin)\//.test(window.location.pathname)) return false;
+  // Opened from the app, or with app links of their own (join): the banner would cover their button.
+  if (/^\/(pay|office-pin|join|work-with)\//.test(window.location.pathname)) return false;
   const ua = navigator.userAgent || '';
   return /android|iphone|ipad|ipod/i.test(ua);
-}
-
-function storeUrl(): string {
-  const ua = navigator.userAgent || '';
-  if (/android/i.test(ua)) return ANDROID_STORE;
-  if (/iphone|ipad|ipod/i.test(ua)) return IOS_STORE;
-  return '';
 }
 
 export function OpenInAppBanner() {
@@ -67,7 +52,7 @@ export function OpenInAppBanner() {
   useEffect(() => {
     let dismissed = false;
     try {
-      dismissed = window.localStorage.getItem(DISMISS_KEY) !== null;
+      dismissed = window.sessionStorage.getItem(DISMISS_KEY) !== null;
     } catch {
       /* private mode — treat as not dismissed, it just won't persist */
     }
@@ -76,7 +61,7 @@ export function OpenInAppBanner() {
 
   function remember() {
     try {
-      window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
+      window.sessionStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {
       /* ignore */
     }
@@ -84,25 +69,14 @@ export function OpenInAppBanner() {
   }
 
   function openApp() {
-    const target = storeUrl();
-    const start = Date.now();
-    // If we're still here ~1.2s later, the app didn't take over — fall back to
-    // the store when we know it, otherwise just close the sheet.
-    const t = window.setTimeout(() => {
-      if (document.visibilityState === 'visible' && Date.now() - start < 2500) {
-        if (target) window.location.href = target;
-      }
-      remember();
-    }, 1200);
-    // Cancel the fallback if the page gets hidden (the app opened).
-    document.addEventListener(
-      'visibilitychange',
-      () => {
-        if (document.visibilityState === 'hidden') window.clearTimeout(t);
-      },
-      { once: true },
-    );
-    window.location.href = 'influnet://';
+    const creator = document.documentElement.dataset.creator ?? null;
+    if (creator && !isAndroid()) {
+      // influnet.io only shows the page; the rest lives on the app's host.
+      const onSite = window.location.origin.replace('://www.', '://') === PROFILE_SITE_ORIGIN;
+      window.location.href = `${onSite ? `https://${LIVE_APP_HOST}` : ''}/work-with/${encodeURIComponent(creator)}`;
+      return;
+    }
+    openOrInstall(creator);
   }
 
   if (!show) return null;

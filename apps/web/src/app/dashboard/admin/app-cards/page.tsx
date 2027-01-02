@@ -18,7 +18,7 @@ const MODES = { off: "Off", test: "Test accounts only", everyone: "Everyone" };
 const AUDIENCE = { all: "Everyone", creators: "Creators", brands: "Brands" };
 const NEED: Record<string, string> = {
   verify: "Instagram is verified", ...Object.fromEntries(SETUP_KEYS.map((k) => [k, `${SETUP[k].short} is filled in`])),
-  portfolio: "They added a work", campaigns: "No campaign is left to apply to", first_campaign: "They posted a campaign",
+  portfolio: "They added a work", campaigns: "No campaign is left to apply to", first_campaign: "They posted a campaign", first_request: "They sent a request or an invite",
   niche_design: "They have the design for their topic", business_proof: "They sent what shows their business is real",
   new_designs: "New: they opened page designs", new_links: "New: they opened or added links",
   new_outside: "New: they opened or added an outside project", new_search: "New: they opened the search",
@@ -28,7 +28,7 @@ const LINKS: Record<string, string> = {
   "/dashboard/verification": "Verify Instagram",
   ...Object.fromEntries(SETUP_KEYS.map((k) => [`/dashboard/settings?setup=${k}`, `Fill in: ${SETUP[k].short.toLowerCase()}`])),
   "/dashboard/settings?add=work": "Add a work", "/dashboard/campaigns": "Campaigns", "/dashboard/campaigns/new": "Post a campaign",
-  "/dashboard/requests": "Requests", "/dashboard/projects": "Projects", "/dashboard/messages": "Messages", "/dashboard/profile": "Their profile",
+  "/dashboard/find-creator": "Find a creator", "/dashboard/requests": "Requests", "/dashboard/projects": "Projects", "/dashboard/messages": "Messages", "/dashboard/profile": "Their profile",
   "/dashboard/profile-viewers": "Who viewed them", "/dashboard/billing": "Influnet Pro", "/dashboard/first-collab": "First collab", "/dashboard/home": "Home",
   "/dashboard/profile/designs": "Page designs", "/dashboard/links": "Their links", "/dashboard/projects/outside": "Add an outside project", "/dashboard/ask": "Search",
 };

@@ -47,6 +47,7 @@ import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { AppInstalls, type AppInstall } from "@/components/dashboard/admin/app-installs";
 import { UserReviewCard } from "@/components/dashboard/admin/verification-queue";
 import { AccountControls } from "@/components/dashboard/admin/account-controls";
+import { alertPushText, type AlertPush } from "@/lib/alert-push-text";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -268,6 +269,7 @@ interface UserPageData {
   otpLog: OtpLogRow[] | null;
   broadcastDeliveries: BroadcastDeliveryRow[] | null;
   notifications: NotificationRow[] | null;
+  alertPushes: AlertPush[] | null;
   signIns: SignInRow[];
   emailLog: EmailLogRow[] | null;
 }
@@ -977,16 +979,21 @@ function DevicesTab({ data }: { data: UserPageData }) {
       </Section>
 
       <Section
-        title="In-app notifications"
+        title="Notifications"
         icon={<BellRing className="size-4" />}
         data={data.notifications}
-        emptyLabel="No in-app notifications."
+        emptyLabel="No notifications."
       >
         <div className="flex flex-col divide-y divide-hairline">
           {(data.notifications || []).map((n) => (
             <div key={n.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span className="truncate text-content">{n.title}</span>
-              <span className="shrink-0 text-xs text-content-muted">{n.read_at ? "read" : "unread"} · {timeAgo(n.created_at)}</span>
+              <span className="shrink-0 text-right text-xs text-content-muted">
+                <span className="block">{n.read_at ? "read" : "unread"} · {timeAgo(n.created_at)}</span>
+                {n.type !== "nudge" && n.type !== "announcement" && n.type !== "profile_view" && (
+                  <span className="block">{alertPushText(data.alertPushes?.find((p) => p.notification_id === n.id))}</span>
+                )}
+              </span>
             </div>
           ))}
         </div>

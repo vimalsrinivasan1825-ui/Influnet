@@ -116,6 +116,10 @@ flow logic under test.
   account signed in on it, signing out stops only that one, an older app still has one
   account per phone, and a broadcast at night leaves the day's reminder free.
 
+- `admin_users_page_test.sql` — migration 304, the admin users list: each filter, the
+  counts on the tabs, paging without gaps, hidden fields that cannot be searched, and
+  who may call it. Runs in one transaction and rolls back.
+
 - `personal_mornings_test.sql` — migration 292, reminders on each person's own day.
   The hour they first open Influnet (and the evening one), two reminders a day at most
   whoever asks, the held-back group the same, the timer looking again only in the

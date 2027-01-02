@@ -131,6 +131,9 @@ export async function GET(req: Request) {
     return NextResponse.json({
       userRole: role,
       results,
+      // Nobody here by that Instagram name: a business may invite them. Says nothing
+      // about an account that exists but has not proven it.
+      invite: role === 'business_owner' && !results.length && want?.instagram ? { handle: want.instagram } : null,
       // An exact lookup returns at most two rows, so there is never a next page.
       nextCursor: null,
     });

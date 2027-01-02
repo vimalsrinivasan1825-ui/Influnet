@@ -6,6 +6,7 @@
 import { View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { HOW_IT_WORKS } from '@influnet/core';
 import { useAppCards } from '@/lib/app-cards';
 import { useSession } from '@/lib/session';
 import { sendLinkToBrand } from '@/lib/share-link';
@@ -15,21 +16,9 @@ import { ART } from '@/lib/topic-art';
 import { DetailScreen } from '@/components/detail-screen';
 import { Appear, Button, StickyFooter, Txt } from '@/components/ui';
 
-interface Step { art: ImageSourcePropType; title: string; body: string }
-
-const CREATOR: Step[] = [
-  { art: ART.chat, title: 'A brand messages you', body: 'On Instagram, WhatsApp or email. Reply with your Influnet link.' },
-  { art: ART.briefcase, title: 'They send you a request', body: 'They open your link, make an account and tell you what they need.' },
-  { art: ART.calendar, title: 'You do the project here', body: 'Agree the terms, chat, send your draft and get it approved.' },
-  { art: ART.coin, title: 'You get paid', body: 'The advance and the final payment are both tracked in the project.' },
-  { art: ART.badge, title: 'Your page gets better', body: 'Finished work and ratings show on it, so the next brand trusts you faster.' },
-];
-const BRAND: Step[] = [
-  { art: ART.search, title: 'Pick a creator', body: 'Open their Influnet page to see real numbers and past work.' },
-  { art: ART.briefcase, title: 'Send a request', body: 'Say what you need, when and for how much.' },
-  { art: ART.calendar, title: 'Run the project here', body: 'Agree the terms, chat, check the draft and approve it.' },
-  { art: ART.coin, title: 'Pay step by step', body: 'An advance to start, the rest when you approve.' },
-];
+const PICTURE: Record<string, ImageSourcePropType> = {
+  link: ART.search, request: ART.briefcase, chat: ART.chat, project: ART.calendar, paid: ART.coin, better: ART.badge,
+};
 
 export default function HowItWorks() {
   const t = useTheme();
@@ -39,7 +28,7 @@ export default function HowItWorks() {
   const username = profile?.username;
   // Until Instagram is verified the page is not open to brands, so a link would lead nowhere.
   const locked = useAppCards((s) => s.setup)?.locked;
-  const steps = creator ? CREATOR : BRAND;
+  const steps = creator ? HOW_IT_WORKS.creator : HOW_IT_WORKS.brand;
   const title = creator ? 'Bring your brand deals here' : 'Your creator projects, in one place';
 
   return (
@@ -51,7 +40,7 @@ export default function HowItWorks() {
           {creator && locked
             ? <Button variant="brand" label="Verify my Instagram first" onPress={() => router.push('/verification')} />
             : creator ? <Button variant="brand" label="Send my link to a brand" onPress={() => sendLinkToBrand(username)} />
-            : <Button variant="brand" label="Find a creator" onPress={() => router.push('/search')} />}
+            : <Button variant="brand" label="Find a creator" onPress={() => router.replace('/brought-by')} />}
         </StickyFooter>
       }
     >
@@ -59,17 +48,17 @@ export default function HowItWorks() {
         <View style={{ gap: 6 }}>
           <Txt variant="title1" center accessibilityRole="header">{title}</Txt>
           <Txt variant="body" tone="soft" center>
-            {creator ? 'Influnet runs your deals from the first message to the payment.' : 'From the first request to the final payment.'}
+            {creator ? 'Influnet runs your deals from the first message to the payment.' : 'Work with a creator you already like, from the first request to the final payment.'}
           </Txt>
           {creator && username ? <Txt variant="callout" tone="brand" center numberOfLines={1} style={{ marginTop: 4 }}>{publicProfileUrlDisplay(username)}</Txt> : null}
         </View>
         <View>
           {steps.map((s, i) => (
-            <View key={s.title} style={{ flexDirection: 'row', gap: 16 }}>
+            <View key={s.key} style={{ flexDirection: 'row', gap: 16 }}>
               {/* The line down the left joins one step to the next. */}
               <View style={{ alignItems: 'center' }}>
                 <View style={{ width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.color.surfaceMuted }}>
-                  <Image source={s.art} contentFit="contain" accessible={false} style={{ width: 40, height: 40 }} />
+                  <Image source={PICTURE[s.key]} contentFit="contain" accessible={false} style={{ width: 40, height: 40 }} />
                 </View>
                 {i < steps.length - 1 ? <View style={{ flex: 1, minHeight: 18, width: 2, backgroundColor: t.color.hairline }} /> : null}
               </View>

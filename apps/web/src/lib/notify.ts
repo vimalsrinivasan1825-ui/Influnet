@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { vendorEnabled } from './feature-flags';
+import { noteAlertPush } from './alert-pushes';
 import { sendExpoBatch } from './expo-push';
 import { deliverEmail } from './email/policy';
 import { canWait, queueEmail } from './email/outbox';
@@ -380,7 +381,11 @@ export async function notifyUser(input: NotifyInput): Promise<boolean> {
     // Both swallow their own errors.
     const deliver = async () => {
       await Promise.all([
-        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId, input.image).then((sent) => input.onPush?.(sent)),
+        sendPush(sb, input.userId, input.title, input.body ?? '', input.link ?? null, input.nudgeId, input.image).then(async (sent) => {
+          // A reminder is written down in nudge_log, by whoever sent it.
+          if (!input.nudgeId) await noteAlertPush(sb, notificationId, input.userId, sent);
+          await input.onPush?.(sent);
+        }),
         maybeEmail(input, sb, notificationId),
       ]);
     };

@@ -47,6 +47,7 @@ export function toMobileHref(link: string | null | undefined): Href | null {
     }
 
     case 'requests': {
+      if (id === 'new') return query.get('to') ? { pathname: '/requests/new', params: { to: query.get('to')!, name: query.get('name') ?? '' } } : '/search';
       // The web has no single-request page, so links name the request as
       // ?id= on the list path; here it opens that exact request.
       const requestId = id ?? query.get('id');

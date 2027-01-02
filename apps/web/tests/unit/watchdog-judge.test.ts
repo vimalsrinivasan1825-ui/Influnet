@@ -26,6 +26,19 @@ describe('watchdog judge', () => {
     expect(db(10, 500, 48)).toEqual(['warning:database_busy']);
   });
 
+  it('warns when memory is short, as it was the day live froze', () => {
+    const mem = (available_mb: number, swap_used_mb = 0, total_mb = 2000) =>
+      judge(quiet, off, 0, null, null, 0, null, { total_mb, available_mb, swap_used_mb }).map((a) => `${a.severity}:${a.name}`);
+    expect(mem(1400)).toEqual([]);
+    expect(mem(400)).toEqual([]);
+    expect(mem(399)).toEqual(['warning:database_memory_low']);
+    expect(mem(199)).toEqual(['critical:database_memory_out']);
+    // 2 January 2027, on the smallest size.
+    expect(mem(90, 700, 434)).toEqual(['warning:database_memory_low']);
+    // Dev on an ordinary day.
+    expect(mem(150, 352, 408)).toEqual([]);
+  });
+
   it('needs three different people refused a code', () => {
     expect(names({ codes_refused: 2 })).toEqual([]);
     expect(names({ codes_refused: 3 })).toEqual(['critical:phone_codes_refused']);

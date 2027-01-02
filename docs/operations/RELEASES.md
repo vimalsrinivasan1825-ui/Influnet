@@ -3,6 +3,46 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## Next
+
+- **A business hears that it can start before it is verified.** A card on Home with three steps, new words on the
+  verification card and message, and a reminder ("Send a first request"). Only campaigns wait, as before. Found on live:
+  18 of 23 waiting businesses never searched, and the other 5 searched 12 times and found nobody.
+- **Invite a creator who is not here.** A search that finds nobody offers a link, `influnet.io/join/<code>`. When the owner
+  of that Instagram name proves it, both sides are told and get 10 stars.
+- **A business keeps the creator it came for.** "Work with me" on a phone opens the app on that creator, or the store.
+  An Android install carries the name; an iPhone copies the link and the app asks "Which creator brought you here?".
+  After signup, and on Home until the first request, it says "Send your request to <name>". Found on live: 39 businesses,
+  one had ever sent a request, two had ever opened a creator.
+- **Business signup is two steps shorter.** No address, budget, GST or website; the business check asks for those.
+- **How it works** is rewritten for both sides, and opens by itself for a business: at first, then every 3 days, 6 times
+  at most, until its first request.
+- **The strip at the bottom of a phone visit** shows every visit, and now reaches the store (it never had the addresses).
+- **A waiting request is reminded about to every creator,** not only the people in the reminder trial. Up to 3 times, 2
+  days apart. Every phone alert keeps whether it arrived.
+- **Lighter admin:** Users loads one page of 50, repeated access checks are shared, and low database memory raises an alert.
+- **Migrations:** 303 to 306, only add. The server before this one works with them.
+- **Checked:** type checks, 2,005 unit tests, the migrations on a local database, `verify-303-brand-invites.mjs` and
+  `verify-306-brand-source.mjs` on dev, and the new app screens drawn in a phone-sized browser.
+- **Not checked:** a real phone, above all a fresh install from Google Play and from the App Store.
+
+## 2027-01-01, sixth: `689676ab` (PR 146)
+
+- **Inzu is in every reminder:** a picture that fits, and some of the lines. Android shows the picture, an iPhone
+  the text only. His switch under App cards & signup takes both away.
+- **Every account signed in on a phone gets its notifications there,** with the account's name in front. Each joins
+  the first time it is opened in the updated app. A tap opens that account.
+- **Reminders a little more often:** after 1 hour away when somebody is waiting (was 3), and the second of a day also
+  to people who were here. A broadcast before 6 AM no longer uses up the day. Who gets them did not change: the
+  people chosen by name, and test accounts.
+- **News about the Influnet collab** records whether it arrived.
+- **Migration:** 302. The server before this one works with it.
+- **Checked:** type checks, 1,975 unit tests, the migration and its tests on a local database. On live: health, the
+  pictures, and phones registering after the release.
+- **Not checked:** a real phone: the picture, and a tap that changes account.
+- **Way back:** tag `before-2027-01-01-6`; for the app, roll back groups `e4a4ff66-fc1a-4246-b31e-01280041eda9`
+  (Android) and `2b51ffe3-ff7e-4438-8bd6-e3eca9d25d05` (iPhone 1.0.3).
+
 ## 2027-01-01, fifth: `2031c575` (PR 145)
 
 - **The office location is saved from the Android app.** The app looked for it while the page was still open and said

@@ -28,8 +28,6 @@ const bsu = [
   ['fill:you@company.com=hello@example.com', 'fill:Create a password=demo-pass-1', 'wait:1200'],
   ['fill:+91 98765 43210=9876543210', 'wait:900', 'tap:Send OTP', 'code', 'keys:123456'],
   ['tap:Beauty & Personal Care'],
-  ['tap:₹25K – ₹50K', 'tap:Reel'],
-  ['fill:kadaifoods.com=poppyandfig.example', 'fill:Chennai=Mumbai', 'fill:12, Anna Salai, Chennai 600002=4, Hill Road, Mumbai 400050', 'tap:Maharashtra'],
 ];
 
 /** One project, step by step, from each side. Each step is a different demo project. */
@@ -105,9 +103,7 @@ export const FLOWS = [
       ['bsu-1', '1 · Your brand', null, 'signup/business', bsu[0], { Continue: 'bsu-2' }],
       ['bsu-2', '2 · Your account', null, 'signup/business', [...upTo(bsu, 1), ...bsu[1]], { Continue: 'bsu-3' }],
       ['bsu-3', '3 · Your phone', null, 'signup/business', [...upTo(bsu, 2), ...bsu[2]], { Continue: 'bsu-4' }],
-      ['bsu-4', '4 · What you do', null, 'signup/business', [...upTo(bsu, 3), ...bsu[3]], { Continue: 'bsu-5' }],
-      ['bsu-5', '5 · How you work', null, 'signup/business', [...upTo(bsu, 4), ...bsu[4]], { Continue: 'bsu-6' }],
-      ['bsu-6', '6 · Where you are', null, 'signup/business', [...upTo(bsu, 5), ...bsu[5]], { 'Create account': 'b-home' }],
+      ['bsu-4', '4 · What you do', null, 'signup/business', [...upTo(bsu, 3), ...bsu[3]], { 'Create account': 'b-home' }],
     ],
   },
   {

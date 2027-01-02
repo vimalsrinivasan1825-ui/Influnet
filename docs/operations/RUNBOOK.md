@@ -65,6 +65,7 @@ per problem. All limits are in `lib/watchdog/judge.ts`.
 | `email_daily_limit` | The limit in Admin → Emails is reached | Raise it if the Resend plan allows |
 | `database_filling` / `database_full` | 80% / 95% of the space typed in for Supabase on System health | A bigger Supabase plan, or clear old data. A full free database refuses every write |
 | `database_busy` | 80% of the connections the database allows | Supabase → Reports → Database: what is holding them? |
+| `database_memory_low` / `database_memory_out` | Under 20% of memory free, or more pushed to disk than fits in memory / under 10% free | Supabase → Reports → Database. Restart if the app is stuck, then choose a bigger size. This froze live on 2 January 2027 |
 | `sentry_watch_failing` | The app has not been able to read Sentry for an hour, so bug cards have stopped | Look for `[watchdog] could not read Sentry` in the logs: usually a revoked token, or a wrong `SENTRY_ORG` or `SENTRY_PROJECT` |
 | `job_…`, `jobs_unknown` | A scheduled job is late, failing or blocked | The admin health page says why. Needs `job_health()` from the scheduled-jobs migration; until then the log says the check is not available |
 | `payment_webhook_missed` | Any | Check the webhook in Razorpay. Pro payments have no second way in |

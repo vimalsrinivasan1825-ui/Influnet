@@ -340,6 +340,14 @@ export function createEndpoints(api: ApiClient) {
     listProjectPayments: <T = unknown>(id: string) => api.get<T>(`/api/projects/${id}/payments`),
     createProjectPayment: <T = unknown>(id: string, body: unknown) =>
       api.post<T>(`/api/projects/${id}/payments`, body),
+    /** Which creator brought this brand here (migration 306). */
+    getBrandSource: <T = unknown>() => api.get<T>('/api/brand-source'),
+    saveBrandSource: <T = unknown>(body: { source: string; via: string; creator?: string; creator_id?: string }) =>
+      api.post<T>('/api/brand-source', body),
+    /** Creators a brand invited who were not here yet (migration 303), and its stars. */
+    getBrandInvites: <T = unknown>() => api.get<T>('/api/brand-invites'),
+    /** `q` is what was typed: an Instagram name or link. Asking twice answers the same invite. */
+    inviteCreator: <T = unknown>(q: string) => api.post<T>('/api/brand-invites', { q }),
     /** What a brand sent so that we can check it is real, and what is missing (migration 301). */
     getBusinessCheck: <T = unknown>() => api.get<T>('/api/business-check'),
     /** details, file, place, remove, send or take_back. Answers the same as the GET. */

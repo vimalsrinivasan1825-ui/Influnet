@@ -22,6 +22,7 @@ vi.mock('@/lib/email/outbox', () => ({
 vi.mock('@/lib/feature-flags', () => ({ vendorEnabled: () => true }));
 /** Another account is signed in on the same phone. */
 let shared = false;
+const kept: unknown[] = [];
 let insertError: { message: string } | null = null;
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
@@ -29,6 +30,7 @@ vi.mock('@supabase/supabase-js', () => ({
       if (table === 'notifications') {
         return { insert: async () => { order.push('row'); return { error: insertError }; } };
       }
+      if (table === 'alert_pushes') return { insert: async (row: unknown) => { kept.push(row); return { error: null }; } };
       const q: Record<string, unknown> = {};
       let others = false;
       for (const m of ['select', 'eq', 'is', 'order', 'in']) q[m] = () => q;
@@ -52,6 +54,7 @@ describe('notifyUser', () => {
     insertError = null;
     shared = false;
     vi.clearAllMocks();
+    kept.length = 0;
   });
 
   it('returns once the row is saved, even if Expo never answers', async () => {
@@ -61,6 +64,15 @@ describe('notifyUser', () => {
     expect(order).toEqual(['row']);
     void queued[0]!();
     await vi.waitFor(() => expect(sendExpoBatch).toHaveBeenCalled());
+  });
+
+  it('writes down what became of an alert, and leaves a reminder to its own log', async () => {
+    const { notifyUser } = await import('@/lib/notify');
+    sendExpoBatch.mockResolvedValueOnce([{ status: 'ok', id: 'T1' }] as never);
+    await notifyUser({ ...input, inline: true });
+    expect(kept).toEqual([expect.objectContaining({ user_id: 'u1', phones: 1, failed: null, tickets: [{ id: 'T1', token: 'ExponentPushToken[x]' }] })]);
+    await notifyUser({ ...input, inline: true, nudgeId: 7 });
+    expect(kept).toHaveLength(1);
   });
 
   it('sends the push and the email afterwards, once each', async () => {

@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // A business's invite to a creator (apps/web/src/app/join/[code]).
+      { source: "/join/:code([a-z0-9]{10})", destination: `${APP_URL}/join/:code`, permanent: false },
       // The Silicon Nexus S2 event pages were removed; old ad and QR links land home.
       { source: "/join/:path*", destination: "/", permanent: false },
       ...APP_PATHS.map((path) => ({

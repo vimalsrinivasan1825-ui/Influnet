@@ -39,7 +39,8 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { MapPin, Search as SearchIcon, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import type { LookupHistoryEntry } from '@influnet/core';
+import { INVITE_TEXT, type LookupHistoryEntry } from '@influnet/core';
+import { InviteCard, InvitedCreators } from '@/components/invite-creator';
 import { HOME_SCENE, SOCIAL_ART } from '@/lib/home-art';
 import { useIsCreator, useSession } from '@/lib/session';
 import { useLookupHistory } from '@/lib/use-lookup-history';
@@ -109,7 +110,8 @@ type Outcome =
   | { kind: 'idle' }
   | { kind: 'looking' }
   | { kind: 'found'; creators: CreatorResult[] }
-  | { kind: 'missing' }
+  /** `invite`: the Instagram name that can be invited. */
+  | { kind: 'missing'; invite: string | null }
   | { kind: 'error' };
 
 export default function FindCreatorScreen() {
@@ -134,7 +136,7 @@ export default function FindCreatorScreen() {
     const mine = ++latest.current;
     Keyboard.dismiss();
     setOutcome({ kind: 'looking' });
-    const res = await endpoints.discover<{ results: CreatorResult[] }>(
+    const res = await endpoints.discover<{ results: CreatorResult[]; invite?: { handle: string } | null }>(
       `q=${encodeURIComponent(query)}`,
     );
     if (mine !== latest.current) return;
@@ -143,7 +145,7 @@ export default function FindCreatorScreen() {
       return;
     }
     const creators = res.data?.results ?? [];
-    setOutcome(creators.length ? { kind: 'found', creators } : { kind: 'missing' });
+    setOutcome(creators.length ? { kind: 'found', creators } : { kind: 'missing', invite: res.data?.invite?.handle ?? null });
     // The best match ends up on top.
     for (const c of [...creators].reverse()) {
       history.add({
@@ -226,20 +228,23 @@ export default function FindCreatorScreen() {
                 Find a creator you know
               </Txt>
               <Txt variant="callout" tone="muted" center>
-                Type it exactly and we open that creator.
+                Type it exactly. Not on Influnet yet? You can invite them.
               </Txt>
             </View>
           )}
+          <InvitedCreators />
           <WaysToSearch />
         </>
       ) : null}
 
-      {outcome.kind === 'missing' ? (
+      {outcome.kind === 'missing' && outcome.invite ? <InviteCard key={outcome.invite} handle={outcome.invite} /> : null}
+
+      {outcome.kind === 'missing' && !outcome.invite ? (
         <>
           <EmptyState
             art={HOME_SCENE.profile}
             title="No creator found"
-            body={`Nothing matches “${trimmed}” exactly. Check the spelling. An Instagram name works once the creator has verified it on Influnet, so you can also ask for their Influnet link.`}
+            body={`Nothing matches “${trimmed}” exactly. ${INVITE_TEXT.noName}`}
           />
           <WaysToSearch />
         </>

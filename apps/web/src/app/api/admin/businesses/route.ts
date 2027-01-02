@@ -91,7 +91,7 @@ export async function PATCH(req: Request) {
         userId: user_id,
         type: 'verification',
         title: approved ? 'Your business is verified' : 'We could not verify your business',
-        body: approved ? 'You can now post campaigns, shortlist creators and start your projects.' : reason ?? 'Send a registration paper or other details and we will look again.',
+        body: approved ? 'You can now post campaigns too, and creators see that you are verified.' : reason ?? 'Send a registration paper or other details and we will look again.',
         link: BUSINESS_CHECK_LINK,
         email: {
           templateId: approved ? 'business_approved' : 'business_rejected',

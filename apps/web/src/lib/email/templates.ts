@@ -320,7 +320,7 @@ export const businessApprovedEmail = define({
   subject: () => 'Your business is verified on Influnet',
   render: (d) =>
     renderEmail({
-      preheader: 'You can now post campaigns and work with creators.',
+      preheader: 'You can now post campaigns too.',
       heading: 'Your business is verified',
       kicker: `We checked ${d.businessName}.`,
       reason: REASON.account,
@@ -329,7 +329,7 @@ export const businessApprovedEmail = define({
         panel(
           {
             title: 'What you can do now',
-            text: 'Post your campaigns<br />Shortlist creators you like<br />Send requests and start your projects',
+            text: 'Post campaigns and let creators apply<br />Creators see that you are verified<br />Keep sending requests and running projects as before',
           },
           'success',
         ),
@@ -383,7 +383,7 @@ export const businessCheckSentEmail = define({
       reason: REASON.account,
       body: [
         p(`Thank you. We have what you sent for <strong>${esc(d.businessName)}</strong>.`),
-        p(`Once you are verified you can post campaigns, shortlist creators and start your projects. You can already search creators and send requests.`),
+        p(`You do not need to wait. You can already search creators, send requests and start projects. Once you are verified you can post campaigns too.`),
         button('See what you sent', d.checkUrl),
       ].join(''),
     }),

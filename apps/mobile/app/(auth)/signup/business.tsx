@@ -1,20 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
-import {
-  BUDGET_RANGES,
-  BUSINESS_TYPES,
-  COLLAB_TYPES,
-  INDIAN_STATES,
-  INDUSTRIES,
-  isValidGstin,
-  isValidWebsite,
-  normalizeWebsite,
-  isStrongEnoughPassword,
-  passwordStrengthScore,
-  businessEmailHint,
-} from '@influnet/core';
+import { INDUSTRIES, businessEmailHint, isStrongEnoughPassword, passwordStrengthScore } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
 import { completeSignup, useUsernameAvailability, useEmailAvailability, useUsernameSuggestions } from '@/lib/use-signup';
 import { usePhoneOtp, useOtpRequirement } from '@/lib/use-phone-otp';
@@ -25,12 +13,7 @@ import { NotifyStep, useNotifyStep } from '@/components/notify-step';
 import { PhoneOtpStep } from '@/components/phone-otp-step';
 import { Chip, ChipWrap, Field, OptionRow, Txt } from '@/components/ui';
 import { BrandPreview } from '@/components/signup-preview';
-import { CityField } from '@/components/city-field';
 import { ConsentFields, NO_CONSENT, consentComplete, consentPayload, type ConsentState } from '@/components/consent-fields';
-
-function toggle(list: string[], value: string) {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
 
 /** Where the phone is confirmed; an expired code comes back here. */
 const PHONE_STEP = 2;
@@ -50,14 +33,6 @@ export default function BusinessSignup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [industry, setIndustry] = useState('');
-  const [businessType, setBusinessType] = useState('');
-  const [budget, setBudget] = useState('');
-  const [collabPreferences, setCollabPreferences] = useState<string[]>([]);
-  const [website, setWebsite] = useState('');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [registeredAddress, setRegisteredAddress] = useState('');
-  const [gstNumber, setGstNumber] = useState('');
 
   const otp = usePhoneOtp({ email, name, role: 'business_owner' });
   const otpRequired = useOtpRequirement();
@@ -70,23 +45,11 @@ export default function BusinessSignup() {
   const emailOk = emailAvailability.status === 'available' || emailAvailability.status === 'error';
 
 
-  // Both optional, so blank stays valid — only a filled-in value is checked.
-  // Mirrors the web wizard's gstValid / websiteValid.
-  //
-  // gstValid and websiteValid feed their fields' inline error messages
-  // ONLY — neither may gate the step below. This is the wizard's last step,
-  // so "valid" controls the Create Account button: gating it on either one
-  // meant typing a value that was merely incomplete (not yet 15 characters
-  // of GSTIN, or a website not yet resolving as one) blocked account
-  // creation outright, on fields labelled optional.
-  const gstValid = !gstNumber.trim() || isValidGstin(gstNumber);
-  const websiteValid = !website.trim() || isValidWebsite(website);
-
   // Personal address -> tell them now that it lowers the verification score.
   // Same wording and matching rules as web and the server (packages/core).
   const emailHint =
     emailAvailability.status === 'available' || emailAvailability.status === 'error'
-      ? (businessEmailHint({ companyName: company, website: websiteValid && website.trim() ? website : undefined, email })?.text ??
+      ? (businessEmailHint({ companyName: company, email })?.text ??
         (emailAvailability.status === 'available' ? emailAvailability.message : null))
       : null;
 
@@ -122,23 +85,7 @@ export default function BusinessSignup() {
         companyName: company.trim(),
         username: username.trim().toLowerCase(),
         industry,
-        businessType: businessType || undefined,
-        marketingBudget: budget || undefined,
-        collabPreferences,
-        // Normalised the same way web does, so the stored value has a scheme and
-        // passes the WebsiteSchema transform server-side. Only sent when valid —
-        // same reasoning as gstNumber below: an incomplete value must not turn
-        // into a server-side 400 now that it no longer blocks Continue.
-        website: websiteValid && website.trim() ? normalizeWebsite(website) : undefined,
-        registeredAddress: registeredAddress.trim() || undefined,
-        // Only a COMPLETE, valid GSTIN is sent — a half-typed one is treated
-        // the same as blank rather than failing the whole signup server-side
-        // (register also validates via GstNumberSchema). It can always be
-        // added properly later from Settings.
-        gstNumber: gstValid && gstNumber.trim() ? gstNumber.trim().toUpperCase() : undefined,
-        city: city.trim() || undefined,
-        state: state || undefined,
-        location: [city.trim(), state].filter(Boolean).join(', ') || undefined,
+        // The rest (address, GST, website) is asked when they verify the business.
         // The server refuses a signup without both and records the time itself
         // (signup_consents, migration 162); they ride in auth metadata too.
         ...consentPayload(consent),
@@ -162,8 +109,8 @@ export default function BusinessSignup() {
       // this one included, which is why a successful signup used to bounce
       // back a step instead of entering the app. Stand it down first.
       allowLeave();
-      // New businesses land on the review screen, not the tabs.
-      router.replace(`/verify-business-email?onboarding=1&email=${encodeURIComponent(email.trim().toLowerCase())}` as Href);
+      // Straight to the creator they came for. Verifying can wait.
+      router.replace({ pathname: '/brought-by', params: { onboarding: '1' } });
     } catch {
       // Something unexpected threw (a network layer error, not a handled
       // { ok: false } result) — surface it rather than leaving the button
@@ -330,120 +277,13 @@ export default function BusinessSignup() {
       subtitle: 'Creators see this before they reply.',
       preview: <BrandPreview company={company} username={username} industry={industry || undefined} />,
       previewLabel: 'How creators will see you',
-      valid: !!industry,
+      valid: !!industry && consentComplete(consent),
       body: (
         <View style={{ gap: t.spacing.xl }}>
           <View style={{ gap: t.spacing.sm }}>
             {INDUSTRIES.map((i) => (
               <OptionRow key={i} title={i} selected={industry === i} onPress={() => setIndustry(i)} />
             ))}
-          </View>
-
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>
-              Business type
-            </Txt>
-            <ChipWrap>
-              {BUSINESS_TYPES.map((b) => (
-                <Chip
-                  key={b}
-                  label={b}
-                  selected={businessType === b}
-                  onPress={() => setBusinessType(b)}
-                />
-              ))}
-            </ChipWrap>
-          </View>
-        </View>
-      ),
-    },
-    {
-      title: 'How do you',
-      accent: 'want to work?',
-      subtitle: 'This shapes the creators we show you.',
-      valid: !!budget && collabPreferences.length > 0,
-      body: (
-        <View style={{ gap: t.spacing.xl }}>
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>
-              Monthly marketing budget
-            </Txt>
-            <ChipWrap>
-              {BUDGET_RANGES.map((b) => (
-                <Chip key={b} label={b} selected={budget === b} onPress={() => setBudget(b)} />
-              ))}
-            </ChipWrap>
-          </View>
-
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>
-              Content formats you need
-            </Txt>
-            <ChipWrap>
-              {COLLAB_TYPES.map((c) => (
-                <Chip
-                  key={c}
-                  label={c}
-                  selected={collabPreferences.includes(c)}
-                  onPress={() => setCollabPreferences((p) => toggle(p, c))}
-                />
-              ))}
-            </ChipWrap>
-          </View>
-        </View>
-      ),
-    },
-    {
-      title: 'Where are',
-      accent: 'you based?',
-      subtitle: 'Your account goes to our team for a quick review after this.',
-      // Registered address is required on web too — it is what the review team
-      // checks the business against. GST and website are deliberately NOT in
-      // this list — see the note on gstValid above.
-      valid: !!state && !!city.trim() && !!registeredAddress.trim() && consentComplete(consent),
-      body: (
-        <View style={{ gap: t.spacing.xl }}>
-          <Field
-            label="Website"
-            value={website}
-            onChangeText={setWebsite}
-            placeholder="kadaifoods.com"
-            autoCapitalize="none"
-            keyboardType="url"
-            error={websiteValid ? null : 'Enter a valid website (e.g. yourcompany.com)'}
-          />
-          <CityField label="City" value={city} onChangeText={setCity} placeholder="Chennai" />
-
-          <Field
-            label="Registered address"
-            value={registeredAddress}
-            onChangeText={setRegisteredAddress}
-            placeholder="12, Anna Salai, Chennai 600002"
-            multiline
-            hint="Used by our team to verify your business."
-          />
-
-          <Field
-            label="GST number"
-            value={gstNumber}
-            onChangeText={(v) => setGstNumber(v.toUpperCase())}
-            placeholder="33ABCDE1234F1Z5"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={15}
-            error={gstValid ? null : 'That does not look like a valid GSTIN.'}
-            hint="Optional, but it speeds up review."
-          />
-
-          <View style={{ gap: t.spacing.sm }}>
-            <Txt variant="footnote" tone="muted" style={{ fontWeight: '700' }}>
-              State
-            </Txt>
-            <ChipWrap>
-              {INDIAN_STATES.map((s) => (
-                <Chip key={s} label={s} selected={state === s} onPress={() => setState(s)} />
-              ))}
-            </ChipWrap>
           </View>
 
           <ConsentFields value={consent} onChange={setConsent} />
