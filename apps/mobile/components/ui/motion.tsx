@@ -16,23 +16,20 @@
  *     what turns a pull-to-refresh into a screen that appears to reload from
  *     scratch.
  *
- * Everything runs on the UI thread via Reanimated, so a scroll during the
- * entrance does not drop it.
+ * Everything runs off the JS thread, so a scroll during the entrance does not drop it.
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, View, type PressableProps, type ViewStyle } from 'react-native';
+import { Animated as Glide, Easing as GlideEasing, Platform, Pressable, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withTiming,
-  Easing,
 } from 'react-native-reanimated';
 
 /** Shared easing: quick out of the gate, gentle into place. */
-const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const GLIDE_EASE = GlideEasing.bezier(0.22, 1, 0.36, 1);
 const ENTER_MS = 320;
-const ARRIVED: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }] };
+const ARRIVED: ViewStyle = { opacity: 1, transform: [] };
 
 const Entrances = createContext(true);
 
@@ -66,6 +63,13 @@ export function Appear(props: AppearProps) {
   return animated ? <Entering {...props} /> : <View style={props.style}>{props.children}</View>;
 }
 
+/**
+ * The phone's own animation, not Reanimated, for anything that starts unseen. Reanimated
+ * 4.5 writes a view's style back after half a second without a frame, and lays that copy
+ * over every style given later. On a busy launch the copy was "opacity 0", so the section
+ * stayed white until the app was restarted, whatever its own style said (Home,
+ * 2026-12-28 and again 2027-01-02). Here the last word is always the view's own style.
+ */
 function Entering({
   children,
   index = 0,
@@ -73,36 +77,33 @@ function Entering({
   from = 'below',
   style,
 }: AppearProps) {
-  const progress = useSharedValue(0);
+  // Capped at 8 slots: past ~360ms of stagger the later cards arrive after
+  // the user has already started scrolling, and a card fading in under a
+  // moving finger reads as a glitch rather than as polish.
+  return <Enter delay={Math.min(index, 8) * 45} distance={distance} from={from} style={style}>{children}</Enter>;
+}
+
+/** Fades in and glides to its place, once. Use this for every entrance. */
+export function Enter({ children, delay = 0, distance = 14, duration = ENTER_MS, from = 'below', style, onLayout }: Omit<AppearProps, 'index' | 'style'> & Pick<ViewProps, 'onLayout'> & { delay?: number; duration?: number; style?: StyleProp<ViewStyle> }) {
+  const [progress] = useState(() => new Glide.Value(0));
   const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
-    // Capped at 8 slots: past ~360ms of stagger the later cards arrive after
-    // the user has already started scrolling, and a card fading in under a
-    // moving finger reads as a glitch rather than as polish.
-    const delay = Math.min(index, 8) * 45;
-    progress.value = withDelay(delay, withTiming(1, { duration: ENTER_MS, easing: EASE }));
-    // Reanimated keeps "opacity 0" as this view's own style and lays the animation over
-    // it. It forgets the result after two seconds unless JS reads it in time, which a slow
-    // or interrupted launch does not, and the section then stays blank (Home, 2026-12-28).
-    // So once it is in, being seen is the view's own style and depends on no animation.
-    const timer = setTimeout(() => {
-      progress.value = 1;
-      setArrived(true);
-    }, delay + ENTER_MS + 80);
-    return () => clearTimeout(timer);
-  }, [progress, index]);
+    const go = Glide.timing(progress, { toValue: 1, duration, delay, easing: GLIDE_EASE, useNativeDriver: Platform.OS !== 'web' });
+    go.start();
+    // A timer, not the animation's own end: it also comes when the animation never ran.
+    const timer = setTimeout(() => setArrived(true), delay + duration + 80);
+    return () => {
+      clearTimeout(timer);
+      go.stop();
+    };
+    // Plays once, on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const animated = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [
-      from === 'below'
-        ? { translateY: (1 - progress.value) * distance }
-        : { translateX: (1 - progress.value) * distance * (from === 'left' ? -1 : 1) },
-    ],
-  }));
-
-  return <Animated.View style={[animated, arrived ? ARRIVED : null, style]}>{children}</Animated.View>;
+  const offset = progress.interpolate({ inputRange: [0, 1], outputRange: [distance * (from === 'left' ? -1 : 1), 0] });
+  const moving = { opacity: progress, transform: [from === 'below' ? { translateY: offset } : { translateX: offset }] };
+  return <Glide.View onLayout={onLayout} style={[style, arrived ? ARRIVED : moving]}>{children}</Glide.View>;
 }
 
 /**

@@ -3,7 +3,7 @@
  * and lost them in the app. When a link or the install already told us, this shows that
  * creator; otherwise it asks. Either way it ends on a request.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -29,6 +29,7 @@ export default function BroughtBy() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
+  const touched = useRef(false);
 
   // However it was opened, the guide does not open itself again right after.
   const userId = useSession((s) => s.profile?.id);
@@ -36,17 +37,19 @@ export default function BroughtBy() {
 
   useEffect(() => {
     let live = true;
+    // The question is there within a second, whatever the connection. A creator we know
+    // takes its place when the answer comes, unless they have started typing.
+    const soon = setTimeout(() => setLoading(false), 900);
     void loadBrandSource().then((r) => {
-      if (!live) return;
-      if (r.ok && r.data?.creator && !r.data.sent && ask !== '1') setCreator(r.data.creator);
-      setLoading(false);
-    });
-    return () => { live = false; };
+      if (live && r.ok && r.data?.creator && !r.data.sent && ask !== '1' && !touched.current) setCreator(r.data.creator);
+    }).catch(() => {}).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; clearTimeout(soon); };
   }, [ask]);
 
   const leave = () => (onboarding === '1' || !router.canGoBack() ? router.replace('/home') : router.back());
 
   function edit(v: string) {
+    touched.current = true;
     setTyped(v);
     setProblem(null);
     setInvite(null);
@@ -63,7 +66,7 @@ export default function BroughtBy() {
     if (!r.ok || !r.data) setProblem(r.error ?? 'That did not go through. Please try again.');
     else if (r.data.creator) setCreator(r.data.creator);
     else if (r.data.invite) setInvite(r.data.invite.handle);
-    else setProblem(SOURCE_TEXT.missing);
+    else setProblem(r.data.not_ready ? SOURCE_TEXT.notReady : SOURCE_TEXT.missing);
   }
 
   async function paste() {

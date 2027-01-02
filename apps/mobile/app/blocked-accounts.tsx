@@ -32,27 +32,21 @@ interface BlockRow {
 
 export default function BlockedAccountsScreen() {
   const t = useTheme();
-  const [removingId, setRemovingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  const { data, error, loading, refreshing, refresh } = useFetch(() =>
+  const { data, error, loading, refreshing, refresh, revalidate, setData } = useFetch(() =>
     endpoints.listBlocks<{ blocks: BlockRow[] }>(), { cacheKey: 'blocked-accounts' }
   );
 
   const rows = data?.blocks ?? [];
 
   async function unblock(blockedId: string) {
-    setRemovingId(blockedId);
     setRemoveError(null);
-
+    setData((d) => d && { ...d, blocks: d.blocks.filter((b) => b.blocked_id !== blockedId) });
     const res = await endpoints.removeBlock(blockedId);
-    setRemovingId(null);
-
-    if (!res.ok) {
-      setRemoveError(res.error);
-      return;
-    }
-    refresh();
+    // Not saved: the server's list brings them back.
+    if (!res.ok) setRemoveError(res.error);
+    revalidate();
   }
 
   return (
@@ -90,8 +84,6 @@ export default function BlockedAccountsScreen() {
                     size="md"
                     inline
                     haptic={false}
-                    disabled={removingId === row.blocked_id}
-                    loading={removingId === row.blocked_id}
                     onPress={() => unblock(row.blocked_id)}
                   />
                 }

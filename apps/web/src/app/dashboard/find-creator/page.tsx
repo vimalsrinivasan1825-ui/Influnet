@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ChevronDown, Loader2, MapPin, Search, UserRoundSearch, X } from "lucide-react";
 import {
   INVITE_TEXT,
+  SOURCE_TEXT,
   addLookup,
   lookupHistoryKey,
   parseLookups,
@@ -76,6 +77,7 @@ type Outcome =
   | { kind: "searching" }
   | { kind: "found"; creator: Result; other: Result | null }
   | { kind: "missing"; term: string; invite: string | null }
+  | { kind: "not_ready" }
   | { kind: "unparseable" }
   | { kind: "error" };
 
@@ -183,7 +185,7 @@ export default function FindCreatorPage() {
       return;
     }
     setOutcome({ kind: "searching" });
-    const res = await apiFetch<{ results: Result[]; invite?: { handle: string } | null }>(
+    const res = await apiFetch<{ results: Result[]; invite?: { handle: string } | null; not_ready?: boolean }>(
       `/api/discover?q=${encodeURIComponent(query)}`,
     );
     if (!res.ok) {
@@ -194,7 +196,7 @@ export default function FindCreatorPage() {
     setOutcome(
       creator
         ? { kind: "found", creator, other: other ?? null }
-        : { kind: "missing", term: query, invite: res.data?.invite?.handle ?? null },
+        : res.data?.not_ready ? { kind: "not_ready" } : { kind: "missing", term: query, invite: res.data?.invite?.handle ?? null },
     );
   }
 
@@ -305,6 +307,8 @@ export default function FindCreatorPage() {
         {outcome.kind === "idle" && <InvitedCreators />}
 
         {outcome.kind === "missing" && outcome.invite && <InviteCard key={outcome.invite} handle={outcome.invite} />}
+
+        {outcome.kind === "not_ready" && <Notice>{SOURCE_TEXT.notReady}</Notice>}
 
         {outcome.kind === "missing" && !outcome.invite && (
           <Notice>

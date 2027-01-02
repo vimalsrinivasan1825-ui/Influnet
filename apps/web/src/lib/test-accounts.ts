@@ -1,5 +1,6 @@
 import { serviceRoleClient } from "@/lib/supabase/service";
 import { logger } from "@/lib/logger";
+import { flag } from "@/lib/feature-flags";
 
 /**
  * Test accounts (migration 212).
@@ -72,6 +73,7 @@ export async function hiddenFromViewer(
   viewerId: string | null | undefined,
   ids: Iterable<string | null | undefined>,
 ): Promise<Set<string>> {
+  if (flag("test_accounts_mixed")) return new Set();
   const all = [...ids, viewerId];
   const tests = await testAccountIds(all);
   if (viewerId && tests.has(viewerId)) return new Set();
@@ -100,6 +102,7 @@ export async function crossesTestBoundary(
   a: string,
   b: string,
 ): Promise<boolean> {
+  if (flag("test_accounts_mixed")) return false;
   const tests = await testAccountIds([a, b]);
   return tests.has(a) !== tests.has(b);
 }

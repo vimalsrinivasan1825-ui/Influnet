@@ -5,6 +5,17 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+- **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
+  restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
+  animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.
+- **Small buttons answer at once:** save a campaign, pin a chat, tick a reminder, unblock, restore a project, change or
+  delete in an own project, delete past work. The server follows; if it refuses, the screen goes back and says so.
+- **"You can start today" is a checklist** for a business, in the app and on the website: account, creator, first request,
+  a yes. It ticks itself off, and the first request lands with a small burst. It stays until the first project.
+- **Finding a creator who has not verified Instagram yet** now says so, instead of "No creator found".
+- **A business with no request yet is reminded** every second day, 10 times at most, outside the reminder trial. Before, no
+  business got any, because the trial's people are all creators.
+- **Migration 308:** a dev-only switch so test accounts can be found by everyone. Live gets no row, so nothing changes there.
 - **18% GST is added to Pro.** ₹999 becomes ₹1,178.82 when somebody pays, online or through the team, and every screen says
   "₹999 + 18% GST". A request or payment opened before this keeps ₹999. Prices in the console are before GST.
 - **A creator can show an email on their page.** Off for everyone until they say yes: a question once on Home in the app, a

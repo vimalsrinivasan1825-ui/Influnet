@@ -31,6 +31,9 @@ has come, `notify_people()` lists what is really waiting for them, and `pickNudg
 5. Each message has its own gap and its own limit, and stops when the thing is done.
 6. Reminders turned off by the person, and suspended accounts, are always respected.
 
+Two messages go to everyone the switches cover, whatever the share is: a brand is waiting for
+an answer, and a business has not sent its first request (every second day, 10 times at most).
+
 The console's "Who gets what", the timer and the tests all call the same function.
 
 ## Inzu

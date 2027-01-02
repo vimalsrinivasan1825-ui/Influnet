@@ -5,9 +5,9 @@
  */
 import type { ReactNode } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
+import { Enter } from './motion';
 import { Txt } from './text';
 
 /**
@@ -93,13 +93,7 @@ export function ListRow({
       {index === undefined ? (
         content
       ) : (
-        <Animated.View
-          entering={FadeInDown.delay(Math.min(index, MAX_STAGGER_ROWS) * STAGGER_MS)
-            .duration(260)
-            .withInitialValues({ transform: [{ translateY: 12 }] })}
-        >
-          {content}
-        </Animated.View>
+        <Enter delay={Math.min(index, MAX_STAGGER_ROWS) * STAGGER_MS} distance={12} duration={260}>{content}</Enter>
       )}
     </Pressable>
   );

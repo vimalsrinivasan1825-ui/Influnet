@@ -5,17 +5,17 @@ import { invalidateFetchCache, useFetch } from '@/lib/use-fetch';
 import type { PortfolioItem } from '@/components/portfolio-grid';
 
 export function usePortfolio() {
-  const { data, loading, error, refreshing, refresh, setData } = useFetch<{ items: PortfolioItem[] }>(
+  const { data, loading, error, refreshing, refresh, revalidate, setData } = useFetch<{ items: PortfolioItem[] }>(
     () => endpoints.listPortfolio<{ items: PortfolioItem[] }>(),
     { cacheKey: 'portfolio' },
   );
 
   /** Removes a manual entry. Platform-derived cards have no row to delete. */
   async function remove(item: PortfolioItem) {
+    setData((prev) => (prev ? { items: prev.items.filter((i) => i.id !== item.id) } : prev));
     const res = await endpoints.deletePortfolioItem(item.id);
     if (!res.ok) Alert.alert('Could not delete that', res.error ?? undefined);
-    invalidateFetchCache('portfolio');
-    await refresh();
+    revalidate();
   }
 
   /** Shows or hides an entry at once, and puts it back only if the save fails. */

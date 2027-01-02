@@ -1,3 +1,4 @@
+import { notReadyYet } from '@/lib/brand-source';
 import { lockedAmong } from '@/lib/creator-setup';
 import { NextResponse } from 'next/server';
 import { withAuth, jsonError } from '@/lib/api';
@@ -128,12 +129,16 @@ export async function GET(req: Request) {
     // Same rule as log_search_event above: never the query, only its shape.
     captureServer('discover_searched', user.id, { has_query: Boolean(want), found: results.length > 0 }, req);
 
+    // The username is right, but they have not verified Instagram yet. Without this the
+    // brand reads "no creator found" and checks a spelling that was correct.
+    const notReady = role === 'business_owner' && !results.length && (await notReadyYet(user.id, matches.map((m) => m.userId)));
+
     return NextResponse.json({
       userRole: role,
       results,
-      // Nobody here by that Instagram name: a business may invite them. Says nothing
-      // about an account that exists but has not proven it.
-      invite: role === 'business_owner' && !results.length && want?.instagram ? { handle: want.instagram } : null,
+      // Nobody here by that name: a business may invite them.
+      invite: role === 'business_owner' && !results.length && !notReady && want?.instagram ? { handle: want.instagram } : null,
+      not_ready: notReady,
       // An exact lookup returns at most two rows, so there is never a next page.
       nextCursor: null,
     });

@@ -34,8 +34,9 @@ import { logger } from './logger';
 /**
  * `short_signup`: the app makes a creator's account before Instagram is verified (migration 245).
  * `quiet_push`: after "Not now", an iPhone takes our notifications silently (migration 294).
+ * `test_accounts_mixed`: everybody may meet a test account. Dev only, never live (migration 308).
  */
-export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate' | 'short_signup' | 'quiet_push';
+export type FlagKey = 'phone_otp' | 'notify_emails' | 'subscriptions' | 'ownership_gate' | 'short_signup' | 'quiet_push' | 'test_accounts_mixed';
 
 export const FLAG_KEYS: readonly FlagKey[] = [
   'phone_otp',
@@ -44,6 +45,7 @@ export const FLAG_KEYS: readonly FlagKey[] = [
   'ownership_gate',
   'short_signup',
   'quiet_push',
+  'test_accounts_mixed',
 ] as const;
 
 /**
@@ -104,6 +106,7 @@ const ENV_FALLBACK: Record<FlagKey, () => boolean> = {
   short_signup: () => process.env.SHORT_SIGNUP_ENABLED === 'true',
   // Only its row turns it on.
   quiet_push: () => false,
+  test_accounts_mixed: () => false,
 };
 
 interface Row {
@@ -194,6 +197,7 @@ export function allFlags(): Record<FlagKey, boolean> {
     ownership_gate: flag('ownership_gate'),
     short_signup: flag('short_signup'),
     quiet_push: flag('quiet_push'),
+    test_accounts_mixed: flag('test_accounts_mixed'),
   };
 }
 

@@ -126,7 +126,7 @@ export default function MessagesScreen() {
   if (query.trim()) searched.current = true;
   const limit = searched.current ? SEARCH_LIMIT : shown;
 
-  const { data, error, loading, refreshing, refresh, revalidate } = useFetch(
+  const { data, error, loading, refreshing, refresh, revalidate, setData } = useFetch(
     () =>
       endpoints.listConversations<{
         conversations: RawConversation[];
@@ -196,16 +196,19 @@ export default function MessagesScreen() {
 
   /** Pin / unpin from a long-press. Free caps at 3 — a 402 says so. */
   async function togglePin(row: ConversationRow) {
+    const put = (pinned: boolean) => setData((d) => d && { ...d, conversations: d.conversations.map((c) => (c.id === row.id ? { ...c, pinned } : c)) });
+    // Straight away: the list asks the server again afterwards.
+    put(!row.pinned);
     const res = await endpoints.setConversationPinned(row.id, !row.pinned);
     if (!res.ok) {
+      put(!!row.pinned);
       Alert.alert(
         res.status === 402 ? 'Pin limit reached' : 'Could not update',
         res.error ?? 'Please try again.',
       );
       return;
     }
-    invalidateFetchCache('conversations');
-    refresh();
+    revalidate();
   }
 
   function onLongPressRow(row: ConversationRow) {

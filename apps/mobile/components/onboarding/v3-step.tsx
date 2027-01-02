@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Heart, Sparkles, Star } from 'lucide-react-native';
 import { Animated, Easing, Keyboard, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
-import RAnimated, { Easing as REasing, makeMutable, runOnUI, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
+import RAnimated, { Easing as REasing, LayoutAnimationConfig, makeMutable, runOnUI, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -288,6 +288,9 @@ export function V3Screen({
         <StatusBar style={v.dark ? 'light' : 'dark'} />
         <KeyboardAvoider>
           <View style={{ flex: 1 }}>
+            {/* A step slides out when the next one comes, never when the whole sign-up leaves:
+                a page kept on screen for that slide could stay there, white, over the next screen. */}
+            <LayoutAnimationConfig skipExiting>
             <RAnimated.View key={stepKey} entering={enter} exiting={exit} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: v.bg }}>
               {/* Hero: a gradient from the very top of the screen that melts into the page. */}
               <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroH, opacity: heroOpacity }}>
@@ -355,6 +358,7 @@ export function V3Screen({
                 </Pressable>
               </Animated.View>
             </RAnimated.View>
+            </LayoutAnimationConfig>
 
             {/* Back + progress stay put while the content slides under them. */}
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: headerH, paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, zIndex: 5 }}>

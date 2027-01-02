@@ -39,7 +39,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { MapPin, Search as SearchIcon, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { INVITE_TEXT, type LookupHistoryEntry } from '@influnet/core';
+import { INVITE_TEXT, SOURCE_TEXT, type LookupHistoryEntry } from '@influnet/core';
 import { InviteCard, InvitedCreators } from '@/components/invite-creator';
 import { HOME_SCENE, SOCIAL_ART } from '@/lib/home-art';
 import { useIsCreator, useSession } from '@/lib/session';
@@ -112,6 +112,8 @@ type Outcome =
   | { kind: 'found'; creators: CreatorResult[] }
   /** `invite`: the Instagram name that can be invited. */
   | { kind: 'missing'; invite: string | null }
+  /** The name is right, but they have not verified their Instagram yet. */
+  | { kind: 'not_ready' }
   | { kind: 'error' };
 
 export default function FindCreatorScreen() {
@@ -136,7 +138,7 @@ export default function FindCreatorScreen() {
     const mine = ++latest.current;
     Keyboard.dismiss();
     setOutcome({ kind: 'looking' });
-    const res = await endpoints.discover<{ results: CreatorResult[]; invite?: { handle: string } | null }>(
+    const res = await endpoints.discover<{ results: CreatorResult[]; invite?: { handle: string } | null; not_ready?: boolean }>(
       `q=${encodeURIComponent(query)}`,
     );
     if (mine !== latest.current) return;
@@ -145,7 +147,7 @@ export default function FindCreatorScreen() {
       return;
     }
     const creators = res.data?.results ?? [];
-    setOutcome(creators.length ? { kind: 'found', creators } : { kind: 'missing', invite: res.data?.invite?.handle ?? null });
+    setOutcome(creators.length ? { kind: 'found', creators } : res.data?.not_ready ? { kind: 'not_ready' } : { kind: 'missing', invite: res.data?.invite?.handle ?? null });
     // The best match ends up on top.
     for (const c of [...creators].reverse()) {
       history.add({
@@ -238,6 +240,8 @@ export default function FindCreatorScreen() {
       ) : null}
 
       {outcome.kind === 'missing' && outcome.invite ? <InviteCard key={outcome.invite} handle={outcome.invite} /> : null}
+
+      {outcome.kind === 'not_ready' ? <EmptyState art={HOME_SCENE.profile} title="Not ready for requests yet" body={SOURCE_TEXT.notReady} /> : null}
 
       {outcome.kind === 'missing' && !outcome.invite ? (
         <>

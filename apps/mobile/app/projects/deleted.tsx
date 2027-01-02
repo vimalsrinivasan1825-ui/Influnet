@@ -48,10 +48,9 @@ export default function DeletedProjectsScreen() {
   const t = useTheme();
   const router = useRouter();
   const me = useSession((s) => s.profile?.id);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [error, setErrorMsg] = useState<string | null>(null);
 
-  const { data, error: loadError, loading, refreshing, refresh } = useFetch(
+  const { data, error: loadError, loading, refreshing, refresh, revalidate, setData } = useFetch(
     () => endpoints.listProjects<{ projects: ProjectRow[] }>({ deleted: true }),
     { cacheKey: 'projects-deleted' },
   );
@@ -59,15 +58,11 @@ export default function DeletedProjectsScreen() {
   const rows = data?.projects ?? [];
 
   async function restore(id: string) {
-    setRestoringId(id);
     setErrorMsg(null);
+    setData((d) => d && { ...d, projects: d.projects.filter((p) => String(p.id) !== String(id)) });
     const res = await endpoints.updateProject(id, { action: 'restore_project' });
-    setRestoringId(null);
-    if (!res.ok) {
-      setErrorMsg(res.error ?? 'Could not restore this project');
-      return;
-    }
-    refresh();
+    if (!res.ok) setErrorMsg(res.error ?? 'Could not restore this project');
+    revalidate();
   }
 
   return (
@@ -126,8 +121,6 @@ export default function DeletedProjectsScreen() {
                         size="md"
                         inline
                         haptic={false}
-                        disabled={restoringId === p.id}
-                        loading={restoringId === p.id}
                         onPress={() => restore(p.id)}
                       />
                     </View>

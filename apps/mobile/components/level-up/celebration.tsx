@@ -10,10 +10,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { badgeInfo, earnedDay, levelByNumber, levelCount, levelCountUp, levelDay, levelProgress, type Celebration, type LevelUp } from '@influnet/core';
 import { useTheme } from '@/lib/theme';
-import { Button, EdgeFade, Txt } from '@/components/ui';
+import { Button, EdgeFade, Enter, Txt } from '@/components/ui';
 import { LevelBar } from './level-bar';
 import { StarCount } from './level-card';
 import { Medal } from './medal';
@@ -89,7 +89,7 @@ export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
   }, [onClose]);
 
   if (!level && !badge) return null;
-  const rise = (i: number) => (still ? undefined : FadeInDown.delay(520 + i * 90).duration(420));
+  const rise = (i: number) => (still ? 0 : 520 + i * 90);
   const progress = level ? levelProgress(level.level, levelUp.followers) : null;
 
   const eyebrow = item.kind === 'welcome' ? 'Your level' : item.kind === 'level' ? 'Level up!' : more ? 'New badges unlocked!' : 'New badge unlocked!';
@@ -120,19 +120,19 @@ export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
         </View>
 
         <View onLayout={(e) => setWordsH(Math.ceil(e.nativeEvent.layout.height))} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-        <Animated.View entering={rise(0)}>
+        <Enter duration={420} delay={rise(0)}>
           <Txt variant="title3" center style={{ color: t.color.contentSoft }}>{eyebrow}</Txt>
-        </Animated.View>
-        <Animated.View entering={rise(1)} style={{ marginTop: 4 }}>
+        </Enter>
+        <Enter duration={420} delay={rise(1)} style={{ marginTop: 4 }}>
           <Txt variant="display" center accessibilityRole="header">{title}</Txt>
-        </Animated.View>
-        <Animated.View entering={rise(2)} style={{ marginTop: 8, maxWidth: 300 }}>
+        </Enter>
+        <Enter duration={420} delay={rise(2)} style={{ marginTop: 8, maxWidth: 300 }}>
           <Txt variant="body" tone="soft" center>{body}</Txt>
           {day ? <Txt variant="footnote" tone="muted" center style={{ marginTop: 6 }}>{level ? 'Reached' : 'Earned'} {day}</Txt> : null}
-        </Animated.View>
+        </Enter>
 
         {level && progress ? (
-          <Animated.View entering={rise(3)} style={{ alignSelf: 'stretch', marginTop: t.spacing['2xl'], backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: t.radii.lg, padding: t.spacing.lg, gap: t.spacing.md }}>
+          <Enter duration={420} delay={rise(3)} style={{ alignSelf: 'stretch', marginTop: t.spacing['2xl'], backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: t.radii.lg, padding: t.spacing.lg, gap: t.spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt variant="bodyStrong">{levelCount(levelUp.followers)} followers</Txt>
               <StarCount total={levelUp.stars.total} />
@@ -149,28 +149,28 @@ export function CelebrationView({ item, levelUp, onShare, onClose: closed }: {
                 </Txt>
               </View>
             ) : null}
-          </Animated.View>
+          </Enter>
         ) : null}
 
         {more > 0 && item.kind === 'badge' ? (
-          <Animated.View entering={rise(3)} style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: t.spacing['2xl'] }}>
+          <Enter duration={420} delay={rise(3)} style={{ flexDirection: 'row', gap: t.spacing.md, marginTop: t.spacing['2xl'] }}>
             {item.badges.slice(1).map((k) => (
               <View key={k} style={{ alignItems: 'center', gap: 4, width: 82 }}>
                 <Medal badge={k} size={56} />
                 <Txt variant="footnote" center tone="soft">{badgeInfo(k)?.name}</Txt>
               </View>
             ))}
-          </Animated.View>
+          </Enter>
         ) : null}
         </View>
       </ScrollView>
       <EdgeFade color={tint[0]} />
       </View>
 
-      <Animated.View entering={rise(4)} onLayout={(e) => setFooterH(Math.ceil(e.nativeEvent.layout.height))} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
+      <Enter duration={420} delay={rise(4)} onLayout={(e) => setFooterH(Math.ceil(e.nativeEvent.layout.height))} style={{ paddingHorizontal: t.spacing['2xl'], paddingBottom: insets.bottom + 12, gap: 4 }}>
         {onShare ? <Button label="Share my badge" onPress={onShare} /> : null}
         <Button label={item.kind === 'welcome' ? "Let's go" : 'Done'} variant={onShare ? 'ghost' : 'primary'} onPress={onClose} />
-      </Animated.View>
+      </Enter>
 
       <PaperBurst colors={[tint[1], '#FF2E88', '#111114', '#FFC93C', tint[1]]} top={insets.top + stage * 0.45} />
     </Animated.View>

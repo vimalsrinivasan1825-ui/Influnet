@@ -4,9 +4,9 @@ import { Pressable, View, type ImageSourcePropType } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
-import Animated, { FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
-import { Button, Field, Txt } from '@/components/ui';
+import { Appear, Button, Field, Txt } from '@/components/ui';
 
 export interface PictureOption { value: string; label: string; art: ImageSourcePropType }
 
@@ -28,7 +28,7 @@ export function PictureGrid({ options, chosen, onToggle, onAdd, onAdding, first 
         {shown.map((o, i) => {
           const on = chosen.includes(o.value);
           return (
-            <Animated.View key={o.value} entering={still ? undefined : FadeInDown.delay(Math.min((i % first) * 45, 300)).duration(320)} style={{ width: '46%', flexGrow: 1 }}>
+            <Appear key={o.value} index={i % first} style={{ width: '46%', flexGrow: 1 }}>
               <Pressable
                 onPress={() => { void Haptics.selectionAsync(); onToggle(o.value); }}
                 accessibilityRole="checkbox"
@@ -47,7 +47,7 @@ export function PictureGrid({ options, chosen, onToggle, onAdd, onAdding, first 
                   </Animated.View>
                 ) : null}
               </Pressable>
-            </Animated.View>
+            </Appear>
           );
         })}
       </View>

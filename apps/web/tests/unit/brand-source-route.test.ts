@@ -19,7 +19,7 @@ vi.mock('@/lib/supabase/service', () => ({
   serviceRoleClient: () => ({
     from: (table: string) => {
       const q: any = {
-        select: () => q, eq: () => q, limit: async () => ({ data: [] }),
+        select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [] }),
         maybeSingle: async () => ({ data: table === 'brand_sources' ? (s.saved.at(-1) ?? null) : table === 'profiles' ? { name: 'Priya' } : { username: 'priya', avatar_url: null } }),
         upsert: async (row: unknown) => (s.saved.push(row), { error: null }),
       };
@@ -44,9 +44,16 @@ describe('/api/brand-source', () => {
     for (const who of ['hidden', 'locked'] as const) {
       Object.assign(s, { hidden: [], locked: [], [who]: [HER] });
       const body = await (await send({ source: 'creator', creator_id: HER })).json();
-      expect(body).toEqual({ source: null, creator: null, sent: false, invite: null });
+      expect(body).toEqual({ source: null, creator: null, sent: false, invite: null, not_ready: false });
     }
     expect(s.saved).toEqual([]);
+  });
+
+  it('says a typed name is right but not verified yet, and never of a test account', async () => {
+    s.locked = [HER];
+    expect(await (await send({ source: 'creator', creator: 'priya' })).json()).toMatchObject({ creator: null, not_ready: true });
+    s.hidden = [HER];
+    expect(await (await send({ source: 'creator', creator: 'priya' })).json()).toMatchObject({ creator: null, not_ready: false });
   });
 
   it('offers an invite when nobody is here by that name', async () => {
@@ -55,7 +62,7 @@ describe('/api/brand-source', () => {
   });
 
   it('keeps another answer without a creator, and refuses creators', async () => {
-    expect(await (await send({ source: 'ad' })).json()).toEqual({ source: 'ad', creator: null, sent: false });
+    expect(await (await send({ source: 'ad' })).json()).toEqual({ source: 'ad', creator: null, sent: false, request: null });
     s.role = 'influencer';
     expect((await send({ source: 'ad' })).status).toBe(403);
     expect((await GET(new Request('http://x/api/brand-source'))).status).toBe(403);
