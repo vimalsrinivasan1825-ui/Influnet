@@ -10,6 +10,12 @@ One entry per release to staging, newest first. How to release and go back:
   range, whose topics suit the industry. The six stay for a week; X or a request brings somebody else, 18 new people a week at
   most. One creator is in about three businesses' lists at a time, and the more lists, the further down.
 - **Migration:** 309, only adds two private tables and the function that chooses.
+
+## 2027-01-02, second: `f9eefcd4` (PR 148)
+
+Way back: tag `before-2027-01-02-b`, image `influnet-web:642a2e7d`, app update groups `a86d325c` and `ec124330`.
+Watched for 30 minutes: healthy, no errors.
+
 - **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
   restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
   animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.
