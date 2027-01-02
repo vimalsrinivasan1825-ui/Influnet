@@ -385,10 +385,20 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   switchAccount: async (userId: string) => {
+    // A second tap waits for nothing: the first switch is still running.
+    if (get().switching) return { ok: false, error: 'Still switching. Try again in a moment.' };
     const stored = await getStoredSession(userId);
     if (!stored?.access_token || !stored?.refresh_token) {
       return { ok: false, error: 'That account is no longer available. Sign in again.' };
     }
+
+    // Where to go back to if this does not work: they stay in the account they were in.
+    const before = { session: get().session, profile: get().profile };
+    const goBack = async () => {
+      if (!before.session) return;
+      await withTimeout(supabase.auth.setSession(before.session), TEARDOWN_TIMEOUT_MS);
+      set(before);
+    };
 
     set({ switching: true });
     try {
@@ -409,7 +419,7 @@ export const useSession = create<SessionState>((set, get) => ({
       // if the stored access token is stale — on a dead connection that hangs,
       // and because `switching` gates the whole app on a spinner, a hang here
       // is a brick. Bound it. On timeout we fall through to the error return,
-      // `finally` clears `switching`, and the app lands on Welcome.
+      // `finally` clears `switching`, and the app is back in the account it was in.
       const TIMEOUT = Symbol('timeout');
       const result = await Promise.race([
         supabase.auth.setSession({
@@ -420,6 +430,7 @@ export const useSession = create<SessionState>((set, get) => ({
       ]);
 
       if (result === TIMEOUT || result.error || !result.data.session) {
+        await goBack();
         return {
           ok: false,
           error:
@@ -434,6 +445,7 @@ export const useSession = create<SessionState>((set, get) => ({
       return { ok: true };
     } catch (err) {
       logger.error('[session] switchAccount threw', { err });
+      await goBack();
       return { ok: false, error: 'Could not switch to that account.' };
     } finally {
       set({ switching: false });

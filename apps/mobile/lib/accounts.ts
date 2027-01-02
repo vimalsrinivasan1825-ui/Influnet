@@ -116,11 +116,15 @@ export async function recordSignIn(
   }
 }
 
-/** Keep the ACTIVE account's stored session current after a token refresh. */
+/**
+ * Keep an account's stored session current after a token refresh. Any account in the book, not
+ * only the active one: switching refreshes the next account before it is recorded as active, and
+ * losing that token meant signing in again the next time.
+ */
 export async function syncActive(session: Session): Promise<void> {
   try {
     const idx = await readIndex();
-    if (idx.activeUserId !== session.user.id) return;
+    if (!idx.accounts.some((a) => a.userId === session.user.id)) return;
     await bounded(
       AsyncStorage.setItem(SESSION_KEY(session.user.id), JSON.stringify(session)).catch(() => {}),
       undefined,

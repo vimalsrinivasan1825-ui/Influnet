@@ -233,7 +233,9 @@ export default function Index() {
     );
   }
 
-  if (!ready || switching || (session && !profile && (loadingProfile || recovery === 'running'))) {
+  // Never Home without a profile: every screen there would be blank. The two ways out of a
+  // missing one, 'finish' and 'failed', are above.
+  if (!ready || switching || (session && !profile)) {
     // The launch screen's own resting state, not a bare system spinner: when
     // this shows at all it is straight after the splash (an account switch,
     // repairing a half-finished signup, the splash's 14s safety exit), and it

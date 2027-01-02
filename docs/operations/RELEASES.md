@@ -8,6 +8,8 @@ One entry per release to staging, newest first. How to release and go back:
 - **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
   restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
   animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.
+- **Switching accounts from a notification** no longer stops on a white screen. It went through four screens in a moment;
+  now the tabs are rebuilt in place under "Switching account…", and two quick taps take turns. A switch that fails leaves you in the account you were in, not on Welcome.
 - **Small buttons answer at once:** save a campaign, pin a chat, tick a reminder, unblock, restore a project, change or
   delete in an own project, delete past work. The server follows; if it refuses, the screen goes back and says so.
 - **"You can start today" is a checklist** for a business, in the app and on the website: account, creator, first request,
