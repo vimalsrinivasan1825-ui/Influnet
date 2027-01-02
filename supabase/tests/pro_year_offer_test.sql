@@ -3,6 +3,8 @@
 -- rolls back. Two people paying at the same instant is pro_year_offer_race.sh.
 \set ON_ERROR_STOP on
 BEGIN;
+-- The amounts here are before GST; gst_email_and_state_counts_test.sql has the GST.
+UPDATE public.billing_settings SET pro_gst_percent = 0;
 -- "What does this raise?" as a value, so a refusal can be asserted in one line.
 CREATE FUNCTION pg_temp.why(p_sql TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN EXECUTE p_sql; RETURN 'allowed'; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM; END $$;

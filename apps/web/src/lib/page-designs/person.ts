@@ -106,6 +106,7 @@ export function designPerson(full: CreatorProfileView, { levelUp, featured = [] 
     range: level ? `${levelRange(level)} followers` : '',
     badges: levelUp?.badges ?? [],
     verified: v.ownershipVerified,
+    email: v.publicEmail ?? '',
     score: reviews?.average != null ? reviews.average.toFixed(1) : '',
     ratings: reviews?.average != null ? reviews.count : 0,
     bars: allRated ? [['5 stars', stars((n) => n === 5)], ['4 stars', stars((n) => n === 4)], ['3 or fewer', stars((n) => n <= 3)]] : [],

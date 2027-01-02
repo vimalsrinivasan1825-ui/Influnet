@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Mail } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { badgeInfo, followerRankLabel, levelByNumber, replyBand, shortCount, socialNetwork, socialProfileUrl, type ProfileLayoutSections, type PublicLevelUp } from '@influnet/core';
 import { NetworkMark } from '@/components/icons/social';
@@ -137,6 +138,17 @@ function CtaButton({ ctx, className }: { ctx: ProfileContext; className: string 
     <Link className={cx(s.btn, className)} href={ctx.ctaHref}>
       {ctx.ctaLabel}
     </Link>
+  );
+}
+
+/** Only when they chose to show it. Kept inside the app too, where the request button is the app's own. */
+function EmailLink({ ctx }: { ctx: ProfileContext }) {
+  const email = ctx.data.publicEmail;
+  if (!email) return null;
+  return (
+    <a className={cx(s.btn, s.btnLine)} href={`mailto:${email}`} aria-label={`Email ${ctx.firstName}`}>
+      <Mail size={18} aria-hidden /> Email
+    </a>
   );
 }
 
@@ -413,6 +425,7 @@ function HeroCover({ ctx }: { ctx: ProfileContext }) {
             </div>
             <div className={cx(s.ctas, s.rise)} style={{ marginTop: 32, '--d': '0.5s' } as CSSProperties}>
               <CtaButton ctx={ctx} className={s.btnInk} />
+              <EmailLink ctx={ctx} />
               {ctx.work.length > 0 && (
                 <a className={cx(s.btn, s.btnLine)} href="#work">
                   See the work
@@ -523,6 +536,7 @@ function HeroShowreel({ ctx }: { ctx: ProfileContext }) {
           </div>
           <div className={cx(s.ctas, s.rise)} style={{ '--d': '0.7s' } as CSSProperties}>
             <CtaButton ctx={ctx} className={s.btnBrand} />
+            <EmailLink ctx={ctx} />
             {ctx.work.length > 0 && (
               <a className={cx(s.btn, s.btnLine)} href="#work">
                 Watch the work

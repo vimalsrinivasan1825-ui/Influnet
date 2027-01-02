@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, X } from 'lucide-react';
 import { useEntitlements } from '@/lib/hooks/use-entitlements';
-import { formatPrice, periodWord, proTerms } from '@influnet/core';
+import { beforeGst, formatPrice, periodWord, proTerms } from '@influnet/core';
 import { cn } from '@/lib/utils';
 
 /**
@@ -209,7 +209,7 @@ export function PlanNudge({ className }: { className?: string }) {
             )}
           >
             <Sparkles className="size-3" />
-            See Pro, {formatPrice(terms.paise, terms.currency)} / {periodWord(terms.days)}
+            See Pro, {formatPrice(beforeGst(terms), terms.currency)}{terms.gstPaise ? ' + GST' : ''} / {periodWord(terms.days)}
           </Link>
         </div>
 

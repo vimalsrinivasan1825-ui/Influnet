@@ -8,7 +8,7 @@ import { AppState, Linking, Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight } from 'lucide-react-native';
-import { formatPrice, periodLength, periodWord, proTerms, type Entitlements } from '@influnet/core';
+import { formatPrice, gstLine, periodLength, periodWord, proTerms, type Entitlements } from '@influnet/core';
 import { endpoints } from '@/lib/api';
 import { PRO_ART } from '@/lib/pro-art';
 import { loadProRequest } from '@/lib/pro-request';
@@ -145,6 +145,7 @@ function CardWay({ ent, onClose }: { ent: Entitlements; onClose: () => void }) {
   useWaiting(step === 'paid', () => setStep('late'));
   const { paise, currency, days } = proTerms(ent);
   const price = formatPrice(paise, currency);
+  const gst = gstLine(proTerms(ent));
   const pay = async () => {
     setProblem(null);
     setClosed(false);
@@ -166,7 +167,7 @@ function CardWay({ ent, onClose }: { ent: Entitlements; onClose: () => void }) {
   }
   return (
     <>
-      <Head art="card" title={`Pay ${price}`} body={`${periodWord(days) === 'month' ? 'One month' : periodWord(days) === 'year' ? 'A whole year' : periodLength(days)} of Influnet Pro`} />
+      <Head art="card" title={`Pay ${price}`} body={`${periodWord(days) === 'month' ? 'One month' : periodWord(days) === 'year' ? 'A whole year' : periodLength(days)} of Influnet Pro${gst ? `. ${gst}` : ''}`} />
       <Steps steps={['Choose UPI, card or net banking on the next page', 'Pay safely through Razorpay', 'Come back here. Pro turns on in a few seconds']} />
       <PayMarks />
       {problem ? <Problem text={problem} /> : null}
@@ -282,7 +283,7 @@ function TeamWay({ offer, onClose }: { offer: Entitlements['offer']; onClose: ()
     <>
       <Head art="team" title="Pay our team directly" body="By UPI or bank transfer, with no card needed" />
       {offer ? (
-        <StateLine text={`${formatPrice(offer.paise, offer.currency)} for ${periodLength(offer.days)} of Pro`} />
+        <StateLine text={`${formatPrice(offer.paise, offer.currency)} for ${periodLength(offer.days)} of Pro${offer.gstPaise ? ', GST included' : ''}`} />
       ) : (
         <>
           <Txt variant="footnote" tone="soft" style={{ fontWeight: '600' }}>How long would you like?</Txt>

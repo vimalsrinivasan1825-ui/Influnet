@@ -17,6 +17,8 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Meter } from "@/components/ui/chart";
+import { CreatorsByState } from "@/components/dashboard/admin/creators-by-state";
 import { SegmentedTabs } from "@/components/ui/tabs";
 
 interface GrowthRow {
@@ -27,6 +29,8 @@ interface GrowthRow {
   completed: number;
   tickets: number;
 }
+
+interface Links { proven: number; checked: number; has_link: number; old_link: number; last_checked_at: string | null; bio_read: number; bio_line: number }
 
 interface Funnel {
   signed_up: number;
@@ -51,13 +55,14 @@ const FUNNEL_STEPS: { key: keyof Funnel; label: string; note: string }[] = [
 export default function AdminAnalyticsPage() {
   const [growth, setGrowth] = useState<GrowthRow[]>([]);
   const [funnel, setFunnel] = useState<Funnel | null>(null);
+  const [links, setLinks] = useState<Links | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [days, setDays] = useState<"7" | "30" | "90">("30");
 
   const load = useCallback(async (window: string) => {
     setLoading(true);
-    const res = await apiFetch<{ growth: GrowthRow[]; funnel: Funnel | null }>(
+    const res = await apiFetch<{ growth: GrowthRow[]; funnel: Funnel | null; links: Links | null }>(
       `/api/admin/analytics?days=${window}`,
     );
     if (!res.ok || !res.data) {
@@ -68,6 +73,7 @@ export default function AdminAnalyticsPage() {
       setError("");
       setGrowth(res.data.growth || []);
       setFunnel(res.data.funnel);
+      setLinks(res.data.links ?? null);
     }
     setLoading(false);
   }, []);
@@ -192,6 +198,23 @@ export default function AdminAnalyticsPage() {
           </div>
         )}
       </SectionCard>
+
+      {links && (
+        <SectionCard eyebrow="Creators who proved their Instagram" title="Who has the Influnet link there now">
+          <div className="flex flex-col gap-5">
+            <Meter label={`Link on Instagram, of ${links.checked} checked`} value={links.has_link} max={links.checked} />
+            <Meter label={`"No DMs" line in the bio, of ${links.bio_read} read`} value={links.bio_line} max={links.bio_read} />
+          </div>
+          <p className="mt-4 text-sm text-content-muted">
+            {links.checked < links.proven
+              ? `${links.proven - links.checked} of ${links.proven} have not been checked for the link yet. Checks are switched on under Approvals, Link checks.`
+              : "Everybody has been checked."}
+            {links.old_link > 0 && ` ${links.old_link} still have an older link.`}
+          </p>
+        </SectionCard>
+      )}
+
+      <CreatorsByState />
 
       <Card className="p-4 text-xs leading-relaxed text-content-muted">
         These numbers come straight from Postgres. Product analytics (PostHog)

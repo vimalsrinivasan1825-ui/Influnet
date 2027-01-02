@@ -114,7 +114,7 @@ export interface CollaborationStats {
 async function readExtras(userId: string) {
   // Independent reads: one being empty (or its migration unapplied) must never
   // hold up or break the others.
-  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabs, stats, pro, levelUp, pageDesign] = await Promise.all([
+  const [instagram, youtube, reviews, portfolio, visibility, layout, socials, collabs, stats, pro, levelUp, pageDesign, email] = await Promise.all([
     getInstagramSnapshot(userId),
     getYouTubeSnapshot(userId),
     getPublicReviews(userId),
@@ -137,6 +137,8 @@ async function readExtras(userId: string) {
     creatorLevelUp(userId),
     // Migration 255. Null shows today's page.
     publicDesign(userId),
+    // Migration 307. Null unless they switched it on.
+    (supabaseAnon.rpc as any)('get_public_email', { p_user_id: userId }),
   ]);
   const row = !stats?.error && Array.isArray(stats?.data) ? stats.data[0] : null;
   const collaborationStats: CollaborationStats | null = row
@@ -155,6 +157,7 @@ async function readExtras(userId: string) {
     ownerIsPro: Boolean(pro?.data),
     levelUp,
     pageDesign,
+    publicEmail: typeof email?.data === 'string' ? (email.data as string) : null,
   };
 }
 

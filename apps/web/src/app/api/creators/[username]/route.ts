@@ -179,6 +179,8 @@ export async function GET(
   // mobile app's native profile screen and the web search overlay, and both
   // must respect the creator's choice exactly like the full page does.
   applySectionVisibility(data, visibility);
+  const { data: email } = await (supabase.rpc as any)('get_public_email', { p_user_id: profile.userId });
+  data.publicEmail = typeof email === 'string' ? email : null;
 
   // Plan gate, applied AFTER the creator's own visibility choices and applied
   // by projection rather than deletion — see lib/public-profile/tier-projection.ts

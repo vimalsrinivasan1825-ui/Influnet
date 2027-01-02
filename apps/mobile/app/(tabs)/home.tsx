@@ -54,6 +54,7 @@ import { useFirstMilestone } from '@/lib/use-first-milestone';
 import { collabNewsId, useFirstCollab } from '@/lib/first-collab';
 import { collabArt, FirstCollabCard } from '@/components/first-collab/card';
 import { BioLineCard } from '@/components/bio-line-card';
+import { PublicEmailAsk } from '@/components/public-email';
 import { useBioLineDue } from '@/lib/bio-line';
 import { RankCard } from '@/components/rank-card';
 import { AskBar } from '@/components/ask-bar';
@@ -722,6 +723,9 @@ export default function HomeScreen() {
                 <BioLineCard userId={userId} link={publicProfileUrl(username)} />
               </Appear>
             ) : null}
+
+            {/* One question at a time: the bio line goes first. */}
+            {isCreator && userId && username && !firstRun && !bioLineDue ? <PublicEmailAsk userId={userId} /> : null}
 
             {rank ? (
               <Appear index={nextStep()}>

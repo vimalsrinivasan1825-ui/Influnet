@@ -7,7 +7,7 @@
  * Same rules as render.ts: words are escaped once by `safe()`, our pictures are
  * markers swapped by `paint()`, and a part with nothing to say is left out.
  */
-import { BDG, I, LOGO, LV, OB, SO, TICK, box, esc, five, href, initial, len, letterList, paint, pic, proof, ratingsSay, safe, unesc, type DesignPictures, type LivePage } from './render';
+import { BDG, I, LOGO, LV, OB, SO, TICK, box, esc, five, href, initial, len, letterList, mailLink, paint, pic, proof, ratingsSay, safe, unesc, type DesignPictures, type LivePage } from './render';
 import type { NicheDesign } from './niches';
 import { NAME_WIDTHS } from './niche-widths';
 import type { DesignPerson } from './person';
@@ -83,50 +83,50 @@ const rosette = (() => {
 
 const DRAW = {
   fashion: (p, live) => ({
-    hero: `${nav(live)}<div class="shot">${face(p, live)}</div><div class="slab">${ob('lipstick')}</div>${name(p)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `${nav(live)}<div class="shot">${face(p, live)}</div><div class="slab">${ob('lipstick')}</div>${name(p)}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${nums(p)}${work(p, live, 'Brand looks', { pre: (i) => `<i class="tag"><b>Look ${i + 1}</b></i>` })}${said(p, 'From the front row')}${reels(p, live, 'On film')}${rates(p, 'Price tags')}${watch(p)}${proofs(p, 'Labels earned')}${links(p, live, 'Shop my links')}${end(p, live, 'Have something to launch?')}`,
   }),
   tech: (p, live) => ({
-    hero: `${nav(live)}<div class="phone"><div class="scr"><img class="wall far" src="${p.big || pic(p.dp, p.first)}" alt="">${face(p, live, 'wall')}<i class="isl"></i><div class="clock">${name(p, 20)}<small>@${p.at}</small></div><div class="notes">${figures(p).slice(0, 4).map(([im, l, v], i) => `<div class="note" style="--i:${i}"><i>${im ? logo(im) : I('eye', 20)}</i><p><b>${v}</b><small>${l}</small></p></div>`).join('')}</div></div></div><div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `${nav(live)}<div class="phone"><div class="scr"><img class="wall far" src="${p.big || pic(p.dp, p.first)}" alt="">${face(p, live, 'wall')}<i class="isl"></i><div class="clock">${name(p, 20)}<small>@${p.at}</small></div><div class="notes">${figures(p).slice(0, 4).map(([im, l, v], i) => `<div class="note" style="--i:${i}"><i>${im ? logo(im) : I('eye', 20)}</i><p><b>${v}</b><small>${l}</small></p></div>`).join('')}</div></div></div><div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${asof(p)}${work(p, live, 'Brand work, installed', { post: (_, j) => (live && href(j[5]) ? '<i class="get">Open</i>' : '') })}${said(p, 'Messages')}${rates(p, 'Specs and prices')}${reels(p, live, 'Screen recordings')}${watch(p, 'Audience usage')}${proofs(p, 'System status')}${links(p, live, 'Home screen')}${end(p, live, 'Ready to ship something?')}`,
   }),
   food: (p, live) => ({
-    hero: `<div class="cloth"></div>${nav(live)}<div class="dish">${ob('plate')}${face(p, live)}${ob('garnish')}</div><div class="board">${name(p)}${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `<div class="cloth"></div>${nav(live)}<div class="dish">${ob('plate')}${face(p, live)}${ob('garnish')}</div><div class="board">${name(p)}${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${nums(p)}${work(p, live, 'The menu: brand work')}${said(p, 'Compliments to the cook', '<span class="chk">Guest check</span>')}${reels(p, live, 'From the kitchen')}${rates(p, 'Price list')}${watch(p, 'Who comes to eat')}${proofs(p, 'House specials')}${links(p, live, 'Takeaway')}${end(p, live, 'Bring something to the table', `Tell ${p.first} what you are launching and when you need it.`)}`,
   }),
   travel: (p, live) => ({
-    hero: `<div class="seat"><div class="view">${face(p, live)}</div>${ob('cabin')}</div>${nav(live)}<div class="pass"><div class="ph"><b>Boarding pass</b><span>@${p.at}</span></div>${name(p)}<div class="leg"><p><small>From</small><b>${p.city || 'India'}</b></p><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg><p><small>To</small><b>Your brand</b></p></div>${line(p)}<div class="stub">${p.reply ? `<p><small>Replies</small><b>${p.reply}</b></p>` : ''}<i class="bar"></i></div></div>${cta(live)}`,
+    hero: `<div class="seat"><div class="view">${face(p, live)}</div>${ob('cabin')}</div>${nav(live)}<div class="pass"><div class="ph"><b>Boarding pass</b><span>@${p.at}</span></div>${name(p)}<div class="leg"><p><small>From</small><b>${p.city || 'India'}</b></p><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg><p><small>To</small><b>Your brand</b></p></div>${line(p)}<div class="stub">${p.reply ? `<p><small>Replies</small><b>${p.reply}</b></p>` : ''}<i class="bar"></i></div></div>${cta(live)}${mailLink(p, live)}`,
     main: `${sec('nums', 'Departures', figures(p).length ? `<div class="flap">${figures(p).map(([im, l, v], i) => `<div class="fl" style="--i:${i}"><span>${logo(im)}${l}</span><b>${letterList(unesc(v)).map((c, k) => `<i style="--k:${k}">${esc(c)}</i>`).join('')}</b></div>`).join('')}</div>${asof(p)}` : '')}${work(p, live, 'Places brands took me')}${said(p, 'Postcards home', '<i class="stp"></i>')}${reels(p, live, 'Out of the window')}${rates(p, 'Fares')}${watch(p, 'On board')}${proofs(p, 'Passport stamps')}${links(p, live, 'Luggage', () => '<i class="hole"></i>')}${end(p, live, 'Where should we go next?')}`,
   }),
   fitness: (p, live) => {
     const reps = Math.max(1, Math.round(52 / (len(full(p)) + 3)));
     return {
-      hero: `${nav(live)}<div class="iron">${ob('weight')}${face(p, live)}<svg class="turn" viewBox="0 0 400 400" aria-hidden="true"><path id="nd-ring" fill="none" d="M200 32a168 168 0 1 1-.01 0"/><text textLength="1040" lengthAdjust="spacing"><textPath href="#nd-ring">${Array.from({ length: reps }, () => `${full(p)} / `).join('')}</textPath></text></svg></div>${name(p, 26)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+      hero: `${nav(live)}<div class="iron">${ob('weight')}${face(p, live)}<svg class="turn" viewBox="0 0 400 400" aria-hidden="true"><path id="nd-ring" fill="none" d="M200 32a168 168 0 1 1-.01 0"/><text textLength="1040" lengthAdjust="spacing"><textPath href="#nd-ring">${Array.from({ length: reps }, () => `${full(p)} / `).join('')}</textPath></text></svg></div>${name(p, 26)}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
       main: `${nums(p, 'On the bar')}${work(p, live, 'Brand work', { pre: (i) => `<i class="set">Set ${i + 1}</i>` })}${said(p, 'From the corner')}${reels(p, live, 'Training tape')}${rates(p, 'Price per set')}${watch(p, 'Who trains with me')}${proofs(p, 'Personal bests')}${links(p, live, 'Gym bag')}${end(p, live, 'Got something heavy to lift?')}`,
     };
   },
   gaming: (p, live) => ({
-    hero: `${nav(live)}<div class="unit">${ob('handheld')}<div class="lcd">${face(p, live)}<div class="hud"><b>@${p.at}</b>${p.level ? `<span>LV ${p.level}</span>` : ''}</div><div class="sel">${name(p, 16)}</div></div></div>${p.line || meta(p) ? `<div class="dlg">${p.line ? `<p>${p.line}<i></i></p>` : ''}${meta(p)}</div>` : ''}${cta(live)}`,
+    hero: `${nav(live)}<div class="unit">${ob('handheld')}<div class="lcd">${face(p, live)}<div class="hud"><b>@${p.at}</b>${p.level ? `<span>LV ${p.level}</span>` : ''}</div><div class="sel">${name(p, 16)}</div></div></div>${p.line || meta(p) ? `<div class="dlg">${p.line ? `<p>${p.line}<i></i></p>` : ''}${meta(p)}</div>` : ''}${cta(live)}${mailLink(p, live)}`,
     main: `${nums(p, 'Stats')}${work(p, live, 'Quests done with brands', { post: () => '<i class="clr">Clear!</i>' })}${proofs(p, 'Inventory')}${reels(p, live, 'Cartridges')}${said(p, 'Player 2 says')}${rates(p, 'Item shop')}${watch(p, 'Who is playing')}${links(p, live, 'Warp zones')}${end(p, live, 'Press start?')}`,
   }),
   finance: (p, live) => ({
-    hero: `${nav(live)}<div class="bond"><i class="co a"></i><i class="co b"></i><i class="co c"></i><i class="co d"></i><div class="oval">${rosette()}${face(p, live)}</div>${name(p)}${line(p)}${meta(p)}<div class="sig"><span>@${p.at}</span>${figures(p)[0] ? `<b>${figures(p)[0][2]}</b>` : ''}</div></div>${cta(live)}`,
+    hero: `${nav(live)}<div class="bond"><i class="co a"></i><i class="co b"></i><i class="co c"></i><i class="co d"></i><div class="oval">${rosette()}${face(p, live)}</div>${name(p)}${line(p)}${meta(p)}<div class="sig"><span>@${p.at}</span>${figures(p)[0] ? `<b>${figures(p)[0][2]}</b>` : ''}</div></div>${cta(live)}${mailLink(p, live)}`,
     main: `${nums(p, 'Holdings', (x) => x.replace('<b>', `${rosette()}<b>`))}${work(p, live, 'Brand work, on the books')}${rates(p, 'Statement of rates')}${said(p, 'A reference', '<i class="seal"></i>')}${reels(p, live)}${watch(p, 'Who follows')}${proofs(p, 'Ratings and standing')}${links(p, live)}${end(p, live, 'Put your launch to work', undefined, ob('coins'))}`,
   }),
   lifestyle: (p, live) => ({
-    hero: `<i class="grip"></i>${nav(live)}<div class="pol">${ob('lemon')}${face(p, live)}${name(p)}</div>${p.line ? `<div class="memo">${ob('pin')}${line(p)}</div>` : ''}${ob('mug')}${ob('magnet')}<div class="strip">${ob('masking')}${meta(p)}</div>${cta(live)}`,
+    hero: `<i class="grip"></i>${nav(live)}<div class="pol">${ob('lemon')}${face(p, live)}${name(p)}</div>${p.line ? `<div class="memo">${ob('pin')}${line(p)}</div>` : ''}${ob('mug')}${ob('magnet')}<div class="strip">${ob('masking')}${meta(p)}</div>${cta(live)}${mailLink(p, live)}`,
     main: `${nums(p)}${work(p, live, 'Things I made with brands', { pre: (i) => ob(['magnet', 'lemon', 'mug', 'pin'][i % 4], 'mg') })}${rates(p, 'Price list')}${said(p, 'A note someone left', ob('masking', 'tp'))}${reels(p, live, 'On video')}${watch(p, 'Who drops by')}${proofs(p, 'Gold stars')}${links(p, live, 'Things I love')}${end(p, live, 'Leave me a note')}`,
   }),
   education: (p, live) => ({
-    hero: `${nav(live)}<div class="book">${ob('notebook')}<div class="label"><dl><div><dt>Name</dt><dd>${name(p, 18)}</dd></div>${p.city ? `<div><dt>Place</dt><dd>${p.city}</dd></div>` : ''}${p.reply ? `<div><dt>Replies</dt><dd>${p.reply}</dd></div>` : ''}</dl></div><div class="snap">${ob('steel_clip')}${face(p, live)}</div>${p.line ? `<div class="subj">${line(p)}</div>` : ''}</div>${cta(live)}`,
+    hero: `${nav(live)}<div class="book">${ob('notebook')}<div class="label"><dl><div><dt>Name</dt><dd>${name(p, 18)}</dd></div>${p.city ? `<div><dt>Place</dt><dd>${p.city}</dd></div>` : ''}${p.reply ? `<div><dt>Replies</dt><dd>${p.reply}</dd></div>` : ''}</dl></div><div class="snap">${ob('steel_clip')}${face(p, live)}</div>${p.line ? `<div class="subj">${line(p)}</div>` : ''}</div>${cta(live)}${mailLink(p, live)}`,
     main: `<div class="ruled">${nums(p, 'Report card')}${work(p, live, 'Brand work', { post: (_, j) => (j[4] === 'self' ? '' : '<svg class="mark" viewBox="0 0 60 50" aria-hidden="true"><path d="M5 28c6 4 10 10 14 17C27 27 38 13 56 4" fill="none" stroke="#D3222A" stroke-width="5" stroke-linecap="round"/></svg>') })}${said(p, 'Teacher’s remark')}${rates(p, 'Table of fees')}${watch(p, 'The class')}${reels(p, live, 'Lessons on video')}${proofs(p, 'Merit badges')}${links(p, live, 'Further reading')}${end(p, live, 'Any questions?')}</div>`,
   }),
   entertainment: (p, live) => ({
-    hero: `${nav(live)}<div class="sign">${ob('marquee')}<div class="let"><small>Now showing</small>${name(p, 20)}</div></div><div class="post">${face(p, live)}<div class="bill">${line(p)}${meta(p)}</div></div>${cta(live)}`,
+    hero: `${nav(live)}<div class="sign">${ob('marquee')}<div class="let"><small>Now showing</small>${name(p, 20)}</div></div><div class="post">${face(p, live)}<div class="bill">${line(p)}${meta(p)}</div></div>${cta(live)}${mailLink(p, live)}`,
     main: `${nums(p, 'Box office')}${work(p, live, 'Features with brands')}${said(p, 'The reviews are in')}${reels(p, live, 'Trailers')}${rates(p, 'Tickets')}${watch(p, 'In the audience')}${proofs(p, 'Awards')}${links(p, live, 'In the foyer')}${end(p, live, 'Want a part in the next one?')}`,
   }),
   sports: (p, live) => ({
-    hero: `${nav(live)}<div class="card">${p.level ? `<div class="no"><b>${p.level}</b><small>level</small></div>` : ''}${face(p, live)}${name(p, 24)}</div>${ob('ball')}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `${nav(live)}<div class="card">${p.level ? `<div class="no"><b>${p.level}</b><small>level</small></div>` : ''}${face(p, live)}${name(p, 24)}</div>${ob('ball')}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${nums(p, 'Scoreboard')}${work(p, live, 'Matches with brands', { pre: () => '<i class="vs">vs</i>' })}${said(p, 'From the commentary box')}${reels(p, live, 'Highlights')}${rates(p, 'Match fees')}${watch(p, 'In the stands')}${proofs(p, 'Trophy cabinet')}${links(p, live, 'Kit bag')}${end(p, live, 'Pick me for your team')}`,
   }),
   parenting: (p, live) => {
@@ -134,32 +134,32 @@ const DRAW = {
     const blocks = (w, from) => (LATIN.test(unesc(w)) ? letterList(unesc(w)) : [unesc(w)]).map((c, i) => `<i class="${c.trim().length > 1 ? 'w' : ''}" style="background-image:url(${OB}block_${tone[(i + from) % 4]});--i:${i}">${esc(c)}</i>`).join('');
     const c = Math.max(4, room(p.first), room(p.last));
     return {
-      hero: `${nav(live)}<div class="crayon">${face(p, live)}</div><h1 class="toys" style="--c:${c}" aria-label="${full(p)}"><span aria-hidden="true">${blocks(p.first, 0)}</span>${p.last ? `<span aria-hidden="true">${blocks(p.last, 2)}</span>` : ''}</h1><div class="say">${line(p)}<div class="meta">${tick(p) ? `<span>${tick(p, 17)}Verified</span>` : ''}</div>${meta(p)}${cta(live)}</div>`,
+      hero: `${nav(live)}<div class="crayon">${face(p, live)}</div><h1 class="toys" style="--c:${c}" aria-label="${full(p)}"><span aria-hidden="true">${blocks(p.first, 0)}</span>${p.last ? `<span aria-hidden="true">${blocks(p.last, 2)}</span>` : ''}</h1><div class="say">${line(p)}<div class="meta">${tick(p) ? `<span>${tick(p, 17)}Verified</span>` : ''}</div>${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
       main: `${nums(p, 'Look how we’ve grown')}${work(p, live, 'Stories with brands', { pre: (i) => `<i class="pg">${i + 1}</i>` })}${said(p, 'Kind words')}${reels(p, live, 'Little films')}${rates(p, 'Our rates')}${watch(p, 'Who reads along')}${proofs(p, 'Stickers')}${links(p, live, 'Toy box')}${end(p, live, 'Come and play')}`,
     };
   },
   decor: (p, live) => ({
-    hero: `${nav(live)}<div class="hang"><i class="nail"></i><div class="frm"><div class="art">${face(p, live)}</div>${ob('frame')}</div></div>${name(p)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div><i class="skirt"></i>`,
+    hero: `${nav(live)}<div class="hang"><i class="nail"></i><div class="frm"><div class="art">${face(p, live)}</div>${ob('frame')}</div></div>${name(p)}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div><i class="skirt"></i>`,
     main: `${nums(p, 'Colour card')}${work(p, live, 'Rooms and brands')}${said(p, 'From the guest book')}${rates(p, 'Estimate')}${reels(p, live, 'On video')}${watch(p, 'Who visits')}${proofs(p, 'On the shelf')}${links(p, live, 'Drawers', () => ob('brass', 'knob'))}${end(p, live, 'Shall we do up something together?')}`,
   }),
   art: (p, live) => ({
-    hero: `<i class="crop"></i>${nav(live)}<div class="print"><i class="sun"></i><div class="ink">${face(p, live)}</div></div>${name(p, 24)}${ob('brayer')}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `<i class="crop"></i>${nav(live)}<div class="print"><i class="sun"></i><div class="ink">${face(p, live)}</div></div>${name(p, 24)}${ob('brayer')}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${nums(p, 'Edition size')}${work(p, live, 'Made for brands')}${said(p, 'Written on the wall')}${reels(p, live, 'In the studio')}${rates(p, 'Prices')}${watch(p, 'Who looks')}${proofs(p, 'Stamps')}${links(p, live, 'Take one home')}${end(p, live, 'Commission something')}`,
   }),
   music: (p, live) => ({
-    hero: `${nav(live)}<div class="lp"><div class="disc">${ob('vinyl')}</div><div class="sleeve">${face(p, live)}<span class="st33">33⅓</span></div></div>${name(p, 24)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `${nav(live)}<div class="lp"><div class="disc">${ob('vinyl')}</div><div class="sleeve">${face(p, live)}<span class="st33">33⅓</span></div></div>${name(p, 24)}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `${nums(p, 'On the charts')}${work(p, live, 'Side A: brand work', { pre: (i) => `<i class="trk">A${i + 1}</i>` })}${reels(p, live, 'Side B: reels')}${said(p, 'Liner notes')}${watch(p, 'Who is listening')}${rates(p, 'Booking')}${proofs(p, 'Gold discs')}${links(p, live, 'More from me')}${end(p, live, 'Let’s make a hit')}`,
   }),
   comedy: (p, live) => ({
-    hero: `${nav(live)}<div class="pnl a">${face(p, live)}${p.line ? `<div class="bub">${line(p)}</div>` : ''}</div><div class="pnl b">${name(p, 24)}</div><div class="pnl c">${ob('banana')}<div>${meta(p)}${cta(live)}</div></div>`,
+    hero: `${nav(live)}<div class="pnl a">${face(p, live)}${p.line ? `<div class="bub">${line(p)}</div>` : ''}</div><div class="pnl b">${name(p, 24)}</div><div class="pnl c">${ob('banana')}<div>${meta(p)}${cta(live)}${mailLink(p, live)}</div></div>`,
     main: `${nums(p, 'Big numbers!')}${work(p, live, 'Brand episodes', { pre: (i) => `<i class="ep">Ep. ${i + 1}</i>` })}${said(p, 'They laughed')}${reels(p, live, 'Bits')}${rates(p, 'Ticket prices')}${watch(p, 'Who is laughing')}${proofs(p, 'Ta-da!')}${links(p, live, 'Read more')}${end(p, live, 'Knock knock. Who’s there?', 'You, with something to launch.')}`,
   }),
   business: (p, live) => ({
-    hero: `${nav(live)}<div class="desk">${ob('pen')}<div class="vc"><div class="v1">${name(p, 20)}${line(p)}</div><div class="v2">${meta(p)}<span>influnet.io/${p.at}</span></div></div><div class="id">${ob('clip')}${face(p, live)}</div></div>${cta(live)}`,
+    hero: `${nav(live)}<div class="desk">${ob('pen')}<div class="vc"><div class="v1">${name(p, 20)}${line(p)}</div><div class="v2">${meta(p)}<span>influnet.io/${p.at}</span></div></div><div class="id">${ob('clip')}${face(p, live)}</div></div>${cta(live)}${mailLink(p, live)}`,
     main: `${nums(p, 'At a glance')}${work(p, live, 'Case files', { pre: (_, j) => `<i class="tab">${j[1]}</i>` })}${said(p, 'Reference letter', ob('tape_red'))}${rates(p, 'Quotation')}${watch(p, 'Audience')}${reels(p, live, 'Presentations')}${proofs(p, 'Credentials')}${links(p, live, 'Attachments')}${end(p, live, 'Put it on my desk')}`,
   }),
   environment: (p, live) => ({
-    hero: `${nav(live)}<div class="sol">${face(p, live)}</div>${name(p, 24)}<div class="say">${line(p)}${meta(p)}${cta(live)}</div>`,
+    hero: `${nav(live)}<div class="sol">${face(p, live)}</div>${name(p, 24)}<div class="say">${line(p)}${meta(p)}${cta(live)}${mailLink(p, live)}</div>`,
     main: `<div class="grd">${ob('soil')}</div>${nums(p, 'Roots')}${work(p, live, 'Grown with brands')}${said(p, 'What people dug up')}${reels(p, live, 'In the field')}${watch(p, 'Who it reaches')}${rates(p, 'Rates')}${proofs(p, 'Rare finds')}${links(p, live, 'Dig deeper')}${end(p, live, 'Plant something with me')}`,
   }),
 };

@@ -138,6 +138,8 @@ export async function GET(req: Request) {
           profile_section_visibility: 'profile_section_visibility' in inf
             ? inf.profile_section_visibility
             : undefined,
+          // Undefined until migration 307, null while it is hidden.
+          public_email: 'public_email' in inf ? inf.public_email : undefined,
         });
       }
     }

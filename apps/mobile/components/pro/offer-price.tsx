@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, View, type TextStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { formatPrice, periodWord, type Entitlements } from '@influnet/core';
+import { beforeGst, gstLine, formatPrice, periodWord, type Entitlements } from '@influnet/core';
 import { useIntro } from '@/lib/intro';
 import { usePopupBusy } from '@/lib/popup-busy';
 import { useTheme } from '@/lib/theme';
@@ -151,15 +151,16 @@ export function OfferPrice({ price, offer, name }: { price: Entitlements['price'
     transform: [{ translateY: track(clock, LAND + 420, LAND + 820, (x) => (1 - ease(x)) * 8) }],
   }), [clock]);
 
-  const was = formatPrice(price.paise, price.currency);
-  const now = formatPrice(offer.paise, offer.currency);
+  const was = formatPrice(beforeGst(price), price.currency);
+  const now = formatPrice(beforeGst(offer), offer.currency);
   const length = periodWord(offer.days);
   const heading = name ? `Specially for you, ${name}` : 'Specially for you';
   const once = length === 'year' ? 'One payment, a whole year of Pro.' : `One payment, ${length} of Pro.`;
   const usual = `It is usually ${was} a month.`;
+  const gst = gstLine(offer);
 
   return (
-    <View accessible accessibilityLabel={`${heading}. ${now} for ${length === 'year' ? 'a year' : length}. ${once} ${usual}`} style={{ alignItems: 'center', alignSelf: 'stretch', marginTop: 16 }}>
+    <View accessible accessibilityLabel={`${heading}. ${now} for ${length === 'year' ? 'a year' : length}. ${gst ? `${gst}. ` : ''}${once} ${usual}`} style={{ alignItems: 'center', alignSelf: 'stretch', marginTop: 16 }}>
       <Txt variant="callout" center style={{ color: GOLD_TEXT, fontWeight: '700' }}>{heading}</Txt>
       <Animated.View style={[{ flexDirection: 'row', marginTop: 4 }, row]}>
         {was === now ? <Txt variant="display" style={SIZE}>{now}</Txt> : <Swap right clock={clock} was={was} now={now} onDiff={setAmounts} />}
@@ -172,6 +173,7 @@ export function OfferPrice({ price, offer, name }: { price: Entitlements['price'
         </View>
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center' }, foot]}>
+        {gst ? <Txt variant="callout" center style={{ fontWeight: '600' }}>{gst}</Txt> : null}
         <Txt variant="callout" center style={{ fontWeight: '600' }}>{once}</Txt>
         <Txt variant="footnote" tone="soft" center>{usual}</Txt>
       </Animated.View>

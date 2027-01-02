@@ -5,6 +5,18 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+- **18% GST is added to Pro.** ₹999 becomes ₹1,178.82 when somebody pays, online or through the team, and every screen says
+  "₹999 + 18% GST". A request or payment opened before this keeps ₹999. Prices in the console are before GST.
+- **A creator can show an email on their page.** Off for everyone until they say yes: a question once on Home in the app, a
+  switch on Profile and in website Settings. Anyone who opens the page then sees it, with no limit and no account.
+- **Console, Analytics:** creators by state (tap a state for its list, or download it), and how many creators still have
+  their link on Instagram. The link count stays empty until link checks are switched on.
+- **Migration:** 307, only adds. The server before this one works with it, and charges the GST too.
+- **Money reports count what was paid,** so they now include the GST.
+
+## 2027-01-02: `642a2e7d` (PR 147)
+
+
 - **A business hears that it can start before it is verified.** A card on Home with three steps, new words on the
   verification card and message, and a reminder ("Send a first request"). Only campaigns wait, as before. Found on live:
   18 of 23 waiting businesses never searched, and the other 5 searched 12 times and found nobody.
@@ -25,6 +37,7 @@ One entry per release to staging, newest first. How to release and go back:
 - **Checked:** type checks, 2,005 unit tests, the migrations on a local database, `verify-303-brand-invites.mjs` and
   `verify-306-brand-source.mjs` on dev, and the new app screens drawn in a phone-sized browser.
 - **Not checked:** a real phone, above all a fresh install from Google Play and from the App Store.
+- **Way back:** tag `before-2027-01-02` (website `689676ab`).
 
 ## 2027-01-01, sixth: `689676ab` (PR 146)
 

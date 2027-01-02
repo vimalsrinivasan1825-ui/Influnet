@@ -11,7 +11,7 @@ import { fit, scrub, scrubText } from '@/lib/mcp/scrub';
 import { sqlProblem } from '@/lib/mcp/sql';
 import { TOOLS, toolList } from '@/lib/mcp/tools';
 
-const MIGRATION = ['265_claude_mcp', '286_reminder_report', '294_push_answers'].map((f) => readFileSync(join(process.cwd(), `../../supabase/migrations/${f}.sql`), 'utf8')).join('\n');
+const MIGRATION = ['265_claude_mcp', '286_reminder_report', '294_push_answers', '307_gst_email_and_state_counts'].map((f) => readFileSync(join(process.cwd(), `../../supabase/migrations/${f}.sql`), 'utf8')).join('\n');
 
 describe('where a sign-in code may be sent', () => {
   it('only Claude and this computer', () => {

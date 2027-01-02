@@ -21,7 +21,7 @@ interface Offer {
   held: number;
   open: boolean;
 }
-interface State { offer: Offer; normal: { price_paise: number | null; period_days: number }; can_edit: boolean }
+interface State { offer: Offer; normal: { price_paise: number | null; period_days: number }; gst_percent?: number; can_edit: boolean }
 
 const price = (p: number | null) => (typeof p === "number" ? formatPrice(p) : "the set price");
 
@@ -55,7 +55,7 @@ export function ProOffer() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge size="sm" variant={status.variant}>{status.label}</Badge>
             <p className="text-sm text-content">
-              {price(o.price_paise)} for {periodLength(o.period_days)}, for the first {nf.format(o.max_customers)} customers
+              {price(o.price_paise)}{state.gst_percent ? ` + ${state.gst_percent}% GST` : ""} for {periodLength(o.period_days)}, for the first {nf.format(o.max_customers)} customers
               {o.ends_at && `, until ${dateTime(o.ends_at)}`}
             </p>
           </div>
@@ -104,13 +104,13 @@ function OfferDialog({ state, onClose, onSaved }: { state: State; onClose: () =>
         Offer is on
       </label>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-        <Labeled label="Price (₹)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Labeled>
+        <Labeled label="Price before GST (₹)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Labeled>
         <Labeled label="Days of Pro"><Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></Labeled>
         <Labeled label="How many customers"><Input inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} /></Labeled>
         <Labeled label="Last day (optional)"><Input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} /></Labeled>
       </fieldset>
       <p className="text-xs text-content-muted">
-        Each customer can have it once. When the places are taken or it is switched off, new buyers see the normal price, and
+        {state.gst_percent ? `${state.gst_percent}% GST is added: they pay ${formatPrice(Math.round(Number(amount || 0) * (100 + state.gst_percent)))}. ` : ""}Each customer can have it once. When the places are taken or it is switched off, new buyers see the normal price, and
         anyone in the middle of paying keeps the price they were shown.
       </p>
       {err && <p role="alert" className="text-sm font-semibold text-danger">{err}</p>}

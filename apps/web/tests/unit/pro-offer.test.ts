@@ -70,7 +70,7 @@ const plan = await import('@/app/api/billing/entitlements/route');
 const ask = await import('@/app/api/billing/requests/route');
 const requests = await import('@/app/api/admin/subscriptions/requests/route');
 const settings = await import('@/app/api/admin/subscriptions/offer/route');
-const { periodLength, periodWord, proTerms } = await import('@influnet/core');
+const { gstLine, periodLength, periodWord, proTerms } = await import('@influnet/core');
 
 const call = async (fn: (r: Request) => Promise<Response>, body?: unknown, method = 'POST') => {
   const res = await fn(new Request('https://app.test/api/admin/subscriptions/x', {
@@ -112,6 +112,18 @@ describe('what the screens are told', () => {
     ent.tier = 'pro';
     rpcs.pro_terms_for = () => ({ data: OFFER });
     expect((await call(plan.GET, undefined, 'GET')).body.offer).toBeNull();
+  });
+  it('has the GST in every price, and says how much it is', async () => {
+    rpcs.pro_terms_for = () => ({ data: { ...OFFER, paise: 117882, gst_paise: 17982, normal_paise: 117882, normal_gst_paise: 17982 } });
+    const { body } = await call(plan.GET, undefined, 'GET');
+    expect(body.offer).toEqual({ paise: 117882, currency: 'INR', days: 365, gstPaise: 17982 });
+    expect(body.price).toEqual({ paise: 117882, currency: 'INR', gstPaise: 17982 });
+    expect(gstLine(body.offer)).toBe('₹999 + 18% GST = ₹1,178.82');
+    expect(gstLine({ paise: 99900, currency: 'INR' })).toBeNull();
+    // What the screen shows is what the payment page charges.
+    expect(await call(checkout.POST, { shown: { paise: body.offer.paise, days: 365 } })).toMatchObject({ status: 200, body: { amount: 117882 } });
+    // An app that still shows 999 is told, never charged something else.
+    expect(await call(checkout.POST, { shown: { paise: 99900, days: 365 } })).toMatchObject({ status: 409, body: { code: 'price_changed', paise: 117882 } });
   });
   it('says lengths in words', () => {
     expect([30, 365, 366, 45].map(periodWord)).toEqual(['month', 'year', 'year', '45 days']);

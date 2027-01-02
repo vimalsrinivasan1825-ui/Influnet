@@ -87,10 +87,13 @@ export async function GET(req: Request) {
         ? supabase.from('profiles').select('id, name, email, phone, is_test_user').in('id', ids)
         : { data: [] },
       supabase.from('subscription_requests').select('id', { count: 'exact', head: true }).in('status', OPEN),
-      supabase.from('billing_settings').select('pro_price_paise').maybeSingle(),
+      supabase.from('billing_settings').select('pro_price_paise, pro_gst_percent').maybeSingle(),
       paths.length ? supabase.storage.from(RECEIPT_BUCKET).createSignedUrls(paths, RECEIPT_LINK_SECONDS) : { data: [] },
       supabase.rpc('pro_offer_state'),
     ]);
+    // What the customer pays: the team sends a card for this amount.
+    const gst = Number((settings.data as any)?.pro_gst_percent ?? 0);
+    const withGst = (paise: number) => paise + Math.round((paise * gst) / 100);
     const byId = new Map<string, any>((people.data ?? []).map((p: any) => [p.id, p]));
     const linkFor = new Map<string, string>((links.data ?? []).map((l: any) => [l.path, l.signedUrl]));
 
@@ -107,8 +110,9 @@ export async function GET(req: Request) {
         is_test_user: !!byId.get(r.user_id)?.is_test_user,
       })),
       counts: { open: open.count ?? 0 },
-      price_paise: settings.data?.pro_price_paise ?? null,
-      offer: offer.data?.open ? { price_paise: offer.data.price_paise, period_days: offer.data.period_days } : null,
+      price_paise: settings.data?.pro_price_paise ? withGst(settings.data.pro_price_paise) : null,
+      gst_percent: gst,
+      offer: offer.data?.open ? { price_paise: withGst(offer.data.price_paise), period_days: offer.data.period_days } : null,
     });
   } catch (error) {
     return jsonError(500, 'Could not load requests', error);
