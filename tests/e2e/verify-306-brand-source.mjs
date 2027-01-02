@@ -7,7 +7,6 @@
  */
 import { Actor } from './lib/actor.mjs';
 import { sb } from './lib/db.mjs';
-import { openProject } from './lib/lifecycle.mjs';
 import { CREATORS, personaByKey } from './lib/personas.mjs';
 
 const BASE = process.env.E2E_BASE_URL;
@@ -57,14 +56,23 @@ try {
   await sb.from('collab_requests').delete().eq('from_user_id', biz.userId).eq('to_user_id', creator.userId).eq('status', 'pending');
   const title = `306 check ${Date.now().toString(36)}`;
   const sent = await biz.post('/api/collabs', { to_user_id: creator.userId, project_title: title, project_description: 'Two reels for our new range.', budget: 15000 });
-  request = (await one(sb.from('collab_requests').select('id').eq('project_title', title).limit(1)))[0]?.id;
+  request = (await one(sb.from('collab_requests').select('id').eq('from_user_id', biz.userId).eq('to_user_id', creator.userId).eq('status', 'pending').order('created_at', { ascending: false }).limit(1)))[0]?.id;
   check('an unverified business sends a request', sent.ok && !!request, sent);
   check('Home stops asking once it is sent', (await biz.get('/api/brand-source')).body?.sent === true);
-  const yes = await creator.patch(`/api/collabs/${request}`, { status: 'accepted' });
+  const yes = await creator.patch("/api/collabs", { id: request, status: 'accepted' });
   check('the creator accepts', yes.ok, yes);
-  const p = await openProject(biz, creator, { requestId: request, title, budget: 15000, advance: 5000 });
-  project = p.projectId;
-  check('they chat and the project starts', p.acceptStatus === 200 && !!project, p);
+  // By hand: lib/lifecycle.mjs needs a Management API token.
+  const conv = (await biz.post('/api/conversations', { other_user_id: creator.userId })).body?.conversation?.id;
+  const said = await biz.post(`/api/conversations/${conv}/messages`, { content: 'Hello! Here is what we need.' });
+  const answered = await creator.post(`/api/conversations/${conv}/messages`, { content: 'Sounds good.' });
+  check('they chat', said.ok && answered.ok, [said, answered]);
+  const offer = await biz.post(`/api/conversations/${conv}/deal`, {
+    collab_request_id: request, title, budget: 15000, advance_amount: 5000, description: 'Check.',
+    due_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
+  });
+  const agreed = await creator.patch(`/api/conversations/${conv}/deal`, { proposal_id: offer.body?.proposal_id, action: 'accept' });
+  project = (await one(sb.from('campaign_projects').select('id').eq('owner_user_id', biz.userId).eq('title', title)))[0]?.id ?? null;
+  check('the project starts', offer.ok && agreed.ok && !!project, [offer, agreed]);
   const camp = await biz.post('/api/campaigns', { title: '306 campaign', description: 'Should wait for verification.' });
   check('a campaign still waits for verification', camp.status === 403, camp);
 
