@@ -5,6 +5,11 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+## 2027-01-02, third: `d9d7b554` (PR 149)
+
+Way back: tag `before-2027-01-02-c`, image `influnet-web:f9eefcd4`, app update groups `194b38f7` and `94bc24bb`.
+Watched for 30 minutes: healthy, no errors.
+
 - **Creators suggested to a business.** Home asks what it can pay one creator, then shows at most six who fit, in a row to
   swipe with an X on each, in the app and on the website. Only creators with a proven Instagram, a photo and a price in that
   range, whose topics suit the industry. The six stay for a week; X or a request brings somebody else, 18 new people a week at
