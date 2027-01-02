@@ -84,7 +84,7 @@ import { useRequestCounts } from '@/lib/use-request-counts';
 import { VerifiedCelebration } from '@/components/verified-celebration';
 import { useAppRatingPrompt } from '@/lib/app-rating';
 import { VerificationStatusCard, type VerificationSummary } from '@/components/verification-status-card';
-import { Appear, ErrorState, Screen, ScreenScroll, Txt } from '@/components/ui';
+import { Appear, ErrorState, Screen, ScreenScroll, Txt, afterWindow } from '@/components/ui';
 
 
 function greeting() {
@@ -605,7 +605,7 @@ export default function HomeScreen() {
         onSeeProfile={() => {
           markCelebrated();
           markLevelUpSeen({ badges: ['verified'] });
-          router.push('/profile');
+          afterWindow(() => router.push('/profile'));
         }}
       />
 
@@ -630,8 +630,8 @@ export default function HomeScreen() {
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
         {!loading && !error && home && !isCreator && firstProject && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
-        {/* Before the first project this is the next step; after it, it comes below their own work. */}
-        {!loading && !error && home && !isCreator && firstProject && pub?.approval_status !== 'rejected' ? <CreatorPicks /> : null}
+        {/* A new business has no four boxes yet, so this is the next thing it sees. */}
+        {!loading && !error && home && !isCreator && firstRun && pub?.approval_status !== 'rejected' ? <CreatorPicks /> : null}
         <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />
@@ -676,14 +676,15 @@ export default function HomeScreen() {
               </>
             ) : null}
 
-            {/* What is waiting on a brand. It sees its money first. */}
+            {/* A brand: what is waiting, then who to work with, then its money (owner, 2027-01-02). */}
             {firstRun || isCreator ? null : (
               <>
                 <Appear index={nextStep()}>
-                  <HomeTiles tiles={[moneyTile]} />
-                </Appear>
-                <Appear index={nextStep()}>
                   <NeedShortcuts items={shortcuts} />
+                </Appear>
+                {pub?.approval_status !== 'rejected' ? <CreatorPicks /> : null}
+                <Appear index={nextStep()}>
+                  <HomeTiles tiles={[moneyTile]} />
                 </Appear>
                 <Appear index={nextStep()}>
                   <WideCard title="How Influnet works" note="From your request to the finished work" art={ART.rocket} onPress={() => router.push('/how-it-works')} />
@@ -704,7 +705,6 @@ export default function HomeScreen() {
                 <HomeTiles tiles={firstRun ? startTiles : dataTiles} />
               </Appear>
             )}
-            {!isCreator && !firstProject ? <CreatorPicks /> : null}
 
             {/* Nobody has worked with them here yet: say how a deal gets here (owner, 2026-12-31). */}
             {firstRun ? (

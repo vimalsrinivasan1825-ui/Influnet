@@ -12,13 +12,13 @@
  * Rendered once from the root layout. No-ops while signed out.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Megaphone, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { Button, Card, Txt } from '@/components/ui';
+import { Button, Card, Overlay, Txt } from '@/components/ui';
 import { endpoints } from '@/lib/api';
 import { useAnnouncementCheck } from '@/lib/announcement-check';
 import { useNotificationToast } from '@/lib/notification-toast';
@@ -167,8 +167,9 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
         </View>
       ) : null}
 
-      <Modal visible={!!modal} transparent animationType="fade" onRequestClose={() => modal && close(modal, 'dismissed')}>
-        {modal ? (
+      {/* Not a Modal: its button opens a page (see ui/overlay.tsx). */}
+      {modal ? (
+        <Overlay onBack={() => close(modal, 'dismissed')}>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
             <Card padded={false} style={{ overflow: 'hidden', width: cardWidth, maxHeight: '100%' }}>
               <ScrollView bounces={false} style={{ flexShrink: 1 }}>
@@ -200,8 +201,8 @@ export function AnnouncementHost({ ready }: { ready: boolean }) {
               </View>
             </Card>
           </View>
-        ) : null}
-      </Modal>
+        </Overlay>
+      ) : null}
       {/* Two pop-ups at once would fight over the screen: the broadcast goes first. */}
       <ProPaymentHost waiting={!!modal || asking} />
     </>

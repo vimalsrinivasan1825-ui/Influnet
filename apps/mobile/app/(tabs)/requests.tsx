@@ -22,6 +22,7 @@ import { splitRequest } from '@/lib/request-text';
 import { ART } from '@/lib/topic-art';
 import { AppHeader } from '@/components/app-header';
 import { FirstCollabCard } from '@/components/first-collab/card';
+import { CreatorPicks } from '@/components/creator-picks';
 import { BusinessCheckCard } from '@/components/business-check-card';
 import { RequestCard, type RequestCardData } from '@/components/request-card';
 import {
@@ -124,6 +125,8 @@ export default function RequestsScreen() {
   const me = useSession((s) => s.profile?.id);
   const userId = useSession((s) => s.session?.user.id);
   const isCreator = useSession((s) => s.profile?.role) === 'influencer';
+
+  const suggests = useSession((s) => s.profile?.role === 'business_owner' && s.profile.approval_status !== 'rejected');
 
   // Null until someone picks: the first group with anything in it is shown.
   const [picked, setPicked] = useState<FilterKey | null>(null);
@@ -232,6 +235,7 @@ export default function RequestsScreen() {
         onRefresh={refresh}
       >
         <VerifyCard on="requests" />
+        {suggests ? <CreatorPicks /> : null}
         {/* From Influnet itself, so it is not one of the rows below. */}
         <FirstCollabCard state={collab} />
         {loading ? (

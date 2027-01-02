@@ -38,6 +38,7 @@ import {
   ScreenScroll,
   SkeletonCard,
   Txt,
+  afterWindow,
 } from '@/components/ui';
 
 interface ClaimState {
@@ -516,11 +517,11 @@ export default function VerificationScreen() {
         name={profile?.name?.trim().split(/\s+/)[0] || null}
         onDashboard={() => {
           setAgain(false);
-          router.dismissTo('/home');
+          afterWindow(() => router.dismissTo('/home'));
         }}
         onSeeProfile={() => {
           setAgain(false);
-          router.dismissTo('/profile');
+          afterWindow(() => router.dismissTo('/profile'));
         }}
       />
     </ScreenScroll>

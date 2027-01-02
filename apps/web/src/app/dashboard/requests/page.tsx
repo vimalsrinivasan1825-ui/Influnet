@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { CreatorPicks } from "@/components/dashboard/creator-picks";
 import { PlanNudge } from "@/components/dashboard/plan-nudge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Reveal } from "@/components/ui/motion";
@@ -62,6 +63,8 @@ export default function RequestsPage() {
   const router = useRouter();
   const [requests, setRequests] = useState<CollabRequest[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
+  /** A business that may send requests: everyone but a rejected one. */
+  const [suggests, setSuggests] = useState(false);
   const [loading, setLoading] = useState(true);
   // A ref, because the live refresh must ask for as many as are on screen.
   const limit = useRef(PAGE);
@@ -94,6 +97,10 @@ export default function RequestsPage() {
         } = await sb.auth.getUser();
         if (authErr) throw authErr;
         setUserId(user?.id ?? null);
+        void sb.rpc("get_own_business_profile").then(({ data }) => {
+          const status = (data as { approval_status?: string } | null)?.approval_status;
+          setSuggests(!!status && status !== "rejected");
+        });
 
         const res = await apiFetch<{ collabs: CollabRequest[]; has_more?: boolean }>(`/api/collabs?limit=${PAGE}`);
         if (!res.ok || !res.data) throw new Error(res.error || "HTTP error");
@@ -318,6 +325,7 @@ export default function RequestsPage() {
       />
 
       <PlanNudge />
+      {suggests && <CreatorPicks />}
 
       {requests.length === 0 ? (
         <Card>

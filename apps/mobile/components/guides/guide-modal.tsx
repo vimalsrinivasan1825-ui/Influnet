@@ -1,12 +1,12 @@
 /**
- * The guide modal (mobile). An RN Modal over the app: the player, a
+ * The guide modal (mobile). A card over the app: the player, a
  * "Step n of m" line, play/pause, and a button into the real screen the guide
  * teaches. Mounted once by <GuideRoot> in app/_layout.tsx; reads the open guide
  * from `useGuides`.
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import type { Href } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import { captionSteps, guideById } from '@influnet/core';
@@ -14,7 +14,7 @@ import { useOpenHref } from '@/lib/open-href';
 import { useTheme } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { publicProfileUrl, publicProfileUrlDisplay } from '@/lib/site';
-import { Txt } from '@/components/ui';
+import { Overlay, Txt } from '@/components/ui';
 import { GuidePlayer } from './guide-player';
 import { DEFAULT_CONTEXT, type GuideContext } from './screens';
 import { useGuides } from './use-guides';
@@ -79,7 +79,7 @@ export function GuideModal() {
   const cta = script.id === 'get-premium' && HIDE_PRO_PURCHASE ? undefined : CTA[script.id];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Overlay onBack={close}>
       <Pressable
         onPress={close}
         style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 }}
@@ -170,6 +170,6 @@ export function GuideModal() {
           </ScrollView>
         </Pressable>
       </Pressable>
-    </Modal>
+    </Overlay>
   );
 }

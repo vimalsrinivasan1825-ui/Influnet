@@ -403,7 +403,6 @@ export default function HomePage() {
       {!isCreator && pp.approval_status !== "rejected" && data.counts.ongoing + data.counts.completed === 0 && (
         <BrandStartCard waiting={pp.approval_status === "pending_review"} />
       )}
-      {!isCreator && pp.approval_status !== "rejected" && <CreatorPicks />}
 
       {isCreator && unverified.length > 0 && (
         <Reveal>
@@ -569,6 +568,8 @@ export default function HomePage() {
           </Link>
         ))}
       </div>
+
+      {!isCreator && pp.approval_status !== "rejected" && <CreatorPicks />}
 
       {/* ── The funnel, on one line ─────────────────────────────────────── */}
       {/* Six steps, starting BEFORE a project exists: an inbound request is the
