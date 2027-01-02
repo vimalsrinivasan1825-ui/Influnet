@@ -253,9 +253,10 @@ describe('the group that gets nothing', () => {
     expect(nudgeBucket(ids[5])).toBe(nudgeBucket(ids[5]));
   });
   it('is written down as held, never holds a test account or the Influnet collab', () => {
-    expect(pickNudge(person(), rules({ holdout_percent: 50 }), NOW).pick?.held).toBe(isHeldBack(person(), 50));
+    const unread = person({ options: [option('unread')] });
+    expect(pickNudge(unread, rules({ holdout_percent: 50 }), NOW).pick?.held).toBe(isHeldBack(unread, 50));
     const all = rules({ holdout_percent: 100 });
-    expect(pickNudge(person(), all, NOW).pick?.held).toBe(true);
+    expect(pickNudge(person({ options: [option('unread')] }), all, NOW).pick?.held).toBe(true);
     expect(pickNudge(person({ test: true }), all, NOW).pick?.held).toBe(false);
     expect(pickNudge(person({ options: [option('collab_today')] }), all, NOW).pick?.held).toBe(false);
   });
@@ -279,7 +280,7 @@ describe('reminders for a share of real people first', () => {
   });
   it('sends to the people inside it and to test accounts, and only writes the rest down', () => {
     expect(pickNudge(person({ id: inId }), first, NOW).pick?.held).toBe(false);
-    expect(pickNudge(person({ id: outId }), first, NOW).pick).toMatchObject({ reason: 'request', held: true });
+    expect(pickNudge(person({ id: outId, options: [option('unread')] }), first, NOW).pick).toMatchObject({ reason: 'unread', held: true });
     expect(pickNudge(person({ id: outId, test: true }), first, NOW).pick?.held).toBe(false);
     expect(pickNudge(person({ id: outId }), first, NOW, { byHand: true }).pick?.held).toBe(false);
   });
@@ -287,7 +288,23 @@ describe('reminders for a share of real people first', () => {
     const only = rules({ share_percent: 0, holdout_percent: 50, chosen: [outId] });
     expect(pickNudge(person({ id: outId }), only, NOW).pick?.held).toBe(false);
     expect(pickNudge(person({ id: outId, options: [option('collab_today')] }), only, NOW).pick?.reason).toBe('collab_today');
-    expect(ids.filter((id) => id !== outId).every((id) => pickNudge(person({ id }), only, NOW).pick?.held)).toBe(true);
+    expect(ids.filter((id) => id !== outId).every((id) => pickNudge(person({ id, options: [option('unread')] }), only, NOW).pick?.held)).toBe(true);
+  });
+  it('always sends a real request, to everyone, and nothing else with it', () => {
+    const none = rules({ share_percent: 0, holdout_percent: 10 });
+    const both = [option('star'), option('request')];
+    expect(ids.slice(0, 300).every((id) => pickNudge(person({ id }), none, NOW).pick?.held === false)).toBe(true);
+    // Held on earlier days, as happened to a real creator: it was never sent, so it goes now.
+    const before = [past('request', 1, { held: true, answered: false })];
+    expect(pickNudge(person({ id: outId, options: both, history: before }), none, NOW).pick).toMatchObject({ reason: 'request', held: false, variant: 0 });
+    // Really sent yesterday: it rests, and the others are still only written down.
+    const sent = pickNudge(person({ id: outId, options: both, history: [past('request', 1)] }), none, NOW).pick;
+    expect(sent?.reason).not.toBe('request');
+    expect(sent?.held ?? true).toBe(true);
+    // The switches, their own choice and quiet hours still hold.
+    expect(pickNudge(person({ id: outId }), rules({ share_percent: 0, mode: 'test' }), NOW).pick).toBeNull();
+    expect(pickNudge(person({ id: outId, opted_out: true }), none, NOW).pick).toBeNull();
+    expect(pickNudge(person({ id: outId }), none, at(23)).pick).toBeNull();
   });
   it('keeps the Influnet collab inside it too', () => {
     const options = [option('collab_today')];

@@ -118,6 +118,12 @@ type ShareRules = Pick<NudgeRules, 'holdout_percent' | 'share_percent' | 'chosen
 const notYet = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) => !r.chosen.includes(p.id) && isOutsideShare(p, r.share_percent);
 const getsNothing = (p: Pick<NudgePerson, 'id' | 'test'>, r: ShareRules) =>
   !r.chosen.includes(p.id) && (isHeldBack(p, r.holdout_percent) || isOutsideShare(p, r.share_percent));
+/**
+ * A brand is waiting for this person's answer. Trying reminders on a few people first must
+ * never hide that, so it goes to everyone the switches cover (the owner, 2027-01-02, after a
+ * creator was never reminded of a real request).
+ */
+const ALWAYS = 'request';
 /** Nobody ignored a message they never got, so it does not count once they are let in. */
 const withoutHeld = <T extends Pick<NudgePerson, 'history'>>(p: T): T => ({ ...p, history: p.history.filter((h) => !h.held) });
 
@@ -199,8 +205,15 @@ export interface PickOptions {
   anyHour?: boolean;
 }
 
-export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date = Date.now(), { byHand = false, anyHour = false }: PickOptions = {}): NudgeDecision {
-  const nothing = !byHand && getsNothing(person, r);
+export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date = Date.now(), options: PickOptions = {}): NudgeDecision {
+  if (options.byHand || !getsNothing(person, r)) return choose(person, r, now, options, 'all');
+  const real = person.options.some((o) => o.reason === ALWAYS) ? choose(person, r, now, options, 'always') : null;
+  return real?.pick ? real : choose(person, r, now, options, 'written_down');
+}
+
+/** `always`: only what nobody may miss. `written_down`: the rest, for someone reminders have not reached. */
+function choose(person: NudgePerson, r: NudgeRules, now: number | Date, { byHand = false, anyHour = false }: PickOptions, which: 'all' | 'always' | 'written_down'): NudgeDecision {
+  const nothing = which === 'written_down';
   const p = nothing ? person : withoutHeld(person);
   const at = new Date(now).getTime();
   const no = (why: string): NudgeDecision => ({ pick: null, why });
@@ -264,6 +277,7 @@ export function pickNudge(person: NudgePerson, r: NudgeRules, now: number | Date
   const ranked = rank([...p.options, ...moment]);
 
   for (const { o, m } of ranked) {
+    if (which !== 'all' && (m.key === ALWAYS) !== (which === 'always')) continue;
     if (!byHand) {
       if (m.group === 'collab' && notYet(p, r)) { skip('Not in the first group that gets reminders.'); continue; }
       const rest = resting(m, o, p.history, today);

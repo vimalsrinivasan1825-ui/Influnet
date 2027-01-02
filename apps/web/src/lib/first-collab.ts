@@ -10,6 +10,7 @@ import { invalidateEntitlements } from '@/lib/entitlements';
 import { notifyUser } from '@/lib/notify';
 import { deliverEmail } from '@/lib/email';
 import { pushOutcome, type PushAttempt } from '@/lib/push-outcome';
+import { readAlertReceipts } from '@/lib/alert-pushes';
 import { NOT_SENT, notePush, reminderPicture, readReceipts, recordOnly, sendReminders, type OnPush } from '@/lib/reminders';
 import { cloudinaryCloudName } from '@/lib/storage/cloudinary';
 import { collabExtras } from '@/lib/collab-copy';
@@ -510,6 +511,7 @@ export async function engage(): Promise<Record<string, number>> {
     return run.sent;
   });
   await step('delivered', readReceipts);
+  await step('alerts', () => (recordOnly() ? Promise.resolve(0) : readAlertReceipts(sb)));
   await step('acted', async () => must(await sb.rpc('nudge_mark_goals')) as number);
   await sb.from('nudge_settings').update({ last_run_at: new Date().toISOString(), last_result: result }).eq('id', true);
   return result;
