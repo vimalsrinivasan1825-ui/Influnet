@@ -58,6 +58,8 @@ export type AnalyticsEvent =
   | 'discover_searched'
   | 'creator_profile_viewed'
   | 'collab_request_sent'
+  | 'brand_budget_set'
+  | 'suggested_creator_request'
   | 'collab_request_accepted'
   | 'collab_request_declined'
   | 'deal_proposed'

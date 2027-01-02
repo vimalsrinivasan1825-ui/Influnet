@@ -344,6 +344,10 @@ export function createEndpoints(api: ApiClient) {
     getBrandSource: <T = unknown>() => api.get<T>('/api/brand-source'),
     saveBrandSource: <T = unknown>(body: { source: string; via: string; creator?: string; creator_id?: string }) =>
       api.post<T>('/api/brand-source', body),
+    /** Up to six creators who fit what this brand can pay (migration 309). */
+    getSuggestions: <T = unknown>() => api.get<T>('/api/creator-suggestions'),
+    setBudget: <T = unknown>(body: { min: number | null; max: number | null }) => api.post<T>('/api/creator-suggestions', body),
+    hideSuggestion: <T = unknown>(creatorId: string) => api.del<T>(`/api/creator-suggestions?creator=${encodeURIComponent(creatorId)}`),
     /** Creators a brand invited who were not here yet (migration 303), and its stars. */
     getBrandInvites: <T = unknown>() => api.get<T>('/api/brand-invites'),
     /** `q` is what was typed: an Instagram name or link. Asking twice answers the same invite. */

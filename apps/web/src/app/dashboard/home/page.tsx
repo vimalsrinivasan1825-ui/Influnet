@@ -47,6 +47,7 @@ import { dealStateOf, DEAL_STATE_STYLE } from "@/lib/project-status";
 import { STAGE_LABELS, type Stage } from "@/lib/project-lifecycle";
 import { PlatformMark, platformLabel, platformColor } from "@/components/dashboard/platform-mark";
 import { BrandStartCard } from "@/components/dashboard/invite-creator";
+import { CreatorPicks } from "@/components/dashboard/creator-picks";
 import { cn } from "@/lib/utils";
 
 interface HomeData {
@@ -402,6 +403,7 @@ export default function HomePage() {
       {!isCreator && pp.approval_status !== "rejected" && data.counts.ongoing + data.counts.completed === 0 && (
         <BrandStartCard waiting={pp.approval_status === "pending_review"} />
       )}
+      {!isCreator && pp.approval_status !== "rejected" && <CreatorPicks />}
 
       {isCreator && unverified.length > 0 && (
         <Reveal>

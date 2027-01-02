@@ -86,6 +86,9 @@ const spec = {
       "name": "conversations"
     },
     {
+      "name": "creator-suggestions"
+    },
+    {
       "name": "creators"
     },
     {
@@ -6907,6 +6910,113 @@ const spec = {
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/creator-suggestions": {
+      "get": {
+        "tags": [
+          "creator-suggestions"
+        ],
+        "operationId": "get_creator_suggestions",
+        "summary": "At most six creators who fit what a business can pay one creator (migration 309).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `creator-suggestions` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creator-suggestions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "creator-suggestions",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "creator-suggestions"
+        ],
+        "operationId": "post_creator_suggestions",
+        "summary": "At most six creators who fit what a business can pay one creator (migration 309).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `creator-suggestions` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creator-suggestions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "creator-suggestions",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "creator-suggestions"
+        ],
+        "operationId": "delete_creator_suggestions",
+        "summary": "At most six creators who fit what a business can pay one creator (migration 309).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Rate limits:** `creator-suggestions` 60/60s. Exceeding one answers 429.\n\n**Source:** `apps/web/src/app/api/creator-suggestions/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "x-rate-limits": [
+          {
+            "bucket": "creator-suggestions",
+            "limit": 60,
+            "windowSeconds": 60
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"

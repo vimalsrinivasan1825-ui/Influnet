@@ -72,6 +72,7 @@ import { HomeCampaignsPart } from '@/components/home-campaigns-part';
 import { LaterPart } from '@/components/later-part';
 import { useHomeReachScroll } from '@/lib/home-reach';
 import { BrandStartCard } from '@/components/brand-start-card';
+import { CreatorPicks } from '@/components/creator-picks';
 import { BusinessCheckCard } from '@/components/business-check-card';
 import { HomeSkeleton } from '@/components/home-skeleton';
 import { HomeSection } from '@/components/home-section';
@@ -453,6 +454,9 @@ export default function HomeScreen() {
     },
   ];
 
+  /** A business that has no project yet, running or finished. */
+  const firstProject = active + (counts?.completed ?? 0) === 0;
+
   const username = pub?.username ?? null;
   const badges = levelUp?.badges.length ?? 0;
   const shareProfile = () =>
@@ -625,7 +629,9 @@ export default function HomeScreen() {
       >
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
-        {!loading && !error && home && !isCreator && active + (counts?.completed ?? 0) === 0 && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
+        {!loading && !error && home && !isCreator && firstProject && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} focused={focused} /> : null}
+        {/* Before the first project this is the next step; after it, it comes below their own work. */}
+        {!loading && !error && home && !isCreator && firstProject && pub?.approval_status !== 'rejected' ? <CreatorPicks /> : null}
         <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />
@@ -698,6 +704,7 @@ export default function HomeScreen() {
                 <HomeTiles tiles={firstRun ? startTiles : dataTiles} />
               </Appear>
             )}
+            {!isCreator && !firstProject ? <CreatorPicks /> : null}
 
             {/* Nobody has worked with them here yet: say how a deal gets here (owner, 2026-12-31). */}
             {firstRun ? (

@@ -5,6 +5,11 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+- **Creators suggested to a business.** Home asks what it can pay one creator, then shows at most six who fit, in a row to
+  swipe with an X on each, in the app and on the website. Only creators with a proven Instagram, a photo and a price in that
+  range, whose topics suit the industry. The six stay for a week; X or a request brings somebody else, 18 new people a week at
+  most. One creator is in about three businesses' lists at a time, and the more lists, the further down.
+- **Migration:** 309, only adds two private tables and the function that chooses.
 - **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
   restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
   animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.
