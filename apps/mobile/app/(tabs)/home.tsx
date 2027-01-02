@@ -679,6 +679,9 @@ export default function HomeScreen() {
                 <Appear index={nextStep()}>
                   <NeedShortcuts items={shortcuts} />
                 </Appear>
+                <Appear index={nextStep()}>
+                  <WideCard title="How Influnet works" note="From your request to the finished work" art={ART.rocket} onPress={() => router.push('/how-it-works')} />
+                </Appear>
               </>
             )}
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  CircleHelp,
   Home,
   FolderKanban,
   Users,
@@ -359,6 +360,15 @@ function SidebarFooter({
           collapsed={collapsed}
           onNavigate={onNavigate}
           accent={isPro}
+        />
+      )}
+      {role !== "admin" && (
+        <FooterLink
+          href="/dashboard/how-it-works"
+          label="How Influnet works"
+          icon={CircleHelp}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
         />
       )}
       <FooterLink

@@ -11,6 +11,8 @@ One entry per release to staging, newest first. How to release and go back:
   switch on Profile and in website Settings. Anyone who opens the page then sees it, with no limit and no account.
 - **Console, Analytics:** creators by state (tap a state for its list, or download it), and how many creators still have
   their link on Instagram. The link count stays empty until link checks are switched on.
+- **"How Influnet works" has a fixed place.** In the app's side menu for everyone, on Home for every business, and as a new
+  page in the website menu. Before, a business with any request or project never saw it, and the website had none.
 - **Migration:** 307, only adds. The server before this one works with it, and charges the GST too.
 - **Money reports count what was paid,** so they now include the GST.
 
