@@ -10,11 +10,21 @@ One entry per release to staging, newest first. How to release and go back:
   18 of 23 waiting businesses never searched, and the other 5 searched 12 times and found nobody.
 - **Invite a creator who is not here.** A search that finds nobody offers a link, `influnet.io/join/<code>`. When the owner
   of that Instagram name proves it, both sides are told and get 10 stars.
-- **Migration:** 303, only adds. The server before this one works with it.
-- **Checked:** type checks, 1,984 unit tests, the migration on a local database, `tests/e2e/verify-303-brand-invites.mjs`
-  on dev (16 of 16), and the screens on dev in a computer and a phone browser.
-- **Not checked:** a real phone, and the two messages sent when an invited creator verifies.
-- **Limits on live:** pop-up cards are off, and reminders reach only the people chosen by name.
+- **A business keeps the creator it came for.** "Work with me" on a phone opens the app on that creator, or the store.
+  An Android install carries the name; an iPhone copies the link and the app asks "Which creator brought you here?".
+  After signup, and on Home until the first request, it says "Send your request to <name>". Found on live: 39 businesses,
+  one had ever sent a request, two had ever opened a creator.
+- **Business signup is two steps shorter.** No address, budget, GST or website; the business check asks for those.
+- **How it works** is rewritten for both sides, and opens by itself for a business: at first, then every 3 days, 6 times
+  at most, until its first request.
+- **The strip at the bottom of a phone visit** shows every visit, and now reaches the store (it never had the addresses).
+- **A waiting request is reminded about to every creator,** not only the people in the reminder trial. Up to 3 times, 2
+  days apart. Every phone alert keeps whether it arrived.
+- **Lighter admin:** Users loads one page of 50, repeated access checks are shared, and low database memory raises an alert.
+- **Migrations:** 303 to 306, only add. The server before this one works with them.
+- **Checked:** type checks, 2,005 unit tests, the migrations on a local database, `verify-303-brand-invites.mjs` and
+  `verify-306-brand-source.mjs` on dev, and the new app screens drawn in a phone-sized browser.
+- **Not checked:** a real phone, above all a fresh install from Google Play and from the App Store.
 
 ## 2027-01-01, sixth: `689676ab` (PR 146)
 
