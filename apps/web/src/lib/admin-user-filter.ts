@@ -1,19 +1,7 @@
-/** Filters for the admin users list. Pure, so they can be tested. Days are India days. */
-
-export interface FilterableUser {
-  role: string;
-  name?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  location?: string | null;
-  username?: string | null;
-  company_name?: string | null;
-  created_at: string;
-  /** Last use of the app or site, or last sign-in, whichever is later. */
-  last_seen_at?: string | null;
-  approval_status?: string | null;
-  verification_status?: string | null;
-}
+/**
+ * Filters for the admin users list, as the page sends them and the route reads
+ * them. What each one means is decided in admin_users_page (migration 304).
+ */
 
 export type RoleFilter = 'all' | 'influencer' | 'business_owner' | 'admin';
 export type StatusFilter = 'all' | 'verified' | 'waiting' | 'rejected' | 'none';
@@ -31,12 +19,43 @@ export interface UserFilters {
 
 export const NO_FILTERS: UserFilters = { search: '', role: 'all', status: 'all', joined: 'all', seen: 'all', state: 'all' };
 
-const DAY = 86_400_000;
-const IST = 330 * 60_000;
-const indiaDay = (ms: number) => Math.floor((ms + IST) / DAY);
+export type UserKind = 'real' | 'test';
+export const USERS_PAGE_SIZE = 50;
+
+const ALLOWED = {
+  role: ['all', 'influencer', 'business_owner', 'admin'],
+  status: ['all', 'verified', 'waiting', 'rejected', 'none'],
+  joined: ['all', 'today', '7', '30'],
+  seen: ['all', 'today', '7', 'away7', 'away30', 'never'],
+} as const;
+
+/** The address for one page of the list. Leaves out what is not set. */
+export function usersPath(kind: UserKind, f: UserFilters, page: number): string {
+  const q = new URLSearchParams({ kind });
+  for (const [key, value] of Object.entries(f)) if (value.trim() && value !== 'all') q.set(key, value.trim());
+  if (page > 1) q.set('page', String(page));
+  return `/api/admin/users?${q}`;
+}
+
+/** Reads that address back. Anything not recognised counts as not set. */
+export function readUsersQuery(q: URLSearchParams): UserFilters & { kind: UserKind; page: number; pageSize: number } {
+  const pick = <K extends keyof typeof ALLOWED>(key: K) => {
+    const v = q.get(key) ?? 'all';
+    return ((ALLOWED[key] as readonly string[]).includes(v) ? v : 'all') as (typeof ALLOWED)[K][number];
+  };
+  const page = Math.floor(Number(q.get('page')));
+  return {
+    kind: q.get('kind') === 'test' ? 'test' : 'real',
+    role: pick('role'), status: pick('status'), joined: pick('joined'), seen: pick('seen'),
+    state: (q.get('state') || 'all').slice(0, 100),
+    search: (q.get('search') ?? '').slice(0, 100),
+    page: page >= 1 && page <= 10_000 ? page : 1,
+    pageSize: USERS_PAGE_SIZE,
+  };
+}
 
 /** A business is approved by the team, a creator is verified; both read as one status here. */
-export function statusOf(u: FilterableUser): Exclude<StatusFilter, 'all'> {
+export function statusOf(u: { role: string; approval_status?: string | null; verification_status?: string | null }): Exclude<StatusFilter, 'all'> {
   const s = u.role === 'business_owner' ? u.approval_status : u.verification_status;
   if (s === 'verified' || s === 'approved') return 'verified';
   if (s === 'rejected') return 'rejected';
@@ -44,38 +63,8 @@ export function statusOf(u: FilterableUser): Exclude<StatusFilter, 'all'> {
   return 'none';
 }
 
-/** "New Delhi, Delhi" → "Delhi". */
-export function stateOf(location: string | null | undefined): string | null {
-  return location?.split(',').pop()?.trim() || null;
-}
-
 /** The later of two times, or null when there is neither. */
 export function laterOf(a: string | null | undefined, b: string | null | undefined): string | null {
   if (!a || !b) return a || b || null;
   return new Date(a) > new Date(b) ? a : b;
-}
-
-export function matchesFilters(u: FilterableUser, f: UserFilters, now = Date.now()): boolean {
-  if (f.role !== 'all' && u.role !== f.role) return false;
-  if (f.status !== 'all' && (u.role === 'admin' || statusOf(u) !== f.status)) return false;
-  if (f.state !== 'all' && stateOf(u.location) !== f.state) return false;
-
-  // "Last 7 days" is today and the six before it.
-  const daysAgo = (iso: string) => indiaDay(now) - indiaDay(new Date(iso).getTime());
-  if (f.joined !== 'all' && daysAgo(u.created_at) >= (f.joined === 'today' ? 1 : Number(f.joined))) return false;
-
-  if (f.seen === 'never') {
-    if (u.last_seen_at) return false;
-  } else if (f.seen !== 'all') {
-    if (!u.last_seen_at) return false;
-    const days = daysAgo(u.last_seen_at);
-    if (f.seen === 'today' && days >= 1) return false;
-    if (f.seen === '7' && days >= 7) return false;
-    if (f.seen === 'away7' && days < 7) return false;
-    if (f.seen === 'away30' && days < 30) return false;
-  }
-
-  const q = f.search.trim().toLowerCase().replace(/^@/, '');
-  if (!q) return true;
-  return [u.name, u.email, u.phone, u.username, u.company_name].some((v) => v?.toLowerCase().includes(q));
 }

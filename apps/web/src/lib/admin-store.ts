@@ -49,7 +49,11 @@ export function adminDataChanged() {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-export function useAdminData<T>(path: string | null) {
+/**
+ * `keep`: while another page of the same list loads, go on showing this one.
+ * `save: false`: for a search, which would leave a copy behind for every word typed.
+ */
+export function useAdminData<T>(path: string | null, { keep = false, save = true }: { keep?: boolean; save?: boolean } = {}) {
   const [data, setData] = React.useState<T | null>(null);
   const [error, setError] = React.useState("");
   const [updatedAt, setUpdatedAt] = React.useState<number | null>(null);
@@ -64,12 +68,17 @@ export function useAdminData<T>(path: string | null) {
       if (!path) return;
       watchSignOut();
       const { data: auth } = await createClient().auth.getSession();
+      // Another page was asked for meanwhile: that one does the work.
+      if (current.current !== path) return;
       const key = `${PREFIX}${auth.session?.user.id ?? "none"}:${path}`;
-      const saved = read<T>(key);
-      if (saved && current.current === path) {
+      const saved = save ? read<T>(key) : null;
+      if (saved) {
         setData(saved.data);
         setUpdatedAt(saved.at);
-        if (!force && Date.now() - saved.at < FRESH_MS) return;
+        if (!force && Date.now() - saved.at < FRESH_MS) {
+          setRefreshing(false);
+          return;
+        }
       }
       setRefreshing(true);
       const res = await apiFetch<T>(path);
@@ -83,17 +92,18 @@ export function useAdminData<T>(path: string | null) {
       setError("");
       setData(res.data);
       setUpdatedAt(at);
+      if (!save) return;
       try {
         localStorage.setItem(key, JSON.stringify({ at, data: res.data }));
       } catch {
         // Full or blocked: the screen still works, it just is not remembered.
       }
     },
-    [path],
+    [path, save],
   );
 
   React.useEffect(() => {
-    setData(null);
+    if (!keep) setData(null);
     setError("");
     void load(false);
     const changed = () => void load(true);
@@ -106,7 +116,7 @@ export function useAdminData<T>(path: string | null) {
       window.removeEventListener(CHANGED, changed);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [load]);
+  }, [load, keep]);
 
   return { data, error, loading: !data && !error, refreshing, updatedAt, reload: () => load(true) };
 }

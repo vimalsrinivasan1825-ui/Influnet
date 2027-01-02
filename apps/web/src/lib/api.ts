@@ -351,7 +351,8 @@ export async function withAdmin(
     if (who === 'unknown' || who?.id !== auth.user.id) return { ok: false, res: early };
   }
 
-  const resolved = await resolveAdminAccess(supabase, auth.user.id);
+  const readAccess = () => resolveAdminAccess(supabase, auth.user.id);
+  const resolved = req.method === 'GET' ? await shareWhileRunning(`access:${auth.user.id}`, readAccess) : await readAccess();
   if (resolved.status === 'disabled') {
     return { ok: false, res: jsonError(403, 'Your team account has been disabled. Ask the person who added you to re-enable it.') };
   }
@@ -599,6 +600,20 @@ export function callerClient(req: Request) {
 const IDENTITY_TTL_MS = 30_000;
 const identityCache = createTtlCache<{ user: User; role: UserRole }>({ ttlMs: IDENTITY_TTL_MS, max: 5000 });
 
+/**
+ * Admin and other `fresh` reads are never answered from a saved copy. But one
+ * console screen sends several at the same moment, and those may share the ONE
+ * check that is running right now: nothing is kept once it finishes.
+ */
+const checksRunning = new Map<string, Promise<unknown>>();
+function shareWhileRunning<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const running = checksRunning.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const check = load().finally(() => checksRunning.delete(key));
+  checksRunning.set(key, check);
+  return check;
+}
+
 /** Test seam. Never called in application code. */
 export function __resetIdentityCache(): void {
   identityCache.clear();
@@ -765,7 +780,10 @@ export async function withAuth(
     const load = () => loadIdentity(supabase, req, authHeader, fresh);
     const expired = (unverifiedClaims(authHeader).exp ?? 0) * 1000 <= Date.now() + IDENTITY_TTL_MS;
     const { user, role: userRole } =
-      isRead && !expired && !fresh ? await identityCache.get(authHeader, load) : await load();
+      !isRead ? await load()
+      : fresh ? await shareWhileRunning(`who:${authHeader}`, load)
+      : expired ? await load()
+      : await identityCache.get(authHeader, load);
 
     const tooMany = overUserLimit(user.id, isRead);
     if (tooMany) return { ok: false, res: tooMany };

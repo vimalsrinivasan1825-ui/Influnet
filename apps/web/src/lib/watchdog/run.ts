@@ -1,14 +1,45 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../logger';
 import { raiseAlert, type Alert } from './alert';
+import { createTtlCache } from '../ttl-cache';
 import { checkCredit, type Credit, type CreditHistory } from './apify-credit';
-import { judge, type Database, type Job, type Settings, type Signals } from './judge';
+import { judge, type Database, type Job, type Memory, type Settings, type Signals } from './judge';
+import { readMemory } from './memory';
 import { tellProblems, type Told } from './problem-cards';
 import { notWatching, runSentryWatch, type WatchState } from './sentry-watch';
 
 const CREDIT_EVERY_MS = 60 * 60_000;
 /** PostgREST and Postgres for "there is no such function". */
 const NO_FUNCTION = new Set(['PGRST202', '42883']);
+
+/**
+ * Jobs, size and memory change slowly, so they are read every five minutes, not
+ * every minute. Only a good answer is kept: a failed read is tried again on the
+ * next pass. Kept per copy of the app, like the alerts judged from it.
+ */
+const SLOW_MS = 5 * 60_000;
+const slowReads = createTtlCache<unknown>({ ttlMs: SLOW_MS, max: 3 });
+let lastMemory: Memory | null = null;
+
+/** Tests. */
+export const forgetSlowReads = () => {
+  slowReads.clear();
+  lastMemory = null;
+};
+
+async function readSlowly<T>(sb: SupabaseClient, fn: string): Promise<{ data: T | null; error: { code: string; message: string } | null }> {
+  try {
+    const data = await slowReads.get(fn, async () => {
+      const { data, error } = await sb.rpc(fn);
+      if (error) throw error;
+      return data;
+    });
+    return { data: data as T, error: null };
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    return { data: null, error: { code: e?.code ?? '', message: e?.message ?? String(err) } };
+  }
+}
 
 let toldJobsMissing = false;
 let toldDatabaseMissing = false;
@@ -77,9 +108,9 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
   // once, and never let its absence read as jobs that are fine.
   let jobs: Job[] | null = null;
   let jobsChecked: 'checked' | 'not_available' = 'not_available';
-  const { data: jobRows, error: jobsError } = await sb.rpc('job_health');
+  const { data: jobRows, error: jobsError } = await readSlowly<Job[]>(sb, 'job_health');
   if (!jobsError) {
-    jobs = (jobRows ?? []) as Job[];
+    jobs = jobRows ?? [];
     jobsChecked = 'checked';
   } else if (NO_FUNCTION.has(jobsError.code)) {
     if (!toldJobsMissing) logger.warn('[watchdog] the scheduled job check is not available here');
@@ -90,9 +121,9 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
   }
 
   let database: Database | null = null;
-  const { data: health, error: healthError } = await sb.rpc('database_health');
+  const { data: health, error: healthError } = await readSlowly<Database>(sb, 'database_health');
   if (!healthError) {
-    database = health as Database;
+    database = health;
   } else if (NO_FUNCTION.has(healthError.code)) {
     if (!toldDatabaseMissing) logger.warn('[watchdog] the database size check is not available here');
     toldDatabaseMissing = true;
@@ -101,9 +132,17 @@ export async function runWatchdog(sb: SupabaseClient): Promise<{ ran: boolean; a
     logger.warn('[watchdog] could not read the database size', { reason: healthError.message });
   }
 
+  // From Supabase's own metrics page, not the database. It being unreadable says
+  // nothing about our checks, so the pass still counts; the last answer stands.
+  try {
+    lastMemory = (await slowReads.get('memory', readMemory)) as Memory;
+  } catch (err) {
+    logger.warn('[watchdog] could not read the database memory', { reason: err instanceof Error ? err.message : 'unknown' });
+  }
+
   const watch = state.sentry_watch ?? {};
   const sentryFailures = notWatching() ? 0 : (watch.failures ?? 0);
-  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs, sentryFailures, database);
+  const alerts = judge(signals as Signals, state, loginFailures, credit, jobs, sentryFailures, database, lastMemory);
   alerts.forEach(raiseAlert);
 
   const { error: saveError } = await sb.from('watchdog_state').update(save).eq('id', true);

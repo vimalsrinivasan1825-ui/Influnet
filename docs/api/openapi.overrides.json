@@ -812,7 +812,7 @@
     "summary": "Resend delivery webhook: bounces and complaints suppress the address."
   },
   "GET /api/admin/users": {
-    "summary": "Search and list user accounts."
+    "summary": "One page of user accounts, filtered and searched, with the totals for every tab and the stalled signups."
   },
   "GET /api/admin/broadcasts": {
     "summary": "List broadcasts."

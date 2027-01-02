@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, FlaskConical, Loader2, RefreshCw, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { adminDataChanged, useAdminData } from "@/lib/admin-store";
 import { usePeek } from "@/components/dashboard/admin/person-peek";
 import { Linked } from "@/components/dashboard/admin/linked";
-import { HIDDEN_VALUE } from "@/lib/admin-access";
-import { NO_FILTERS, matchesFilters, stateOf, statusOf, type RoleFilter, type UserFilters } from "@/lib/admin-user-filter";
+import { NO_FILTERS, USERS_PAGE_SIZE, statusOf, usersPath, type RoleFilter, type UserFilters, type UserKind } from "@/lib/admin-user-filter";
 import { dateOnly, timeOnly } from "@/components/dashboard/admin/kit";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +47,16 @@ interface PlatformUser {
   is_test_user?: boolean;
 }
 
-type Kind = "real" | "test";
+interface UsersPage {
+  users: PlatformUser[];
+  /** Everyone the filters find, not only this page. */
+  total: number;
+  roles: Record<RoleFilter, number>;
+  summary: Record<"all" | "creators" | "businesses" | "team" | "creators_verified" | "businesses_approved" | "back_in_7_days", number>;
+  states: string[];
+  counts: { real: number; test: number; orphaned: number };
+  orphans: PlatformUser[];
+}
 
 /**
  * Same shape as the one in components/dashboard/blocked-accounts-panel.tsx.
@@ -102,14 +110,25 @@ const roleMeta = (role: string) => {
 
 export default function AdminUsersPage() {
   const peek = usePeek();
-  const [openedAt] = useState(() => Date.now());
-  const { data, error, loading, reload } = useAdminData<{ users: PlatformUser[]; orphans?: PlatformUser[] }>("/api/admin/users");
-  const users = useMemo(() => data?.users ?? [], [data]);
-  const orphans = data?.orphans ?? [];
   const [filters, setFilters] = useState<UserFilters>(NO_FILTERS);
-  const setFilter = (part: Partial<UserFilters>) => setFilters((f) => ({ ...f, ...part }));
+  const [kind, setKind] = useState<UserKind>("real");
+  const [page, setPage] = useState(1);
+  const change = (next: UserFilters) => {
+    setFilters(next);
+    setPage(1);
+  };
+  const setFilter = (part: Partial<UserFilters>) => change({ ...filters, ...part });
+  // One question when the typing stops, not one for each letter.
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(filters.search), 300);
+    return () => clearTimeout(t);
+  }, [filters.search]);
+  const { data, error, loading, refreshing, reload } = useAdminData<UsersPage>(usersPath(kind, { ...filters, search }, page), { keep: true, save: !search.trim() });
+  const users = data?.users ?? [];
+  const orphans = data?.orphans ?? [];
+  const orphanCount = data?.counts.orphaned ?? 0;
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [kind, setKind] = useState<Kind>("real");
   const [flagging, setFlagging] = useState<string | null>(null);
 
   /**
@@ -152,16 +171,15 @@ export default function AdminUsersPage() {
     adminDataChanged();
   }
 
-  const realCount = users.filter((u) => !u.is_test_user && u.role !== "admin").length;
-  const testCount = users.filter((u) => u.is_test_user).length;
-  const ofKind = useMemo(() => users.filter((u) => !!u.is_test_user === (kind === "test")), [users, kind]);
-  const filtered = ofKind.filter((u) => matchesFilters(u, filters));
-  // How many of each the other filters leave, so the tabs never promise rows that are not there.
-  const roleCount = (role: RoleFilter) => ofKind.filter((u) => matchesFilters(u, { ...filters, role })).length;
-  const states = useMemo(
-    () => [...new Set(ofKind.map((u) => stateOf(u.location)).filter((s): s is string => !!s && s !== HIDDEN_VALUE))].sort(),
-    [ofKind],
-  );
+  const realCount = data?.counts.real ?? 0;
+  const testCount = data?.counts.test ?? 0;
+  const summary = data?.summary;
+  const total = data?.total ?? 0;
+  const pages = Math.max(Math.ceil(total / USERS_PAGE_SIZE), 1);
+  // Deleting the last person on the last page leaves nobody there.
+  useEffect(() => {
+    if (data && !refreshing && page > pages) setPage(pages);
+  }, [data, refreshing, page, pages]);
   const filtering = JSON.stringify({ ...filters, role: "all" }) !== JSON.stringify(NO_FILTERS);
 
   return (
@@ -169,7 +187,7 @@ export default function AdminUsersPage() {
       <PageHeader
         eyebrow="User management"
         title="All users"
-        subtitle={`${realCount} real users · ${testCount} test${orphans.length ? ` · ${orphans.length} incomplete signup${orphans.length === 1 ? "" : "s"}` : ""}`}
+        subtitle={`${realCount} real users · ${testCount} test${orphanCount ? ` · ${orphanCount} incomplete signup${orphanCount === 1 ? "" : "s"}` : ""}`}
         icon={<Users />}
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -186,21 +204,21 @@ export default function AdminUsersPage() {
         }
       />
 
-      {ofKind.length > 0 && (
+      {summary && summary.all > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           <SectionCard eyebrow={kind === "test" ? "Test users" : "Real users"} title="Who they are">
             <MixBar
               parts={[
-                { label: "Creators", value: ofKind.filter((u) => u.role === "influencer").length },
-                { label: "Businesses", value: ofKind.filter((u) => u.role === "business_owner").length },
-                { label: "Team", value: ofKind.filter((u) => u.role === "admin").length },
+                { label: "Creators", value: summary.creators },
+                { label: "Businesses", value: summary.businesses },
+                { label: "Team", value: summary.team },
               ].filter((p) => p.label !== "Team" || p.value > 0)}
             />
           </SectionCard>
           <SectionCard eyebrow="How far they are" title="Checked accounts" bodyClassName="flex flex-col gap-5">
-            <Meter label="Creators verified" value={ofKind.filter((u) => u.role === "influencer" && u.verification_status === "verified").length} max={ofKind.filter((u) => u.role === "influencer").length} />
-            <Meter label="Businesses approved" value={ofKind.filter((u) => u.role === "business_owner" && u.approval_status === "approved").length} max={ofKind.filter((u) => u.role === "business_owner").length} />
-            <Meter label="Came back in the last 7 days" value={ofKind.filter((u) => openedAt - Date.parse(u.last_seen_at ?? u.last_sign_in_at ?? "") < 7 * 86_400_000).length} max={ofKind.length} />
+            <Meter label="Creators verified" value={summary.creators_verified} max={summary.creators} />
+            <Meter label="Businesses approved" value={summary.businesses_approved} max={summary.businesses} />
+            <Meter label="Came back in the last 7 days" value={summary.back_in_7_days} max={summary.all} />
           </SectionCard>
         </div>
       )}
@@ -238,7 +256,7 @@ export default function AdminUsersPage() {
         {/* Wider than a phone: scroll them rather than wrap. */}
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <SegmentedTabs
-            tabs={ROLES.map((r) => ({ ...r, count: roleCount(r.value) }))}
+            tabs={ROLES.map((r) => ({ ...r, count: data?.roles[r.value] }))}
             value={filters.role}
             onValueChange={(role) => setFilter({ role })}
             className="w-max"
@@ -252,13 +270,13 @@ export default function AdminUsersPage() {
           ))}
           <Select aria-label="State" value={filters.state} onChange={(e) => setFilter({ state: e.target.value })}>
             <option value="all">Every state</option>
-            {states.map((s) => <option key={s} value={s}>{s}</option>)}
+            {(data?.states ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
           </Select>
         </div>
         {filtering && !loading && (
           <p className="text-sm text-content-soft">
-            {filtered.length} {filtered.length === 1 ? "person" : "people"} found.{" "}
-            <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setFilters({ ...NO_FILTERS, role: filters.role })}>
+            {total} {total === 1 ? "person" : "people"} found.{" "}
+            <button type="button" className="font-semibold text-brand hover:underline" onClick={() => change({ ...NO_FILTERS, role: filters.role })}>
               Clear filters
             </button>
           </p>
@@ -278,7 +296,7 @@ export default function AdminUsersPage() {
             <Skeleton key={i} className="h-16 w-full rounded-xl" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : users.length === 0 ? (
         <Card>
           <EmptyState
             icon={<Search />}
@@ -300,7 +318,7 @@ export default function AdminUsersPage() {
               </tr>
             </THead>
             <TBody>
-              {filtered.map((u) => {
+              {users.map((u) => {
                 const rm = roleMeta(u.role);
                 const status = u.role === "admin" ? "none" : statusOf(u);
                 return (
@@ -400,6 +418,17 @@ export default function AdminUsersPage() {
               })}
             </TBody>
           </Table>
+          {pages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-3">
+              <p className="text-sm tabular-nums text-content-soft">
+                {(page - 1) * USERS_PAGE_SIZE + 1} to {Math.min(page * USERS_PAGE_SIZE, total)} of {total}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="surface" size="sm" disabled={page <= 1 || refreshing} onClick={() => setPage(page - 1)}>Previous</Button>
+                <Button variant="surface" size="sm" disabled={page >= pages || refreshing} onClick={() => setPage(page + 1)}>Next</Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
@@ -409,7 +438,7 @@ export default function AdminUsersPage() {
         <Card className="overflow-hidden border-warn/30">
           <div className="flex items-center gap-2 border-b border-hairline bg-warn-soft px-5 py-3 text-sm font-bold text-warn">
             <AlertTriangle className="size-4" />
-            Incomplete signups ({orphans.length})
+            Incomplete signups ({orphanCount}{orphanCount > orphans.length ? `, newest ${orphans.length} shown` : ""})
             <span className="font-medium text-content-muted">
               — auth account created, profile never finished
             </span>

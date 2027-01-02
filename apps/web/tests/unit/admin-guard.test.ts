@@ -19,6 +19,8 @@ const state: {
   door: { mac: boolean; open: boolean } | null;
 } = { role: 'admin', isSuper: false, member: null, memberError: null, owner: null, ownerError: null, factor: false, door: { mac: false, open: false } };
 
+const checks = { n: 0 };
+
 function builder(table: string, cols: string) {
   const result = () => {
     if (table === 'profiles' && cols === 'role') return { data: { role: state.role }, error: null };
@@ -36,7 +38,7 @@ function builder(table: string, cols: string) {
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'u1@test.com', factors: state.factor ? [{ status: 'verified' }] : [] } }, error: null }) },
+    auth: { getUser: async () => (checks.n++, { data: { user: { id: 'u1', email: 'u1@test.com', factors: state.factor ? [{ status: 'verified' }] : [] } }, error: null }) },
     from: (table: string) => ({ select: (cols: string) => builder(table, cols) }),
     rpc: async (fn: string) => {
       if (fn === 'console_owner_identity') return { data: state.owner ? [state.owner] : [], error: state.ownerError };
@@ -246,5 +248,26 @@ describe('adminJson — hidden fields never leave the server', () => {
     const res = adminJson(r, { error: 'x' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
     expect(res.status).toBe(409);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+});
+
+describe('several reads at the same moment', () => {
+  it('share one sign-in check, and the next read checks again', async () => {
+    state.isSuper = true;
+    checks.n = 0;
+    const all = await Promise.all([1, 2, 3, 4].map(() => status('/api/admin/users')));
+    expect([all, checks.n]).toEqual([[200, 200, 200, 200], 1]);
+    await status('/api/admin/users');
+    expect(checks.n).toBe(2);
+  });
+
+  it('never share for a write, and a member switched off is refused on the next read', async () => {
+    state.member = { tier: 'staff', permissions: { users: 'manage' }, hidden_fields: [], disabled_at: null };
+    checks.n = 0;
+    await Promise.all([1, 2].map(() => status('/api/admin/users/1', 'PATCH')));
+    expect(checks.n).toBe(2);
+    expect(await status('/api/admin/users')).toBe(200);
+    state.member = { ...state.member, disabled_at: '2027-01-02T00:00:00Z' };
+    expect(await status('/api/admin/users')).toBe(403);
   });
 });

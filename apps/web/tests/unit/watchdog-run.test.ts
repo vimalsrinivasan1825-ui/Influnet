@@ -6,7 +6,7 @@ vi.mock('@/lib/logger', () => {
   return { logger: { info: at('info'), warn: at('warn'), error: at('error') } };
 });
 
-import { runWatchdog } from '@/lib/watchdog/run';
+import { forgetSlowReads, runWatchdog } from '@/lib/watchdog/run';
 
 const quiet = {
   codes_refused: 0, codes_unused_in_a_row: 0, confirmed_no_account_in_a_row: 0,
@@ -42,10 +42,17 @@ function database(
   };
   return { sb: sb as never, saved };
 }
-const network = (loginOk: boolean, apifyStatus = 200) =>
+const metrics = (available: number) => `node_memory_MemTotal_bytes{service_type="db"} 2.097152e+09
+node_memory_MemAvailable_bytes{service_type="db"} ${available * 1_048_576}
+node_memory_SwapTotal_bytes{service_type="db"} 1.048576e+09
+node_memory_SwapFree_bytes{service_type="db"} 1.048576e+09
+`;
+const network = (loginOk: boolean, apifyStatus = 200, freeMb: number | null = 1400) =>
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
     url.includes('/auth/v1/health')
       ? { ok: loginOk, status: loginOk ? 200 : 503 }
+      : url.includes('/privileged/metrics')
+      ? { ok: freeMb !== null, status: freeMb === null ? 503 : 200, text: async () => metrics(freeMb ?? 0) }
       : { ok: apifyStatus < 400, status: apifyStatus, json: async () => apify },
   ));
 const said = (msg: string) => lines.filter((l) => l.msg === msg);
@@ -53,6 +60,7 @@ const said = (msg: string) => lines.filter((l) => l.msg === msg);
 describe('one watchdog pass', () => {
   beforeEach(() => {
     lines.length = 0;
+    forgetSlowReads();
     vi.stubEnv('APIFY_TOKEN', 'main-secret');
     vi.stubEnv('APIFY_TOKEN_BACKUP', '');
     network(true);
@@ -170,6 +178,27 @@ describe('one watchdog pass', () => {
     const state = { sentry_watch: { failures: 6, checked_at: new Date().toISOString() } };
     const { alerts } = await runWatchdog(database({ state }).sb);
     expect(alerts.map((a) => a.name)).toContain('sentry_watch_failing');
+  });
+
+  it('reads jobs, size and memory every five minutes, and the counts every minute', async () => {
+    const { sb } = database();
+    const rpc = vi.spyOn(sb as { rpc: (fn: string) => unknown }, 'rpc');
+    await runWatchdog(sb);
+    await runWatchdog(sb);
+    const asked = (fn: string) => rpc.mock.calls.filter(([f]) => f === fn).length;
+    expect([asked('watchdog_signals'), asked('job_health'), asked('database_health')]).toEqual([2, 1, 1]);
+    expect(vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes('metrics'))).toHaveLength(1);
+    expect(said('[watchdog] ok')).toHaveLength(2);
+  });
+
+  it('raises low memory, and a metrics page that is down does not stop the checks', async () => {
+    network(true, 200, 300);
+    expect((await runWatchdog(database().sb)).alerts.map((a) => a.name)).toEqual(['database_memory_low']);
+    forgetSlowReads();
+    network(true, 200, null);
+    expect((await runWatchdog(database().sb)).alerts).toEqual([]);
+    expect(said('[watchdog] ok')).toHaveLength(2);
+    expect(said('[watchdog] could not read the database memory')).toHaveLength(1);
   });
 
   it('never puts a key in a log line', async () => {

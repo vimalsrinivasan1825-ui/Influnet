@@ -1,46 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { NO_FILTERS, laterOf, matchesFilters, stateOf, statusOf, type FilterableUser, type UserFilters } from '@/lib/admin-user-filter';
+import { NO_FILTERS, USERS_PAGE_SIZE, laterOf, readUsersQuery, statusOf, usersPath } from '@/lib/admin-user-filter';
 
-// 26 Dec 2026, 12:30 in India.
-const NOW = Date.parse('2026-12-26T07:00:00Z');
-const creator: FilterableUser = {
-  role: 'influencer', name: 'Asha Rao', email: 'asha@example.com', phone: '+919800000000', username: 'asharao',
-  location: 'New Delhi, Delhi', created_at: '2026-12-25T18:45:00Z', last_seen_at: '2026-12-19T07:00:00Z', verification_status: 'in_review',
-};
-const business: FilterableUser = {
-  role: 'business_owner', name: 'Ravi', email: 'r@example.com', company_name: 'Tea House', location: 'West Bengal',
-  created_at: '2026-12-20T07:00:00Z', last_seen_at: null, approval_status: 'approved', verification_status: 'unverified',
-};
-const hit = (u: FilterableUser, f: Partial<UserFilters>) => matchesFilters(u, { ...NO_FILTERS, ...f }, NOW);
+// What each filter finds is decided in the database: supabase/tests/admin_users_page_test.sql.
+const back = (path: string) => readUsersQuery(new URL(path, 'http://x').searchParams);
 
 describe('admin user filters', () => {
-  it('separates creators from businesses', () => {
-    expect([hit(creator, { role: 'influencer' }), hit(business, { role: 'influencer' })]).toEqual([true, false]);
-    expect([hit(creator, { role: 'business_owner' }), hit(business, { role: 'business_owner' })]).toEqual([false, true]);
-  });
-
   it('reads approval for a business and verification for a creator', () => {
-    expect([statusOf(creator), statusOf(business)]).toEqual(['waiting', 'verified']);
-    expect(statusOf({ ...creator, verification_status: 'unverified' })).toBe('none');
-    expect(hit({ ...creator, role: 'admin' }, { status: 'none' })).toBe(false);
+    expect(statusOf({ role: 'influencer', verification_status: 'in_review' })).toBe('waiting');
+    expect(statusOf({ role: 'business_owner', approval_status: 'approved', verification_status: 'unverified' })).toBe('verified');
+    expect(statusOf({ role: 'influencer', verification_status: 'unverified' })).toBe('none');
   });
 
-  it('counts India days, so 00:15 on the 26th is today', () => {
-    expect(hit(creator, { joined: 'today' })).toBe(true);
-    expect(hit({ ...creator, created_at: '2026-12-25T18:15:00Z' }, { joined: 'today' })).toBe(false);
-    expect([hit(business, { joined: '7' }), hit({ ...business, created_at: '2026-12-19T07:00:00Z' }, { joined: '7' })]).toEqual([true, false]);
+  it('sends only what is set, and the route reads the same back', () => {
+    expect(usersPath('real', NO_FILTERS, 1)).toBe('/api/admin/users?kind=real');
+    const f = { search: 'a&b +91', role: 'influencer', status: 'waiting', joined: '7', seen: 'away30', state: 'Tamil Nadu' } as const;
+    expect(back(usersPath('test', f, 3))).toEqual({ ...f, kind: 'test', page: 3, pageSize: USERS_PAGE_SIZE });
   });
 
-  it('finds people who went quiet, and those never seen', () => {
-    expect([hit(creator, { seen: '7' }), hit(creator, { seen: 'away7' }), hit(creator, { seen: 'away30' })]).toEqual([false, true, false]);
-    expect([hit(business, { seen: 'never' }), hit(business, { seen: 'away7' }), hit(creator, { seen: 'never' })]).toEqual([true, false, false]);
-  });
-
-  it('filters by state and searches every name a person has', () => {
-    expect([stateOf('New Delhi, Delhi'), stateOf('West Bengal'), stateOf(''), stateOf(null)]).toEqual(['Delhi', 'West Bengal', null, null]);
-    expect([hit(creator, { state: 'Delhi' }), hit(business, { state: 'Delhi' })]).toEqual([true, false]);
-    for (const search of ['@AshaRao', 'rao', '98000', 'asha@ex']) expect(hit(creator, { search }), search).toBe(true);
-    expect(hit(business, { search: 'tea house' })).toBe(true);
+  it('treats anything unknown as not set', () => {
+    expect(back('/?kind=x&role=root&status=1&joined=9&seen=z&page=-4')).toEqual({ ...NO_FILTERS, kind: 'real', page: 1, pageSize: USERS_PAGE_SIZE });
   });
 
   it('takes the later of last use and last sign-in', () => {

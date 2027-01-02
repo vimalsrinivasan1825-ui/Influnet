@@ -37,6 +37,14 @@ export interface Database {
   connections_max: number;
 }
 
+/** The database machine's memory (lib/watchdog/memory). */
+export interface Memory {
+  total_mb: number;
+  available_mb: number;
+  /** Pushed out to the slow disk because it did not fit. */
+  swap_used_mb: number;
+}
+
 export interface Settings {
   /**
    * How many people in a row count as a fault. NULL is off: the right number
@@ -57,6 +65,8 @@ export const LIMITS = {
   databaseWarning: 0.8,
   databaseCritical: 0.95,
   connectionsWarning: 0.8,
+  memoryWarning: 0.2,
+  memoryCritical: 0.1,
 };
 
 /** Numbers in, alerts out. Everything that decides whether to wake someone is here. */
@@ -71,6 +81,8 @@ export function judge(
   sentryFailures = 0,
   /** null = the check is not available here, which says nothing about the database. */
   database: Database | null = null,
+  /** null = never read here. */
+  memory: Memory | null = null,
 ): Alert[] {
   const alerts: Alert[] = [];
 
@@ -147,6 +159,25 @@ export function judge(
       text: 'The database is close to its limit of open connections, so requests may start failing.',
       counts: { connections: database.connections, limit: database.connections_max },
     });
+  }
+
+  if (memory) {
+    const free = memory.available_mb / memory.total_mb;
+    const counts = { free_mb: memory.available_mb, total_mb: memory.total_mb, on_disk_mb: memory.swap_used_mb };
+    if (free < LIMITS.memoryCritical) {
+      alerts.push({
+        name: 'database_memory_out', severity: 'critical',
+        text: 'The database has almost no memory left. The app may stop answering.',
+        counts,
+      });
+      // More pushed out to disk than fits in memory: how live froze, with 20% still "free".
+    } else if (free < LIMITS.memoryWarning || memory.swap_used_mb > memory.total_mb) {
+      alerts.push({
+        name: 'database_memory_low', severity: 'warning',
+        text: 'The database is short of memory, so the app will get slow.',
+        counts,
+      });
+    }
   }
 
   // An hour of failed reads: without this the channel is quiet and looks healthy.
