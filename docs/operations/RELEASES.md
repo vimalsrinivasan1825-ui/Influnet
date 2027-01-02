@@ -3,6 +3,19 @@
 One entry per release to staging, newest first. How to release and go back:
 [RUNBOOK.md](RUNBOOK.md#releasing-to-staging-with-a-way-back).
 
+## Next
+
+- **A business hears that it can start before it is verified.** A card on Home with three steps, new words on the
+  verification card and message, and a reminder ("Send a first request"). Only campaigns wait, as before. Found on live:
+  18 of 23 waiting businesses never searched, and the other 5 searched 12 times and found nobody.
+- **Invite a creator who is not here.** A search that finds nobody offers a link, `influnet.io/join/<code>`. When the owner
+  of that Instagram name proves it, both sides are told and get 10 stars.
+- **Migration:** 303, only adds. The server before this one works with it.
+- **Checked:** type checks, 1,984 unit tests, the migration on a local database, `tests/e2e/verify-303-brand-invites.mjs`
+  on dev (16 of 16), and the screens on dev in a computer and a phone browser.
+- **Not checked:** a real phone, and the two messages sent when an invited creator verifies.
+- **Limits on live:** pop-up cards are off, and reminders reach only the people chosen by name.
+
 ## 2027-01-01, sixth: `689676ab` (PR 146)
 
 - **Inzu is in every reminder:** a picture that fits, and some of the lines. Android shows the picture, an iPhone
