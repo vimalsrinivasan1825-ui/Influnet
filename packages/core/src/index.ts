@@ -51,3 +51,4 @@ export * from './app-help';
 export * from './support-auto';
 export * from './business-proof';
 export * from './ask-where';
+export * from './brand-invite';

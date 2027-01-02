@@ -31,6 +31,7 @@ import {
 import type { Role } from '@/lib/verification';
 import { linkForApp, linkIsBack } from '@/lib/instagram-link';
 import { tellLostInstagram } from '@/lib/creator-setup';
+import { tellInviteJoined } from '@/lib/brand-invites';
 
 // The confirm step scrapes the live bio (Apify actor ~15s).
 export const maxDuration = 60;
@@ -330,7 +331,7 @@ export async function POST(req: Request) {
             : `We couldn't find your Influnet link yet. ${guide.missing}${triesLeft(look.left)}`,
         });
       }
-      if (net.key === 'instagram') after(() => tellLostInstagram(normHandle));
+      if (net.key === 'instagram') after(() => Promise.all([tellLostInstagram(normHandle), tellInviteJoined(normHandle)]));
       // Their numbers were read just now too, so the next update is a day away.
       await takeCheck(user.id, `count:${net.key}`);
       if (auth.role === 'influencer') {

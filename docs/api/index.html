@@ -59,6 +59,9 @@ const spec = {
       "name": "blocks"
     },
     {
+      "name": "brand-invites"
+    },
+    {
       "name": "business"
     },
     {
@@ -5235,6 +5238,58 @@ const spec = {
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/brand-invites": {
+      "get": {
+        "tags": [
+          "brand-invites"
+        ],
+        "operationId": "get_brand_invites",
+        "summary": "Creators a business invited who were not on Influnet yet (migration 303).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/brand-invites/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "brand-invites"
+        ],
+        "operationId": "post_brand_invites",
+        "summary": "Creators a business invited who were not on Influnet yet (migration 303).",
+        "description": "**Access:** Signed-in user (Supabase access token as `Authorization: Bearer`).\n\n**Source:** `apps/web/src/app/api/brand-invites/route.ts`",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "bearer",
+        "responses": {
+          "200": {
+            "description": "Success. The body shape is route-specific — read the source before consuming it."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"

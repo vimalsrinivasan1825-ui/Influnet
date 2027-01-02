@@ -229,7 +229,7 @@ export function starReason(s: Pick<StarRow, 'action' | 'detail'>): string {
     case 'reply': return d.brand ? `Replied to ${d.brand}` : 'Replied to a brand';
     case 'verify': return `Verified your ${networkName(d.platform)}`;
     case 'portfolio': return 'Added work to your portfolio';
-    case 'setup': return setupStarReason(d.item);
+    case 'setup': return d.item === 'brand_invite' ? `Joined after ${d.brand ?? 'a brand'} invited you` : setupStarReason(d.item);
     case 'rated': return d.brand ? `${d.brand} rated you ${d.rating} out of 5` : 'Rated by a brand';
   }
 }

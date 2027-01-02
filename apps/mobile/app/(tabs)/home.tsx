@@ -70,6 +70,7 @@ import { HomeMilestoneCard } from '@/components/home-milestone-card';
 import { HomeCampaignsPart } from '@/components/home-campaigns-part';
 import { LaterPart } from '@/components/later-part';
 import { useHomeReachScroll } from '@/lib/home-reach';
+import { BrandStartCard } from '@/components/brand-start-card';
 import { BusinessCheckCard } from '@/components/business-check-card';
 import { HomeSkeleton } from '@/components/home-skeleton';
 import { HomeSection } from '@/components/home-section';
@@ -331,6 +332,8 @@ export default function HomeScreen() {
   const firstRun = !!home && !hasAnyActivity;
 
   const pub = home?.public_profile ?? null;
+  /** Campaigns wait for this; requests and projects do not. */
+  const approved = (pub?.approval_status ?? 'approved') === 'approved';
   const setupSteps = buildSetupSteps({
     isCreator,
     // Business accounts have no bio; their equivalent "did you fill this in"
@@ -339,7 +342,7 @@ export default function HomeScreen() {
     hasNiche: (pub?.niche?.length ?? 0) > 0,
     hasSocial: !!pub?.instagram_handle || !!pub?.youtube_handle,
     verified: verification?.badge ?? false,
-    approved: (pub?.approval_status ?? 'approved') === 'approved',
+    approved,
     hasActivity: hasAnyActivity,
   });
   const newSetup = useAppCards((s) => s.setup);
@@ -457,7 +460,7 @@ export default function HomeScreen() {
   /** A brand's day one: places to go. */
   const startTiles: Tile[] = [
     { key: 'find', label: 'Creators', figure: 'Find one', note: 'Send a request', art: ART.search, onPress: () => router.push('/search') },
-    { key: 'post', label: 'Campaigns', figure: 'Post one', note: 'Creators apply', art: ART.megaphone, onPress: () => router.push('/campaigns/new') },
+    { key: 'post', label: 'Campaigns', figure: 'Post one', note: approved ? 'Creators apply' : 'Once verified', art: ART.megaphone, onPress: () => router.push('/campaigns/new') },
     { key: 'page', label: 'Your page', figure: 'Finish it', note: 'Creators check', art: ART.briefcase, onPress: () => router.push('/profile') },
     { key: 'guides', label: 'Guides', figure: 'See how', note: 'Short videos', art: ART.rocket, onPress: () => router.push('/guides') },
   ];
@@ -521,10 +524,9 @@ export default function HomeScreen() {
     if (setup && !['verify', 'first', 'approved'].includes(setup.step)) slides.push(setup.slide);
     else if (verify) slides.push(verify);
     if (!isCreator) {
-      slides.push(
-        { key: 'post', art: ART.megaphone, title: 'Post a campaign', body: 'Creators apply to you', button: 'Post one', onPress: go('/campaigns/new') },
-        { key: 'find', art: ART.search, title: 'Find a creator', body: 'Look them up and send a request', button: 'Search', onPress: go('/search') },
-      );
+      // Until they are verified a campaign is refused, so only the request is offered.
+      if (approved) slides.push({ key: 'post', art: ART.megaphone, title: 'Post a campaign', body: 'Creators apply to you', button: 'Post one', onPress: go('/campaigns/new') });
+      slides.push({ key: 'find', art: ART.search, title: 'Find a creator', body: approved ? 'Look them up and send a request' : 'Send a request today, no need to wait', button: 'Search', onPress: go('/search') });
     } else if (!levelUp && slides.length === 0) {
       slides.push({ key: 'share', art: HOME_ART.views, title: 'Share your profile', body: 'See who opens your link', button: 'Share', onPress: shareProfile });
     }
@@ -542,7 +544,7 @@ export default function HomeScreen() {
       ]
     : [
         { label: 'Find a creator', onPress: go('/search') },
-        { label: 'Post a campaign', onPress: go('/campaigns/new') },
+        approved ? { label: 'Post a campaign', onPress: go('/campaigns/new') } : { label: 'Get verified', onPress: go('/business-verification') },
       ];
   if (home && inzuOn) {
     const party = isNewYear();
@@ -622,6 +624,7 @@ export default function HomeScreen() {
       >
         {/* Unapproved businesses land here first, so this is where web's shell
             banner belongs. Renders nothing for everyone else. */}
+        {!loading && !error && firstRun && !isCreator && pub?.approval_status !== 'rejected' ? <BrandStartCard waiting={!approved} /> : null}
         <BusinessCheckCard flush />
         {loading ? (
           <HomeSkeleton creator={isCreator} />

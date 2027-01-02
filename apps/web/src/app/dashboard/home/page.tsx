@@ -46,6 +46,7 @@ import { Reveal } from "@/components/ui/motion";
 import { dealStateOf, DEAL_STATE_STYLE } from "@/lib/project-status";
 import { STAGE_LABELS, type Stage } from "@/lib/project-lifecycle";
 import { PlatformMark, platformLabel, platformColor } from "@/components/dashboard/platform-mark";
+import { BrandStartCard } from "@/components/dashboard/invite-creator";
 import { cn } from "@/lib/utils";
 
 interface HomeData {
@@ -396,6 +397,10 @@ export default function HomePage() {
             </Button>
           </Card>
         </Reveal>
+      )}
+
+      {!isCreator && pp.approval_status !== "rejected" && data.counts.ongoing + data.counts.completed + data.counts.pending_requests === 0 && (
+        <BrandStartCard waiting={pp.approval_status === "pending_review"} />
       )}
 
       {isCreator && unverified.length > 0 && (

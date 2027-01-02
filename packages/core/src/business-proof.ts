@@ -126,10 +126,10 @@ export function dueState(due: string | null | undefined, now = Date.now()): 'lat
 export function businessStepText(s: { step: BusinessStep; due_at?: string | null; fix_note?: string | null; enough?: boolean }): { title: string; body: string; button: string } {
   switch (s.step) {
     case 'verified':
-      return { title: 'Your business is verified', body: 'You can post campaigns, shortlist creators and start your projects.', button: 'Create a campaign' };
+      return { title: 'Your business is verified', body: 'You can now post campaigns too, and creators see that you are verified.', button: 'Create a campaign' };
     case 'sent': {
       const day = dueDay(s.due_at);
-      return { title: 'We are checking your business', body: day ? `You will hear from us by ${day}. You can already search creators and send requests.` : BUSINESS_WAIT, button: 'See what you sent' };
+      return { title: 'We are checking your business', body: day ? `You will hear from us by ${day}. You can already send requests and start projects.` : BUSINESS_WAIT, button: 'See what you sent' };
     }
     case 'fix':
       return { title: 'One thing to fix', body: s.fix_note || 'We need something else from you.', button: 'Fix it' };
@@ -138,7 +138,7 @@ export function businessStepText(s: { step: BusinessStep; due_at?: string | null
     default:
       return s.enough
         ? { title: 'Ready to send', body: `You have given us enough. Send it, and ${BUSINESS_WAIT.charAt(0).toLowerCase()}${BUSINESS_WAIT.slice(1)}`, button: 'Send for checking' }
-        : { title: 'Get your business verified', body: `Send one registration paper, or any two other details. ${BUSINESS_WAIT}`, button: 'Verify my business' };
+        : { title: 'Get your business verified', body: 'You need this only to post campaigns. You can already send requests and start projects.', button: 'Verify my business' };
   }
 }
 

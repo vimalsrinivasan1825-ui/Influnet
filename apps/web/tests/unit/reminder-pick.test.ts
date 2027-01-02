@@ -379,12 +379,13 @@ describe('the database and the list agree (migrations 285, 287 and 292)', () => 
   const sql = readFileSync(join(__dirname, '../../../../supabase/migrations/285_reminder_system.sql'), 'utf8');
   const added = readFileSync(join(__dirname, '../../../../supabase/migrations/287_reminder_share_link.sql'), 'utf8');
   const personal = readFileSync(join(__dirname, '../../../../supabase/migrations/292_personal_mornings.sql'), 'utf8');
+  const brands = readFileSync(join(__dirname, '../../../../supabase/migrations/303_brand_invites.sql'), 'utf8');
   // These depend on the moment, so pickNudge() works them out.
   const moment = ['turn', 'morning', 'streak_tonight', 'quieter'];
   const keys = NUDGE_MESSAGES.map((m) => m.key);
   it('every message has facts behind it, and every goal is measured', () => {
-    const facts = sql.slice(sql.indexOf('options AS ('), sql.indexOf('-- ── 4.')) + added + personal;
-    const goals = sql.slice(sql.indexOf('FUNCTION public.nudge_goal_met'), sql.indexOf('-- Every 10 minutes')) + added.slice(added.indexOf("'nudge_goal_met'")) + personal.slice(personal.indexOf('-- ── 5.'));
+    const facts = sql.slice(sql.indexOf('options AS ('), sql.indexOf('-- ── 4.')) + added + personal + brands;
+    const goals = sql.slice(sql.indexOf('FUNCTION public.nudge_goal_met'), sql.indexOf('-- Every 10 minutes')) + added.slice(added.indexOf("'nudge_goal_met'")) + personal.slice(personal.indexOf('-- ── 5.')) + brands.slice(brands.indexOf("'nudge_goal_met'"));
     for (const k of keys) {
       if (!moment.includes(k)) expect(facts, k).toContain(k.startsWith('collab_') ? "'collab_'" : `'${k}'`);
       if (!['viewed', 'streak', 'star'].includes(k)) expect(goals, k).toMatch(k.startsWith('collab_') ? /'collab%'/ : k.startsWith('verify') ? /'verify%'/ : new RegExp(`'${k}'`));
