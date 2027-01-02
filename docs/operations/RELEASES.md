@@ -5,6 +5,22 @@ One entry per release to staging, newest first. How to release and go back:
 
 ## Next
 
+- **Creators suggested to a business.** Home asks what it can pay one creator, then shows at most six who fit, in a row to
+  swipe with an X on each, in the app and on the website. Only creators with a proven Instagram, a photo and a price in that
+  range, whose topics suit the industry. The six stay for a week; X or a request brings somebody else, 18 new people a week at
+  most. One creator is in about three businesses' lists at a time, and the more lists, the further down.
+  For a business with a project it stands on Home under the four boxes, above the money. It is on Requests too. Every
+  business sees it, verified or not, except a rejected one.
+- **Approving a project step could leave a white screen on an iPhone,** and the approval was lost. The "Yes, approve" card was
+  a window of its own, and the step's page closed while that window was still fading. The card, the announcements and the
+  guides are now drawn inside the app (`components/ui/overlay.tsx`). Found by reading the code; not yet seen fixed on a phone.
+- **Migration:** 309, only adds two private tables and the function that chooses.
+
+## 2027-01-02, second: `f9eefcd4` (PR 148)
+
+Way back: tag `before-2027-01-02-b`, image `influnet-web:642a2e7d`, app update groups `a86d325c` and `ec124330`.
+Watched for 30 minutes: healthy, no errors.
+
 - **No more white screens.** On a busy start the animation library could leave a section invisible until the app was
   restarted: Home under the moving slides, lists, and steps of the sign-up. Content now fades in with the phone's own
   animation (`Enter`, `Appear`). The screen after "Create account" shows its question within a second.

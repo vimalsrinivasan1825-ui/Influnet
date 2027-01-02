@@ -4,7 +4,7 @@
  * What they hold comes from lib/pending-act.ts.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 import { MOMENT_ART } from '@/lib/project-view';
 import { UNDO_MS, closeAsk, undoPending, usePendingAct } from '@/lib/pending-act';
-import { Button, Txt } from '@/components/ui';
+import { Button, Overlay, Txt } from '@/components/ui';
 
 const Ring = Animated.createAnimatedComponent(Circle);
 const R = 13;
@@ -30,16 +30,13 @@ export function UndoHost() {
 
 function AskCard() {
   const t = useTheme();
-  const ask = usePendingAct((s) => s.ask);
-  // The words stay while the card fades away.
-  const last = useRef(ask);
-  if (ask) last.current = ask;
-  const a = ask ?? last.current;
+  const a = usePendingAct((s) => s.ask);
+  if (!a) return null;
   return (
-    <Modal visible={!!ask} transparent animationType="fade" statusBarTranslucent onRequestClose={closeAsk}>
+    // Not a Modal: "yes" also closes the step's page (see ui/overlay.tsx).
+    <Overlay onBack={closeAsk}>
       <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
         <Pressable onPress={closeAsk} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(17,17,20,0.5)' }} />
-        {a ? (
           <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, alignSelf: 'center', borderRadius: 32, padding: 24, gap: 18, backgroundColor: t.color.surfaceCard }}>
             {a.art ? <Image source={MOMENT_ART[a.art]} contentFit="contain" accessible={false} style={{ width: 116, height: 116, alignSelf: 'center', marginBottom: -6 }} /> : null}
             <View style={{ gap: 6 }}>
@@ -51,9 +48,8 @@ function AskCard() {
               <Button label={a.no} variant="ghost" size="md" onPress={closeAsk} />
             </View>
           </View>
-        ) : null}
       </View>
-    </Modal>
+    </Overlay>
   );
 }
 

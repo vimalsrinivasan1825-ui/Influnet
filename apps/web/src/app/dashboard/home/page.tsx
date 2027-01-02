@@ -47,6 +47,7 @@ import { dealStateOf, DEAL_STATE_STYLE } from "@/lib/project-status";
 import { STAGE_LABELS, type Stage } from "@/lib/project-lifecycle";
 import { PlatformMark, platformLabel, platformColor } from "@/components/dashboard/platform-mark";
 import { BrandStartCard } from "@/components/dashboard/invite-creator";
+import { CreatorPicks } from "@/components/dashboard/creator-picks";
 import { cn } from "@/lib/utils";
 
 interface HomeData {
@@ -567,6 +568,8 @@ export default function HomePage() {
           </Link>
         ))}
       </div>
+
+      {!isCreator && pp.approval_status !== "rejected" && <CreatorPicks />}
 
       {/* ── The funnel, on one line ─────────────────────────────────────── */}
       {/* Six steps, starting BEFORE a project exists: an inbound request is the

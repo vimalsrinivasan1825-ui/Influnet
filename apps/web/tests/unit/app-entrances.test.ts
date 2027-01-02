@@ -13,6 +13,13 @@ describe('what a screen shows can never stay invisible', () => {
     // Small notes that float over a screen, never a screen's own content.
     expect(files.sort()).toEqual(['components/guides/guide-autorun-host.tsx', 'components/level-up/level-up-host.tsx']);
   });
+
+  // On an iPhone a page that closes while a Modal is fading out can stay behind, empty and white.
+  it('uses Overlay, not Modal, for a card whose button changes the page', () => {
+    const files = execFileSync('grep', ['-rl', '<Modal', 'app', 'components', '--include=*.tsx'], { cwd: mobile, encoding: 'utf8' }).trim().split('\n');
+    // These only close, or wait with afterWindow.
+    expect(files.sort()).toEqual(['app/conversations/[id].tsx', 'components/bio-verify-guide-modal.tsx', 'components/project-job.tsx', 'components/verified-celebration.tsx']);
+  });
 });
 
 describe("a business's first steps", () => {
