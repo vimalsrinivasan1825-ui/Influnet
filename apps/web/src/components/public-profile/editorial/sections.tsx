@@ -142,13 +142,16 @@ function CtaButton({ ctx, className }: { ctx: ProfileContext; className: string 
 }
 
 /** Only when they chose to show it. Kept inside the app too, where the request button is the app's own. */
-function EmailLink({ ctx }: { ctx: ProfileContext }) {
+export function EmailStrip({ ctx }: { ctx: ProfileContext }) {
   const email = ctx.data.publicEmail;
   if (!email) return null;
   return (
-    <a className={cx(s.btn, s.btnLine)} href={`mailto:${email}`} aria-label={`Email ${ctx.firstName}`}>
-      <Mail size={18} aria-hidden /> Email
-    </a>
+    <div className={s.wrap} style={{ paddingTop: 20 }}>
+      <a className={cx(s.btn, s.btnLine)} href={`mailto:${email}`} aria-label={`Email ${ctx.firstName} at ${email}`} style={{ maxWidth: '100%' }}>
+        <Mail size={18} aria-hidden style={{ flexShrink: 0 }} />
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{email}</span>
+      </a>
+    </div>
   );
 }
 
@@ -425,7 +428,6 @@ function HeroCover({ ctx }: { ctx: ProfileContext }) {
             </div>
             <div className={cx(s.ctas, s.rise)} style={{ marginTop: 32, '--d': '0.5s' } as CSSProperties}>
               <CtaButton ctx={ctx} className={s.btnInk} />
-              <EmailLink ctx={ctx} />
               {ctx.work.length > 0 && (
                 <a className={cx(s.btn, s.btnLine)} href="#work">
                   See the work
@@ -536,7 +538,6 @@ function HeroShowreel({ ctx }: { ctx: ProfileContext }) {
           </div>
           <div className={cx(s.ctas, s.rise)} style={{ '--d': '0.7s' } as CSSProperties}>
             <CtaButton ctx={ctx} className={s.btnBrand} />
-            <EmailLink ctx={ctx} />
             {ctx.work.length > 0 && (
               <a className={cx(s.btn, s.btnLine)} href="#work">
                 Watch the work

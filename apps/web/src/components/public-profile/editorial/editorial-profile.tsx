@@ -14,6 +14,7 @@ import {
   BrandsSection,
   CloserSection,
   LinksStrip,
+  EmailStrip,
   HeroSection,
   LevelStrip,
   RatesSection,
@@ -236,6 +237,7 @@ export default function EditorialProfile({
       <div ref={heroRef}>
         <HeroSection ctx={ctx} variant={v.hero} />
       </div>
+      <EmailStrip ctx={ctx} />
       <LevelStrip ctx={ctx} />
       <SocialsStrip ctx={ctx} />
       <LinksStrip ctx={ctx} />
