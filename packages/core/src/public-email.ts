@@ -9,8 +9,9 @@ export const isPublicEmail = (text: string) => text.length <= 254 && PUBLIC_EMAI
 
 /** What to fill in for them: the one already in their bio, else the one they sign in with. */
 export function suggestPublicEmail(bio?: string | null, loginEmail?: string | null): string {
-  const inBio = (bio ?? '').match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)?.[0] ?? '';
-  return [inBio, loginEmail ?? ''].find(isPublicEmail) ?? '';
+  // Word by word: one pattern over the whole text takes very long on a strange bio.
+  const words = (bio ?? '').split(/[^A-Za-z0-9._%+@-]/).map((w) => (w.endsWith('.') ? w.slice(0, -1) : w));
+  return [...words, loginEmail ?? ''].find(isPublicEmail) ?? '';
 }
 
 export const PUBLIC_EMAIL_TEXT = {

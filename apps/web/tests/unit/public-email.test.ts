@@ -39,6 +39,10 @@ describe('the email a creator chose to show', () => {
   });
   it('fills in the one from the bio first', () => {
     expect(suggestPublicEmail('Collabs: work@asha.in', 'login@x.in')).toBe('work@asha.in');
+    expect(suggestPublicEmail('📩work@asha.in. Chennai', null)).toBe('work@asha.in');
+    const began = Date.now();
+    expect(suggestPublicEmail('%'.repeat(200_000), 'login@x.in')).toBe('login@x.in');
+    expect(Date.now() - began).toBeLessThan(500);
     expect(suggestPublicEmail('No email', 'login@x.in')).toBe('login@x.in');
     expect(suggestPublicEmail(null, null)).toBe('');
   });
